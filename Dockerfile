@@ -19,6 +19,12 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
         -ldflags "-s -w -X mikao/internal/version.Version=${VERSION}" \
         -o /mikao ./cmd/mikao
 
+FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS renderer
+COPY --from=web /src/web/dist-renderer/renderer.js /renderer.js
+USER node
+ENV RENDERER_HOST=0.0.0.0
+CMD ["node", "/renderer.js"]
+
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 COPY --from=build /mikao /usr/local/bin/mikao
 ENTRYPOINT ["mikao"]

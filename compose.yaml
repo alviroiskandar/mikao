@@ -9,6 +9,7 @@ services:
       MIKAO_LISTEN: ":8080"
       MIKAO_LOG_LEVEL: ${MIKAO_LOG_LEVEL:-info}
       MIKAO_ORIGIN: ${MIKAO_ORIGIN:-}
+      MIKAO_RENDERER_URL: http://renderer:3000
     ports:
       - "127.0.0.1:${MIKAO_PORT:-0}:8080"
     depends_on:
@@ -16,8 +17,34 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    networks: [default, renderer]
     mem_limit: 512m
     cpus: 2
+
+  # Renders pages to HTML. mikao works without it, so nothing waits for
+  # it. It needs no network but the one mikao asks it over.
+  renderer:
+    build:
+      context: .
+      target: renderer
+    environment:
+      NODE_OPTIONS: --max-old-space-size=160
+    networks: [renderer]
+    healthcheck:
+      # Renders a page.
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 256m
+    cpus: 1
 
   postgres:
     image: postgres:18.7-trixie@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
@@ -51,6 +78,11 @@ services:
       retries: 30
     mem_limit: 256m
     cpus: 1
+
+networks:
+  # Without a way out to the internet.
+  renderer:
+    internal: true
 
 volumes:
   postgres:

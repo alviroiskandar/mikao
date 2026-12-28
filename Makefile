@@ -89,6 +89,7 @@ check-todo:
 
 image:
 	docker build --build-arg VERSION=$(VERSION) --tag mikao:dev .
+	docker build --target renderer --tag mikao-renderer:dev .
 
 # The checks don't depend on each other: "make -j4 ci" is faster.
 ci: check-todo fmt-check tidy-check vet lint test build web-check web-lint web-test web-build
