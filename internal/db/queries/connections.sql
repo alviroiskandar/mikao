@@ -21,6 +21,10 @@ SELECT * FROM connections WHERE id = $1;
 -- name: GetConnectionForUpdate :one
 SELECT * FROM connections WHERE id = $1 FOR UPDATE;
 
+-- name: GetConnectionForShare :one
+-- It does not change before the end of the transaction.
+SELECT * FROM connections WHERE id = $1 FOR SHARE;
+
 -- name: FindConnections :many
 -- Several users may have connected the account.
 SELECT * FROM connections
