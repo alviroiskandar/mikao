@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 	"uuid"
 
+	"mikao/internal/authz"
 	"mikao/internal/db"
 )
 
@@ -55,4 +57,71 @@ func (op *operation) record(ctx context.Context, action Action, subjectID *uuid.
 		return fmt.Errorf("write the audit log: %w", err)
 	}
 	return nil
+}
+
+// AuditEntry says who did what to whom, with the names as they were
+// then. The actor and the subject may have been deleted since.
+type AuditEntry struct {
+	ID        uuid.UUID
+	At        time.Time
+	ActorKind ActorKind
+	// ActorID is nil unless ActorKind is KindUser.
+	ActorID *uuid.UUID
+	// ActorName is the operating system user for KindCommandLine.
+	ActorName string
+	Action    Action
+	// SubjectID is nil for a kind of subject that has no ids.
+	SubjectID   *uuid.UUID
+	SubjectName string
+	Details     Details
+}
+
+// ListAudit returns the audit log, the newest entries first. Only
+// superadmins may read it.
+func (s *Service) ListAudit(ctx context.Context, actor Actor, request PageRequest) (Page[AuditEntry], error) {
+	rows, err := request.rows()
+	if err != nil {
+		return Page[AuditEntry]{}, err
+	}
+	var before *uuid.UUID
+	if request.After != "" {
+		id, err := uuid.Parse(request.After)
+		if err != nil {
+			return Page[AuditEntry]{}, errAfter
+		}
+		before = &id
+	}
+	var entries []db.AuditLog
+	err = s.read(ctx, actor, func(op *operation) error {
+		if !op.allowed(authz.ReadAudit, "") {
+			return ErrNotAllowed
+		}
+		entries, err = op.ListAuditEntries(ctx, db.ListAuditEntriesParams{Before: before, MaxRows: rows})
+		if err != nil {
+			return fmt.Errorf("read the audit log: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return Page[AuditEntry]{}, err
+	}
+	return newPage(entries, rows, newAuditEntry,
+		func(row db.AuditLog) string { return row.ID.String() })
+}
+
+func newAuditEntry(row db.AuditLog) (AuditEntry, error) {
+	entry := AuditEntry{
+		ID:          row.ID,
+		At:          row.At,
+		ActorKind:   ActorKind(row.ActorKind),
+		ActorID:     row.ActorID,
+		ActorName:   row.ActorName,
+		Action:      Action(row.Action),
+		SubjectID:   row.SubjectID,
+		SubjectName: row.SubjectName,
+	}
+	if err := json.Unmarshal(row.Details, &entry.Details); err != nil {
+		return AuditEntry{}, fmt.Errorf("read the audit log: %w", err)
+	}
+	return entry, nil
 }
