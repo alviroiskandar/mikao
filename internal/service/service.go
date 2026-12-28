@@ -82,7 +82,8 @@ func New(pool *pgxpool.Pool, passwords *password.Hasher, options ...Option) *Ser
 	return s
 }
 
-// ActorKind says what sort of party acts. The scheduler will be another.
+// ActorKind says what sort of party acts. The scheduler is none of its own:
+// it acts as the owner of each post, so it may do nothing that they may not.
 type ActorKind string
 
 // The kinds of actors, as the audit log stores them.
