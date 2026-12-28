@@ -16,3 +16,9 @@ misskey-credentials.json*
 # Test and profiling artifacts.
 *.test
 *.out
+
+# An installation kept in the work tree: its settings and secrets, the
+# reverse proxy's logs, and backups.
+/instance/
+/logs/
+/backups/
