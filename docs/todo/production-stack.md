@@ -14,6 +14,13 @@ mikao is to be used, not only developed.
 ## Design notes
 
 - The encryption key must not be backed up with the database.
+- The database password is a file, `MIKAO_DATABASE_PASSWORD_FILE`; a URL
+  that contains it is refused.
+- `MIKAO_ORIGIN` must be set, and `MIKAO_DEV_MISSKEY_HOSTS` must not.
+- The reverse proxy compresses answers: mikao does not, and the script
+  is three times as large without.
+- Compose does not restart an unhealthy container, so a renderer stuck
+  in a loop needs something else to end it.
 
 ## Depends on
 
