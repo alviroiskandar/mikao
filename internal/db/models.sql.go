@@ -3,3 +3,20 @@
 //   sqlc v1.32.0
 
 package db
+
+import (
+	"time"
+
+	"mikao/internal/authz"
+	"uuid"
+)
+
+type User struct {
+	ID                uuid.UUID
+	Name              string
+	Role              authz.Role
+	PasswordHash      string
+	Disabled          bool
+	SessionGeneration int64
+	CreatedAt         time.Time
+}

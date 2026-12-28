@@ -24,3 +24,9 @@ sql:
               import: uuid
               type: UUID
               pointer: true
+          - db_type: timestamptz
+            go_type: time.Time
+          - db_type: pg_catalog.timestamptz
+            go_type: time.Time
+          - column: users.role
+            go_type: mikao/internal/authz.Role

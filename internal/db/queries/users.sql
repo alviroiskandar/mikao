@@ -1,0 +1,61 @@
+-- name: LockUsers :exec
+-- Makes changes to users happen one after the other, until the end of
+-- the transaction. Reading them is not held up.
+LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE;
+
+-- name: GetUser :one
+SELECT * FROM users WHERE id = $1;
+
+-- name: GetUserByName :one
+SELECT * FROM users
+WHERE lower(name COLLATE "C") = lower(@name::text COLLATE "C");
+
+-- name: ListUsers :many
+SELECT * FROM users
+WHERE role = ANY(@roles::text[])
+    AND lower(name COLLATE "C") > lower(@after::text COLLATE "C")
+ORDER BY lower(name COLLATE "C")
+LIMIT @max_rows;
+
+-- name: SuperadminExists :one
+SELECT EXISTS (SELECT FROM users WHERE role = 'superadmin');
+
+-- name: OtherEnabledSuperadminExists :one
+SELECT EXISTS (
+    SELECT FROM users
+    WHERE role = 'superadmin' AND NOT disabled AND id <> $1
+);
+
+-- name: CreateUser :one
+INSERT INTO users (id, name, role, password_hash)
+VALUES ($1, $2, $3, $4)
+RETURNING *;
+
+-- name: RenameUser :one
+UPDATE users SET name = $2 WHERE id = $1
+RETURNING *;
+
+-- name: EnableUser :one
+UPDATE users SET disabled = false WHERE id = $1
+RETURNING *;
+
+-- name: DisableUser :one
+UPDATE users
+SET disabled = true, session_generation = session_generation + 1
+WHERE id = $1
+RETURNING *;
+
+-- name: ChangeUserRole :one
+UPDATE users
+SET role = $2, session_generation = session_generation + 1
+WHERE id = $1
+RETURNING *;
+
+-- name: ChangeUserPassword :one
+UPDATE users
+SET password_hash = $2, session_generation = session_generation + 1
+WHERE id = $1
+RETURNING *;
+
+-- name: DeleteUser :exec
+DELETE FROM users WHERE id = $1;
