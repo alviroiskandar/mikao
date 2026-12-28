@@ -10,8 +10,11 @@ NGINX_IMAGE   for the variant with a reverse proxy on the host
 WORK          an existing directory for temporary files
 """
 
+import base64
 import contextlib
 import gzip
+import hashlib
+import hmac
 import http.client
 import json
 import os
@@ -22,6 +25,7 @@ import shutil
 import signal
 import socket
 import ssl
+import struct
 import subprocess
 import sys
 import tempfile
@@ -38,6 +42,8 @@ STUB = f"{PROJECT}-stub"
 NGINX = f"{PROJECT}-nginx"
 MISSKEY = f"{PROJECT}-misskey"
 PASSWORDS = {name: f"{name} {secrets.token_hex(12)}" for name in ("alice", "bob")}
+# The authenticator apps of users with a second login step, by name.
+APPS = {}
 # Must appear in no log.
 MARKER = f"secret{secrets.token_hex(12)}"
 
@@ -163,11 +169,34 @@ class Client:
             self.cookies[name] = value
         return answer
 
-    def log_in(self, name, headers=None):
+    def try_login(self, name, headers=None, **more):
         self.cookies = {}
-        answer = self.request("POST", "/api/v1/login",
-                              {"name": name, "password": PASSWORDS[name]}, headers)
+        return self.request("POST", "/api/v1/login",
+                            {"name": name, "password": PASSWORDS[name]} | more, headers)
+
+    def log_in(self, name, headers=None):
+        code = {"code": APPS[name].code()} if name in APPS else {}
+        answer = self.try_login(name, headers, **code)
         check(answer.status == 204, "login:", answer.status, answer.data)
+
+
+class App:
+    """An authenticator app. mikao takes each of its codes once."""
+
+    def __init__(self, secret):
+        self.secret = secret
+        self.last = 0
+        self.recovery = []
+
+    def code(self):
+        now = int(time.time()) // 30
+        self.last = max(self.last + 1, now)
+        # The next one is good already, which is nearly always enough. The
+        # one before might not be any more when it arrives.
+        wait_until(lambda: self.last <= int(time.time()) // 30 + 1, "there is another code", 40)
+        digest = hmac.digest(base64.b32decode(self.secret), struct.pack(">Q", self.last), hashlib.sha1)
+        number = struct.unpack_from(">I", digest, digest[-1] & 15)[0] & 0x7FFFFFFF
+        return f"{number % 1_000_000:06}"
 
 
 def start_fake():
@@ -386,6 +415,29 @@ def check_stream(client, expected):
     check(b" 101 " in answer.split(b"\r\n")[0], "no WebSocket:", answer)
 
 
+def protect(name):
+    """Turns the second login step of a user on."""
+    client = new_client()
+    client.log_in(name)
+    proof = {"current": PASSWORDS[name]}
+    answer = client.request("POST", "/api/v1/me/totp/secret", proof)
+    check(answer.status == 200, "begin the second step:", answer.status, answer.data)
+    made = json.loads(answer.data)
+    check(f"/{HOST}:{name}?" in made["uri"], "the app would show", made["uri"])
+    app = App(made["secret"])
+    answer = client.request("PUT", "/api/v1/me/totp", proof | {"secret": app.secret, "code": app.code()})
+    check(answer.status == 200, "turn it on:", answer.status, answer.data)
+    app.recovery = json.loads(answer.data)["recoveryCodes"]
+    APPS[name] = app
+
+
+def check_code(expected, name="alice", **code):
+    """Tries to log in with a code, or without one."""
+    answer = new_client().try_login(name, **code)
+    found = answer.status if answer.status < 300 else json.loads(answer.data)["error"]["code"]
+    check(found == expected, "login with", *code, "gave", found, "and not", expected)
+
+
 POSTS = "/api/v1/accounts/bob@misskey.example:3000/scheduled"
 
 
@@ -498,6 +550,7 @@ def check_failed_migration(client):
 
 def check_backup(client):
     step("backup.sh and drill.sh")
+    protect("alice")
     script("backup.sh", installation, installation / "secrets/key/backups", fails=True)
     time.sleep(1)
     planned = {text: schedule(client, text, seconds) for text, seconds in (
@@ -557,6 +610,12 @@ def check_backup(client):
     client.log_in("bob")
     shown = json.loads(mikao("account", "show", "bob@misskey.example:3000", "--json"))
     check(shown["state"] == "invalid", "without its key the connection is", shown["state"])
+    # The app has stopped working, but not the need for a second step.
+    app = APPS["alice"]
+    check_code("code_required")
+    check_code("wrong_code", code=app.code())
+    check_code(200, code=app.recovery[0])
+    check_code("wrong_code", code=app.recovery[0])
     # The database that was replaced has told what has happened since.
     unknown = ("unknown", "restored")
     check(scheduled() == {"in between": unknown, "sent earlier": unknown, "cancelled": unknown,
@@ -575,6 +634,7 @@ def check_backup(client):
     client.https = port("caddy", "443")
     shown = json.loads(mikao("account", "show", "bob@misskey.example:3000", "--json"))
     check(shown["state"] == "active", "going back, the connection is", shown["state"])
+    check_code(204, code=app.code())
     check(scheduled() == {"untouched": ("pending", None)}, scheduled())
     check_nothing_is_sent()
     compose("exec", "-T", "--user", "postgres", "postgres",
@@ -751,6 +811,8 @@ def restore_on_fresh_host(client, backup):
     check(answer.status == 303, "a session has survived the restore:", answer.status)
     for name in PASSWORDS:
         client.log_in(name)
+    # It was used since the backup, as docs/setup.md warns.
+    check_code(200, code=APPS["alice"].recovery[0])
     answer = client.request("GET", "/settings/connections")
     check(b"misskey.example" in answer.data, "the page does not show the connection")
     check_connection()
@@ -765,7 +827,7 @@ def check_new_secrets(client):
     step("a new key and a new database password")
     keep_logs()
     listed = compose("run", "--rm", "-T", "tool", "key", "list", merge=False)
-    old = re.search(r"^(\S+) +current +1$", listed, re.M)[1]
+    old = re.search(r"^(\S+) +current +1 +1$", listed, re.M)[1]
     compose("run", "--rm", "-T", "tool", "key", "add")
     compose("run", "--rm", "-T", "tool", "key", "rotate")
     key = installation / "secrets/key/mikao.key"
@@ -816,7 +878,8 @@ def test():
     client = restore_on_fresh_host(client, backup)
     check_new_secrets(client)
     check_stub(client)
-    check_logs([MARKER, session, *PASSWORDS.values()])
+    app = APPS["alice"]
+    check_logs([MARKER, session, *PASSWORDS.values(), app.secret, *app.recovery])
     check_own_proxy()
 
 

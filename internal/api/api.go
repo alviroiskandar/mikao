@@ -45,6 +45,8 @@ type User struct {
 	Role      authz.Role `json:"role"`
 	Disabled  bool       `json:"disabled"`
 	CreatedAt time.Time  `json:"createdAt"`
+	// TOTP is whether a login needs a second step.
+	TOTP bool `json:"totp"`
 }
 
 // NewUser presents a user.
@@ -55,6 +57,7 @@ func NewUser(user service.User) User {
 		Role:      user.Role,
 		Disabled:  user.Disabled,
 		CreatedAt: user.CreatedAt.UTC(),
+		TOTP:      user.TOTP,
 	}
 }
 
@@ -154,7 +157,7 @@ func notNull[T any](list []T) []T {
 	return list
 }
 
-// EncryptionKey is a key that encrypts stored access tokens, by its id.
+// EncryptionKey is a key that encrypts what is stored, by its id.
 type EncryptionKey struct {
 	ID string `json:"id"`
 	// Current is the key for new values.
@@ -165,6 +168,8 @@ type EncryptionKey struct {
 	// and Usable those of them that the server has not refused.
 	Connections int64 `json:"connections"`
 	Usable      int64 `json:"usable"`
+	// TOTPUsers counts the users whose second login step needs it.
+	TOTPUsers int64 `json:"totpUsers"`
 }
 
 // NewEncryptionKey presents a key.

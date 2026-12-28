@@ -1,9 +1,10 @@
 import { useState } from "react";
 
 import { ApiError, send } from "../api";
-import { ActionButton, Field, Form } from "../Form";
+import { ActionButton, CodeField, Field, Form, OwnName } from "../Form";
 import { Link, useNavigate } from "../Link";
 import type { AccountSettings as Data, Session } from "../pagedata.gen";
+import { SecondStep } from "../SecondStep";
 import { Time } from "../Time";
 
 export function AccountSettings({ data }: { data: Data }) {
@@ -13,13 +14,14 @@ export function AccountSettings({ data }: { data: Data }) {
       <p>
         <Link href="/settings/connections">Your Misskey accounts</Link>
       </p>
-      <Password name={data.name} />
+      <Password name={data.name} withCode={data.totp.on} />
+      <SecondStep name={data.name} state={data.totp} />
       <Sessions sessions={data.sessions} />
     </>
   );
 }
 
-function Password({ name }: { name: string }) {
+function Password({ name, withCode }: { name: string; withCode: boolean }) {
   const { reload } = useNavigate();
   const [changed, setChanged] = useState(false);
   return (
@@ -35,21 +37,14 @@ function Password({ name }: { name: string }) {
           await send("PUT", "/me/password", {
             current: values.get("current"),
             password: values.get("password"),
+            ...(withCode && { code: values.get("code") }),
           });
           form.reset();
           setChanged(true);
           reload();
         }}
       >
-        {/* Tells password managers whose password this is. */}
-        <input
-          type="text"
-          name="username"
-          autoComplete="username"
-          value={name}
-          readOnly
-          hidden
-        />
+        <OwnName name={name} />
         <Field
           label="Current password"
           name="current"
@@ -69,6 +64,7 @@ function Password({ name }: { name: string }) {
           type="password"
           autoComplete="new-password"
         />
+        {withCode && <CodeField />}
       </Form>
       <p role="status">
         {changed &&

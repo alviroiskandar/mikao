@@ -43,6 +43,7 @@ func userCommand() *cobra.Command {
 		userDeleteCommand(),
 		userSetRoleCommand(),
 		userResetPasswordCommand(),
+		changeUserCommand("disable-totp <user>", "Turn the second login step of a user off and end their sessions", (*service.Service).DisableTOTP),
 	)
 	cmd.Long = "Manage users. <user> is the name of a user or their id."
 	addJSONFlag(cmd)
@@ -60,10 +61,10 @@ func userListCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			rows := [][]string{{"NAME", "ROLE", "STATE", "CREATED", "ID"}}
+			rows := [][]string{{"NAME", "ROLE", "STATE", "TOTP", "CREATED", "ID"}}
 			for _, user := range page.Items {
 				rows = append(rows, []string{
-					user.Name, string(user.Role), userState(user), formatTime(user.CreatedAt), user.ID.String(),
+					user.Name, string(user.Role), userState(user), onOrOff(user.TOTP), formatTime(user.CreatedAt), user.ID.String(),
 				})
 			}
 			return presentPage(cmd, api.NewPage(page, api.NewUser), rows, page.Next)
@@ -275,6 +276,7 @@ func presentUser(cmd *cobra.Command, user service.User, generated string) error 
 		{"Name:", user.Name},
 		{"Role:", string(user.Role)},
 		{"State:", userState(user)},
+		{"TOTP:", onOrOff(user.TOTP)},
 		{"Created:", formatTime(user.CreatedAt)},
 		{"ID:", user.ID.String()},
 	}
@@ -289,4 +291,11 @@ func userState(user service.User) string {
 		return "disabled"
 	}
 	return "enabled"
+}
+
+func onOrOff(on bool) string {
+	if on {
+		return "on"
+	}
+	return "off"
 }

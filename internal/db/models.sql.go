@@ -85,6 +85,13 @@ type Session struct {
 	ExpiresAt  time.Time
 }
 
+type TotpSecret struct {
+	UserID          uuid.UUID
+	EncryptedSecret []byte
+	EncryptionKeyID string
+	LastStep        int64
+}
+
 type User struct {
 	ID                uuid.UUID
 	Name              string
@@ -93,4 +100,5 @@ type User struct {
 	Disabled          bool
 	SessionGeneration int64
 	CreatedAt         time.Time
+	Totp              bool
 }

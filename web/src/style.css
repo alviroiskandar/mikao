@@ -245,6 +245,19 @@ dialog h2 {
   user-select: all;
 }
 
+.code {
+  display: grid;
+  gap: 0.4rem;
+}
+
+/* Cameras expect it dark on light, whatever the theme. */
+.qr {
+  display: block;
+  width: min(16rem, 100%);
+  background: #fff;
+  fill: #000;
+}
+
 .account {
   display: inline-flex;
   align-items: center;
@@ -301,6 +314,7 @@ dialog h2 {
 }
 
 form + details,
+section > details,
 .connection details {
   margin-top: var(--space);
 }

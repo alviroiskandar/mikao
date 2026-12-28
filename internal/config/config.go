@@ -20,7 +20,7 @@ type Config struct {
 	DevMisskeyHosts string
 	MisskeyProxy    MisskeyProxy
 	Database        Database
-	// KeyFile holds the keys that encrypt stored access tokens. It may be
+	// KeyFile holds the keys that encrypt what is stored. It may be
 	// empty for what needs none of them.
 	KeyFile string
 	Redis   Redis

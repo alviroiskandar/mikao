@@ -49,12 +49,13 @@ func TestAdministrationRefusals(t *testing.T) {
 		{"POST", "/enable", ""},
 		{"POST", "/disable", ""},
 		{"POST", "/reset-password", ""},
+		{"POST", "/disable-totp", ""},
 		{"DELETE", "", ""},
 	}
 	for role, want := range map[authz.Role][]row{
-		authz.User:       {onlySelf, nobody, nobody, nobody, nobody, nobody, nobody},
-		authz.Admin:      {{ok, ok, hidden, hidden, hidden, hidden}, users, {denied, denied, hidden, hidden, hidden, hidden}, users, users, users, users},
-		authz.Superadmin: {anybody, anybody, anybody, anybody, anybody, allOthers, anybody},
+		authz.User:       {onlySelf, nobody, nobody, nobody, nobody, nobody, nobody, nobody},
+		authz.Admin:      {{ok, ok, hidden, hidden, hidden, hidden}, users, {denied, denied, hidden, hidden, hidden, hidden}, users, users, users, users, users},
+		authz.Superadmin: {anybody, anybody, anybody, anybody, anybody, allOthers, allOthers, anybody},
 	} {
 		t.Run(string(role), func(t *testing.T) {
 			t.Parallel()
@@ -353,11 +354,11 @@ func TestUserPageOffers(t *testing.T) {
 		subject service.User
 		want    string
 	}{
-		{"admin", s.alice, `"self":false,"manage":true,"resetPassword":true,"roles":[]}`},
-		{"admin", admin, `"self":true,"manage":false,"resetPassword":false,"roles":[]}`},
-		{"superadmin", s.alice, `"self":false,"manage":true,"resetPassword":true,"roles":["admin","superadmin"]}`},
-		{"superadmin", admin, `"self":false,"manage":true,"resetPassword":true,"roles":["user","superadmin"]}`},
-		{"superadmin", superadmin, `"self":true,"manage":true,"resetPassword":false,"roles":["user","admin"]}`},
+		{"admin", s.alice, `"self":false,"manage":true,"resetPassword":true,"disableTotp":false,"roles":[]}`},
+		{"admin", admin, `"self":true,"manage":false,"resetPassword":false,"disableTotp":false,"roles":[]}`},
+		{"superadmin", s.alice, `"self":false,"manage":true,"resetPassword":true,"disableTotp":false,"roles":["admin","superadmin"]}`},
+		{"superadmin", admin, `"self":false,"manage":true,"resetPassword":true,"disableTotp":false,"roles":["user","superadmin"]}`},
+		{"superadmin", superadmin, `"self":true,"manage":true,"resetPassword":false,"disableTotp":false,"roles":["user","admin"]}`},
 	} {
 		got, _ := s.browser().loginAs(test.reader).adminView("/admin/users/" + test.subject.ID.String())
 		if !strings.HasSuffix(string(got.Page.Data), test.want) {

@@ -68,6 +68,9 @@ SELECT EXISTS (
 -- name: DeleteKnownBrowser :exec
 DELETE FROM known_browsers WHERE token_hash = @token_hash AND user_id = @user_id;
 
+-- name: DeleteOtherKnownBrowsers :exec
+DELETE FROM known_browsers WHERE user_id = @user_id AND token_hash <> @kept;
+
 -- name: DeleteOldestKnownBrowsers :exec
 DELETE FROM known_browsers WHERE token_hash IN (
     SELECT b.token_hash FROM known_browsers AS b

@@ -28,6 +28,7 @@ const someone: User = {
   role: "user",
   disabled: false,
   createdAt: "2026-12-01T08:00:00.123Z",
+  totp: false,
 };
 
 export const accounts: Account[] = [
@@ -247,6 +248,7 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
     "account-settings": [
       {
         name: "alice",
+        totp: { on: false, secretLost: false, recoveryCodes: 0 },
         sessions: [
           {
             id: "1",
@@ -265,6 +267,16 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
             lastUsedAt: "2026-12-02T08:00:00Z",
           },
         ],
+      },
+      {
+        name: "alice",
+        totp: { on: true, secretLost: false, recoveryCodes: 10 },
+        sessions: [],
+      },
+      {
+        name: "alice",
+        totp: { on: true, secretLost: true, recoveryCodes: 1 },
+        sessions: [],
       },
     ],
     "system-settings": [
@@ -314,6 +326,7 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
         self: false,
         manage: true,
         resetPassword: true,
+        disableTotp: false,
         roles: ["admin", "superadmin"],
       },
       {
@@ -321,6 +334,7 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
         self: true,
         manage: true,
         resetPassword: false,
+        disableTotp: false,
         roles: ["user", "admin"],
       },
       {
@@ -328,13 +342,15 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
         self: true,
         manage: false,
         resetPassword: false,
+        disableTotp: false,
         roles: [],
       },
       {
-        user: { ...someone, disabled: true },
+        user: { ...someone, disabled: true, totp: true },
         self: false,
         manage: true,
         resetPassword: true,
+        disableTotp: true,
         roles: [],
       },
     ],

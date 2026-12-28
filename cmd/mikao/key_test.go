@@ -57,12 +57,12 @@ func TestKeyRotation(t *testing.T) {
 		t.Errorf("got %q", errOut)
 	}
 	out, _ = c.run(exitOK, "", "key", "list")
-	want := `^ID +STATE +CONNECTIONS\n` + current + `  current  0\n` + old.ID + `  in use   1\n$`
+	want := `^ID +STATE +CONNECTIONS +TOTP USERS\n` + current + `  current  0 +0\n` + old.ID + `  in use   1 +0\n$`
 	if !regexp.MustCompile(want).MatchString(out) {
 		t.Errorf("got\n%s", out)
 	}
 	out, errOut = c.run(exitOK, "", "key", "rotate")
-	want = current + `  current  1\n` + old.ID + `  unused   0\n$`
+	want = current + `  current  1 +0\n` + old.ID + `  unused   0 +0\n$`
 	if !regexp.MustCompile(want).MatchString(out) || !strings.Contains(errOut, old.ID+" is no longer used") {
 		t.Errorf("got\n%s%s", out, errOut)
 	}

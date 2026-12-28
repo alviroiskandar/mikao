@@ -52,6 +52,11 @@ do not run as root in either case.
 7. Connect a Misskey account: open the settings, then the connections,
    enter the address of its server and approve mikao there.
 
+A mikao password opens every connected account. In the settings of their
+account, users can turn on a second login step, a code from an
+authenticator app. Superadmins should. The clock of the host has to be
+right for that, to within half a minute.
+
 Everybody can now connect accounts on any Misskey server. To restrict
 that, see the system settings, or `mikao settings list`.
 
@@ -61,7 +66,7 @@ that, see the system settings, or `mikao settings list`.
 |-----------------------------|-----------------------------------------|
 | `.env`                      | the settings, with comments             |
 | `secrets/database-password` | the password mikao uses for PostgreSQL  |
-| `secrets/key/mikao.key`     | the key that encrypts access tokens     |
+| `secrets/key/mikao.key`     | the key that encrypts access tokens and the secrets of authenticator apps |
 
 To keep the database in a directory instead of a volume, create it empty,
 give it to the user 999, and set `MIKAO_POSTGRES_DATA` in `.env` to its
@@ -205,11 +210,12 @@ files are not deleted.
   disk otherwise.
 - **Never keep them with the key file.** The access tokens in a backup are
   encrypted, so whoever has only the backup cannot use the connected
-  accounts. With the key file, they can. Leave `/srv/mikao/secrets` out
+  accounts, nor make codes for the second login step of users. With the key
+  file, they can. Leave `/srv/mikao/secrets` out
   of backups of the whole host, or send those elsewhere.
 - They are not encrypted beyond that. They have the names of users and
   accounts, the audit log with network addresses, and hashes of the
-  passwords. To store them with somebody you don't trust, encrypt them
+  passwords and recovery codes. To store them with somebody you don't trust, encrypt them
   first, for example with `age` or `gpg`.
 - Redis needs no backup. Of `/srv/mikao`, only the key file does.
 
@@ -217,8 +223,8 @@ Try from time to time whether a backup is good:
 
     ~/mikao/deploy/production/drill.sh /srv/mikao <backup>
 
-This loads it into a database of its own, decrypts every access token
-with the installation's key file, and removes everything again. It neither
+This loads it into a database of its own, decrypts every access token and
+every secret of an authenticator app with the installation's key file, and removes everything again. It neither
 touches the running mikao nor connects to anything. To try the copy of
 the key file as well, give it an installation made with that copy, as in
 the next section.
@@ -261,6 +267,15 @@ A restore brings back what was true at the time of the backup:
 
 - Users who were deleted or disabled since are back, and so are old
   passwords and roles. Look through the list of users.
+- The second login step of each user is as it was. Recovery codes that were
+  used since work again, and those made since do not. Users who have turned
+  the step on since have only their password again, and should set it up
+  anew. For those who turned it off since, or set up another app, it is on
+  with the app from before. If they no longer have that or its recovery
+  codes, turn the step off for them, as
+  [below](#troubleshooting). Tell your users to look, and to make new
+  recovery codes. A code from an app that was used right before the restore
+  could be used once more, but only until it expires, after a minute or so.
 - Connections that were removed since are back, but their access tokens
   were revoked. They become invalid when they are used. Connections made
   since are gone, while their access tokens stay valid until their owners
@@ -279,6 +294,12 @@ makes a new one, and use `restore.sh --abandon-keys`. That restores
 everything else. The owners then have to give their connections new access
 tokens.
 
+Users with a second login step still need one, as whoever knows their
+password could get in otherwise. But mikao cannot check the codes of their
+apps any more. They log in with a recovery code, turn the step off with
+another one, and set it up again. For users without recovery codes, turn it
+off [as below](#troubleshooting).
+
 ## Replacing the encryption key
 
 Do this if somebody may have seen the key file. mikao keeps running.
@@ -293,7 +314,9 @@ need that one. Once you no longer need them, delete its line from
 
 If somebody may have seen the database **and** the key file, a new key
 does not help: they have the access tokens. The owners must revoke those
-in Misskey and connect their accounts again.
+in Misskey and connect their accounts again. They also have the secrets of
+the authenticator apps, so users with a second login step should turn it
+off and set it up again.
 
 ## Replacing the database password
 
@@ -367,3 +390,20 @@ it. `docker compose restart <name>` does.
 nobody can log in any more:
 
     docker compose exec mikao mikao user reset-password alice
+
+**Somebody lost their authenticator app.** They can log in with a recovery
+code. Without one, an administrator who may reset their password can turn
+the second login step off, on the page of the user. If it is the last
+superadmin, or nobody else can log in:
+
+    docker compose exec mikao mikao user disable-totp alice
+
+Make sure that it is really they who ask. Resetting the password does not
+turn it off.
+
+**Codes from the app are refused.** Each works once, so wait for the next.
+If all are refused, the clock of the phone or of the host is wrong. `date`
+shows that of the host. If the host's clock was ahead and has been set
+back, codes are refused until it has caught up; recovery codes work. If the
+settings of the user say that mikao has lost what it shares with the app,
+its encryption key was given up: see [Restoring](#restoring).

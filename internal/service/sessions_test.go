@@ -26,7 +26,7 @@ func (f *fixture) login(name string, client service.Client) (service.NewSession,
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	started, err := f.StartSession(f.t.Context(), user, client, none)
+	started, err := f.StartSession(f.t.Context(), user, none, client, none)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -93,6 +93,7 @@ func TestStartSessionAfterAChange(t *testing.T) {
 			continue
 		}
 		f.add("alice", authz.User)
+		f.exec("UPDATE users SET totp = true")
 		user, err := f.VerifyLogin(t.Context(), "alice", goodSecret)
 		if err != nil {
 			t.Fatal(err)
@@ -101,7 +102,7 @@ func TestStartSessionAfterAChange(t *testing.T) {
 			t.Fatal(err)
 		}
 		before := f.countAudit()
-		if _, err := f.StartSession(t.Context(), user, laptop, none); !errors.Is(err, service.ErrWrongPassword) {
+		if _, err := f.StartSession(t.Context(), user, none, laptop, none); !errors.Is(err, service.ErrWrongPassword) {
 			t.Errorf("%s: got %v", name, err)
 		}
 		if f.countAudit() != before {
@@ -127,7 +128,7 @@ func TestStartSessionWaitsForAChange(t *testing.T) {
 	}
 	result := make(chan error, 1)
 	go func() {
-		_, err := f.StartSession(t.Context(), alice, laptop, none)
+		_, err := f.StartSession(t.Context(), alice, none, laptop, none)
 		result <- err
 	}()
 	select {
@@ -305,7 +306,7 @@ func TestKnownBrowsers(t *testing.T) {
 		t.Error("a wrong secret is known")
 	}
 
-	second, err := f.StartSession(ctx, first.User, laptop, first.Browser)
+	second, err := f.StartSession(ctx, first.User, none, laptop, first.Browser)
 	if err != nil {
 		t.Fatal(err)
 	}

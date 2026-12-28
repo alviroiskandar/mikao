@@ -103,7 +103,7 @@ test("changing the password ends the other sessions", async ({
   await change("a wrong password", other);
   await expect(page.getByRole("alert")).toContainText("is wrong");
   await change(password, other);
-  await expect(page.getByRole("status")).toContainText("is changed");
+  await expect(page.getByRole("status").first()).toContainText("is changed");
   await expect(page.getByLabel("Current password")).toHaveValue("");
   await expect(sessions).toHaveCount(1);
   // The browser has the new session.

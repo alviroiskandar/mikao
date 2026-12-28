@@ -74,6 +74,7 @@ func (a *admin) register(r chi.Router, pages *pages, api *api) {
 	api.handle(r, http.MethodPost, users+"/{id}/disable", a.changeUser(a.service.DisableUser))
 	api.handle(r, http.MethodPost, users+"/{id}/enable", a.changeUser(a.service.EnableUser))
 	api.handle(r, http.MethodPost, users+"/{id}/reset-password", a.resetPassword)
+	api.handle(r, http.MethodPost, users+"/{id}/disable-totp", a.changeUser(a.service.DisableTOTP))
 	api.handle(r, http.MethodGet, "/api/v1/admin/audit", a.listAudit)
 }
 
@@ -119,6 +120,7 @@ func (a *admin) userPage(r *http.Request, login service.Login) (page, error) {
 		Self:          user.ID == login.User.ID,
 		Manage:        may.Manage,
 		ResetPassword: may.ResetPassword,
+		DisableTOTP:   may.DisableTOTP,
 		Roles:         roles,
 	}}, nil
 }

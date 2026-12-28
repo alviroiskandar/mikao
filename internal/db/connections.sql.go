@@ -38,9 +38,14 @@ func (q *Queries) CountConnectionsOf(ctx context.Context, ownerID uuid.UUID) (in
 
 const countEncryptionKeys = `-- name: CountEncryptionKeys :many
 SELECT encryption_key_id,
-    count(*) AS connections,
-    count(*) FILTER (WHERE NOT key_refused) AS usable
-FROM connections
+    count(*) FILTER (WHERE of_connection) AS connections,
+    count(*) FILTER (WHERE of_connection AND NOT key_refused) AS usable,
+    count(*) FILTER (WHERE NOT of_connection) AS totp_users
+FROM (
+    SELECT encryption_key_id, true AS of_connection, key_refused FROM connections
+    UNION ALL
+    SELECT encryption_key_id, false, false FROM totp_secrets
+) AS encrypted
 GROUP BY encryption_key_id
 ORDER BY encryption_key_id
 `
@@ -49,6 +54,7 @@ type CountEncryptionKeysRow struct {
 	EncryptionKeyID string
 	Connections     int64
 	Usable          int64
+	TotpUsers       int64
 }
 
 // A key that Misskey refused is of no use, so nobody misses it if it can
@@ -62,7 +68,12 @@ func (q *Queries) CountEncryptionKeys(ctx context.Context) ([]CountEncryptionKey
 	items := []CountEncryptionKeysRow{}
 	for rows.Next() {
 		var i CountEncryptionKeysRow
-		if err := rows.Scan(&i.EncryptionKeyID, &i.Connections, &i.Usable); err != nil {
+		if err := rows.Scan(
+			&i.EncryptionKeyID,
+			&i.Connections,
+			&i.Usable,
+			&i.TotpUsers,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

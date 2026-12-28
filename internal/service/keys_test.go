@@ -146,16 +146,102 @@ func TestLostEncryptionKey(t *testing.T) {
 
 	_, err = f.AbandonEncryptionKey(t.Context(), commandLine, "nonsense")
 	wantError(t, "an unknown key", err, service.ErrNotFound)
-	n, err := f.AbandonEncryptionKey(t.Context(), commandLine, lost)
-	if err != nil || n != 1 {
-		t.Errorf("got %d, %v", n, err)
+	got, err := f.AbandonEncryptionKey(t.Context(), commandLine, lost)
+	if want := (service.Abandoned{Connections: 1}); err != nil || got != want {
+		t.Errorf("got %+v, %v", got, err)
 	}
 	must(t, f.CheckEncryptionKeys(t.Context()))
 	f.wantState(connection.ID, "invalid")
-	got, err := f.ReplaceKey(t.Context(), owner, connection.ID, config.NewSecret(f.server.AddKey("ali")))
+	replaced, err := f.ReplaceKey(t.Context(), owner, connection.ID, config.NewSecret(f.server.AddKey("ali")))
 	must(t, err)
-	if !errors.As(got.Err, &unknown) {
-		t.Errorf("nobody is told that the old key is still valid: %v", got.Err)
+	if !errors.As(replaced.Err, &unknown) {
+		t.Errorf("nobody is told that the old key is still valid: %v", replaced.Err)
 	}
 	must(t, f.use(owner, connection))
+}
+
+func TestRotateTOTPSecrets(t *testing.T) {
+	t.Parallel()
+	f := newTOTPFixture(t)
+	a := f.protect(f.add("alice", authz.User))
+	keys, err := f.ListEncryptionKeys(t.Context(), commandLine)
+	must(t, err)
+	old := keys[0].ID
+	current, err := secret.AddKey(f.keyFile)
+	must(t, err)
+	keys, err = f.RotateEncryptionKeys(t.Context(), commandLine)
+	must(t, err)
+	want := []service.EncryptionKey{{ID: current, Current: true, InFile: true, TOTPUsers: 1}, {ID: old, InFile: true}}
+	if !slices.Equal(keys, want) {
+		t.Errorf("got %+v, want %+v", keys, want)
+	}
+	if got := f.lastDetail("totp_users"); got != "1" {
+		t.Errorf("the audit log says %q", got)
+	}
+	must(t, removeKey(f.keyFile, old))
+	// The code that was used before does not work again.
+	_, err = f.start("alice", a.code(0))
+	wantError(t, "a used code", err, service.ErrWrongCode)
+	_, err = f.start("alice", a.next())
+	must(t, err)
+
+	// A secret that is damaged is noticed, as drill.sh relies on it.
+	_, err = secret.AddKey(f.keyFile)
+	must(t, err)
+	f.exec("UPDATE totp_secrets SET encrypted_secret = 'x'")
+	_, err = f.RotateEncryptionKeys(t.Context(), commandLine)
+	wantError(t, "a damaged secret", err, secret.ErrDamaged)
+}
+
+// Users whose secret is lost with its key keep their second step, and have
+// ways to get in.
+func TestLostTOTPSecrets(t *testing.T) {
+	t.Parallel()
+	f := newTOTPFixture(t)
+	a, b := f.protect(f.add("alice", authz.User)), f.protect(f.add("bob", authz.User))
+	keys, err := f.ListEncryptionKeys(t.Context(), commandLine)
+	must(t, err)
+	lost := keys[0].ID
+	must(t, os.Remove(f.keyFile))
+	_, err = secret.CreateFile(f.keyFile)
+	must(t, err)
+
+	var missing *service.MissingKeyError
+	if err := f.CheckEncryptionKeys(t.Context()); !errors.As(err, &missing) || !strings.Contains(err.Error(), "the second login step of 2 users") {
+		t.Errorf("got %v", err)
+	}
+	// The right file may come back, so this is not a wrong code.
+	var unknown *secret.UnknownKeyError
+	if _, err := f.start("alice", a.next()); !errors.As(err, &unknown) {
+		t.Errorf("got %v", err)
+	}
+	if keys, err := f.RotateEncryptionKeys(t.Context(), commandLine); err != nil || keys[1].ID != lost || keys[1].TOTPUsers != 2 {
+		t.Errorf("got %+v, %v", keys, err)
+	}
+
+	got, err := f.AbandonEncryptionKey(t.Context(), commandLine, lost)
+	if want := (service.Abandoned{TOTPUsers: 2}); err != nil || got != want {
+		t.Errorf("got %+v, %v", got, err)
+	}
+	must(t, f.CheckEncryptionKeys(t.Context()))
+	_, err = f.start("alice", none)
+	wantError(t, "the password alone", err, service.ErrCodeRequired)
+	_, err = f.start("alice", a.code(0))
+	wantError(t, "the app", err, service.ErrWrongCode)
+	_, err = f.start("alice", a.recovery[0])
+	must(t, err)
+	actor := service.AsUser(a.user.ID)
+	state, err := f.GetTOTP(t.Context(), actor)
+	if want := (service.TOTP{On: true, SecretLost: true, RecoveryCodes: 9}); err != nil || state != want {
+		t.Errorf("got %+v, %v", state, err)
+	}
+	_, err = f.DisableOwnTOTP(t.Context(), actor, a.proof(a.recovery[1]), laptop)
+	must(t, err)
+	a = f.protect(f.get(a.user.ID))
+	_, err = f.start("alice", a.next())
+	must(t, err)
+
+	_, err = f.DisableTOTP(t.Context(), commandLine, b.user.ID)
+	must(t, err)
+	f.login("bob", laptop)
 }

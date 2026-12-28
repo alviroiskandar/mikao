@@ -21,9 +21,9 @@ func TestJSON(t *testing.T) {
 	t.Parallel()
 	parsed := uuid.MustParse(id)
 	user := service.User{
-		ID: parsed, Name: "alice", Role: authz.Admin, Disabled: true, CreatedAt: at, SessionGeneration: 7,
+		ID: parsed, Name: "alice", Role: authz.Admin, Disabled: true, CreatedAt: at, TOTP: true, SessionGeneration: 7,
 	}
-	const userJSON = `{"id":"` + id + `","name":"alice","role":"admin","disabled":true,"createdAt":"2026-12-28T12:30:00Z"}`
+	const userJSON = `{"id":"` + id + `","name":"alice","role":"admin","disabled":true,"createdAt":"2026-12-28T12:30:00Z","totp":true}`
 	for name, test := range map[string]struct {
 		value any
 		want  string
@@ -61,8 +61,8 @@ func TestJSON(t *testing.T) {
 				`"createdAt":"2026-12-28T12:30:00Z","checkedAt":"2026-12-28T12:30:00Z"}`,
 		},
 		"encryption key": {
-			api.NewEncryptionKey(service.EncryptionKey{ID: "k", Current: true, InFile: true, Connections: 2, Usable: 1}),
-			`{"id":"k","current":true,"inFile":true,"connections":2,"usable":1}`,
+			api.NewEncryptionKey(service.EncryptionKey{ID: "k", Current: true, InFile: true, Connections: 2, Usable: 1, TOTPUsers: 3}),
+			`{"id":"k","current":true,"inFile":true,"connections":2,"usable":1,"totpUsers":3}`,
 		},
 		"page": {
 			api.NewPage(service.Page[service.User]{Items: []service.User{user}, Next: "alice"}, api.NewUser),

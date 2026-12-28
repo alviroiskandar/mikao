@@ -175,6 +175,10 @@ comes from a file outside the database, which `MIKAO_KEY_FILE` names
 ([decision](decisions/2026-12-28-key-file.md)). Each value is stored with
 the id of its key.
 
+The secrets of authenticator apps ([section 3](03-identity.md)) are
+encrypted in the same way, bound to the user. What follows applies to them
+as well.
+
 Whoever holds both the database and the key file holds every connected
 account. The two must not be backed up together.
 
@@ -189,7 +193,7 @@ older ones.
 mikao refuses a file that others can read or the group can write. The
 group may read it, for a server that runs as another user than the one
 who made the file. `mikao serve` does not start if the file is missing,
-refused, or lacks a key that a connection needs. On the command line,
+refused, or lacks a key that a connection or an app needs. On the command line,
 only what needs a key fails: a connection or user can always be deleted,
 but then the keys are not revoked, which is told.
 
@@ -204,8 +208,10 @@ To replace the key while the server runs:
    list`. Backups of the database from before still need them.
 
 If a key is lost, `mikao key abandon <id>` makes the connections that
-need it invalid, and their owners supply new access tokens. Losing the
-only key means that for every account.
+need it invalid, and their owners supply new access tokens. Users whose app
+needs it still have a second login step, but only recovery codes work
+([decision](decisions/2026-12-29-lost-secrets-of-apps.md)). Losing the only
+key means that for every account and app.
 
 ## Server addresses
 

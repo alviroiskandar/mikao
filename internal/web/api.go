@@ -136,6 +136,10 @@ var apiErrors = []struct {
 	{service.ErrNotFound, http.StatusNotFound, "not_found", "This does not exist."},
 	{service.ErrNotAllowed, http.StatusForbidden, "not_allowed", "You are not allowed to do this."},
 	{service.ErrWrongPassword, http.StatusForbidden, "wrong_password", "The current password is wrong."},
+	{service.ErrCodeRequired, http.StatusForbidden, "code_required", "A code from your authenticator app is needed as well."},
+	{service.ErrWrongCode, http.StatusForbidden, "wrong_code", "This code is wrong or was used already. Wait until your app shows the next one, or use a recovery code. If you have neither, an administrator can help."},
+	{service.ErrTOTPOn, http.StatusConflict, "totp_on", "The second login step is on already."},
+	{service.ErrTOTPOff, http.StatusConflict, "totp_off", "The second login step is off already."},
 	{service.ErrNameTaken, http.StatusConflict, "name_taken", "This name is taken."},
 	{service.ErrLastSuperadmin, http.StatusConflict, "last_superadmin", "This is the last enabled superadmin."},
 	{service.ErrSettingChanged, http.StatusConflict, "setting_changed", "The setting has been changed in the meantime."},
@@ -262,6 +266,9 @@ func soon(d time.Duration) string {
 }
 
 func minutes(d time.Duration) string {
+	if d > 2*time.Hour {
+		return strconv.Itoa(int(math.Ceil(d.Hours()))) + " hours"
+	}
 	if n := int(math.Ceil(d.Minutes())); n > 1 {
 		return strconv.Itoa(n) + " minutes"
 	}

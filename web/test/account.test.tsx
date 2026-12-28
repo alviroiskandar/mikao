@@ -141,7 +141,7 @@ test("ending a session shows those that are left", async () => {
   fetched.mockResolvedValueOnce(
     Response.json({
       ...view,
-      page: { ...view.page, data: { name: "alice", sessions } },
+      page: { ...view.page, data: { ...view.page.data, sessions } },
     }),
   );
   await click("End");

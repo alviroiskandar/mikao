@@ -16,7 +16,8 @@ import (
 )
 
 // userOperations are the operations on an existing user. Each changes
-// something if it is run on an enabled user, except get and enable.
+// something if it is run on an enabled user with a second login step, except
+// get and enable.
 var userOperations = map[string]func(context.Context, *service.Service, service.Actor, uuid.UUID) error{
 	"get": func(ctx context.Context, s *service.Service, a service.Actor, id uuid.UUID) error {
 		_, err := s.GetUser(ctx, a, id)
@@ -50,6 +51,10 @@ var userOperations = map[string]func(context.Context, *service.Service, service.
 		_, err := s.ResetPassword(ctx, a, id, newSecret)
 		return err
 	},
+	"disable totp": func(ctx context.Context, s *service.Service, a service.Actor, id uuid.UUID) error {
+		_, err := s.DisableTOTP(ctx, a, id)
+		return err
+	},
 }
 
 // offeredFor says which of the UserActions stands for each operation.
@@ -60,6 +65,7 @@ var offeredFor = map[string]func(service.UserActions) bool{
 	"delete":         func(a service.UserActions) bool { return a.Manage },
 	"change role":    func(a service.UserActions) bool { return a.ChangeRole },
 	"reset password": func(a service.UserActions) bool { return a.ResetPassword },
+	"disable totp":   func(a service.UserActions) bool { return a.DisableTOTP },
 }
 
 // Who may do what to whom, and what those who may not are told.
@@ -77,17 +83,18 @@ func TestPermissions(t *testing.T) {
 	matrix := map[authz.Role]map[string]row{
 		authz.User: {
 			"get": onlySelf, "rename": nobody, "disable": nobody, "enable": nobody,
-			"delete": nobody, "change role": nobody, "reset password": nobody,
+			"delete": nobody, "change role": nobody, "reset password": nobody, "disable totp": nobody,
 		},
 		authz.Admin: {
 			"get":    {ok, ok, hidden, hidden, hidden},
 			"rename": users, "disable": users, "enable": users, "delete": users,
 			"change role":    {denied, denied, hidden, hidden, hidden},
-			"reset password": users,
+			"reset password": users, "disable totp": users,
 		},
 		authz.Superadmin: {
 			"get": anybody, "rename": anybody, "disable": anybody, "enable": anybody,
 			"delete": anybody, "change role": anybody, "reset password": allOthers,
+			"disable totp": allOthers,
 		},
 	}
 	for actorRole, operations := range matrix {
@@ -102,6 +109,7 @@ func TestPermissions(t *testing.T) {
 				}
 				for i := range want {
 					actor := f.add("actor", actorRole)
+					actor.TOTP = true
 					subject := actor.ID
 					offered, offers := offeredFor[name]
 					switch i {
@@ -109,6 +117,7 @@ func TestPermissions(t *testing.T) {
 						offers = offers && offered(service.ActionsOn(actor, actor))
 					case 1, 2, 3:
 						user := f.add("subject", authz.Roles[i-1])
+						user.TOTP = true
 						subject = user.ID
 						offers = offers && offered(service.ActionsOn(actor, user))
 					case 4:
@@ -118,6 +127,7 @@ func TestPermissions(t *testing.T) {
 					if name != "get" && offers != (want[i] == ok) {
 						t.Errorf("%s, column %d: offered: %v", name, i, offers)
 					}
+					f.exec("UPDATE users SET totp = true")
 					entries := f.countAudit()
 					err := run(t.Context(), f.Service, service.AsUser(actor.ID), subject)
 					if got := fmt.Sprint(err); got != want[i] {
@@ -321,7 +331,7 @@ func TestInvalidInput(t *testing.T) {
 	} {
 		_, createErr := f.CreateUser(t.Context(), commandLine, "new", authz.User, config.NewSecret(secret))
 		_, resetErr := f.ResetPassword(t.Context(), commandLine, user.ID, config.NewSecret(secret))
-		_, changeErr := f.ChangeOwnPassword(t.Context(), service.AsUser(user.ID), goodSecret, config.NewSecret(secret), laptop)
+		_, changeErr := f.ChangeOwnPassword(t.Context(), service.AsUser(user.ID), service.Proof{Password: goodSecret}, config.NewSecret(secret), laptop)
 		for _, err := range []error{createErr, resetErr, changeErr} {
 			if input := new(service.InputError); !errors.As(err, &input) || input.Field != "password" {
 				t.Errorf("%s: got %v", name, err)

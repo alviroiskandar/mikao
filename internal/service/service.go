@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -48,6 +49,8 @@ type Service struct {
 
 	access  *access
 	streams *streams
+
+	now func() time.Time // for the codes of the second login step
 }
 
 // Option is something New can do without.
@@ -77,13 +80,19 @@ func WithRedis(client *redis.Client, log *slog.Logger) Option {
 	return func(s *Service) { s.access = newAccess(client, log) }
 }
 
+// WithClock has a Service take the time from now, for tests of what depends
+// on it. Whatever expires goes by the clock of the database.
+func WithClock(now func() time.Time) Option {
+	return func(s *Service) { s.now = now }
+}
+
 // New returns a Service on a migrated database. Without WithMisskey, it
 // refuses what needs an access token.
 func New(pool *pgxpool.Pool, passwords *password.Hasher, options ...Option) *Service {
 	s := &Service{
 		pool: pool, passwords: passwords, keys: secret.NewKeyring(""),
 		calls: limiter.NewPerUser(callsPerUser), counting: limiter.NewPerUser(countsPerUser),
-		uploads: limiter.NewPerUser(uploadsPerUser),
+		uploads: limiter.NewPerUser(uploadsPerUser), now: time.Now,
 	}
 	WithCache(nil, slog.New(slog.DiscardHandler))(s)
 	WithRedis(nil, slog.New(slog.DiscardHandler))(s)

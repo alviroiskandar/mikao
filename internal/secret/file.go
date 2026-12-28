@@ -19,11 +19,11 @@ import (
 // The key file has a key on each line: its id, a space and 32 bytes in
 // base64. The first encrypts, the others only decrypt what is older.
 // Empty lines and those that begin with # mean nothing.
-const header = `# Keys with which mikao encrypts the access tokens in its database. The
-# first one is for new values, the others are for reading older ones.
-# Whoever has this file and the database has every connected account, so
-# never back up the two together. Without this file, every account has to
-# be connected again.
+const header = `# Keys with which mikao encrypts the access tokens in its database, and the
+# secrets of authenticator apps. The first one is for new values, the others
+# are for reading older ones. Whoever has this file and the database has
+# every connected account, so never back up the two together. Without this
+# file, every account has to be connected again.
 `
 
 const maxFileBytes = 64 << 10

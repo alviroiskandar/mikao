@@ -21,6 +21,7 @@ export function AdminUsers({ data }: { data: Data }) {
                 <th scope="col">Name</th>
                 <th scope="col">Role</th>
                 <th scope="col">State</th>
+                <th scope="col">Second login step</th>
                 <th scope="col">Created</th>
               </tr>
             </thead>
@@ -32,6 +33,7 @@ export function AdminUsers({ data }: { data: Data }) {
                   </td>
                   <td>{user.role}</td>
                   <td>{user.disabled ? "disabled" : "enabled"}</td>
+                  <td>{user.totp ? "on" : "off"}</td>
                   <td>
                     <Time value={user.createdAt} />
                   </td>

@@ -18,7 +18,7 @@ type userOutput struct {
 func TestBootstrap(t *testing.T) {
 	c := newCLI(t)
 	out, _ := c.run(exitOK, goodPassword+"\n", "bootstrap", "Root")
-	want := `^Name: +Root\nRole: +superadmin\nState: +enabled\nCreated: +\S+ \S+ \S+\nID: +\S{36}\n$`
+	want := `^Name: +Root\nRole: +superadmin\nState: +enabled\nTOTP: +off\nCreated: +\S+ \S+ \S+\nID: +\S{36}\n$`
 	if !regexp.MustCompile(want).MatchString(out) {
 		t.Errorf("got %q", out)
 	}
@@ -148,8 +148,8 @@ func TestUserList(t *testing.T) {
 	c.run(exitOK, "", "user", "disable", "bea")
 
 	out, errOut := c.run(exitOK, "", "user", "list", "--limit", "2")
-	want := `^NAME  ROLE        STATE     CREATED +ID\n` +
-		`Al    superadmin  enabled   .*\nbea   admin       disabled  .*\n$`
+	want := `^NAME  ROLE        STATE     TOTP  CREATED +ID\n` +
+		`Al    superadmin  enabled   off   .*\nbea   admin       disabled  off   .*\n$`
 	if !regexp.MustCompile(want).MatchString(out) {
 		t.Errorf("got\n%s", out)
 	}

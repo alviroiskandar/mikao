@@ -7,7 +7,8 @@ does everything the web interface does.
 
 ## State
 
-mikao is being built: users can log in, change their password, end their
+mikao is being built: users can log in, also with a code from an
+authenticator app as a second step, change their password, end their
 sessions, connect Misskey accounts, read timelines, threads, profiles
 and notifications with them, follow users, post, reply, renote, react
 and vote, at once or at a later time. New notes and notifications appear
