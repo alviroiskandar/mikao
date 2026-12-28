@@ -77,6 +77,7 @@ type Error struct {
 
 	cause     error // from netguard or the context
 	transient bool  // whether another try could succeed right away
+	refused   bool  // whether a stream was closed for what the account may do
 }
 
 func (e *Error) Error() string {

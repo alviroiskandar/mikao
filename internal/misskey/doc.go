@@ -1,4 +1,5 @@
-// Package misskey calls the HTTP API of a Misskey server.
+// Package misskey calls the HTTP API of a Misskey server, and reads its
+// stream of events.
 //
 // Failures are *Error and of one of the kinds listed there. Reads are
 // repeated once if the connection or a gateway failed. Writes are never
