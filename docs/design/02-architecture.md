@@ -31,6 +31,7 @@ TLS is ended by a reverse proxy in front of `mikao serve`.
     internal/dbtest     a database of its own for each test
     internal/misskey    client for the Misskey API and streaming
     internal/breaker    not asking a service that is down
+    internal/cache      answers of Misskey, per connection or per server
     internal/redisconn  the client for Redis
     internal/redistest  the Redis of the tests, and ways for it to fail
     internal/netguard   outgoing connections to user-supplied hosts
