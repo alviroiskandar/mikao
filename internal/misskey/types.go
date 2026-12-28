@@ -58,8 +58,9 @@ type User struct {
 	// MandatoryCW is a content warning that moderators have put on all
 	// notes of the user, and that of Instance on all of the user's server.
 	// Some servers have this. The notes themselves do not tell of it; see
-	// Note.Warning.
-	MandatoryCW string `json:"mandatoryCW"`
+	// Note.Warning. It is JSON as it came: null without a warning, and
+	// empty if the server has no such thing.
+	MandatoryCW json.RawMessage `json:"mandatoryCW,omitempty"`
 	Instance    struct {
 		MandatoryCW string `json:"mandatoryCW"`
 	} `json:"instance"`
@@ -215,8 +216,10 @@ func (n Note) Warning() *string {
 	if n.IsPureRenote() {
 		return nil
 	}
+	var ofUser string
+	_ = json.Unmarshal(n.User.MandatoryCW, &ofUser) // It stays empty if it is no text.
 	warning := n.CW
-	for _, imposed := range []string{n.MandatoryCW, n.User.MandatoryCW, n.User.Instance.MandatoryCW} {
+	for _, imposed := range []string{n.MandatoryCW, ofUser, n.User.Instance.MandatoryCW} {
 		switch {
 		case strings.TrimSpace(imposed) == "":
 		case warning == nil || strings.TrimSpace(*warning) == "":
@@ -227,6 +230,27 @@ func (n Note) Warning() *string {
 		}
 	}
 	return warning
+}
+
+// forgetVotes makes no choice of a poll the account's own where that cannot
+// be relied on. It is for the notes of a list: what a list says of one's own
+// votes may not have been put together for this reader. For a note alone,
+// notes/show tells.
+//
+// The notes of a list are believed if they say with "hasPoll" that there is
+// a poll, and their users have no MandatoryCW. No vote is better than a wrong
+// one: whoever has voted and tries again is told so.
+func (n *Note) forgetVotes() {
+	if n.Poll != nil && (!n.HasPoll || len(n.User.MandatoryCW) > 0) {
+		for i := range n.Poll.Choices {
+			n.Poll.Choices[i].IsVoted = false
+		}
+	}
+	for _, inside := range []*Note{n.Reply, n.Renote} {
+		if inside != nil {
+			inside.forgetVotes()
+		}
+	}
 }
 
 // Channel is the channel a note was posted in.
@@ -244,9 +268,11 @@ type Poll struct {
 
 // PollChoice is an answer to choose in a poll.
 type PollChoice struct {
-	Text    string `json:"text"`
-	Votes   int    `json:"votes"`
-	IsVoted bool   `json:"isVoted"`
+	Text  string `json:"text"`
+	Votes int    `json:"votes"`
+	// IsVoted means that the account chose it. In a list it can be false
+	// for a choice of the account; see Note.forgetVotes.
+	IsVoted bool `json:"isVoted"`
 }
 
 // DriveFile is an uploaded file.
@@ -369,6 +395,12 @@ func (n *Notification) UnmarshalJSON(data []byte) error {
 	}
 	type fields Notification // without this method
 	return json.Unmarshal(data, (*fields)(n))
+}
+
+func (n *Notification) forgetVotes() {
+	if n.Note != nil {
+		n.Note.forgetVotes()
+	}
 }
 
 func (n Notification) valid() bool {

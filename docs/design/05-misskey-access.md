@@ -291,6 +291,12 @@ A renote is taken back by deleting it by its own id. Misskey's
 After a reaction or a vote the note is read again, since Misskey takes a
 heart for a reaction that it does not accept.
 
+What a list of notes says of one's own votes may not have been put together
+for this reader; what `notes/show` says is. Where that can be so, mikao
+shows no "your vote" in lists and offers to vote. Who has voted already is
+told so by the server. It takes a server for one of these if its notes have polls but no
+`hasPoll`, or if its users have the field `mandatoryCW`.
+
 ### Uploads
 
 A file is passed on while it is read and never kept, neither in memory nor

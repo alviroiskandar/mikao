@@ -86,7 +86,7 @@ func TestImposedWarnings(t *testing.T) {
 	t.Parallel()
 	own := "careful"
 	n := misskeyNote("a")
-	n.User.MandatoryCW = "spoilers"
+	n.User.MandatoryCW = json.RawMessage(`"spoilers"`)
 	with := n
 	with.CW = &own
 	outer := misskeyNote("b")

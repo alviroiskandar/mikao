@@ -668,3 +668,25 @@ func TestMisskeyErrors(t *testing.T) {
 		wantCode(t, err, ErrAccountSuspended, "YOUR_ACCOUNT_SUSPENDED")
 	})
 }
+
+// A list may leave out what the account chose; see Note.forgetVotes.
+func TestMisskeyVotesInLists(t *testing.T) {
+	misskeytest.Each(t, func(t *testing.T, in *misskeytest.Instance) {
+		ctx := t.Context()
+		a := newAccount(t, in)
+		n := a.post(t, NewNote{Text: "?", Poll: &NewPoll{Choices: []string{"a", "b"}}})
+		check(t, a.Vote(ctx, n.ID, 1))
+		wantCode(t, a.Vote(ctx, n.ID, 0), ErrRefused, "ALREADY_VOTED")
+		p := must(a.UserNotes(ctx, a.ID, true, Paging{}))(t)
+		if len(p.Items) != 1 || p.Items[0].Poll == nil {
+			t.Fatalf("got %+v", p)
+		}
+		want := !in.Has(t, "admin/cw-user") // Misskey is to be believed.
+		if got := p.Items[0].Poll.Choices; got[0].IsVoted || got[1].IsVoted != want {
+			t.Errorf("in the list: got %+v", got)
+		}
+		if got := must(a.Note(ctx, n.ID))(t).Poll.Choices; got[0].IsVoted || !got[1].IsVoted {
+			t.Errorf("the note alone: got %+v", got)
+		}
+	})
+}

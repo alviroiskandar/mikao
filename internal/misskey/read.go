@@ -18,6 +18,11 @@ func readPage[T element](ctx context.Context, c *Client, endpoint string, params
 	var p Page[T]
 	err := c.do(ctx, request{endpoint: endpoint, params: params, list: true, decode: func(data []byte) (err error) {
 		p, err = decodePage[T](data)
+		for i := range p.Items {
+			if v, ok := any(&p.Items[i]).(interface{ forgetVotes() }); ok {
+				v.forgetVotes()
+			}
+		}
 		return err
 	}})
 	return p, err
