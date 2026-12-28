@@ -17,6 +17,10 @@ Reading alone is not a client.
   reported, not retried.
 - Upload the token in the header; Misskey expects form tokens before the
   file.
+- Profiles are cached and count notes: call `changed` on the account from
+  `useConnection` after posting, renoting and deleting; design.md
+  section 5. Its `server` has the limits on the length of a note and the
+  size of a file.
 - Taking back a renote deletes the renote itself. Misskey's
   `notes/unrenote` would delete the account's quotes of the note too.
 

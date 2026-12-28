@@ -78,8 +78,9 @@ one is undone, the others remain
 
 ## Using a connection
 
-Every operation on a Misskey account gets its client from
-`useConnection` in `internal/service`. It admits only the owner and the
+Every operation on a Misskey account gets the account from
+`useConnection` in `internal/service`, and with it the client and what is
+cached for the account (section 5). It admits only the owner and the
 command line, only while the connection is active; for anybody else the
 connection does not exist. It records the use by the command line before
 it happens, and makes the connection invalid if Misskey refuses the key.

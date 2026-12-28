@@ -37,6 +37,10 @@ connection as its argument, as `<user>@<host>` or by id, and `--owner` as
 above. If several users have connected the account and none is named, that
 is an error.
 
+Commands need the same `MIKAO_REDIS_URL` as the server. Without it, or if
+Redis is down, they work, but a change they make to an account may show
+in the web interface only when what it has cached expires (section 5).
+
 ## Who acts
 
 The audit log names the operating system user the process runs as, and

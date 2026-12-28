@@ -29,12 +29,55 @@
 
 ## Caching
 
-Redis caches answers briefly to absorb repeated page loads.
+Answers are cached briefly to absorb repeated page loads. `internal/cache`
+has two parts, for what depends on who asks and for what does not
+([decision](decisions/2026-12-28-two-caches.md)).
 
-- Server details and emoji lists are fetched without a key and cached
-  per server.
-- Everything else depends on who asks and is cached per connection,
-  never shared between connections, even on the same server.
+| Answer         | Kept for   | Where  | Reason                          |
+|----------------|------------|--------|---------------------------------|
+| profiles       | 1 minute   | Redis  | going back and forth between pages; what the user does in other programs shows soon |
+| server details | 15 minutes | memory | only an administrator changes them |
+| emoji          | 15 minutes | memory | the same, and big servers have thousands |
+
+Everything else is asked for each time. Timelines, threads and
+notifications must be fresh. The account itself has the number of unread
+notifications. When a server is connected, its address is checked with a
+new call.
+
+### Per connection
+
+- Everything read with a key is stored under the connection and the
+  generation of its key. No other connection finds it, even one to the
+  same account, and neither does the connection once it has a new key.
+- The cache is reached only through the account that `useConnection`
+  hands out, so the database decides first whether the actor may use it.
+- After a change that shows in a cached answer, such as following
+  somebody, the operation calls `changed`, also if the outcome is
+  unknown. That makes all entries of the connection invalid, for every
+  process. An answer that is still on its way is not kept either, but
+  another process may show it to those who already wait for it. If Redis
+  cannot be told, this process does without the connection's entries
+  until they have expired; others may show an old one until then.
+- Errors are not cached.
+- An answer that contains the key is refused.
+- An entry has a mark of the type it holds, so an entry of another
+  version of mikao counts as missing.
+
+### Per server
+
+- These calls are made without a key. The function that makes them is
+  told only the server.
+- Users choose the servers. An entry is counted for the user who caused
+  it. Someone who brings in too much loses their own entries first, and
+  the emoji of one server are cut at a fixed size.
+- A failure is kept for 30 seconds, so that not every page waits for a
+  server that is down.
+- Notes name custom emoji of the account's server, and `emojiURLs` finds
+  their URLs in memory. It waits two seconds at most for the list. The
+  page is then shown without the emoji, and the next one has them.
+
+Within a process, the same question asked several times at once makes one
+call. It goes on if whoever asked first gives up.
 
 ## Streaming
 
