@@ -15,13 +15,14 @@ type Action string
 
 // The actions on users.
 const (
-	ActionUserCreate        Action = "user.create"
-	ActionUserRename        Action = "user.rename"
-	ActionUserDisable       Action = "user.disable"
-	ActionUserEnable        Action = "user.enable"
-	ActionUserDelete        Action = "user.delete"
-	ActionUserChangeRole    Action = "user.change_role"
-	ActionUserResetPassword Action = "user.reset_password"
+	ActionUserCreate         Action = "user.create"
+	ActionUserRename         Action = "user.rename"
+	ActionUserDisable        Action = "user.disable"
+	ActionUserEnable         Action = "user.enable"
+	ActionUserDelete         Action = "user.delete"
+	ActionUserChangeRole     Action = "user.change_role"
+	ActionUserResetPassword  Action = "user.reset_password"
+	ActionUserChangePassword Action = "user.change_password"
 )
 
 // Details are the particulars of an audit entry, such as the old and the

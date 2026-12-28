@@ -19,6 +19,10 @@ var (
 	ErrLastSuperadmin = errors.New("this is the last enabled superadmin")
 	// ErrSuperadminExists means that mikao is already set up.
 	ErrSuperadminExists = errors.New("there is a superadmin already")
+	// ErrWrongPassword means that a login or one's current password
+	// is wrong. For a login it also stands for an unknown name and a
+	// disabled user.
+	ErrWrongPassword = errors.New("wrong password")
 )
 
 // InputError means that a value cannot be accepted.

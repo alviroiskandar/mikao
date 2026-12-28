@@ -57,5 +57,11 @@ SET password_hash = $2, session_generation = session_generation + 1
 WHERE id = $1
 RETURNING *;
 
+-- name: UpgradePasswordHash :exec
+-- Replaces a hash by a new one of the same password. Does nothing if the
+-- password has been changed in the meantime.
+UPDATE users SET password_hash = @new_hash
+WHERE id = @id AND password_hash = @old_hash;
+
 -- name: DeleteUser :exec
 DELETE FROM users WHERE id = $1;
