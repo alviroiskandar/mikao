@@ -53,16 +53,69 @@ look the same as Latin ones, and a user could pass for another.
   who have not logged in since still have a cheaper hash, and differ.
 - There is no mail, so a forgotten password is reset by an administrator
   or on the command line.
-- A session is a random token in a `__Host-` cookie (`Secure`,
-  `HttpOnly`, `SameSite=Lax`). PostgreSQL stores only its SHA-256.
+- A session is a random token in the cookie `__Host-mikao-session`
+  (`Secure`, `HttpOnly`, `SameSite=Lax`). PostgreSQL stores only its
+  SHA-256. Every login and every change of one's password gives a new
+  one.
+- A session ends after 7 days without use, and after 30 days in any
+  case, which is what NIST SP 800-63B-4 recommends for one factor. Its
+  last use is written every 5 minutes at most. A user has at most 50; a
+  further login ends the one unused for longest.
+- Users see their sessions, with the browser and address of the last
+  use, and can end one or all others.
 - Changing a password or role, or disabling or deleting a user, ends
   their sessions. A session stores the number `session_generation` its
   user had at the login, and is valid only while the user exists, is
   enabled and still has that number. Each of these changes raises it
   ([decision](decisions/2026-12-28-session-generation.md)).
-- Failed logins are throttled per user name and per client address.
-- Requests that change state, and WebSocket upgrades, must come from
-  mikao's own origin.
+
+### Cookies and plain HTTP
+
+There is one kind of cookie, also in development. Chromium and Firefox
+treat `http://localhost`, `*.localhost` and `127.0.0.1` as secure and
+keep it. WebKit, and so probably Safari, does not: it needs HTTPS.
+Anywhere else a login over plain HTTP cannot last. The login page says
+so, and `MIKAO_ORIGIN` is refused if it is `http` for another host.
+
+### Requests from other sites
+
+One check in front of all routes refuses requests that change something
+and don't come from mikao's own origin, as well as WebSocket upgrades.
+It is that of Go's `net/http`: browsers say in `Sec-Fetch-Site` where a
+request comes from, and for older ones the host in `Origin` is compared
+with the one asked for. If `MIKAO_ORIGIN` is set it is accepted too, for
+a proxy that changes the host. A request with neither header does not
+come from a browser that could be tricked, and passes.
+
+So the methods GET and HEAD must never change anything.
+
+### Throttling
+
+Wrong passwords are counted for 15 minutes from the first one; waiting
+always helps, and trying again meanwhile makes nothing worse. An attempt
+is counted before the password is verified and taken back unless it was
+wrong, so that attempts at the same time cannot slip through.
+
+| Attempt                           | Counted per          | Limit |
+|-----------------------------------|----------------------|-------|
+| login                             | client address       | 20    |
+|                                   | user name            | 100   |
+| login in a known browser          | browser              | 10    |
+| current password, when changing it| user                 | 10    |
+|                                   | client address, apart from logins | 20 |
+
+- A browser is known to a user who has logged in with it in the last 90
+  days. It keeps a second random token for that, `__Host-mikao-browser`,
+  also after the logout. Strangers can thus use up the limit of a name,
+  but not keep its user out of their own browser
+  ([decision](decisions/2026-12-28-known-browsers.md)).
+- IPv6 addresses count per /64, which is what one client usually has.
+- The address is that of the connection. Only if that belongs to a proxy
+  in `MIKAO_TRUSTED_PROXIES`, `X-Forwarded-For` is read, from the right
+  up to the first address that is not one of them. The proxy must append
+  to that header or replace it.
+- Unknown names are counted like others, and a refusal says the same for
+  them.
 
 ## Audit log
 
@@ -74,5 +127,6 @@ and time. Keys, passwords and note texts are never recorded.
   actor or the subject has been deleted.
 - Only superadmins read it
   ([decision](decisions/2026-12-28-audit-log-readers.md)).
+- The entry of a login has the address it came from.
 - A failed login is not recorded: strangers could fill the log, and
   people type passwords into the field for the name.
