@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/netip"
 	"net/url"
+	"strings"
 )
 
 // Config holds the settings of a running mikao.
@@ -45,6 +46,9 @@ func Load(getenv func(string) string) (Config, error) {
 	if cfg.Origin, err = origin(getenv("MIKAO_ORIGIN")); err != nil {
 		return Config{}, fmt.Errorf("MIKAO_ORIGIN: %w", err)
 	}
+	if err := checkSecure(cfg.Origin); err != nil {
+		return Config{}, fmt.Errorf("MIKAO_ORIGIN: %w", err)
+	}
 	if cfg.TrustedProxies, err = proxies(getenv("MIKAO_TRUSTED_PROXIES")); err != nil {
 		return Config{}, fmt.Errorf("MIKAO_TRUSTED_PROXIES: %w", err)
 	}
@@ -76,4 +80,19 @@ func origin(v string) (string, error) {
 		return "", fmt.Errorf("%q is not of the form https://host", v)
 	}
 	return bare.String(), nil
+}
+
+// checkSecure refuses an origin at which nobody could log in: browsers
+// keep the session's cookie only with HTTPS or on their own machine.
+func checkSecure(origin string) error {
+	u, err := url.Parse(origin)
+	if err != nil || u.Scheme != "http" {
+		return err
+	}
+	host := u.Hostname()
+	address, err := netip.ParseAddr(host)
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") || err == nil && address.IsLoopback() {
+		return nil
+	}
+	return fmt.Errorf("%q must use https, only localhost may do without", origin)
 }
