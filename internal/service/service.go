@@ -57,8 +57,9 @@ func WithMisskey(guard *netguard.Guard, keys *secret.Keyring) Option {
 func WithCache(client *redis.Client, log *slog.Logger) Option {
 	return func(s *Service) {
 		s.answers = cache.NewConnections(client, log)
-		s.metas = cache.NewServers("meta", metaLimits, log, s.loadMeta, metaSize)
-		s.emojis = cache.NewServers("emojis", emojiLimits, log, s.loadEmojis, emojiSize)
+		calls := cache.NewCalls(serverCallsPerUser, serverCalls)
+		s.metas = cache.NewServers("meta", metaLimits, calls, log, s.loadMeta, metaSize)
+		s.emojis = cache.NewServers("emojis", emojiLimits, calls, log, s.loadEmojis, emojiSize)
 	}
 }
 

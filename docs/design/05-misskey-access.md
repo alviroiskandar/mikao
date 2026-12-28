@@ -73,11 +73,22 @@ new call.
 - Users choose the servers. An entry is counted for the user who caused
   it. Someone who brings in too much loses their own entries first, and
   the emoji of one server are cut at a fixed size.
+- At most 2 of these calls run at once for a user, and 8 in all, for
+  details and emoji together. A call counts until its answer has been
+  read and decoded, also when nobody waits for it any more. So slow
+  servers with long answers cannot fill the memory. The numbers are those
+  of one process.
+- Further calls wait: first for the user's own, then for those of
+  everybody, up to 30 seconds each. A call ends after 30 seconds. A user
+  whose servers are slow thus waits for themselves, and others wait only
+  while all 8 places are taken, which takes four such users. A server
+  that was not asked for lack of time is not marked as failed.
 - A failure is kept for 30 seconds, so that not every page waits for a
   server that is down.
 - Notes name custom emoji of the account's server, and `emojiURLs` finds
   their URLs in memory. It waits two seconds at most for the list. The
-  page is then shown without the emoji, and the next one has them.
+  page is then shown without the emoji, and the next one has them. That
+  holds while the call waits for others, too.
 
 Within a process, the same question asked several times at once makes one
 call. It goes on if whoever asked first gives up.

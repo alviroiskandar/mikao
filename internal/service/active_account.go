@@ -105,6 +105,11 @@ var (
 )
 
 const (
+	// serverCalls is how many calls for what is kept here may run at once,
+	// and serverCallsPerUser how many of them for one user. While it runs,
+	// each can take several times the size of an answer.
+	serverCalls        = 8
+	serverCallsPerUser = 2
 	// maxEmojis is the size of the emoji of one server, in bytes as
 	// emojiSize counts them. That is enough for more than 20000.
 	maxEmojis = 4 << 20
@@ -114,7 +119,9 @@ const (
 	emojiWait = 2 * time.Second
 )
 
-// server describes the account's server.
+// server describes the account's server. It can take as long as the
+// context allows, if the server or others are slow. A page should not wait
+// that long for details it can do without.
 func (a *activeAccount) server(ctx context.Context) (misskey.Meta, error) {
 	return a.service.metas.Get(ctx, a.connection.OwnerID, a.origin)
 }
