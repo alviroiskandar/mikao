@@ -66,3 +66,19 @@ type InputError struct {
 }
 
 func (e *InputError) Error() string { return e.Field + " " + e.Problem }
+
+// UnrevokedKeyError means that an operation failed for the reason in Err
+// after a server had given mikao a key, which could not be revoked. The
+// user can revoke it there.
+type UnrevokedKeyError struct {
+	Err error
+	// Cause says why the key may still be valid. It is not part of the
+	// chain, or it could be taken for the reason of the failure.
+	Cause error
+}
+
+func (e *UnrevokedKeyError) Error() string {
+	return e.Err.Error() + "; the key that was approved could not be revoked: " + e.Cause.Error()
+}
+
+func (e *UnrevokedKeyError) Unwrap() error { return e.Err }

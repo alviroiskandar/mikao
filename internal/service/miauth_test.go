@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"errors"
 	"net/url"
 	"strings"
 	"testing"
@@ -8,6 +9,7 @@ import (
 
 	"mikao/internal/authz"
 	"mikao/internal/config"
+	"mikao/internal/misskey"
 	"mikao/internal/misskeytest"
 	"mikao/internal/service"
 )
@@ -118,6 +120,21 @@ func TestMiAuthRevokesAKeyItCannotUse(t *testing.T) {
 		if f.server.Works(key) {
 			t.Errorf("%s: the key still works", name)
 		}
+	}
+}
+
+// Whoever reads the reason must not take it for that of the revocation.
+func TestMiAuthLeavesAKey(t *testing.T) {
+	t.Parallel()
+	f := newConnected(t)
+	alice := f.add("alice", authz.User)
+	f.connect(alice, f.server, "ali")
+	f.server.Before("i/revoke-token", func() { f.server.SetDown(true) })
+	_, err := f.approve(service.AsUser(alice.ID), f.server, f.server.AddKey("ali"))
+	wantError(t, "already connected", err, service.ErrAlreadyConnected)
+	var left *service.UnrevokedKeyError
+	if !errors.As(err, &left) || !errors.Is(left.Cause, misskey.ErrOutcomeUnknown) || errors.Is(err, misskey.ErrOutcomeUnknown) {
+		t.Errorf("got %v", err)
 	}
 }
 

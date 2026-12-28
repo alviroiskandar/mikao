@@ -145,7 +145,7 @@ func (s *Service) CompleteMiAuth(ctx context.Context, actor Actor, session confi
 		// Nobody else has the key, so nobody would miss it or revoke it.
 		client := misskey.New(s.guard, origin, approval.Key)
 		if revokeErr := revokeKey(ctx, client); revokeErr != nil {
-			err = fmt.Errorf("%w; the key that was approved could not be revoked: %w", err, revokeErr)
+			err = &UnrevokedKeyError{Err: err, Cause: revokeErr}
 		}
 		return Revocation{}, err
 	}

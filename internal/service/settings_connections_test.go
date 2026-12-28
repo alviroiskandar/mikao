@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"strconv"
 	"testing"
 
 	"mikao/internal/authz"
@@ -59,4 +60,18 @@ func TestSettingsLimitConnecting(t *testing.T) {
 			must(t, err)
 		})
 	}
+}
+
+func TestNewConnectionsOpen(t *testing.T) {
+	t.Parallel()
+	f := newConnected(t)
+	alice := service.AsUser(f.add("alice", authz.User).ID)
+	for _, want := range []bool{true, false} {
+		f.set(connections, strconv.FormatBool(want))
+		if open, err := f.NewConnectionsOpen(t.Context(), alice); err != nil || open != want {
+			t.Errorf("got %v, %v; want %v", open, err, want)
+		}
+	}
+	_, err := f.NewConnectionsOpen(t.Context(), service.Actor{})
+	wantError(t, "nobody", err, service.ErrNotAllowed)
 }
