@@ -44,13 +44,20 @@ the audit log records it. Automation will be one more kind of actor.
 ## A page request
 
 1. Go authenticates the session and resolves the account in the URL.
-2. It loads the page's data through the service layer, the same data
-   the JSON API returns for that page.
-3. It sends the page's path and data to the renderer, which returns the
-   HTML and the document head.
-4. It answers with the HTML and the data embedded as JSON, which React
-   uses to take over the page. Later navigation uses the JSON API.
+2. It loads the page's data through the service layer. The result, a
+   view, holds the page's name and data.
+3. It sends the view to the renderer, which returns the HTML, the title
+   and the description.
+4. It answers with the HTML and the view embedded as JSON, which React
+   uses to take over the page. Later navigation fetches the next page's
+   view from `/api/v1/pages/<path>`.
+
+Go decides everything about the answer but its text: status, headers,
+canonical URL and which page a URL shows. React has no table of routes.
 
 If the renderer fails or exceeds its time limit, Go sends the same
 document without the rendered HTML and the browser renders it. An
-outage of the renderer therefore costs speed, not function.
+outage of the renderer therefore costs speed, not function. While it is
+down, only one request every few seconds tries it, so that the others
+don't wait for the time limit. An error for a single page doesn't count
+as an outage.

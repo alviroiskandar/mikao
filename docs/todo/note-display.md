@@ -17,7 +17,7 @@ Timelines, threads, profiles and notifications all show notes.
 
 ## Depends on
 
-- `frontend-skeleton`
+Nothing.
 
 ## Done when
 

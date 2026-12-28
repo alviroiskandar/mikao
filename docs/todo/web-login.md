@@ -20,7 +20,6 @@ Everything but the front page is behind the login.
 ## Depends on
 
 - `users-roles`
-- `frontend-skeleton`
 
 ## Done when
 
