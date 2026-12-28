@@ -50,6 +50,20 @@ func (in *Instance) Seed(ctx context.Context, save func() error) error {
 			return err
 		}
 	}
+	if in.Unlimited == "" {
+		limited, err := in.limitsEverything(ctx)
+		if err != nil {
+			return err
+		}
+		if limited {
+			if in.Unlimited, err = in.createUnlimited(ctx); err != nil {
+				return err
+			}
+			if err := save(); err != nil {
+				return err
+			}
+		}
+	}
 	for i, name := range userNames {
 		if len(in.Users) == i {
 			in.Users = append(in.Users, Account{})

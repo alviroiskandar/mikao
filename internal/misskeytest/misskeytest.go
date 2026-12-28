@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -47,6 +48,9 @@ type Instance struct {
 	Version string    `json:"version"`
 	Admin   Account   `json:"admin"`
 	Users   []Account `json:"users"`
+	// Unlimited is the id of a role without rate limits, on a server that
+	// limits everything. It is empty on others.
+	Unlimited string `json:"unlimited,omitempty"`
 }
 
 // Account is a Misskey account. NativeToken can do anything the account
@@ -166,6 +170,46 @@ func (in *Instance) Call(ctx context.Context, token, endpoint string, params, ou
 		return fmt.Errorf("%s: %w", endpoint, err)
 	}
 	return nil
+}
+
+// limitsEverything reports whether the server has a rate limit for calls
+// that Misskey does not limit. Such a server says so in its answers.
+func (in *Instance) limitsEverything(ctx context.Context) (bool, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, in.URL+"/api/meta", strings.NewReader("{}"))
+	if err != nil {
+		return false, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	res, err := client.Do(req)
+	if err != nil {
+		return false, err
+	}
+	_ = res.Body.Close()
+	return res.Header.Get("X-RateLimit-Remaining") != "", nil
+}
+
+// createUnlimited makes a role without rate limits and returns its id.
+func (in *Instance) createUnlimited(ctx context.Context) (string, error) {
+	var role struct {
+		ID string `json:"id"`
+	}
+	err := in.Call(ctx, in.Admin.NativeToken, "admin/roles/create", map[string]any{
+		"name": "unlimited", "description": "", "color": nil, "iconUrl": nil, "target": "manual", "condFormula": struct{}{},
+		"isPublic": false, "isModerator": false, "isAdministrator": false, "asBadge": false,
+		"canEditMembersByModerator": false, "displayOrder": 0,
+		"policies": map[string]any{"rateLimitFactor": map[string]any{"useDefault": false, "priority": 2, "value": 0}},
+	}, &role)
+	return role.ID, err
+}
+
+// liftLimits must come before the first call of the account: the server
+// remembers its limits for a minute.
+func (in *Instance) liftLimits(ctx context.Context, a Account) error {
+	if in.Unlimited == "" {
+		return nil
+	}
+	params := map[string]string{"roleId": in.Unlimited, "userId": a.ID}
+	return in.Call(ctx, in.Admin.NativeToken, "admin/roles/assign", params, nil)
 }
 
 // createAccount makes an account. The very first one on an instance is

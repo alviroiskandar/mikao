@@ -131,8 +131,10 @@ func TestMisskeyReadThread(t *testing.T) {
 		}
 		must(t, m.in.Call(t.Context(), other.Token, "notes/create",
 			map[string]any{"text": "secret", "visibility": "specified", "visibleUserIds": []string{}}, &created))
-		if got := read(created.CreatedNote.ID).Note; !got.Hidden || got.Text != "" {
-			t.Errorf("got %+v, want it hidden", got)
+		// Some servers do not admit that it exists.
+		secret, err := m.ReadThread(t.Context(), m.actor, c.ID, created.CreatedNote.ID, "")
+		if got := api.NewThread(secret).Note; !errors.Is(err, misskey.ErrNotFound) && (err != nil || !got.Hidden || got.Text != "") {
+			t.Errorf("got %+v and %v, want it hidden", got, err)
 		}
 
 		// Connecting has called this too, which Misskey allows once in a
@@ -143,8 +145,12 @@ func TestMisskeyReadThread(t *testing.T) {
 			_, err := m.ReadThread(t.Context(), m.actor, c.ID, third, "")
 			return errors.Is(err, misskey.ErrNotFound)
 		})
-		// Notes that refer to it stay, and Misskey tells that it is gone
-		// wherever it sends details.
+		// On some servers, notes that refer to it are deleted with it.
+		if _, err := m.ReadThread(t.Context(), m.actor, c.ID, quote, ""); errors.Is(err, misskey.ErrNotFound) {
+			return
+		}
+		// On others they stay, and Misskey tells that it is gone wherever
+		// it sends details.
 		for what, ref := range map[string]*api.NoteRef{
 			"the quote":               read(quote).Note.Renote,
 			"the reply":               read(reply).Note.Reply,
