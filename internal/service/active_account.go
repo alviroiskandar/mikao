@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -52,13 +51,8 @@ func cachedRead[T any](ctx context.Context, a *activeAccount, kind cache.Kind[T]
 		if err != nil {
 			return none, err
 		}
-		// The server knows the key and could write it anywhere.
-		text, err := json.Marshal(answer)
-		if err != nil {
-			return none, err
-		}
-		if a.Quotes(string(text)) {
-			return none, fmt.Errorf("the server repeats the key in %q: %w", question, misskey.ErrNotMisskey)
+		if err := a.checkAnswer(answer); err != nil {
+			return none, fmt.Errorf("%q: %w", question, err)
 		}
 		return answer, nil
 	})
