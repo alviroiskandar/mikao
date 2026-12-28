@@ -79,6 +79,10 @@ func TestGeneratedPassword(t *testing.T) {
 	if found[1] == first || !c.login("alice", found[1]) || c.login("alice", first) {
 		t.Errorf("%q did not replace %q", found[1], first)
 	}
+	out, _ = c.run(exitOK, "", "audit", "list", "--json")
+	if strings.Contains(out, first) || strings.Contains(out, found[1]) {
+		t.Errorf("the audit log shows a password: %s", out)
+	}
 }
 
 func TestUserChanges(t *testing.T) {
@@ -184,11 +188,13 @@ func TestUserFailures(t *testing.T) {
 		{exitUsage, `unknown command "lst"`, "", "user lst"},
 		{exitUsage, `unknown command "usr"`, "", "usr"},
 		{exitUsage, "needs a command", "", "user"},
+		{exitUsage, "needs a command", "", "audit"},
 		{exitUsage, "accepts 1 arg", goodPassword, "user create"},
 		{exitUsage, "accepts 1 arg", goodPassword, "bootstrap root " + goodPassword},
 		{exitUsage, "invalid argument", "", "user list --limit many"},
 		{exitUsage, "limit must be", "", "user list --limit 201"},
 		{exitUsage, "after does not", "", "user list --after !"},
+		{exitUsage, "after does not", "", "audit list --after x"},
 		{exitUsage, `"king" is no role`, goodPassword, "user create bob --role king"},
 		{exitUsage, `"king" is no role`, "", "user set-role alice king"},
 		{exitUsage, "name must have", goodPassword, "user create bob!"},
