@@ -75,6 +75,9 @@ type NotePage struct {
 	// Newer is what Since must be for those after these. It is empty if
 	// no note is known that they could follow.
 	Newer string
+	// Preparing means that the server is still making the list, so that some
+	// or all are missing.
+	Preparing bool
 }
 
 // noteList asks a server for a part of a list of notes.
@@ -91,7 +94,7 @@ func (a *activeAccount) notes(ctx context.Context, r NotesRequest, ask noteList)
 	if err != nil {
 		return NotePage{}, err
 	}
-	page := NotePage{Notes: distinct(answer.Items)}
+	page := NotePage{Notes: distinct(answer.Items), Preparing: answer.Preparing}
 	if r.Since != "" {
 		// Misskey begins with the oldest here.
 		slices.Reverse(page.Notes)

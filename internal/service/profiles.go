@@ -307,9 +307,10 @@ func (s *Service) ReadFollows(ctx context.Context, actor Actor, id uuid.UUID, us
 }
 
 // nextOf returns what continues a list that Misskey does not shorten after
-// it has read it: a page that is not full is the last one.
+// it has read it: a page that is not full is the last one, unless the server
+// says otherwise.
 func nextOf[T any](answer misskey.Page[T], asked misskey.Paging) string {
-	if len(answer.Items)+answer.Dropped < asked.Limit {
+	if !answer.More && len(answer.Items)+answer.Dropped < asked.Limit {
 		return ""
 	}
 	return answer.Last

@@ -73,18 +73,37 @@ func (a *activeAccount) changed(ctx context.Context) {
 
 // profiles are kept long enough for going back and forth between pages.
 // What the user does in other programs shows after this time.
-var profiles = cache.NewKind[misskey.UserDetail]("profile", time.Minute)
+var profiles = cache.NewKind[cachedProfile]("profile", time.Minute)
+
+// cachedProfile keeps what misskey.UserDetail does not read from JSON, since a
+// server could have written that. Here mikao itself has.
+type cachedProfile struct {
+	User  misskey.UserDetail
+	Extra *cachedExtra
+}
+
+type cachedExtra misskey.UserExtra
+
+// cachedUser is cachedRead for a profile.
+func (a *activeAccount) cachedUser(ctx context.Context, question []string, ask func(context.Context) (misskey.UserDetail, error)) (misskey.UserDetail, error) {
+	found, err := cachedRead(ctx, a, profiles, question, func(ctx context.Context) (cachedProfile, error) {
+		user, err := ask(ctx)
+		return cachedProfile{user, (*cachedExtra)(user.Extra)}, err
+	})
+	found.User.Extra = (*misskey.UserExtra)(found.Extra)
+	return found.User, err
+}
 
 // profile is UserByID, from the cache if possible.
 func (a *activeAccount) profile(ctx context.Context, id string) (misskey.UserDetail, error) {
-	return cachedRead(ctx, a, profiles, []string{"id", id}, func(ctx context.Context) (misskey.UserDetail, error) {
+	return a.cachedUser(ctx, []string{"id", id}, func(ctx context.Context) (misskey.UserDetail, error) {
 		return a.UserByID(ctx, id)
 	})
 }
 
 // profileByName is UserByName, from the cache if possible.
 func (a *activeAccount) profileByName(ctx context.Context, username, host string) (misskey.UserDetail, error) {
-	return cachedRead(ctx, a, profiles, []string{"name", username, host}, func(ctx context.Context) (misskey.UserDetail, error) {
+	return a.cachedUser(ctx, []string{"name", username, host}, func(ctx context.Context) (misskey.UserDetail, error) {
 		return a.UserByName(ctx, username, host)
 	})
 }
