@@ -31,7 +31,7 @@ func notificationsCommand() *cobra.Command {
 			return err
 		}
 		if follow {
-			return followNotifications(cmd, s, c.ID)
+			return followNotifications(cmd, s, c)
 		}
 		found, err := s.ReadNotifications(cmd.Context(), s.actor, c.ID, request)
 		var input *service.InputError

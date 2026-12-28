@@ -65,7 +65,7 @@ func showProfile(cmd *cobra.Command, s session, c service.Connection, name servi
 		return err
 	}
 	p := api.NewProfile(found)
-	var text noteText
+	text := noteText{words: c.Abilities().Words}
 	text.profile(p)
 	return presentText(cmd, p, text.String())
 }
@@ -79,7 +79,7 @@ func profileNotesCommand(flags *accountFlags) *cobra.Command {
 			if err != nil {
 				return notesInputError(err)
 			}
-			return presentNotePage(cmd, api.NewNotePage(found), request)
+			return presentNotePage(cmd, c, api.NewNotePage(found), request)
 		})
 	addNotesFlags(cmd, &request)
 	cmd.Flags().BoolVar(&withReplies, "replies", false, "include replies to others")
@@ -263,7 +263,7 @@ func (t *noteText) profile(p api.Profile) {
 		if words := relationWords(p.Relation); len(words) > 0 {
 			t.line("Relation: " + strings.Join(words, ", "))
 		}
-		t.line("Notes: " + strconv.Itoa(p.NotesCount))
+		t.line(t.word("Notes") + ": " + strconv.Itoa(p.NotesCount))
 		t.line("Followers: " + visibleCount(p.FollowersCount))
 		t.line("Following: " + visibleCount(p.FollowingCount))
 		if p.CreatedAt != nil {
@@ -272,6 +272,9 @@ func (t *noteText) profile(p api.Profile) {
 				what = "Known to the server since: "
 			}
 			t.line(what + formatTime(*p.CreatedAt))
+		}
+		if p.Address != "" {
+			t.line("On other servers: @" + p.Address)
 		}
 		if p.URL != "" {
 			t.line("Page: " + p.URL)
@@ -283,7 +286,11 @@ func (t *noteText) profile(p api.Profile) {
 		t.titled("Location", p.Location)
 		t.titled("Description", p.Description)
 		for _, f := range p.Fields {
-			t.titled("Field", f.Name+"\n"+f.Value)
+			title := "Field"
+			if f.VerifiedAt != nil {
+				title = "Field, whose page names the user, too, says the server"
+			}
+			t.titled(title, f.Name+"\n"+f.Value)
 		}
 	})
 }

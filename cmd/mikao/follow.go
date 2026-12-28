@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"uuid"
 
 	"github.com/spf13/cobra"
 
@@ -29,17 +28,23 @@ func followHelp(what string) string {
 		"the exit code 0. Meanwhile, others can see the account as online."
 }
 
-func followTimeline(cmd *cobra.Command, s session, id uuid.UUID, name service.TimelineName, since string) error {
+func followTimeline(cmd *cobra.Command, s session, c service.Connection, name service.TimelineName, since string) error {
+	if !c.Abilities().Live {
+		return service.ErrNotSupported // Before it says that it waits.
+	}
 	p := newFollowPrinter(cmd, "notes")
-	err := s.FollowTimeline(cmd.Context(), s.actor, id, name, since, func(arrived service.Followed[misskey.Note]) error {
+	err := s.FollowTimeline(cmd.Context(), s.actor, c.ID, name, since, func(arrived service.Followed[misskey.Note]) error {
 		return printFollowed(p, arrived, api.NewNote, func(t *noteText, n api.Note) { t.note(n, false) })
 	})
 	return p.end(err)
 }
 
-func followNotifications(cmd *cobra.Command, s session, id uuid.UUID) error {
+func followNotifications(cmd *cobra.Command, s session, c service.Connection) error {
+	if !c.Abilities().Live {
+		return service.ErrNotSupported
+	}
 	p := newFollowPrinter(cmd, "notifications")
-	err := s.FollowNotifications(cmd.Context(), s.actor, id, func(arrived service.Followed[service.NotificationGroup]) error {
+	err := s.FollowNotifications(cmd.Context(), s.actor, c.ID, func(arrived service.Followed[service.NotificationGroup]) error {
 		return printFollowed(p, arrived, api.NewNotification, func(t *noteText, n api.Notification) {
 			t.notifications([]api.Notification{n})
 		})

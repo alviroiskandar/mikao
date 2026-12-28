@@ -65,6 +65,8 @@ var explanations = []struct {
 	{service.ErrSettingUnreadable, exitFailure, `; "mikao settings reset" gives it its default`},
 	{service.ErrServerLacks, exitRefused, ""},
 	{service.ErrTimelineOff, exitRefused, ""},
+	{service.ErrNoTimeline, exitRefused, ""},
+	{service.ErrNotSupported, exitRefused, ""},
 	{service.ErrUserUnresolved, exitNotFound, ""},
 	{service.ErrListHidden, exitRefused, ""},
 	{service.ErrBlocked, exitRefused, ""},
