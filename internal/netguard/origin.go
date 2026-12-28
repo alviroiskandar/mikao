@@ -152,3 +152,17 @@ func validLabel(s string) bool {
 func invalid(reason string) error {
 	return fmt.Errorf("%w: %s", ErrInvalidURL, reason)
 }
+
+// NormalizeHost returns a host name, with its port if that is not the one
+// of HTTPS, in the form that Origin has. It says nothing about whether
+// mikao may connect there.
+func NormalizeHost(text string) (string, error) {
+	if strings.Contains(text, "/") {
+		return "", invalid("not a host name")
+	}
+	o, err := parse("https://" + text)
+	if err != nil {
+		return "", err
+	}
+	return o.Host(), nil
+}

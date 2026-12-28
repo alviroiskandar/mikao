@@ -16,8 +16,9 @@ import (
 )
 
 // Fake is a server that answers like Misskey what connecting an account
-// needs, what mikao caches, and what reads notes. Its errors repeat the key it was sent, which no real server
-// does, so that a test notices if they are passed on.
+// needs, what mikao caches, what reads notes, and what concerns users and
+// following them. Its errors repeat the key it was sent, which no real
+// server does, so that a test notices if they are passed on.
 type Fake struct {
 	// URL is what the server calls itself.
 	URL  string
@@ -34,6 +35,7 @@ type Fake struct {
 	calls    []string
 	emojis   map[string]string
 	fakeNotes
+	fakeUsers
 }
 
 // FakeKey is a key of the server, and the account it belongs to.
@@ -251,22 +253,26 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		answer(map[string]string{"id": key.ID, "username": key.Username, "name": key.Name, "avatarUrl": key.AvatarURL})
-	case endpoint == "users/show":
-		// The user tells who asks, by the name and the relation.
-		var params struct{ UserID, Username string }
-		if json.Unmarshal(body, &params) != nil {
-			fail(http.StatusBadRequest, "INVALID_PARAM")
+	case endpoint == "users/notes":
+		notes, code, _ := f.answerNotes(endpoint, body, key)
+		if code != "" {
+			fail(http.StatusBadRequest, code)
 			return
 		}
-		if params.UserID == "" {
-			params.UserID = "id" + params.Username
+		answer(notes)
+	case answersUsers(endpoint):
+		if needed := userEndpoints[endpoint]; needed != "" && !slices.Contains(key.Permissions, needed) {
+			fail(http.StatusForbidden, "PERMISSION_DENIED")
+			return
 		}
-		answer(map[string]any{
-			"id": params.UserID, "username": strings.TrimPrefix(params.UserID, "id"),
-			"name":        "seen by " + key.Username,
-			"description": key.Name,
-			"isFollowing": slices.Contains(key.Follows, params.UserID),
-		})
+		switch result, code := f.answerUsers(endpoint, body, key); {
+		case code != "":
+			fail(http.StatusBadRequest, code)
+		case result == nil:
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			answer(result)
+		}
 	case strings.HasPrefix(endpoint, "notes/") && probed[endpoint] == "":
 		notes, code, known := f.answerNotes(endpoint, body, key)
 		switch {

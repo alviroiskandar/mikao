@@ -73,7 +73,45 @@ gone from those that were not loaded. Misskey sends details of a note, of
 the original of a renote, and of that one's original. Only there does a
 missing note mean that it was deleted.
 
-### What a look costs
+## Users
+
+`internal/service/profiles.go` reads users, and `follows.go` changes whom
+an account follows. `api.NewProfile` is the one conversion of a profile.
+
+- A name has one spelling, `UserName`: without the host for users of the
+  account's own server, the host in ASCII and lower case, and the username
+  as its server writes it. `ParseUserName` accepts the others. Names of
+  other servers can have dots and hyphens.
+- Misskey sends 0 for a count that the user hides. mikao tells that from
+  the visibility of the list, and shows it as hidden. Moderators of the
+  server see all lists.
+- The time of registration is that of the user's id. For users of other
+  servers it is when the account's server first heard of them.
+- A suspended user does not exist for anybody but moderators of the
+  server, and neither does a remote user whom the server cannot find.
+- Without replies means without those to others. Misskey leaves them out
+  only among the newest notes, so mikao does it for the older ones.
+- What follows a note is found as in timelines.
+- If a user blocks the account, Misskey answers as if they had no notes.
+
+### Following
+
+- Misskey does not say whether following somebody made a follower or only
+  a request: users who approve followers, users of other servers, and some
+  others by their settings get a request. So the profile is read again
+  after each change, and that is what is shown.
+- If only this reading fails, the change is reported as made.
+- To follow somebody whom the account follows already is no error, nor is
+  ending what has ended. The caller gets the state as it is, or an error
+  if it cannot be read.
+- Misskey counts at most 100 calls an hour for following, and as many for
+  unfollowing. Calls that change nothing count too.
+- Asking again replaces the request and notifies the user again, so pages
+  offer to cancel it instead.
+- Misskey does not say so if there was no request to reject. mikao looks
+  before.
+
+## What a look costs
 
 | What                                  | Calls to the server           |
 |---------------------------------------|-------------------------------|
@@ -83,9 +121,17 @@ missing note mean that it was deleted.
 | the replies to its replies            | 1 for each of up to 5 replies that have any |
 | more replies                          | 1                             |
 | going back to a page                  | 0                             |
+| a profile with notes                  | 2, or 1 if the profile is cached; 1 more if the user has moved |
+| more notes of a user                  | as for a timeline             |
+| followers, or followed users          | the same as for a profile     |
+| more of them                          | 1                             |
+| the requests to follow the account    | 1                             |
+| following, unfollowing, cancelling    | 2, or 3 if the user has moved |
+| accepting a request                   | 1                             |
+| rejecting a request                   | 2                             |
 
 The list of emoji comes on top, once in 15 minutes for each server.
-Misskey itself does not limit these endpoints; a proxy in front of it may.
+Misskey itself limits none of the reading; a proxy in front of it may.
 
 ## Caching
 

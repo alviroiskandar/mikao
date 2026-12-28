@@ -24,7 +24,14 @@ decides who has it. It asks for no login.
                                     timeline of an account
     mikao note show <id>            show a note, what it replies to and
                                     the replies
-    mikao note, react, follow, profile, notifications,
+    mikao profile ...               read users: show, notes, followers,
+                                    following
+    mikao follow <user>             follow a user, or ask to
+    mikao unfollow <user>           stop following a user, or take back
+                                    the request
+    mikao follow-requests ...       answer who asks to follow an account:
+                                    list, accept, reject
+    mikao note, react, notifications,
           schedule ...              use a Misskey account in other ways
 
 - Commands that use a Misskey account name it with
@@ -36,11 +43,14 @@ decides who has it. It asks for no login.
 - `--follow` on `timeline` and `notifications` shows new entries as they
   arrive.
 
-A user is given by name or id. An id has 36 characters and a name at
-most 32, so one is never taken for the other. `mikao account` takes the
-connection as its argument, as `<user>@<host>` or by id, and `--owner` as
-above. If several users have connected the account and none is named, that
-is an error.
+In the commands that use an account, `<user>` is a user of Misskey: a
+name, or `<name>@<host>` for one of another server than the account's.
+
+Elsewhere, a user is one of mikao, given by name or id. An id has 36
+characters and a name at most 32, so one is never taken for the other.
+`mikao account` takes the connection as its argument, as `<user>@<host>`
+or by id, and `--owner` as above. If several users have connected the
+account and none is named, that is an error.
 
 `mikao settings set` takes a list of servers as several arguments and
 replaces the whole list. An empty value is refused, as it may come from a
@@ -101,8 +111,13 @@ help to remember and prove nothing.
   direction of text, are printed as `\u001b` or the like. Otherwise a
   name could take control of the terminal. In JSON this is part of the
   format, so programs read the original text.
-- `user delete`, `account remove` and `key abandon` ask for confirmation.
-  Without a terminal they need `--yes`.
+- What strangers wrote in a profile is indented below a title, so that it
+  cannot pass for what mikao says.
+- `user delete`, `account remove`, `key abandon` and `unfollow` ask for
+  confirmation. Without a terminal they need `--yes`.
+- `follow` and `unfollow` print how the account and the user stand
+  afterwards. In JSON, `profile` is null if that could not be read, though
+  the change was made.
 - If a key could not be revoked on its server, the command still
   succeeds. It says so on standard error, and in JSON in `keyRevoked`,
   `oldKeyRevoked` or `unrevokedAccounts`. `account check` succeeds as

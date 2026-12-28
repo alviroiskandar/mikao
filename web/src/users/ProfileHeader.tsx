@@ -1,0 +1,212 @@
+import { useContext, useState } from "react";
+
+import { useKept } from "../kept";
+import { Link } from "../Link";
+import { AccountPath, acct, useAccountPages } from "../notes/account";
+import { Collapsible } from "../notes/Collapsible";
+import { External } from "../notes/External";
+import { PlainMfm } from "../notes/Mfm";
+import { count } from "../notes/Poll";
+import { webUrl } from "../notes/url";
+import type { Profile } from "../pagedata.gen";
+import { Time } from "../Time";
+import { type Answer, AnswerButtons, FollowButton } from "./follow";
+import { UserAvatar } from "./UserItem";
+import "../notes/notes.css";
+import "./users.css";
+
+/** Characters of a description, and of a field, that show at first. */
+const descriptionLength = 1500;
+const fieldLength = 300;
+/** As many as Misskey lets its own users have. Others show on request. */
+const maxFields = 16;
+
+/**
+ * Returns the profile of the page as it is now, and a function that tells
+ * of a change.
+ */
+export function useProfile(loaded: Profile) {
+  // It begins again if the page was loaded again.
+  const [kept, setKept] = useKept("profile", { loaded, now: loaded });
+  const profile = kept.loaded === loaded ? kept.now : loaded;
+  return [profile, (now: Profile) => setKept({ loaded, now })] as const;
+}
+
+interface Props {
+  profile: Profile;
+  changed: (profile: Profile) => void;
+}
+
+/** Everything about a user but their notes. */
+export function ProfileHeader({ profile, changed }: Props) {
+  const { user, relation, description } = profile;
+  const markup = { emojis: user.emojis, host: user.host, open: false };
+  const banner = webUrl(profile.bannerUrl);
+  const page = webUrl(profile.url);
+
+  function answered(answer: Answer) {
+    if (relation === null) return;
+    const followed = relation.followed || answer === "accept";
+    changed({
+      ...profile,
+      relation: { ...relation, requests: false, followed },
+    });
+  }
+
+  return (
+    <section className="profile" aria-label="Profile">
+      {banner && (
+        <img
+          className="banner"
+          src={banner.href}
+          alt=""
+          decoding="async"
+          referrerPolicy="no-referrer"
+        />
+      )}
+      <div className="profile-title">
+        <UserAvatar url={user.avatarUrl} className="profile-avatar" />
+        <div>
+          <h1>
+            <PlainMfm text={user.name || user.username} emojis={user.emojis} />
+          </h1>
+          <bdi className="muted">@{acct(user.username, user.host)}</bdi>
+          {user.isBot && <span className="marker">Bot</span>}
+          {profile.locked && <span className="marker">Approves followers</span>}
+        </div>
+      </div>
+      {profile.suspended && (
+        <p className="notice">The server has suspended this user.</p>
+      )}
+      {profile.moved && <Moved profile={profile} />}
+      {relation && <Standing profile={profile} />}
+      {relation?.requests && (
+        <AnswerButtons
+          userId={user.id}
+          acct={profile.acct}
+          answered={answered}
+        />
+      )}
+      <div className="actions">
+        <FollowButton profile={profile} changed={changed} />
+        {profile.self && <Own profile={profile} />}
+        {page && <External url={page}>Open on {page.host}</External>}
+      </div>
+      {description !== "" && (
+        <Collapsible
+          text={description}
+          length={descriptionLength}
+          {...markup}
+        />
+      )}
+      <Fields profile={profile} />
+      <dl className="profile-facts">
+        {profile.createdAt !== null && (
+          <>
+            <dt>{user.host === "" ? "Registered" : "Known here since"}</dt>
+            <dd>
+              <Time value={profile.createdAt} exact />
+            </dd>
+          </>
+        )}
+        {profile.birthday !== "" && (
+          <>
+            <dt>Birthday</dt>
+            <dd>
+              <bdi>{profile.birthday}</bdi>
+            </dd>
+          </>
+        )}
+        {profile.location !== "" && (
+          <>
+            <dt>Location</dt>
+            <dd>
+              <bdi lang="">{profile.location}</bdi>
+            </dd>
+          </>
+        )}
+      </dl>
+    </section>
+  );
+}
+
+function Moved({ profile: { movedTo } }: { profile: Profile }) {
+  const pages = useAccountPages();
+  return (
+    <p className="notice">
+      This user has moved to{" "}
+      {movedTo === null ? (
+        "another account."
+      ) : (
+        <Link href={pages.user(movedTo.username, movedTo.host)}>
+          @{acct(movedTo.username, movedTo.host)}
+        </Link>
+      )}
+    </p>
+  );
+}
+
+/** Says how the account and the user stand. */
+function Standing({ profile: { relation, user } }: { profile: Profile }) {
+  if (relation === null) return null;
+  const sentences = [
+    relation.following && "This account follows them.",
+    relation.requested &&
+      (user.host === ""
+        ? "This account has asked to follow them. They have not answered yet."
+        : "This account has asked to follow them. Their server has not confirmed it yet."),
+    relation.followed && "They follow this account.",
+    relation.requests && "They ask to follow this account.",
+    relation.blocking && "This account blocks them.",
+    relation.blocked && "They block this account.",
+    relation.muted && "This account mutes them.",
+  ].filter(Boolean);
+  if (sentences.length === 0) return null;
+  return <p role="status">{sentences.join(" ")}</p>;
+}
+
+function Own({ profile }: { profile: Profile }) {
+  const base = useContext(AccountPath);
+  const settings = webUrl(profile.settingsUrl);
+  return (
+    <>
+      {settings && (
+        <External url={settings}>Edit it on {settings.host}</External>
+      )}
+      <Link href={`${base}/follow-requests`}>
+        {profile.followRequests
+          ? "Somebody asks to follow this account"
+          : "Requests to follow this account"}
+      </Link>
+    </>
+  );
+}
+
+function Fields({ profile: { fields, user } }: { profile: Profile }) {
+  const [all, setAll] = useState(false);
+  if (fields.length === 0) return null;
+  const shown = all ? fields : fields.slice(0, maxFields);
+  const markup = { emojis: user.emojis, host: user.host, open: false };
+  return (
+    <>
+      <dl className="profile-fields">
+        {shown.map(({ name, value }, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: they never move
+          <div key={index}>
+            <dt>
+              <PlainMfm text={name} emojis={user.emojis} />
+            </dt>
+            <dd>
+              <Collapsible text={value} length={fieldLength} {...markup} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {shown.length < fields.length && (
+        <button type="button" onClick={() => setAll(true)}>
+          Show {count(fields.length - shown.length, "more field")}
+        </button>
+      )}
+    </>
+  );
+}

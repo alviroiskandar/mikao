@@ -20,9 +20,13 @@ type accountFlags struct{ account, owner string }
 
 func addAccountFlags(cmd *cobra.Command) *accountFlags {
 	var f accountFlags
+	f.add(cmd)
+	return &f
+}
+
+func (f *accountFlags) add(cmd *cobra.Command) {
 	cmd.PersistentFlags().StringVar(&f.account, "account", "", "the Misskey account to use, as <user>@<host> or by the id of the connection")
 	cmd.PersistentFlags().StringVar(&f.owner, "owner", "", "the user whose connection it is, by name or id, if several have connected the account")
-	return &f
 }
 
 func (f *accountFlags) find(ctx context.Context, s session) (service.Connection, error) {
@@ -49,33 +53,48 @@ func timelineCommand() *cobra.Command {
 			return err
 		}
 		found, err := s.ReadTimeline(cmd.Context(), s.actor, c.ID, service.TimelineName(args[0]), request)
-		var input *service.InputError
-		if errors.As(err, &input) && input.Field == "until" {
-			input.Field = "after" // what the option is called
-		}
 		if err != nil {
-			return err
+			return notesInputError(err)
 		}
-		page := api.NewNotePage(found)
-		var text noteText
-		text.notes(page.Items, false)
-		if err := presentText(cmd, page, text.String()); err != nil {
-			return err
-		}
-		if request.Since == "" {
-			presentNext(cmd, "--after", page.Next)
-		} else if len(page.Items) > 0 {
-			presentNext(cmd, "--since", page.Newer)
-		}
-		return nil
+		return presentNotePage(cmd, api.NewNotePage(found), request)
 	})
+	addNotesFlags(cmd, &request)
+	addJSONFlag(cmd)
+	return cmd
+}
+
+// addNotesFlags gives a command the options that ask for a part of a list
+// of notes.
+func addNotesFlags(cmd *cobra.Command, request *service.NotesRequest) {
 	cmd.Flags().StringVar(&request.Until, "after", "", "continue a list where the page before ended, with older notes")
 	cmd.Flags().StringVar(&request.Since, "since", "", "show the notes that follow the one with this id")
 	cmd.MarkFlagsMutuallyExclusive("after", "since")
 	cmd.Flags().IntVar(&request.Limit, "limit", service.DefaultNotes,
 		fmt.Sprintf("how many to print, up to %d", service.MaxNotes))
-	addJSONFlag(cmd)
-	return cmd
+}
+
+// notesInputError names the options as the command line does.
+func notesInputError(err error) error {
+	var input *service.InputError
+	if errors.As(err, &input) && input.Field == "until" {
+		input.Field = "after"
+	}
+	return err
+}
+
+// presentNotePage prints a part of a list of notes, and how to continue it.
+func presentNotePage(cmd *cobra.Command, page api.NotePage, request service.NotesRequest) error {
+	var text noteText
+	text.notes(page.Items, false)
+	if err := presentText(cmd, page, text.String()); err != nil {
+		return err
+	}
+	if request.Since == "" {
+		presentNext(cmd, "--after", page.Next)
+	} else if len(page.Items) > 0 {
+		presentNext(cmd, "--since", page.Newer)
+	}
+	return nil
 }
 
 func noteCommand() *cobra.Command {

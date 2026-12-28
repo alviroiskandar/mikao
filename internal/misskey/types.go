@@ -84,6 +84,10 @@ type UserDetail struct {
 	IsBlocking              bool  `json:"isBlocking"`
 	IsBlocked               bool  `json:"isBlocked"`
 	IsMuted                 bool  `json:"isMuted"`
+
+	// HasFollowRequests means that somebody waits for an answer. Misskey
+	// tells it only of the account itself.
+	HasFollowRequests bool `json:"hasPendingReceivedFollowRequest"`
 }
 
 // ProfileField is a row of the table in a profile.
@@ -95,8 +99,7 @@ type ProfileField struct {
 // Me is the account the key belongs to.
 type Me struct {
 	UserDetail
-	UnreadNotifications int  `json:"unreadNotificationsCount"`
-	HasFollowRequests   bool `json:"hasPendingReceivedFollowRequest"`
+	UnreadNotifications int `json:"unreadNotificationsCount"`
 	Policies            struct {
 		LocalTimeline  bool `json:"ltlAvailable"` // the social one too
 		GlobalTimeline bool `json:"gtlAvailable"`

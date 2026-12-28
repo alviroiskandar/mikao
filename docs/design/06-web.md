@@ -9,7 +9,8 @@
 | `/a/<user>@<host>/home`          | home timeline; `local`, `social` and `global` likewise. `?until=<id>` and `?since=<id>` show the notes before and after one |
 | `/a/<user>@<host>/notifications` | notifications                         |
 | `/a/<user>@<host>/notes/<id>`    | a note and its thread; `?after=<id>` goes on with the replies |
-| `/a/<user>@<host>/users/<acct>`  | a profile, with followers and following |
+| `/a/<user>@<host>/users/<acct>`  | a profile with the user's notes; `.../with-replies`, `.../followers` and `.../following` |
+| `/a/<user>@<host>/follow-requests` | who asks to follow the account      |
 | `/a/<user>@<host>/scheduled`     | scheduled posts                       |
 | `/settings/account`              | one's password and sessions           |
 | `/settings/connections`          | one's connections; `.../miauth` is where servers send the browser back |
@@ -34,6 +35,12 @@ An account can be spelled in several ways: with capitals, escapes, the
 default port or Unicode in the host. A page redirects to the one that
 mikao writes itself, so that tabs, history and bookmarks agree. The JSON
 API accepts them all.
+
+`<acct>` is a name, or `name@host` for a user of another server than the
+account's. It has one spelling too (section 5), to which the others are
+redirected. Most are recognized before the server is asked, but only its
+answer tells the case of a username. `useAccountPages().user` makes links
+that need no redirect, as far as the browser can know.
 
 Note and user ids are local to a Misskey server and are only ever used
 together with the account they were read through. State kept in the
@@ -194,6 +201,28 @@ The view of every page also says who is logged in, as `user`, or `null`,
 and which parts of the administration they may use. The header shows it. It comes with each navigation, so the header is
 right even if the session has ended in the meantime.
 
+### Users
+
+`web/src/users/` has the components for users.
+
+- Operations on a user take the id, not the name: the change then applies
+  to whom the page shows, and needs no call to find them.
+- What following led to is in the answer, and the page shows it in place.
+  If the outcome is unknown, or could not be read, the page is loaded
+  again.
+- Unfollowing and rejecting a request ask first.
+- mikao does not edit one's own profile. The page links to Misskey's.
+- A list that the user hides says so, in place of the list.
+- Users who were answered stay on the page of requests until it is loaded
+  again, so that no button moves below the pointer.
+
+The navigation of an account has no mark for requests to follow it.
+Misskey tells of them only in its description of the account itself, which
+would cost another call for every page. The account's own profile is that
+description, so it shows them at no cost, up to a minute late. A page that
+reads the account for another reason has the answer in
+`HasFollowRequests`.
+
 ### Changing something
 
 The script sends all changes to the JSON API, and `send` in
@@ -302,6 +331,8 @@ Everything from Misskey is written by strangers.
   Documents contain no script of their own, so it needs no nonce. The
   embedded view is data the browser doesn't run, escaped so that no text
   in it can end its element.
+- In profiles, the description and the values of fields are treated like
+  notes, and so are their links. 16 fields show at first.
 - Images and videos load directly from their servers without a referrer.
   Those servers thus see the reader's address, as with Misskey's own
   client when it loads from another server. Proxying would hide it but

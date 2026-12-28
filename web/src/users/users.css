@@ -1,0 +1,74 @@
+.user-item {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 0.7rem;
+  align-items: start;
+}
+
+.user-item > div {
+  min-width: 0;
+}
+
+.user-item .name {
+  color: inherit;
+  text-decoration: none;
+}
+
+.user-item .name:hover {
+  text-decoration: underline;
+}
+
+.profile {
+  margin-bottom: var(--space);
+}
+
+.profile > * + * {
+  margin-top: var(--space);
+}
+
+.banner {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 1;
+  border-radius: var(--radius);
+  background: var(--border);
+  object-fit: cover;
+}
+
+.profile-title {
+  display: flex;
+  gap: var(--space);
+  align-items: center;
+}
+
+.profile-title > div {
+  min-width: 0;
+}
+
+/* Combining characters can be stacked without end. */
+.profile-title h1 {
+  margin: 0;
+  overflow: clip;
+}
+
+.profile-avatar {
+  flex: none;
+  width: 5rem;
+  height: 5rem;
+  border-radius: 50%;
+  background: var(--border);
+  object-fit: cover;
+}
+
+.profile-fields {
+  display: block;
+}
+
+.profile-fields > div {
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.profile-fields dt {
+  overflow: clip;
+}

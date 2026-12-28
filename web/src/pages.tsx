@@ -11,6 +11,7 @@ import { AdminNewUser } from "./pages/AdminNewUser";
 import { AdminUser } from "./pages/AdminUser";
 import { AdminUsers } from "./pages/AdminUsers";
 import { ConnectionSettings } from "./pages/ConnectionSettings";
+import { FollowRequests } from "./pages/FollowRequests";
 import { Front } from "./pages/Front";
 import { Login } from "./pages/Login";
 import { MiAuthReturn } from "./pages/MiAuthReturn";
@@ -21,6 +22,8 @@ import { ServerProblem, titleOf } from "./pages/ServerProblem";
 import { Start } from "./pages/Start";
 import { SystemSettings } from "./pages/SystemSettings";
 import { Timeline } from "./pages/Timeline";
+import { listLabels, UserList } from "./pages/UserList";
+import { UserProfile } from "./pages/UserProfile";
 
 export interface Head {
   title: string;
@@ -98,6 +101,20 @@ const definitions: { [N in Page["name"]]: Definition<DataOf<N>> } = {
     head: ({ thread: { note } }) => ({
       title: `Note by @${acct(note.author.username, note.author.host)} - mikao`,
     }),
+  },
+  "user-profile": {
+    Component: UserProfile,
+    head: ({ profile }) => ({ title: `@${profile.acct} - mikao` }),
+  },
+  "user-list": {
+    Component: UserList,
+    head: ({ profile, list }) => ({
+      title: `${listLabels[list]} of @${profile.acct} - mikao`,
+    }),
+  },
+  "follow-requests": {
+    Component: FollowRequests,
+    head: () => ({ title: "Follow requests - mikao" }),
   },
   "account-unusable": {
     Component: AccountUnusable,

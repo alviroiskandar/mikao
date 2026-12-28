@@ -156,7 +156,7 @@ func TestAccountsOfOthers(t *testing.T) {
 		}
 		routes++
 		path := func(address string) string {
-			return strings.NewReplacer("{account}", address, "{id}", uuid.New().String()).Replace(route)
+			return strings.NewReplacer("{account}", address, "{id}", uuid.New().String(), "{acct}", "uma").Replace(route)
 		}
 		for i, reader := range readers {
 			theirs := reader.send(method, path(c.Address()), "{}")

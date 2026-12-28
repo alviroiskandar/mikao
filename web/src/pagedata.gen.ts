@@ -23,6 +23,9 @@ export type Page =
   | { name: "admin-connections"; data: AdminConnections }
   | { name: "timeline"; data: Timeline }
   | { name: "note"; data: NoteThread }
+  | { name: "user-profile"; data: UserProfile }
+  | { name: "user-list"; data: UserList }
+  | { name: "follow-requests"; data: FollowRequests }
   | { name: "account-unusable"; data: AccountUnusable }
   | { name: "server-problem"; data: ServerProblem }
   | { name: "not-found"; data: NotFound }
@@ -297,6 +300,85 @@ export interface NoteThread {
   first: boolean;
 }
 
+export interface Relation {
+  following: boolean;
+  requested: boolean;
+  followed: boolean;
+  requests: boolean;
+  blocking: boolean;
+  blocked: boolean;
+  muted: boolean;
+}
+
+export interface ProfileField {
+  name: string;
+  value: string;
+}
+
+export interface Profile {
+  user: MisskeyUser;
+  acct: string;
+  self: boolean;
+  relation: Relation | null;
+  description: string;
+  fields: Array<ProfileField>;
+  location: string;
+  birthday: string;
+  bannerUrl: string;
+  url: string;
+  createdAt: string | null;
+  locked: boolean;
+  suspended: boolean;
+  moved: boolean;
+  movedTo: MisskeyUser | null;
+  notesCount: number;
+  followersCount: number | null;
+  followingCount: number | null;
+  followRequests: boolean;
+  settingsUrl: string;
+}
+
+export interface UserProfile {
+  profile: Profile;
+  notes: NotePage;
+  withReplies: boolean;
+  first: boolean;
+}
+
+export type FollowList = "followers" | "following";
+
+export interface ListedUser {
+  user: MisskeyUser;
+  relation: Relation | null;
+}
+
+export interface ListedUserPage {
+  items: Array<ListedUser>;
+  next: string | null;
+}
+
+export interface UserList {
+  profile: Profile;
+  list: FollowList;
+  users: ListedUserPage;
+  hidden: boolean;
+  first: boolean;
+}
+
+export interface FollowRequest {
+  user: MisskeyUser;
+}
+
+export interface FollowRequestPage {
+  items: Array<FollowRequest>;
+  next: string | null;
+}
+
+export interface FollowRequests {
+  requests: FollowRequestPage;
+  first: boolean;
+}
+
 export interface Account {
   id: string;
   address: string;
@@ -330,4 +412,8 @@ export interface AdminSection {
 export interface Reader {
   name: string;
   administration: Array<AdminSection>;
+}
+
+export interface FollowChange {
+  profile: Profile | null;
 }

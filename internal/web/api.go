@@ -128,6 +128,11 @@ var apiErrors = []struct {
 	{service.ErrDisabled, http.StatusConflict, "connection_disabled", "This connection is disabled. Enable it first."},
 	{service.ErrKeyInvalid, http.StatusConflict, "key_refused", "The server no longer accepts the access token of this connection. It needs a new one."},
 	{service.ErrTimelineOff, http.StatusForbidden, "timeline_off", "The server, or a role that this account has there, turns this timeline off."},
+	{service.ErrUserUnresolved, http.StatusNotFound, "user_unresolved", "The server of this account does not know this user and could not find them on their own server."},
+	{service.ErrListHidden, http.StatusForbidden, "list_hidden", "This user does not let the account see this list."},
+	{service.ErrBlocked, http.StatusForbidden, "blocked", "This user blocks the account."},
+	{service.ErrBlocking, http.StatusForbidden, "blocking", "The account blocks this user. Unblock them on the server first."},
+	{service.ErrNoFollowRequest, http.StatusNotFound, "no_follow_request", "This user does not ask to follow the account any more."},
 	{service.ErrNotApproved, http.StatusConflict, "not_approved", "The server knows of no approval. Please begin again."},
 
 	// Of a Misskey server, in mikao's words: its own are untrusted. The
