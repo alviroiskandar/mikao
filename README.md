@@ -16,10 +16,11 @@ on open pages by themselves. Administrators manage users and their
 connections, read the audit log and change the system settings. All of
 this is possible on the command line too.
 
-It works with Misskey from release 2026.9.0 on and with Sharkey from
-2025.4.7 on. Other forks may work, but are not tested. Sharkey does not
-let mikao revoke access tokens: one that mikao no longer needs stays
-valid until you delete it in the settings of your server.
+It works with Misskey from release 2026.9.0 on, with Sharkey from
+2025.4.7 on, and with the variant that misskey.io runs. Other forks may
+work, but are not tested. Sharkey and misskey.io do not let mikao revoke
+access tokens: one that mikao no longer needs stays valid until you
+delete it in the settings of your server.
 
 ## Documentation
 
@@ -43,7 +44,7 @@ Development happens on the `dev` branch. With Docker, make and git:
     make test-misskey-web
                         the same for those in a browser
     make forks-up, make test-forks, make test-forks-web
-                        the same with a local Sharkey
+                        the same with local forks of Misskey
 
     make mastodon-up    start two local Mastodon instances
     make test-mastodon  run the tests that need them

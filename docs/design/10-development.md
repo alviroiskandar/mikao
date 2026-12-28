@@ -58,7 +58,8 @@ They are a compose project of their own, `mikao-misskey` in
     make forks-reset     remove them with their data
 
 They are the compose project `mikao-forks` with a file of credentials of
-its own:
+its own. All together take 1 to 1.5 GB of memory, and `make test-forks`
+about a minute and a half.
 
 | Name        | What it is                       | Address                           |
 |-------------|----------------------------------|-----------------------------------|
@@ -79,6 +80,45 @@ its own:
 - A new fork gets a service with a database of its own in
   `deploy/misskey/forks.yaml`, and a port, a URL and its name in `FORKS` in
   `forks.mk`.
+
+## Local Mastodon
+
+Two Mastodon instances run locally for [support of Mastodon
+](../todo/mastodon.md): the current release and the [oldest one supported
+](decisions/2026-12-29-oldest-mastodon.md). They do not federate and send no
+mail.
+
+    make mastodon-up      start both; make missing accounts and posts
+    make test-mastodon    run the tests that need them
+    make mastodon-down    stop them, keep their data
+    make mastodon-reset   remove them with their data
+
+They are a compose project of their own, `mikao-mastodon` in
+`deploy/mastodon/`: one pair serves all work trees of a host.
+
+- They take about 1.2 GB of memory, 1.6 GB after the tests have run, and at
+  most 4 GB. The images have 1.3 GB each, the data 100 MB. The first start
+  takes a minute once the images are there, a later one half a minute, and
+  the tests less than a quarter of one. `make ci` does not need them.
+- They answer at `https://mastodon-current.localhost:4121` and
+  `https://mastodon-oldest.localhost:4122`, on the host as well as in
+  containers on the network `mikao-mastodon`.
+- Mastodon insists on HTTPS. A proxy in front has an authority of its own,
+  whose certificate Go takes from the file that `SSL_CERT_FILE` names. Their
+  addresses are not public, so `internal/netguard` must exempt them.
+- The accounts of the current one have the domain `accounts.localhost`, which
+  is not that of its web pages. Many servers are set up like that.
+- Each has the users `alice` and `bob` with sample posts and access tokens.
+  The password of all, the tokens and the certificate are in
+  `~/.local/state/mikao/mastodon/`, which only its owner can read.
+  `MIKAO_MASTODON_STATE` sets another directory; it must be the same in all
+  work trees.
+- Tests have the build tag `mastodon` and names beginning with
+  `TestMastodon`. `internal/mastodontest` gives them the instances, and
+  approves applications on their pages as a person does.
+- Mastodon allows five registrations of applications in ten minutes for an
+  address. `make test-mastodon` has the instances forget them first, so
+  all tests of one run together can register that many.
 
 ## Tests
 

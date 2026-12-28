@@ -54,7 +54,9 @@ request names a note and asks for those before it, or for those directly
 after it. Any list that Misskey pages by the ids of notes can use it.
 
 - A page can have fewer notes than asked for without being the last one.
-  A list has ended when Misskey answers nothing.
+  A list has ended when Misskey answers nothing. On misskey.io, people can
+  choose the languages of the notes that they see. The server leaves the
+  others out afterwards, so a list seems to end where a whole page has none.
 - What follows a note in a timeline is searched in its 100 newest notes.
   Misskey's own answer comes from its database, where it leaves out
   replies that the newest part shows: one's own to others in the home
@@ -259,6 +261,12 @@ has a row for it before Misskey is asked.
   not use the table ([section 7](07-scheduler.md)).
 - Rows are removed after a week. They have hashes of the key and of the
   content and the id of the note, but no text.
+
+misskey.io's variant recognizes a note by itself: if the same account sends
+the same content again within a minute, it answers with the first note. So
+two notes with the same text, meant as two, become one there, and mikao
+shows that one for both. If the first was deleted meanwhile, the answer is
+no clear one, and the outcome counts as unknown.
 
 Reactions need no key: the same one twice is refused, and mikao takes that
 for success. Neither do votes and deletions, which happen once at most.
