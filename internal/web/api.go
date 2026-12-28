@@ -196,6 +196,7 @@ var apiErrors = []struct {
 	{misskey.ErrRateLimited, http.StatusTooManyRequests, "rate_limited", "The server does not allow this so often."},
 	{misskey.ErrNotFound, http.StatusNotFound, "not_found_on_server", "This does not exist on the server."},
 	{misskey.ErrRefused, http.StatusConflict, "server_refused", "The server refused this."},
+	{misskey.ErrTurnedAway, http.StatusServiceUnavailable, "server_blocks", "The server, or a service that protects it, refuses connections from mikao. Its administrators can allow them."},
 	{misskey.ErrNotMisskey, http.StatusServiceUnavailable, "not_misskey", "The server does not answer like a Misskey that mikao supports."},
 	{misskey.ErrUnavailable, http.StatusServiceUnavailable, "server_unavailable", "The server does not answer properly at the moment."},
 

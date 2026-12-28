@@ -48,6 +48,7 @@ func TestErrorsOfServers(t *testing.T) {
 		{"refused", remote(misskey.ErrRefused), http.StatusConflict, "server_refused", "refused"},
 		{"down", remote(misskey.ErrUnavailable), http.StatusServiceUnavailable, "server_unavailable", "at the moment"},
 		{"slow", remote(context.DeadlineExceeded), http.StatusServiceUnavailable, "server_unavailable", "at the moment"},
+		{"blocked", remote(misskey.ErrTurnedAway), http.StatusServiceUnavailable, "server_blocks", "refuses connections"},
 		{"something else", remote(misskey.ErrNotMisskey), http.StatusServiceUnavailable, "not_misskey", "Misskey"},
 		{"unknown outcome", remote(misskey.ErrOutcomeUnknown), http.StatusServiceUnavailable, "outcome_unknown", "or not"},
 		{"unknown outcome, slow", chain{[]error{misskey.ErrOutcomeUnknown, context.DeadlineExceeded}}, http.StatusServiceUnavailable, "outcome_unknown", "or not"},
