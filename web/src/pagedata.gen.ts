@@ -81,6 +81,7 @@ export interface User {
   role: Role;
   disabled: boolean;
   createdAt: string;
+  totp: boolean;
 }
 
 export interface UserPage {

@@ -45,6 +45,8 @@ type User struct {
 	Role      authz.Role `json:"role"`
 	Disabled  bool       `json:"disabled"`
 	CreatedAt time.Time  `json:"createdAt"`
+	// TOTP is whether a login needs a second step.
+	TOTP bool `json:"totp"`
 }
 
 // NewUser presents a user.
@@ -55,6 +57,7 @@ func NewUser(user service.User) User {
 		Role:      user.Role,
 		Disabled:  user.Disabled,
 		CreatedAt: user.CreatedAt.UTC(),
+		TOTP:      user.TOTP,
 	}
 }
 

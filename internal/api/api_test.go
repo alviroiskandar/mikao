@@ -21,9 +21,9 @@ func TestJSON(t *testing.T) {
 	t.Parallel()
 	parsed := uuid.MustParse(id)
 	user := service.User{
-		ID: parsed, Name: "alice", Role: authz.Admin, Disabled: true, CreatedAt: at, SessionGeneration: 7,
+		ID: parsed, Name: "alice", Role: authz.Admin, Disabled: true, CreatedAt: at, TOTP: true, SessionGeneration: 7,
 	}
-	const userJSON = `{"id":"` + id + `","name":"alice","role":"admin","disabled":true,"createdAt":"2026-12-28T12:30:00Z"}`
+	const userJSON = `{"id":"` + id + `","name":"alice","role":"admin","disabled":true,"createdAt":"2026-12-28T12:30:00Z","totp":true}`
 	for name, test := range map[string]struct {
 		value any
 		want  string
