@@ -4,6 +4,7 @@ import { AccountSwitcher } from "./AccountSwitcher";
 import { AccountsContext, accountPath } from "./accounts";
 import { send } from "./api";
 import { ActionButton } from "./Form";
+import { KeptContext } from "./kept";
 import { Link, NavigationProvider, ReaderContext } from "./Link";
 import { useNavigation } from "./navigation";
 import { AccountPath } from "./notes/account";
@@ -18,7 +19,7 @@ interface Props {
 }
 
 export function App({ view: initial, leave = loadDocument }: Props) {
-  const { view, visit, loading, navigate, reload } = useNavigation(
+  const { view, visit, kept, loading, navigate, reload } = useNavigation(
     initial,
     leave,
   );
@@ -44,13 +45,15 @@ export function App({ view: initial, leave = loadDocument }: Props) {
           <Account user={view.user} leave={leave} />
           <ThemePicker initial={initial.theme} />
         </header>
-        <main ref={main} tabIndex={-1} aria-busy={loading}>
-          <AccountPath value={view.account ? accountPath(view.account) : ""}>
+        <AccountPath value={view.account ? accountPath(view.account) : ""}>
+          <main ref={main} tabIndex={-1} aria-busy={loading}>
             <ReaderContext value={view.user}>
-              <PageContent key={visit} page={view.page} />
+              <KeptContext value={kept}>
+                <PageContent key={visit} page={view.page} />
+              </KeptContext>
             </ReaderContext>
-          </AccountPath>
-        </main>
+          </main>
+        </AccountPath>
       </AccountsContext>
     </NavigationProvider>
   );

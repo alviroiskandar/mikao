@@ -36,6 +36,7 @@ func (c *connections) register(r chi.Router, pages *pages, api *api, accounts *a
 	api.handle(r, http.MethodPost, "/api/v1/me/miauth", c.beginMiAuth)
 	api.handle(r, http.MethodPost, "/api/v1/me/miauth/complete", c.completeMiAuth)
 
+	accounts.operation(r, http.MethodGet, "", c.show)
 	accounts.operation(r, http.MethodPost, "/check", change(c.service.CheckConnection))
 	accounts.operation(r, http.MethodPost, "/enable", change(c.service.EnableConnection))
 	accounts.operation(r, http.MethodPost, "/disable", change(c.service.DisableConnection))
@@ -179,6 +180,12 @@ func (c *connections) replaceKey(w http.ResponseWriter, r *http.Request, login s
 	}
 	logUnrevoked(r, c.log, result)
 	return writeJSON(w, http.StatusOK, apitypes.NewReplacedKey(result))
+}
+
+// show tells the browser whether an account is still one's own and in use.
+// It asks no server.
+func (c *connections) show(w http.ResponseWriter, _ *http.Request, _ service.Login, connection service.Connection) error {
+	return writeJSON(w, http.StatusOK, apitypes.NewConnection(connection))
 }
 
 func (c *connections) remove(w http.ResponseWriter, r *http.Request, login service.Login, connection service.Connection) error {

@@ -346,3 +346,17 @@ func TestConnectionsOfOthers(t *testing.T) {
 	// For one's own there are other pages.
 	contains(t, string(superadmin.view(page, http.StatusOK).Page.Data), `"own":true`)
 }
+
+// The browser asks this before it shows again what it has kept of a page.
+func TestAccountCheck(t *testing.T) {
+	s := newConnectedSite(t)
+	c, _ := s.connect(s.alice, s.server, "ali")
+	w := s.browser().login().send("GET", accountsAPI+c.Address(), "")
+	if got := answer(t, "own", w.Code, w.Body.Bytes(), http.StatusOK); got["id"] != c.ID.String() || got["state"] != "active" {
+		t.Errorf("got %v", got)
+	}
+	if calls := s.server.Calls(); len(calls) != 0 {
+		t.Errorf("the server was asked %v", calls)
+	}
+	checkError(t, "a stranger", s.browser().send("GET", accountsAPI+c.Address(), ""), http.StatusUnauthorized, "not_logged_in")
+}
