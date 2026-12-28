@@ -114,6 +114,22 @@ func (s *Service) GetUser(ctx context.Context, actor Actor, id uuid.UUID) (User,
 	return newUser(user), nil
 }
 
+// FindUser is GetUser for a name, in upper or lower case.
+func (s *Service) FindUser(ctx context.Context, actor Actor, name string) (User, error) {
+	if checkName(name) != nil {
+		return User{}, ErrNotFound
+	}
+	var user db.User
+	err := s.read(ctx, actor, func(op *operation) (err error) {
+		user, err = op.GetUserByName(ctx, name)
+		return op.checkVisible(user, err)
+	})
+	if err != nil {
+		return User{}, err
+	}
+	return newUser(user), nil
+}
+
 // ListUsers returns the users the actor may manage, ordered by name.
 func (s *Service) ListUsers(ctx context.Context, actor Actor, request PageRequest) (Page[User], error) {
 	rows, err := request.rows()
@@ -275,20 +291,29 @@ func (s *Service) changeUser(ctx context.Context, actor Actor, id uuid.UUID, act
 	return newUser(user), nil
 }
 
-// visibleUser returns a user the actor may see: themselves, or one they
-// may manage. Another one gives ErrNotFound, as if they did not exist.
+// visibleUser returns a user the actor may see.
 func (op *operation) visibleUser(ctx context.Context, id uuid.UUID) (db.User, error) {
 	user, err := op.GetUser(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return db.User{}, ErrNotFound
-	}
-	if err != nil {
-		return db.User{}, fmt.Errorf("read the user: %w", err)
-	}
-	if !op.actor.isUser(id) && !op.allowed(authz.ManageUser, user.Role) {
-		return db.User{}, ErrNotFound
+	if err := op.checkVisible(user, err); err != nil {
+		return db.User{}, err
 	}
 	return user, nil
+}
+
+// checkVisible takes the result of reading a user, and returns an error
+// unless the actor may see them: themselves, or one they may manage.
+// Another one gives ErrNotFound, as if they did not exist.
+func (op *operation) checkVisible(user db.User, err error) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("read the user: %w", err)
+	}
+	if !op.actor.isUser(user.ID) && !op.allowed(authz.ManageUser, user.Role) {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // checkNotLast returns ErrLastSuperadmin if the user is the only enabled
@@ -323,7 +348,7 @@ var (
 )
 
 // A name has only ASCII, so that no two look alike, and is shorter than
-// an id, so that commands can take either.
+// the 36 characters of an id, so that commands can take either.
 var namePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$`)
 
 func checkName(name string) error {
