@@ -66,7 +66,11 @@ async function answer(
 
 function check(response: ServerResponse, renderView: typeof render) {
   try {
-    renderView({ theme: "system", page: { name: "front", data: {} } });
+    renderView({
+      theme: "system",
+      user: null,
+      page: { name: "front", data: {} },
+    });
     send(response, 200, {});
   } catch {
     send(response, 503, {});

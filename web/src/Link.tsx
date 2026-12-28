@@ -5,17 +5,29 @@ import {
   useContext,
 } from "react";
 
-export type Navigate = (href: string) => void;
+export interface Navigation {
+  /** Shows another page in place. */
+  navigate: (href: string) => void;
+  /** Gets the data of the page that is shown again. */
+  reload: () => void;
+  /** Loads a document, as opposed to changing the page in place. */
+  leave: (href: string) => void;
+}
 
-const NavigateContext = createContext<Navigate>(() => {});
-export const NavigateProvider = NavigateContext.Provider;
+const NavigationContext = createContext<Navigation>({
+  navigate: () => {},
+  reload: () => {},
+  leave: () => {},
+});
+export const NavigationProvider = NavigationContext.Provider;
+export const useNavigate = () => useContext(NavigationContext);
 
 /** What identifies a page: the URL without origin and fragment. */
 export const pathOf = (url: URL | Location) => url.pathname + url.search;
 
 /** A link to another page of mikao, followed without a document load. */
 export function Link({ href, onClick, ...props }: ComponentProps<"a">) {
-  const navigate = useContext(NavigateContext);
+  const { navigate } = useNavigate();
 
   function follow(event: MouseEvent<HTMLAnchorElement>) {
     onClick?.(event);

@@ -10,9 +10,14 @@
 // nothing else. A slice must not be nil, since it would arrive as null.
 package pagedata
 
+import "time"
+
 // Pages lists every page's data.
 var Pages = []Data{
 	Front{},
+	Start{},
+	Login{},
+	AccountSettings{},
 	NotFound{},
 	ServerError{},
 }
@@ -26,6 +31,33 @@ type Data interface {
 // Front is the public front page.
 type Front struct{}
 
+// Start is the front page for a user who is logged in.
+type Start struct{}
+
+// Login is the login page.
+type Login struct {
+	// Next is the path to go to afterwards, always one within mikao.
+	Next string `json:"next"`
+}
+
+// AccountSettings is the page on one's own mikao user.
+type AccountSettings struct {
+	Name string `json:"name"`
+	// Sessions has the last used first.
+	Sessions []Session `json:"sessions"`
+}
+
+// Session is one of the reader's sessions.
+type Session struct {
+	ID string `json:"id"`
+	// Current is whether this page was asked for with it.
+	Current    bool      `json:"current"`
+	Address    string    `json:"address"`
+	UserAgent  string    `json:"userAgent"`
+	CreatedAt  time.Time `json:"createdAt"`
+	LastUsedAt time.Time `json:"lastUsedAt"`
+}
+
 // NotFound is shown for a URL that leads to nothing the reader may see.
 type NotFound struct{}
 
@@ -34,6 +66,15 @@ type ServerError struct{}
 
 // PageName implements Data.
 func (Front) PageName() string { return "front" }
+
+// PageName implements Data.
+func (Start) PageName() string { return "start" }
+
+// PageName implements Data.
+func (Login) PageName() string { return "login" }
+
+// PageName implements Data.
+func (AccountSettings) PageName() string { return "account-settings" }
 
 // PageName implements Data.
 func (NotFound) PageName() string { return "not-found" }
@@ -45,7 +86,14 @@ func (ServerError) PageName() string { return "server-error" }
 // the renderer receives it, and later navigation fetches it.
 type View struct {
 	Theme Theme `json:"theme"`
-	Page  Page  `json:"page"`
+	// User is who is logged in, or nil. The header shows it.
+	User *User `json:"user"`
+	Page Page  `json:"page"`
+}
+
+// User is what every page knows about its reader.
+type User struct {
+	Name string `json:"name"`
 }
 
 // Page is a page's data under its name.
@@ -55,8 +103,8 @@ type Page struct {
 }
 
 // NewView returns the view showing data.
-func NewView(theme Theme, data Data) View {
-	return View{Theme: theme, Page: Page{Name: data.PageName(), Data: data}}
+func NewView(theme Theme, user *User, data Data) View {
+	return View{Theme: theme, User: user, Page: Page{Name: data.PageName(), Data: data}}
 }
 
 // Theme is the reader's choice of colours.

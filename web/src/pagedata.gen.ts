@@ -2,18 +2,46 @@
 
 export interface View {
   theme: Theme;
+  user: User | null;
   page: Page;
 }
 
 export type Page =
   | { name: "front"; data: Front }
+  | { name: "start"; data: Start }
+  | { name: "login"; data: Login }
+  | { name: "account-settings"; data: AccountSettings }
   | { name: "not-found"; data: NotFound }
   | { name: "server-error"; data: ServerError };
 
 export type Front = Record<string, never>;
+
+export type Start = Record<string, never>;
+
+export interface Login {
+  next: string;
+}
+
+export interface Session {
+  id: string;
+  current: boolean;
+  address: string;
+  userAgent: string;
+  createdAt: string;
+  lastUsedAt: string;
+}
+
+export interface AccountSettings {
+  name: string;
+  sessions: Array<Session>;
+}
 
 export type NotFound = Record<string, never>;
 
 export type ServerError = Record<string, never>;
 
 export type Theme = "system" | "light" | "dark";
+
+export interface User {
+  name: string;
+}

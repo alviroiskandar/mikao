@@ -1,9 +1,12 @@
 import type { ComponentType } from "react";
 
 import type { Page } from "./pagedata.gen";
+import { AccountSettings } from "./pages/AccountSettings";
 import { Front } from "./pages/Front";
+import { Login } from "./pages/Login";
 import { NotFound } from "./pages/NotFound";
 import { ServerError } from "./pages/ServerError";
+import { Start } from "./pages/Start";
 
 export interface Head {
   title: string;
@@ -27,6 +30,18 @@ const definitions: { [N in Page["name"]]: Definition<DataOf<N>> } = {
       description:
         "mikao is a self-hosted web client for Misskey. Connect several accounts, on one server or many, and use them side by side.",
     }),
+  },
+  start: {
+    Component: Start,
+    head: () => ({ title: "Your accounts - mikao" }),
+  },
+  login: {
+    Component: Login,
+    head: () => ({ title: "Log in - mikao" }),
+  },
+  "account-settings": {
+    Component: AccountSettings,
+    head: () => ({ title: "Settings - mikao" }),
   },
   "not-found": {
     Component: NotFound,

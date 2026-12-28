@@ -1,0 +1,151 @@
+import { useState } from "react";
+
+import { ApiError, send } from "../api";
+import { ActionButton, Field, Form } from "../Form";
+import { useNavigate } from "../Link";
+import type { AccountSettings as Data, Session } from "../pagedata.gen";
+import { Time } from "../Time";
+
+export function AccountSettings({ data }: { data: Data }) {
+  return (
+    <>
+      <h1>Settings of {data.name}</h1>
+      <Password name={data.name} />
+      <Sessions sessions={data.sessions} />
+    </>
+  );
+}
+
+function Password({ name }: { name: string }) {
+  const { reload } = useNavigate();
+  const [changed, setChanged] = useState(false);
+  return (
+    <section>
+      <h2>Password</h2>
+      <Form
+        label="Change password"
+        submit={async (values, form) => {
+          setChanged(false);
+          if (values.get("password") !== values.get("repeated")) {
+            throw new ApiError("invalid", "The new passwords differ.");
+          }
+          await send("PUT", "/me/password", {
+            current: values.get("current"),
+            password: values.get("password"),
+          });
+          form.reset();
+          setChanged(true);
+          reload();
+        }}
+      >
+        {/* Tells password managers whose password this is. */}
+        <input
+          type="text"
+          name="username"
+          autoComplete="username"
+          value={name}
+          readOnly
+          hidden
+        />
+        <Field
+          label="Current password"
+          name="current"
+          type="password"
+          autoComplete="current-password"
+        />
+        <Field
+          label="New password"
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          hint="At least 15 characters. Several words are easy to remember."
+        />
+        <Field
+          label="New password again"
+          name="repeated"
+          type="password"
+          autoComplete="new-password"
+        />
+      </Form>
+      <p role="status">
+        {changed &&
+          "The password is changed. All your other sessions have ended."}
+      </p>
+    </section>
+  );
+}
+
+function Sessions({ sessions }: { sessions: Session[] }) {
+  const { reload } = useNavigate();
+  return (
+    <section>
+      <h2>Sessions</h2>
+      <p>These browsers are logged in as you.</p>
+      <ul className="sessions">
+        {sessions.map((session) => {
+          const browser = describe(session.userAgent);
+          return (
+            <li key={session.id}>
+              <div>
+                <strong title={session.userAgent}>{browser}</strong>
+                {session.current && " (this one)"}
+                <br />
+                <small>
+                  {session.address}, used <Time value={session.lastUsedAt} />,
+                  logged in <Time value={session.createdAt} />
+                </small>
+              </div>
+              {!session.current && (
+                <ActionButton
+                  title={`End the session of ${browser}, ${session.address}`}
+                  action={async () => {
+                    await send("DELETE", `/me/sessions/${session.id}`);
+                    reload();
+                  }}
+                >
+                  End
+                </ActionButton>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {sessions.length > 1 && (
+        <ActionButton
+          action={async () => {
+            await send("DELETE", "/me/sessions");
+            reload();
+          }}
+        >
+          End all other sessions
+        </ActionButton>
+      )}
+    </section>
+  );
+}
+
+// The first match counts: browsers name the ones they descend from too.
+const browsers = [
+  ["Edg", "Edge"],
+  ["OPR", "Opera"],
+  ["Firefox", "Firefox"],
+  ["Chrome", "Chrome"],
+  ["Safari", "Safari"],
+] as const;
+const systems = [
+  ["Android", "Android"],
+  ["iPhone", "iPhone"],
+  ["iPad", "iPad"],
+  ["Windows", "Windows"],
+  ["Mac OS X", "macOS"],
+  ["Linux", "Linux"],
+] as const;
+
+/** Names browser and system roughly, enough to tell sessions apart. */
+function describe(userAgent: string): string {
+  const find = (names: typeof browsers | typeof systems) =>
+    names.find(([part]) => userAgent.includes(part))?.[1];
+  const browser = find(browsers) ?? "Unknown browser";
+  const system = find(systems);
+  return system === undefined ? browser : `${browser} on ${system}`;
+}

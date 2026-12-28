@@ -1,16 +1,22 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net"
 	"os"
+	"sync"
+	"time"
 
 	"github.com/spf13/cobra"
 
 	"mikao/internal/config"
 	"mikao/internal/db"
 	"mikao/internal/netguard"
+	"mikao/internal/password"
+	"mikao/internal/redisconn"
+	"mikao/internal/service"
 	"mikao/internal/web"
 	webassets "mikao/web"
 )
@@ -42,11 +48,27 @@ func serveCommand() *cobra.Command {
 				return err
 			}
 
+			redis, err := redisconn.New(cfg.Redis, log)
+			if err != nil {
+				return err
+			}
+			if redis == nil {
+				log.Warn("MIKAO_REDIS_URL is not set: a restart forgets failed logins")
+			} else {
+				defer func() { _ = redis.Close() }()
+			}
+
+			svc := service.New(pool, password.Default())
+			defer cleanUp(cmd.Context(), svc, log)()
+
 			handler, err := web.Handler(web.Options{
-				Origin:      cfg.Origin,
-				RendererURL: cfg.RendererURL,
-				Assets:      webassets.Assets(),
-				Log:         log,
+				Origin:         cfg.Origin,
+				Service:        svc,
+				Redis:          redis,
+				TrustedProxies: cfg.TrustedProxies,
+				RendererURL:    cfg.RendererURL,
+				Assets:         webassets.Assets(),
+				Log:            log,
 			})
 			if err != nil {
 				return err
@@ -59,6 +81,31 @@ func serveCommand() *cobra.Command {
 			}
 			return web.Serve(cmd.Context(), ln, handler, log)
 		},
+	}
+}
+
+// cleanUp removes what has expired from the database, now and every
+// hour, until the function it returns is called.
+func cleanUp(ctx context.Context, svc *service.Service, log *slog.Logger) (stop func()) {
+	ctx, cancel := context.WithCancel(ctx)
+	var running sync.WaitGroup
+	running.Go(func() {
+		tick := time.NewTicker(time.Hour)
+		defer tick.Stop()
+		for {
+			if err := svc.CleanUp(ctx); err != nil && ctx.Err() == nil {
+				log.Error("clean-up failed", "error", err)
+			}
+			select {
+			case <-tick.C:
+			case <-ctx.Done():
+				return
+			}
+		}
+	})
+	return func() {
+		cancel()
+		running.Wait()
 	}
 }
 

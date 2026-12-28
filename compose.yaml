@@ -14,7 +14,9 @@ services:
       MIKAO_DEV_MISSKEY_HOSTS: ${MIKAO_DEV_MISSKEY_HOSTS:-}
       MIKAO_DATABASE_URL: postgres://mikao@postgres/mikao
       MIKAO_DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      MIKAO_REDIS_URL: redis://redis:6379
       MIKAO_ORIGIN: ${MIKAO_ORIGIN:-}
+      MIKAO_TRUSTED_PROXIES: ${MIKAO_TRUSTED_PROXIES:-}
       MIKAO_RENDERER_URL: http://renderer:3000
     ports:
       - "127.0.0.1:${MIKAO_PORT:-0}:8080"

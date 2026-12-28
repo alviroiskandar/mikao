@@ -9,13 +9,17 @@ import { pages } from "./pages";
 
 // React's development build, used here, reports every difference between
 // the two renderings; the production build in a browser only some.
-test.each(pages)(
-  "$name is the same on the server and in the browser",
-  async (page) => {
+const views = pages.flatMap((page) =>
+  [null, { name: "alice" }].map((user) => ({ page, user })),
+);
+
+test.each(views)(
+  "$page.name for $user is the same on the server and in the browser",
+  async ({ page, user }) => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     const consoleError = vi.spyOn(console, "error");
     const recovered = vi.fn();
-    const view = { theme: "dark", page } as const;
+    const view = { theme: "dark", user, page } as const;
 
     const { html, head } = render(view);
     // The content security policy blocks style attributes in documents.
