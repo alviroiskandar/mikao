@@ -9,6 +9,7 @@
 package api
 
 import (
+	"strings"
 	"time"
 	"uuid"
 
@@ -96,6 +97,68 @@ func NewAuditEntry(entry service.AuditEntry) AuditEntry {
 		Subject: Subject{ID: optionalID(entry.SubjectID), Name: entry.SubjectName},
 		Details: details,
 	}
+}
+
+// Setting is a system setting.
+type Setting struct {
+	Name string              `json:"name"`
+	Kind service.SettingKind `json:"kind"`
+	// Value is a boolean for the kind "switch". For "servers" it is a
+	// list of URLs, which is empty if any server is meant.
+	Value       any    `json:"value"`
+	Default     any    `json:"default"`
+	Description string `json:"description"`
+}
+
+// NewSetting presents a setting.
+func NewSetting(setting service.Setting) Setting {
+	return Setting{
+		Name:        setting.Name,
+		Kind:        setting.Kind,
+		Value:       settingValue(setting.Kind, setting.Value),
+		Default:     settingValue(setting.Kind, setting.Default),
+		Description: setting.Description,
+	}
+}
+
+// Settings is all settings.
+type Settings struct {
+	Items []Setting `json:"items"`
+}
+
+// NewSettings presents settings.
+func NewSettings(settings []service.Setting) Settings {
+	result := Settings{Items: make([]Setting, 0, len(settings))}
+	for _, setting := range settings {
+		result.Items = append(result.Items, NewSetting(setting))
+	}
+	return result
+}
+
+// SettingChange is a setting after a change.
+type SettingChange struct {
+	Setting
+	// Previous is null if the value before could not be read.
+	Previous any `json:"previous"`
+}
+
+// NewSettingChange presents a change of a setting.
+func NewSettingChange(change service.SettingChange) SettingChange {
+	result := SettingChange{Setting: NewSetting(change.Setting)}
+	if change.Previous != "" {
+		result.Previous = settingValue(change.Kind, change.Previous)
+	}
+	return result
+}
+
+func settingValue(kind service.SettingKind, text string) any {
+	switch {
+	case kind == service.SettingSwitch:
+		return text == "true"
+	case text == service.AnyServer:
+		return []string{}
+	}
+	return strings.Fields(text)
 }
 
 func optionalID(id *uuid.UUID) *string {

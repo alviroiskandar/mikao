@@ -44,6 +44,9 @@ var explanations = []struct {
 	{service.ErrNameTaken, exitRefused, ""},
 	{service.ErrLastSuperadmin, exitRefused, "; create or enable another one first"},
 	{service.ErrSuperadminExists, exitRefused, `; "mikao user create --role superadmin" adds another`},
+	{service.ErrConnectionsClosed, exitRefused, `; "mikao settings set new-connections true" allows it`},
+	{service.ErrServerNotAllowed, exitRefused, `; "mikao settings get allowed-servers" shows which may be used`},
+	{service.ErrSettingUnreadable, exitFailure, `; "mikao settings reset" gives it its default`},
 	{errDeclined, exitRefused, ""},
 }
 

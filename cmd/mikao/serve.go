@@ -33,9 +33,8 @@ func serveCommand() *cobra.Command {
 			}
 			log := slog.New(slog.NewJSONHandler(cmd.ErrOrStderr(),
 				&slog.HandlerOptions{Level: cfg.LogLevel}))
-			// Nothing connects to Misskey yet. This finds a mistake in
-			// the setting at the start and not at the first connection.
-			if _, err := misskeyGuard(cfg, log); err != nil {
+			guard, err := misskeyGuard(cfg, log)
+			if err != nil {
 				return err
 			}
 
@@ -58,7 +57,7 @@ func serveCommand() *cobra.Command {
 				defer func() { _ = redis.Close() }()
 			}
 
-			svc := service.New(pool, password.Default())
+			svc := service.New(pool, password.Default(), service.WithGuard(guard))
 			defer cleanUp(cmd.Context(), svc, log)()
 
 			handler, err := web.Handler(web.Options{
@@ -112,9 +111,9 @@ func cleanUp(ctx context.Context, svc *service.Service, log *slog.Logger) (stop 
 // misskeyGuard returns the guard for connections to Misskey, and warns
 // if the configuration weakens it.
 func misskeyGuard(cfg config.Config, log *slog.Logger) (*netguard.Guard, error) {
-	guard, err := netguard.New(cfg.DevMisskeyHosts)
+	guard, err := newGuard(cfg)
 	if err != nil {
-		return nil, fmt.Errorf("MIKAO_DEV_MISSKEY_HOSTS: %w", err)
+		return nil, err
 	}
 	if cfg.DevMisskeyHosts != "" {
 		log.Warn("MIKAO_DEV_MISSKEY_HOSTS is set: these hosts may use plain HTTP and private addresses; for development only",

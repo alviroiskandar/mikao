@@ -49,6 +49,29 @@ func TestJSON(t *testing.T) {
 			api.NewPage(service.Page[service.User]{Items: []service.User{user}, Next: "alice"}, api.NewUser),
 			`{"items":[` + userJSON + `],"next":"alice"}`,
 		},
+		"setting that is a switch": {
+			api.NewSetting(service.Setting{
+				Name: "open", Kind: service.SettingSwitch, Title: "Open", Description: "About.", Default: "true", Value: "false",
+			}),
+			`{"name":"open","kind":"switch","value":false,"default":true,"description":"About."}`,
+		},
+		"settings": {
+			api.NewSettings([]service.Setting{{Name: "hosts", Kind: service.SettingServers, Default: "any", Value: "https://a.example https://b.example"}}),
+			`{"items":[{"name":"hosts","kind":"servers","value":["https://a.example","https://b.example"],"default":[],"description":""}]}`,
+		},
+		"change of a setting": {
+			api.NewSettingChange(service.SettingChange{
+				Setting:  service.Setting{Name: "hosts", Kind: service.SettingServers, Default: "any", Value: "https://a.example"},
+				Previous: "any",
+			}),
+			`{"name":"hosts","kind":"servers","value":["https://a.example"],"default":[],"description":"","previous":[]}`,
+		},
+		"change of a setting that was not readable": {
+			api.NewSettingChange(service.SettingChange{
+				Setting: service.Setting{Name: "open", Kind: service.SettingSwitch, Default: "true", Value: "true"},
+			}),
+			`{"name":"open","kind":"switch","value":true,"default":true,"description":"","previous":null}`,
+		},
 		"last page": {
 			api.NewPage(service.Page[service.User]{}, api.NewUser), `{"items":[],"next":null}`,
 		},
