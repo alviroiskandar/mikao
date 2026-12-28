@@ -181,7 +181,7 @@ func userDeleteCommand() *cobra.Command {
 		Use:   "delete <user>",
 		Short: "Delete a user for good",
 		Long: "Delete a user for good, with their Misskey connections, whose keys are\n" +
-			"revoked. It asks first; without a terminal it needs --yes.\n" +
+			"revoked, and their scheduled posts. It asks first; without a terminal it needs --yes.\n" +
 			"With --json it prints the user that is gone, and in unrevokedAccounts the\n" +
 			"accounts whose key may still be valid, if there are any.",
 		Args: cobra.ExactArgs(1),
