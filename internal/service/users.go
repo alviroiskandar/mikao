@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"time"
 	"unicode/utf8"
 	"uuid"
@@ -215,18 +216,42 @@ func (s *Service) EnableUser(ctx context.Context, actor Actor, id uuid.UUID) (Us
 	})
 }
 
-// DeleteUser deletes a user for good.
-func (s *Service) DeleteUser(ctx context.Context, actor Actor, id uuid.UUID) error {
-	_, err := s.changeUser(ctx, actor, id, authz.ManageUser, func(op *operation, user db.User) (db.User, error) {
+// DeleteUser deletes a user for good, with their connections. Then it
+// asks the servers to revoke the keys, and returns what became of each.
+//
+// Unlike RemoveConnection it deletes first: the deletion can be refused,
+// and a user who stays must not lose their keys.
+func (s *Service) DeleteUser(ctx context.Context, actor Actor, id uuid.UUID) ([]Revocation, error) {
+	var deleted []db.Connection
+	user, err := s.changeUser(ctx, actor, id, authz.ManageUser, func(op *operation, user db.User) (db.User, error) {
 		if err := op.checkNotLast(ctx, user); err != nil {
 			return db.User{}, err
+		}
+		// Operations on connections lock the owner first, too.
+		if _, err := op.GetUserForUpdate(ctx, id); err != nil {
+			return db.User{}, fmt.Errorf("lock the user: %w", err)
+		}
+		if err := op.LockConnectionsOf(ctx, id); err != nil {
+			return db.User{}, fmt.Errorf("lock the connections: %w", err)
+		}
+		var err error
+		deleted, err = op.DeleteConnectionsOf(ctx, id)
+		if err != nil {
+			return db.User{}, connectionWriteError(err)
 		}
 		if err := op.DeleteUser(ctx, id); err != nil {
 			return db.User{}, writeError(err)
 		}
-		return user, op.record(ctx, ActionUserDelete, &id, user.Name, Details{"role": string(user.Role)})
+		details := Details{"role": string(user.Role)}
+		if len(deleted) > 0 {
+			details["connections"] = strconv.Itoa(len(deleted))
+		}
+		return user, op.record(ctx, ActionUserDelete, &id, user.Name, details)
 	})
-	return err
+	if err != nil {
+		return nil, err
+	}
+	return s.revokeAll(ctx, deleted, user.Name), nil
 }
 
 // ChangeRole gives a user another role and ends their sessions.

@@ -180,8 +180,10 @@ func userDeleteCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "delete <user>",
 		Short: "Delete a user for good",
-		Long: "Delete a user for good. It asks first; without a terminal it needs --yes.\n" +
-			"With --json it prints the user that is gone.",
+		Long: "Delete a user for good, with their Misskey connections, whose keys are\n" +
+			"revoked. It asks first; without a terminal it needs --yes.\n" +
+			"With --json it prints the user that is gone, and in unrevokedAccounts the\n" +
+			"accounts whose key may still be valid, if there are any.",
 		Args: cobra.ExactArgs(1),
 		RunE: withService(func(cmd *cobra.Command, s session, args []string) error {
 			if _, ok := terminal(cmd.InOrStdin()); !yes && !ok {
@@ -196,10 +198,14 @@ func userDeleteCommand() *cobra.Command {
 					return err
 				}
 			}
-			if err := s.DeleteUser(cmd.Context(), s.actor, user.ID); err != nil {
+			results, err := s.DeleteUser(cmd.Context(), s.actor, user.ID)
+			if err != nil {
 				return err
 			}
-			return present(cmd, api.NewUser(user), [][]string{{"deleted " + user.Name}})
+			return present(cmd, struct {
+				api.User
+				Unrevoked []string `json:"unrevokedAccounts,omitempty"`
+			}{api.NewUser(user), warnUnrevoked(cmd, results...)}, [][]string{{"deleted " + user.Name}})
 		}),
 	}
 	cmd.Flags().BoolVar(&yes, "yes", false, "do not ask")
