@@ -1,7 +1,7 @@
 version: "2"
 
 run:
-  build-tags: [misskey]
+  build-tags: [misskey, mastodon]
 
 linters:
   default: standard

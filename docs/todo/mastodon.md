@@ -8,22 +8,65 @@ Many people have accounts on both, and want them side by side.
 
 ## Scope
 
-- Find out how much of mikao can be offered with Mastodon's API, and what
-  has to change inside mikao for a second kind of server.
-- Connect accounts, read timelines, threads, profiles and notifications,
-  post, reply, boost, favourite, vote and follow, now or at a later time,
-  with live updates, in the web interface and on the command line.
-- Servers of other software with the same API, where it costs nothing.
+Each step is merged on its own. `internal/mastodon` has the calls for the
+second and third already, tested with the instances of `make mastodon-up`.
+
+1. An interface for what an account's server can do, in place of Misskey's
+   client in `activeAccount`, with a thread as one operation and the limits of
+   the server in the composer. Nothing changes for users.
+2. Connecting by OAuth, revoking, in the web interface and on the command
+   line; the tables for applications and pending approvals, which `mikao key`
+   must know too. Only tests can connect until the next step is there.
+3. Reading: timelines, threads, profiles, content as HTML, media, polls,
+   emoji and the filters of the account. From here on users can connect.
+4. Notifications, following and follow requests.
+5. Writing: posts, replies, direct posts, boosts, favourites, votes, deleting,
+   files and quotes, now or at a later time.
+6. Live updates.
+
+Not planned: editing posts, bookmarks, lists, editing filters, Mastodon's own
+scheduled posts.
+
+## Decisions
+
+- [Mastodon answers in mikao's own types
+  ](../design/decisions/2026-12-29-mastodon-structure.md)
+- [4.7.0 is the oldest supported release
+  ](../design/decisions/2026-12-29-oldest-mastodon.md)
+- [One application for each owner and server
+  ](../design/decisions/2026-12-29-mastodon-applications.md), and no pasted
+  tokens
+- Other software with the same API is refused. GoToSocial, for one, ignores
+  both the key that keeps a post from being made twice and the list of whom it
+  may go to.
 
 ## Design notes
 
-- Mastodon's API has little in common with Misskey's: OAuth with an
-  application registered at each server, posts as HTML, favourites in
-  place of reactions, other visibilities, polls and notifications.
-- What mikao promises must hold here too: nothing is posted twice, or
-  shown to more people than the author chose.
-- HTML from servers is untrusted.
-- Pages of Misskey accounts stay as they are.
+What mikao promises must hold here too: nothing is posted twice, or shown to
+more people than the author chose. Pages of Misskey accounts stay as they
+are. What follows was tried with Mastodon 4.5 and 5.0, or read in their
+source:
+
+- `Idempotency-Key` holds for an hour, but is stored only after the post was.
+  So the table `submissions` stays what counts, and mikao does not ask again
+  by itself if the outcome is unknown.
+- Mastodon accepts a public reply to a private or direct post. `audienceFor`
+  must stay in front of it.
+- A direct post goes to whom its text names, and to nobody else. With
+  `allowed_mentions`, Mastodon refuses it if that is somebody more. This does
+  not seem to be documented, so a test must tell if it ever stops working.
+- A reply notifies nobody whom it does not name.
+- A file that belongs to no post is deleted after a day. A post with files
+  cannot be scheduled for later than that.
+- The texts of errors are in the language of the account. Only status and
+  headers tell what happened.
+- A stream tells of new, edited and deleted posts of the timelines one has
+  asked for, but not of favourites, boosts or votes, and confirms nothing. It
+  can be on another host than the pages.
+- An account may use 300 calls in 5 minutes for each token, and 300 that page
+  through lists in 15 minutes with all its programs together.
+- The account's address can have another domain than the server's pages. mikao
+  names it by the pages, and should show the other one too.
 
 ## Depends on
 
