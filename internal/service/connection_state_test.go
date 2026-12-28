@@ -75,7 +75,7 @@ func TestOwnerCannotGetAroundAnAdministrator(t *testing.T) {
 			wantError(t, "enable", f.enable(owner, connection), service.ErrDisabledByAdministrator)
 			f.disable(owner, connection)
 			wantError(t, "disable and enable", f.enable(owner, connection), service.ErrDisabledByAdministrator)
-			for _, name := range []string{"use", "check", "replace key", "remove"} {
+			for _, name := range []string{"use", "check", "replace key", "approve again", "remove"} {
 				err := connectionOperations[name](t.Context(), f, owner, connection)
 				wantError(t, name, err, service.ErrDisabledByAdministrator)
 			}
@@ -84,6 +84,8 @@ func TestOwnerCannotGetAroundAnAdministrator(t *testing.T) {
 			}
 			_, err := f.Connect(t.Context(), owner, alice.ID, f.server.URL, config.NewSecret(f.server.AddKey("ali")))
 			wantError(t, "connect again", err, service.ErrAlreadyConnected)
+			_, err = f.approve(owner, f.server, f.server.AddKey("ali"))
+			wantError(t, "approve", err, service.ErrAlreadyConnected)
 			f.wantState(connection.ID, "disabled by administrator")
 			if !f.server.Works(key) {
 				t.Error("the key was revoked")

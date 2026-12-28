@@ -144,6 +144,8 @@ func TestDeleteUserRevokesTheirKeys(t *testing.T) {
 	f.disable(commandLine, disabled)
 	unreachable, _ := f.connect(alice, f.other, "three")
 	kept, bobs := f.connect(bob, f.server, "one")
+	_, err := f.BeginMiAuth(t.Context(), service.AsUser(alice.ID), f.server.URL, "https://mikao.example/")
+	must(t, err)
 	f.other.SetDown(true)
 
 	results, err := f.DeleteUser(t.Context(), commandLine, alice.ID)

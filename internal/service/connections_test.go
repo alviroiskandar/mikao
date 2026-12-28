@@ -278,6 +278,10 @@ var connectionOperations = map[string]func(context.Context, *connected, service.
 		_, err := f.ReplaceKey(ctx, a, c.ID, config.NewSecret(f.server.AddKey(c.Username)))
 		return err
 	},
+	"approve again": func(ctx context.Context, f *connected, a service.Actor, c service.Connection) error {
+		_, err := f.BeginMiAuthAgain(ctx, a, c.ID, "https://mikao.example/")
+		return err
+	},
 	"disable": func(ctx context.Context, f *connected, a service.Actor, c service.Connection) error {
 		_, err := f.DisableConnection(ctx, a, c.ID)
 		return err
@@ -304,9 +308,15 @@ func TestConnectionPermissions(t *testing.T) {
 	// What somebody can do with others' connections as an administrator.
 	manager := map[string]string{
 		"get": ok, "find": ok, "list": ok, "disable": ok, "enable": ok, "remove": ok,
-		"connect": denied, "replace key": denied,
+		"connect": denied, "replace key": denied, "approve again": denied,
 		// As in a URL of an account that is not one's own.
 		"use": hidden, "check": hidden,
+	}
+	all := map[string]string{"approve again": denied} // It takes a browser.
+	for name := range connectionOperations {
+		if all[name] == "" {
+			all[name] = ok
+		}
 	}
 	for _, actorRole := range authz.Roles {
 		t.Run(string(actorRole), func(t *testing.T) {
@@ -329,8 +339,8 @@ func TestConnectionPermissions(t *testing.T) {
 						t.Errorf("%s of %q: got %q, want %q", name, role, got, want[name])
 					}
 					err = run(t.Context(), f, commandLine, connection)
-					if got := fmt.Sprint(err); got != ok && name != "remove" && name != "connect" {
-						t.Errorf("%s of %q by the command line: got %q", name, role, got)
+					if got := fmt.Sprint(err); got != all[name] && name != "remove" && name != "connect" {
+						t.Errorf("%s of %q by the command line: got %q, want %q", name, role, got, all[name])
 					}
 					f.exec("DELETE FROM connections")
 				}
@@ -456,7 +466,7 @@ func TestWithoutMisskey(t *testing.T) {
 	alice := f.add("alice", authz.User)
 	connection, _ := f.connect(alice, f.server, "ali")
 	f.Service = service.New(f.pool, password.New(cheap, 1))
-	for _, name := range []string{"connect", "use", "check", "replace key"} {
+	for _, name := range []string{"connect", "use", "check", "replace key", "approve again"} {
 		if err := connectionOperations[name](t.Context(), f, service.AsUser(alice.ID), connection); err == nil {
 			t.Errorf("%s: got no error", name)
 		}
