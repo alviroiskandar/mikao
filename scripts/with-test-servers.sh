@@ -8,7 +8,9 @@
 # is no Docker network to clean up. It also means that the command has
 # no internet access.
 #
-# POSTGRES_IMAGE and REDIS_IMAGE name the images.
+# POSTGRES_IMAGE and REDIS_IMAGE name the images. TEST_NETWORK names a
+# Docker network to connect the three to, for tests that need what is
+# there.
 set -eu
 
 # A killed script cannot clean up, so the servers also end by themselves
@@ -97,7 +99,7 @@ export POSTGRES_PASSWORD MIKAO_TEST_DATABASE_URL \
 # wait for any disk. By default the image asks for no password on the
 # loopback interface, which would hide mistakes with passwords.
 interruptible docker run --detach --rm --init \
-	--name "$run-postgres" --network none \
+	--name "$run-postgres" --network "${TEST_NETWORK:-none}" \
 	--cpus 1 --cpu-shares 256 --memory 1g \
 	--tmpfs /var/lib/postgresql:size=768m \
 	--env POSTGRES_PASSWORD \

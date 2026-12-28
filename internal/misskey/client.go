@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptrace"
 	"net/url"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -42,6 +43,12 @@ func New(g *netguard.Guard, origin netguard.Origin, key Key) *Client {
 		api:    g.Client(netguard.API),
 		upload: g.Client(uploadLimits),
 	}
+}
+
+// Quotes reports whether a text of the server contains the client's key,
+// which the server knows. Such a text must not be stored or shown.
+func (c *Client) Quotes(text string) bool {
+	return !c.key.IsZero() && strings.Contains(text, c.key.Reveal())
 }
 
 type request struct {

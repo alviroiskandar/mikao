@@ -34,7 +34,7 @@ func TestAuditLog(t *testing.T) {
 	_, resetErr := f.ResetPassword(ctx, actor, alice.ID, newSecret)
 	_, changeErr := f.ChangeOwnPassword(ctx, service.AsUser(alice.ID), newSecret, goodSecret, laptop)
 	err = errors.Join(renameErr, disableErr, disableAgainErr, enableErr, roleErr, resetErr, changeErr,
-		f.DeleteUser(ctx, actor, alice.ID), f.DeleteUser(ctx, commandLine, boss.ID))
+		f.deleteUser(actor, alice.ID), f.deleteUser(commandLine, boss.ID))
 	if err != nil {
 		t.Fatal(err)
 	}

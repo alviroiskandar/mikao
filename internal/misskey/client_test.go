@@ -674,3 +674,13 @@ func TestUploadCutShortIsNoUnknownOutcome(t *testing.T) {
 type endless struct{}
 
 func (endless) Read(p []byte) (int, error) { return len(p), nil }
+
+func TestQuotes(t *testing.T) {
+	client := clientFor(t, "127.0.0.1:1")
+	if !client.Quotes("x"+secret+"y") || client.Quotes("x") || client.Quotes("") {
+		t.Error("the key was not told from other text")
+	}
+	if (&Client{}).Quotes("x") {
+		t.Error("no key is in every text")
+	}
+}

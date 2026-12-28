@@ -11,7 +11,8 @@
 
 `compose.yaml` runs mikao, the renderer, PostgreSQL and Redis. Ports are
 published on 127.0.0.1 only and containers have memory limits, since the
-stack may share a host with others.
+stack may share a host with others. It makes its key file by itself, on
+the volume `keys`.
 
 ## Local Misskey
 
@@ -58,7 +59,10 @@ They are a compose project of their own, `mikao-misskey` in
   each other and tests cannot reach the internet. `internal/dbtest`
   migrates one database per run and copies it for each test.
 - Misskey tests run against the local instances and confirm what the
-  design assumes about its API.
+  design assumes about its API. They have a PostgreSQL and Redis of their
+  own, like the integration tests.
+- `misskeytest.Fake` answers like Misskey for connecting accounts. It can
+  fail, lie, or let something else happen while it is asked.
 - Browser tests cover rendering with and without the renderer, and two
   accounts in two tabs. They fail on anything the browser complains
   about, such as blocked content or differing renderings.

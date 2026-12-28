@@ -6,7 +6,9 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"log/slog"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +17,7 @@ import (
 	"mikao/internal/db"
 	"mikao/internal/dbtest"
 	"mikao/internal/password"
+	"mikao/internal/secret"
 	"mikao/internal/service"
 )
 
@@ -99,6 +102,41 @@ func TestServeRefusesAnOutdatedSchema(t *testing.T) {
 	}
 	if strings.Contains(logged, "listening") {
 		t.Error("it listened before it checked the schema")
+	}
+}
+
+// The users would notice much later that nothing can be decrypted.
+func TestServeChecksTheKeyFile(t *testing.T) {
+	c := newAccountCLI(t)
+	c.connect("alice", c.server, "ali")
+	keyFile := os.Getenv("MIKAO_KEY_FILE")
+	if logged, err := serve(t); err != nil {
+		t.Fatalf("with the right file: %v\n%s", err, logged)
+	}
+	for what, test := range map[string]struct {
+		prepare func() error
+		want    string
+	}{
+		"readable by others": {func() error { return os.Chmod(keyFile, 0o644) }, "chmod"},
+		"missing":            {func() error { return os.Remove(keyFile) }, "key file is missing"},
+		"of other keys": {func() error {
+			err := os.Remove(keyFile)
+			if errors.Is(err, fs.ErrNotExist) {
+				err = nil
+			}
+			_, createErr := secret.CreateFile(keyFile)
+			return errors.Join(err, createErr)
+		}, "mikao key abandon"},
+		"not set": {func() error { t.Setenv("MIKAO_KEY_FILE", ""); return nil }, "MIKAO_KEY_FILE is not set"},
+	} {
+		t.Setenv("MIKAO_KEY_FILE", keyFile)
+		if err := test.prepare(); err != nil {
+			t.Fatal(err)
+		}
+		logged, err := serve(t)
+		if err == nil || !strings.Contains(err.Error(), test.want) || strings.Contains(logged, "listening") {
+			t.Errorf("%s: got %v", what, err)
+		}
 	}
 }
 

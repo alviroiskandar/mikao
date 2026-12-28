@@ -19,7 +19,10 @@ type Config struct {
 	// use plain HTTP and private addresses: host:port, comma-separated.
 	DevMisskeyHosts string
 	Database        Database
-	Redis           Redis
+	// KeyFile holds the keys that encrypt stored access tokens. It may be
+	// empty for what needs none of them.
+	KeyFile string
+	Redis   Redis
 	// Origin is the scheme and host under which browsers reach mikao,
 	// such as https://mikao.example. It may be empty.
 	Origin string
@@ -56,6 +59,7 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, fmt.Errorf("MIKAO_RENDERER_URL: %w", err)
 	}
 	cfg.DevMisskeyHosts = getenv("MIKAO_DEV_MISSKEY_HOSTS")
+	cfg.KeyFile = KeyFile(getenv)
 	if cfg.Database, err = loadDatabase(getenv); err != nil {
 		return Config{}, err
 	}
@@ -64,6 +68,10 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	return cfg, nil
 }
+
+// KeyFile returns Config.KeyFile alone, for commands that work without
+// the rest.
+func KeyFile(getenv func(string) string) string { return getenv("MIKAO_KEY_FILE") }
 
 // origin checks that v is empty or a URL of only a scheme and a host.
 func origin(v string) (string, error) {

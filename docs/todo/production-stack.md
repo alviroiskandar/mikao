@@ -14,6 +14,9 @@ mikao is to be used, not only developed.
 ## Design notes
 
 - The encryption key must not be backed up with the database.
+- `MIKAO_KEY_FILE` must belong to the user of the container or be readable
+  by its group, and not by others. `mikao key add` replaces the file, so
+  mount its directory and not the file alone.
 - The database password is a file, `MIKAO_DATABASE_PASSWORD_FILE`; a URL
   that contains it is refused.
 - `MIKAO_ORIGIN` must be set, and `MIKAO_DEV_MISSKEY_HOSTS` must not.

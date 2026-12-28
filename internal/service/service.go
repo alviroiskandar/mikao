@@ -21,18 +21,36 @@ import (
 
 	"mikao/internal/authz"
 	"mikao/internal/db"
+	"mikao/internal/netguard"
 	"mikao/internal/password"
+	"mikao/internal/secret"
 )
 
 // Service runs the operations. It is safe for concurrent use.
 type Service struct {
 	pool      *pgxpool.Pool
 	passwords *password.Hasher
+	guard     *netguard.Guard
+	keys      *secret.Keyring
 }
 
-// New returns a Service on a migrated database.
-func New(pool *pgxpool.Pool, passwords *password.Hasher) *Service {
-	return &Service{pool: pool, passwords: passwords}
+// Option is something New can do without.
+type Option func(*Service)
+
+// WithMisskey gives a Service what it needs to connect Misskey accounts:
+// how to reach servers, and the keys for the stored access tokens.
+func WithMisskey(guard *netguard.Guard, keys *secret.Keyring) Option {
+	return func(s *Service) { s.guard, s.keys = guard, keys }
+}
+
+// New returns a Service on a migrated database. Without WithMisskey, it
+// refuses what needs an access token.
+func New(pool *pgxpool.Pool, passwords *password.Hasher, options ...Option) *Service {
+	s := &Service{pool: pool, passwords: passwords, keys: secret.NewKeyring("")}
+	for _, option := range options {
+		option(s)
+	}
+	return s
 }
 
 // ActorKind says what sort of party acts. The scheduler will be another.

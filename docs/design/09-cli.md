@@ -11,7 +11,12 @@ decides who has it. It asks for no login.
     mikao user ...                  manage users: list, show, create,
                                     rename, disable, enable, delete,
                                     set-role, reset-password
-    mikao account ...               manage Misskey connections
+    mikao account ...               manage Misskey connections: list, show,
+                                    add, check, set-key, enable, disable,
+                                    remove
+    mikao key ...                   manage the keys that encrypt access
+                                    tokens: create, add, rotate, list,
+                                    abandon
     mikao settings ...              read and change system settings
     mikao audit list                read the audit log
     mikao timeline, note, react, follow, profile, notifications,
@@ -27,7 +32,10 @@ decides who has it. It asks for no login.
   arrive.
 
 A user is given by name or id. An id has 36 characters and a name at
-most 32, so one is never taken for the other.
+most 32, so one is never taken for the other. `mikao account` takes the
+connection as its argument, as `<user>@<host>` or by id, and `--owner` as
+above. If several users have connected the account and none is named, that
+is an error.
 
 ## Who acts
 
@@ -50,6 +58,7 @@ help to remember and prove nothing.
 
 ## Secrets
 
+- Access tokens are read like passwords.
 - A secret is typed twice on the terminal, which does not show it. If
   standard input is no terminal, the secret is all it holds, on one
   line. With `docker exec`, the first needs `-it` and the second `-i`.
@@ -72,7 +81,12 @@ help to remember and prove nothing.
   direction of text, are printed as `\u001b` or the like. Otherwise a
   name could take control of the terminal. In JSON this is part of the
   format, so programs read the original text.
-- `delete` asks for confirmation. Without a terminal it needs `--yes`.
+- `user delete`, `account remove` and `key abandon` ask for confirmation.
+  Without a terminal they need `--yes`.
+- If a key could not be revoked on its server, the command still
+  succeeds. It says so on standard error, and in JSON in `keyRevoked`,
+  `oldKeyRevoked` or `unrevokedAccounts`. `account check` succeeds as
+  well if the server refuses the key; the state is `invalid` then.
 
 ## Exit codes
 

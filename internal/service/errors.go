@@ -23,6 +23,26 @@ var (
 	// is wrong. For a login it also stands for an unknown name and a
 	// disabled user.
 	ErrWrongPassword = errors.New("wrong password")
+	// ErrAlreadyConnected means that the owner has a connection to the
+	// account, or one with the same name on the same server.
+	ErrAlreadyConnected = errors.New("the account is already connected")
+	// ErrSeveralOwners means that several users have connected the
+	// account, and the actor did not say whose connection to take.
+	ErrSeveralOwners = errors.New("several users have connected this account")
+	// ErrOtherAccount means that a new key belongs to another account
+	// than the connection.
+	ErrOtherAccount = errors.New("the key belongs to another account")
+	// ErrDisabledByAdministrator means that the owner has to wait until
+	// an administrator enables the connection.
+	ErrDisabledByAdministrator = errors.New("an administrator has disabled the connection")
+	// ErrDisabled means that the owner has disabled the connection.
+	ErrDisabled = errors.New("the connection is disabled")
+	// ErrKeyInvalid means that Misskey refused the connection's key
+	// earlier, so that it needs a new one.
+	ErrKeyInvalid = errors.New("the connection needs a new key")
+	// ErrNotApproved means that a MiAuth request was not approved, or
+	// that its key was collected before.
+	ErrNotApproved = errors.New("the server knows of no approval")
 	// ErrNoSession means that a token belongs to no session, or to one
 	// that has ended.
 	ErrNoSession = errors.New("not logged in")

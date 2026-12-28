@@ -24,6 +24,36 @@ type AuditLog struct {
 	Details     []byte
 }
 
+type Connection struct {
+	ID                      uuid.UUID
+	OwnerID                 uuid.UUID
+	Origin                  string
+	Host                    string
+	RemoteID                string
+	Username                string
+	DisplayName             string
+	AvatarUrl               string
+	EncryptedKey            []byte
+	EncryptionKeyID         string
+	KeyGeneration           int64
+	PermissionsGranted      []string
+	PermissionsMissing      []string
+	PermissionsUnknown      []string
+	DisabledByOwner         bool
+	DisabledByAdministrator bool
+	KeyRefused              bool
+	CreatedAt               time.Time
+	CheckedAt               time.Time
+}
+
+type MiauthSession struct {
+	SessionHash  []byte
+	OwnerID      uuid.UUID
+	Origin       string
+	ConnectionID *uuid.UUID
+	ExpiresAt    time.Time
+}
+
 type Session struct {
 	ID         uuid.UUID
 	UserID     uuid.UUID

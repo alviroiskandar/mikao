@@ -35,7 +35,8 @@ var userOperations = map[string]func(context.Context, *service.Service, service.
 		return err
 	},
 	"delete": func(ctx context.Context, s *service.Service, a service.Actor, id uuid.UUID) error {
-		return s.DeleteUser(ctx, a, id)
+		_, err := s.DeleteUser(ctx, a, id)
+		return err
 	},
 	"change role": func(ctx context.Context, s *service.Service, a service.Actor, id uuid.UUID) error {
 		role := authz.Admin
@@ -388,7 +389,7 @@ func TestTheLastSuperadminStays(t *testing.T) {
 		t.Errorf("got %+v, want %+v", got, root)
 	}
 	// A disabled one does not count, so it may go.
-	if err := f.DeleteUser(t.Context(), commandLine, other.ID); err != nil {
+	if _, err := f.DeleteUser(t.Context(), commandLine, other.ID); err != nil {
 		t.Error(err)
 	}
 }

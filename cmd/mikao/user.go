@@ -180,29 +180,32 @@ func userDeleteCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "delete <user>",
 		Short: "Delete a user for good",
-		Long: "Delete a user for good. It asks first; without a terminal it needs --yes.\n" +
-			"With --json it prints the user that is gone.",
+		Long: "Delete a user for good, with their Misskey connections, whose keys are\n" +
+			"revoked. It asks first; without a terminal it needs --yes.\n" +
+			"With --json it prints the user that is gone, and in unrevokedAccounts the\n" +
+			"accounts whose key may still be valid, if there are any.",
 		Args: cobra.ExactArgs(1),
 		RunE: withService(func(cmd *cobra.Command, s session, args []string) error {
-			if _, ok := terminal(cmd.InOrStdin()); !yes && !ok {
-				return usageError("there is no terminal to ask for confirmation; add --yes to delete the user")
-			}
 			user, err := s.findUser(cmd.Context(), args[0])
 			if err != nil {
 				return err
 			}
-			if !yes {
-				if err := confirm(cmd, fmt.Sprintf("Delete %s (role %s, id %s) for good?", user.Name, user.Role, user.ID)); err != nil {
-					return err
-				}
-			}
-			if err := s.DeleteUser(cmd.Context(), s.actor, user.ID); err != nil {
+			err = confirmUnless(yes, cmd, "to delete the user",
+				fmt.Sprintf("Delete %s (role %s, id %s) for good?", user.Name, user.Role, user.ID))
+			if err != nil {
 				return err
 			}
-			return present(cmd, api.NewUser(user), [][]string{{"deleted " + user.Name}})
+			results, err := s.DeleteUser(cmd.Context(), s.actor, user.ID)
+			if err != nil {
+				return err
+			}
+			return present(cmd, struct {
+				api.User
+				Unrevoked []string `json:"unrevokedAccounts,omitempty"`
+			}{api.NewUser(user), warnUnrevoked(cmd, results...)}, [][]string{{"deleted " + user.Name}})
 		}),
 	}
-	cmd.Flags().BoolVar(&yes, "yes", false, "do not ask")
+	addYesFlag(cmd, &yes)
 	return cmd
 }
 

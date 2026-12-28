@@ -1,0 +1,224 @@
+package misskeytest
+
+import (
+	"crypto/rand"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"mikao/internal/netguard"
+)
+
+// Fake is a server that answers like Misskey what connecting an account
+// needs. Its errors repeat the key it was sent, which no real server
+// does, so that a test notices if they are passed on.
+type Fake struct {
+	// URL is what the server calls itself.
+	URL  string
+	Host string
+
+	t testing.TB
+
+	mu       sync.Mutex
+	before   func(endpoint string)
+	down     bool
+	keys     map[string]*FakeKey
+	sessions map[string]string // from an approved MiAuth session to its key
+	calls    []string
+}
+
+// FakeKey is a key of the server, and the account it belongs to.
+type FakeKey struct {
+	ID          string
+	Username    string
+	Name        string
+	AvatarURL   string
+	Permissions []string
+}
+
+// NewFake starts a server that runs until the test ends.
+func NewFake(t testing.TB) *Fake {
+	t.Helper()
+	f := &Fake{t: t, keys: map[string]*FakeKey{}, sessions: map[string]string{}}
+	server := httptest.NewServer(http.HandlerFunc(f.serve))
+	t.Cleanup(server.Close)
+	f.URL = server.URL
+	f.Host = server.Listener.Addr().String()
+	return f
+}
+
+// Guard returns a guard that allows these servers.
+func Guard(t testing.TB, servers ...*Fake) *netguard.Guard {
+	t.Helper()
+	var hosts []string
+	for _, f := range servers {
+		hosts = append(hosts, f.Host)
+	}
+	guard, err := netguard.New(strings.Join(hosts, ","))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return guard
+}
+
+// AddKey makes a key with all of mikao's permissions for the user of this
+// name, whose id is derived from it.
+func (f *Fake) AddKey(username string) string {
+	return f.Add(FakeKey{ID: "id" + username, Username: username, Permissions: Permissions})
+}
+
+// Add makes a key.
+func (f *Fake) Add(k FakeKey) string {
+	token := rand.Text() + rand.Text()
+	token = token[:32]
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.keys[token] = &k
+	return token
+}
+
+// Set changes the account of a key, and makes the key valid.
+func (f *Fake) Set(token string, k FakeKey) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.keys[token] = &k
+}
+
+// Revoke makes a key invalid.
+func (f *Fake) Revoke(token string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.keys, token)
+}
+
+// Works reports whether a key is valid.
+func (f *Fake) Works(token string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.keys[token] != nil
+}
+
+// Approve does what Misskey's page does when the user approves a MiAuth
+// session: the program can collect the key.
+func (f *Fake) Approve(session, token string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sessions[session] = token
+}
+
+// Before has call run once, before the next answer from the endpoint.
+func (f *Fake) Before(endpoint string, call func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.before = func(called string) {
+		if called != endpoint {
+			return
+		}
+		f.mu.Lock()
+		f.before = nil
+		f.mu.Unlock()
+		call()
+	}
+}
+
+// SetDown makes the server answer every call with 503, or stop to.
+func (f *Fake) SetDown(down bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.down = down
+}
+
+// Calls returns the endpoints called since the last time.
+func (f *Fake) Calls() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	calls := f.calls
+	f.calls = nil
+	return calls
+}
+
+// probed has the permission of each endpoint that is only called to find
+// out whether a key has it.
+var probed = map[string]string{
+	"following/requests/list":   "read:following",
+	"i/notifications-grouped":   "read:notifications",
+	"drive/files/delete":        "write:drive",
+	"following/requests/accept": "write:following",
+	"notes/delete":              "write:notes",
+	"notifications/create":      "write:notifications",
+	"notes/reactions/create":    "write:reactions",
+	"notes/polls/vote":          "write:votes",
+}
+
+func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		f.t.Errorf("read a request: %v", err)
+	}
+	endpoint := strings.TrimPrefix(r.URL.Path, "/api/")
+	session, isMiAuth := strings.CutSuffix(strings.TrimPrefix(endpoint, "miauth/"), "/check")
+	if isMiAuth {
+		endpoint = "miauth/check"
+	}
+	f.mu.Lock()
+	before := f.before
+	f.calls = append(f.calls, endpoint)
+	f.mu.Unlock()
+	if before != nil {
+		before(endpoint)
+	}
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	answer := func(value any) { _ = json.NewEncoder(w).Encode(value) }
+	fail := func(status int, code string) {
+		w.WriteHeader(status)
+		answer(map[string]any{"error": map[string]string{
+			"code": code, "message": "The key " + token + " is no good.", "id": "x",
+		}})
+	}
+	key := f.keys[token]
+	switch {
+	case f.down:
+		w.WriteHeader(http.StatusServiceUnavailable)
+	case endpoint == "meta":
+		answer(map[string]string{"version": "2026.12.1", "uri": f.URL})
+	case isMiAuth:
+		collected, ok := f.sessions[session]
+		if !ok {
+			answer(map[string]bool{"ok": false})
+			return
+		}
+		delete(f.sessions, session)
+		answer(map[string]any{"ok": true, "token": collected, "user": map[string]string{"id": "x", "username": "x"}})
+	case key == nil:
+		fail(http.StatusUnauthorized, "AUTHENTICATION_FAILED")
+	case endpoint == "i/revoke-token":
+		var params struct{ Token string }
+		if json.Unmarshal(body, &params) != nil || params.Token != token {
+			fail(http.StatusForbidden, "PERMISSION_DENIED")
+			return
+		}
+		delete(f.keys, token)
+		w.WriteHeader(http.StatusNoContent)
+	case endpoint == "i":
+		if !slices.Contains(key.Permissions, "read:account") {
+			fail(http.StatusForbidden, "PERMISSION_DENIED")
+			return
+		}
+		answer(map[string]string{"id": key.ID, "username": key.Username, "name": key.Name, "avatarUrl": key.AvatarURL})
+	case probed[endpoint] == "":
+		f.t.Errorf("unexpected call of %s", endpoint)
+		fail(http.StatusNotFound, "UNKNOWN_API_ENDPOINT")
+	case !slices.Contains(key.Permissions, probed[endpoint]):
+		fail(http.StatusForbidden, "PERMISSION_DENIED")
+	default:
+		fail(http.StatusBadRequest, "INVALID_PARAM")
+	}
+}

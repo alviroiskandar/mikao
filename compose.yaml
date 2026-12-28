@@ -18,10 +18,15 @@ services:
       MIKAO_ORIGIN: ${MIKAO_ORIGIN:-}
       MIKAO_TRUSTED_PROXIES: ${MIKAO_TRUSTED_PROXIES:-}
       MIKAO_RENDERER_URL: http://renderer:3000
+      MIKAO_KEY_FILE: /home/nonroot/mikao.key
+    volumes:
+      - keys:/home/nonroot
     ports:
       - "127.0.0.1:${MIKAO_PORT:-0}:8080"
     depends_on:
       migrate:
+        condition: service_completed_successfully
+      key:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
@@ -40,6 +45,20 @@ services:
       postgres:
         condition: service_healthy
     mem_limit: 256m
+    cpus: 1
+
+  # Makes the key that encrypts access tokens, unless there is one. A new
+  # volume takes over the owner of the directory it covers, and this one
+  # belongs to the user of the image.
+  key:
+    build: .
+    command: [key, create, --if-missing]
+    environment:
+      MIKAO_KEY_FILE: /home/nonroot/mikao.key
+    volumes:
+      - keys:/home/nonroot
+    network_mode: none
+    mem_limit: 64m
     cpus: 1
 
   # Renders pages to HTML. mikao works without it, so nothing waits for
@@ -107,3 +126,4 @@ networks:
 
 volumes:
   postgres:
+  keys:

@@ -28,6 +28,17 @@ const (
 	ActionUserChangePassword Action = "user.change_password"
 )
 
+// The actions on connections. ActionConnectionCheck is recorded only for
+// the command line, like any use of an account.
+const (
+	ActionConnectionCreate     Action = "connection.create"
+	ActionConnectionReplaceKey Action = "connection.replace_key"
+	ActionConnectionCheck      Action = "connection.check"
+	ActionConnectionDisable    Action = "connection.disable"
+	ActionConnectionEnable     Action = "connection.enable"
+	ActionConnectionRemove     Action = "connection.remove"
+)
+
 // Details are the particulars of an audit entry, such as the old and the
 // new role. They must not hold secrets or the text of notes.
 type Details map[string]string

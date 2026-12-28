@@ -9,7 +9,9 @@ import (
 	"mikao/internal/authz"
 	"mikao/internal/config"
 	"mikao/internal/dbtest"
+	"mikao/internal/netguard"
 	"mikao/internal/password"
+	"mikao/internal/secret"
 	"mikao/internal/service"
 )
 
@@ -33,6 +35,12 @@ func newFixture(t *testing.T) *fixture {
 	return &fixture{service.New(pool, password.New(cheap, 4)), t, pool}
 }
 
+// restart replaces the Service, as after a change of the configuration.
+func (f *fixture) restart(guard *netguard.Guard, keyFile string) {
+	f.Service = service.New(f.pool, password.New(cheap, 4),
+		service.WithMisskey(guard, secret.NewKeyring(keyFile)))
+}
+
 // add creates a user with goodSecret.
 func (f *fixture) add(name string, role authz.Role) service.User {
 	f.t.Helper()
@@ -51,6 +59,16 @@ func (f *fixture) get(id uuid.UUID) service.User {
 		f.t.Fatal(err)
 	}
 	return user
+}
+
+// deleteUser is DeleteUser for users without connections.
+func (f *fixture) deleteUser(actor service.Actor, id uuid.UUID) error {
+	f.t.Helper()
+	revoked, err := f.DeleteUser(f.t.Context(), actor, id)
+	if len(revoked) != 0 {
+		f.t.Errorf("connections were deleted: %+v", revoked)
+	}
+	return err
 }
 
 // scan reads one row directly from the database.

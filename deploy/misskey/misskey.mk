@@ -12,10 +12,10 @@ MISSKEY_OLDEST_PORT ?= 4102
 export MISSKEY_CURRENT_PORT MISSKEY_OLDEST_PORT
 
 MISSKEY_COMPOSE := docker compose --file deploy/misskey/compose.yaml
-MISSKEY_RUN = $(RUN) --network mikao-misskey \
+MISSKEY_NETWORK := mikao-misskey
+MISSKEY_RUN = $(RUN) \
 	--volume $(dir $(MIKAO_MISSKEY_CREDENTIALS)):/credentials \
-	--env MIKAO_MISSKEY_CREDENTIALS=/credentials/$(notdir $(MIKAO_MISSKEY_CREDENTIALS)) \
-	$(GO_IMAGE)
+	--env MIKAO_MISSKEY_CREDENTIALS=/credentials/$(notdir $(MIKAO_MISSKEY_CREDENTIALS))
 
 .PHONY: misskey-up misskey-down misskey-reset test-misskey
 
@@ -24,7 +24,7 @@ MISSKEY_RUN = $(RUN) --network mikao-misskey \
 misskey-up: | $(CACHE)
 	mkdir -p -m 700 $(dir $(MIKAO_MISSKEY_CREDENTIALS))
 	$(MISSKEY_COMPOSE) up --detach --wait --wait-timeout 600
-	$(MISSKEY_RUN) go run ./internal/misskeytest/seed \
+	$(MISSKEY_RUN) --network $(MISSKEY_NETWORK) $(GO_IMAGE) go run ./internal/misskeytest/seed \
 		current=http://misskey-current.localhost:$(MISSKEY_CURRENT_PORT) \
 		oldest=http://misskey-oldest.localhost:$(MISSKEY_OLDEST_PORT)
 
@@ -39,4 +39,7 @@ misskey-reset:
 
 # Runs the tests that need the instances; "make misskey-up" comes first.
 test-misskey: | $(CACHE)
-	$(MISSKEY_RUN) go test -race -count=1 -timeout 5m -tags misskey -run '^TestMisskey' ./...
+	$(RUN) $(GO_IMAGE) go mod download
+	POSTGRES_IMAGE=$(POSTGRES_IMAGE) REDIS_IMAGE=$(REDIS_IMAGE) TEST_NETWORK=$(MISSKEY_NETWORK) \
+		scripts/with-test-servers.sh $(MISSKEY_RUN) -- $(GO_IMAGE) \
+		go test -race -count=1 -timeout 5m -tags misskey -run '^TestMisskey' ./...

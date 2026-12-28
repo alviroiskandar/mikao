@@ -11,6 +11,9 @@ SELECT * FROM users WHERE id = $1;
 -- waits for one that is under way.
 SELECT * FROM users WHERE id = $1 FOR SHARE;
 
+-- name: GetUserForUpdate :one
+SELECT * FROM users WHERE id = $1 FOR UPDATE;
+
 -- name: GetUserByName :one
 SELECT * FROM users
 WHERE lower(name COLLATE "C") = lower(@name::text COLLATE "C");
