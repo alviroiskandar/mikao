@@ -1,0 +1,7 @@
+# Added to the production stack by its test.
+
+services:
+  mikao:
+    environment:
+      # The fake server, which test.py starts beside the stack.
+      MIKAO_DEV_MISSKEY_HOSTS: misskey.example:3000

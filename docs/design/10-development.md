@@ -69,6 +69,8 @@ They are a compose project of their own, `mikao-misskey` in
   accounts in two tabs. They fail on anything the browser complains
   about, such as blocked content or differing renderings. Each worker has
   its own mikao, database and Redis database.
+- `make test-production` installs the production stack and uses it
+  ([section 11](11-deployment.md)).
 
 `make ci` includes the browser tests; `make web-e2e` runs them alone. Go
 is tested and linted without the browser's files, which only `make
