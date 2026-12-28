@@ -405,7 +405,6 @@ func (s *Service) EditScheduled(ctx context.Context, actor Actor, id, postID uui
 	at = at.Truncate(time.Microsecond)
 	var edited ScheduledPost
 	err = s.useConnection(ctx, actor, id, ActionConnectionEditScheduled, func(ctx context.Context, a *activeAccount) error {
-		editable := []ScheduledState{ScheduledPending, ScheduledFailed}
 		// First, so that nobody corrects what was posted already.
 		now, err := s.getScheduled(ctx, id, postID)
 		if err != nil {
@@ -486,6 +485,11 @@ func (s *Service) ResolveScheduled(ctx context.Context, actor Actor, id, postID 
 	})
 }
 
+// Editable reports whether EditScheduled allows its state.
+func (p ScheduledPost) Editable() bool { return p.allows(0, editable...) == nil }
+
+var editable = []ScheduledState{ScheduledPending, ScheduledFailed}
+
 // allows returns nil if the post is in one of the states and still has the
 // version that somebody has seen.
 func (p ScheduledPost) allows(seen int64, states ...ScheduledState) error {
@@ -558,11 +562,11 @@ func (op *operation) shareConnection(ctx context.Context, id uuid.UUID) (ownedCo
 }
 
 // ReadScheduledComposer returns a scheduled post with what is needed to
-// change it. If what it replies to or quotes cannot be read any more, gone
+// change it, unless its state does not allow that. If what it replies to or quotes cannot be read any more, gone
 // is true and the composer is one for a note of its own.
 func (s *Service) ReadScheduledComposer(ctx context.Context, actor Actor, id, postID uuid.UUID) (p ScheduledPost, c Composer, gone bool, err error) {
 	p, err = s.GetScheduled(ctx, actor, id, postID)
-	if err != nil || p.Content == nil {
+	if err != nil || !p.Editable() {
 		return p, c, false, err
 	}
 	post := p.Content.Post
