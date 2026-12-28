@@ -1,6 +1,7 @@
 # Build output.
 /bin/
 /web/dist/
+/web/dist-renderer/
 node_modules/
 
 # Caches used by the dockerized toolchains.

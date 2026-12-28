@@ -5,6 +5,8 @@ CACHE ?= $(CURDIR)/.cache
 
 # The Dockerfile uses the same Go image; change both together.
 GO_IMAGE := golang:1.27.4-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28
+# The Dockerfile uses the same Node image; change both together.
+NODE_IMAGE := node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
 LINT_IMAGE := golangci/golangci-lint:v2.16.0@sha256:8e228091f8898f4c47250baee41ec2a45efe3a4e8d34872a3d041b05ce86ff93
 
 VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
@@ -26,8 +28,10 @@ RUN := docker run --rm --init \
 	--env GOMAXPROCS=$(TOOL_CPUS) \
 	--env GOTOOLCHAIN=local
 
+RUN_WEB := $(RUN) --workdir /src/web --env npm_config_cache=/cache/npm
+
 .PHONY: build test vet lint fmt fmt-check tidy tidy-check check-todo image ci up down
-.PHONY: web-types
+.PHONY: web-types web-build web-check web-lint web-fmt web-test
 
 build: | $(CACHE)
 	$(RUN) --env CGO_ENABLED=0 $(GO_IMAGE) go build -trimpath -ldflags '$(LDFLAGS)' -o bin/mikao ./cmd/mikao
@@ -57,6 +61,28 @@ tidy-check: | $(CACHE)
 web-types: | $(CACHE)
 	$(RUN) $(GO_IMAGE) go test ./internal/web/pagedata -run TypeScriptIsCurrent -update
 
+# Packages may not run scripts while they are installed. npm rewrites
+# the target; touch makes it newer than the lock file in any case.
+NODE_MODULES := web/node_modules/.package-lock.json
+$(NODE_MODULES): web/package.json web/package-lock.json | $(CACHE)
+	$(RUN_WEB) $(NODE_IMAGE) npm ci --ignore-scripts --no-audit --no-fund
+	touch $@
+
+web-build: $(NODE_MODULES)
+	$(RUN_WEB) $(NODE_IMAGE) npm run build
+
+web-check: $(NODE_MODULES)
+	$(RUN_WEB) $(NODE_IMAGE) npm run check
+
+web-lint: $(NODE_MODULES)
+	$(RUN_WEB) $(NODE_IMAGE) npm run lint
+
+web-fmt: $(NODE_MODULES)
+	$(RUN_WEB) $(NODE_IMAGE) npm run format
+
+web-test: $(NODE_MODULES)
+	$(RUN_WEB) $(NODE_IMAGE) npm test
+
 check-todo:
 	scripts/check-todo.py
 
@@ -64,7 +90,7 @@ image:
 	docker build --build-arg VERSION=$(VERSION) --tag mikao:dev .
 
 # The checks don't depend on each other: "make -j4 ci" is faster.
-ci: check-todo fmt-check tidy-check vet lint test build
+ci: check-todo fmt-check tidy-check vet lint test build web-check web-lint web-test web-build
 
 # Starts the development stack; the first run writes .env.
 up: .env
