@@ -6,11 +6,14 @@ import (
 	"os"
 	"uuid"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/spf13/cobra"
 
 	"mikao/internal/config"
 	"mikao/internal/db"
+	"mikao/internal/netguard"
 	"mikao/internal/password"
+	"mikao/internal/secret"
 	"mikao/internal/service"
 )
 
@@ -32,6 +35,10 @@ func withService(run func(cmd *cobra.Command, s session, args []string) error) f
 		if err != nil {
 			return err
 		}
+		guard, err := newGuard(cfg)
+		if err != nil {
+			return err
+		}
 		pool, err := db.Open(cmd.Context(), cfg.Database)
 		if err != nil {
 			return err
@@ -40,8 +47,22 @@ func withService(run func(cmd *cobra.Command, s session, args []string) error) f
 		if err := db.CheckSchema(cmd.Context(), pool); err != nil {
 			return err
 		}
-		return run(cmd, session{service.New(pool, password.Default()), service.AsCommandLine(name)}, args)
+		return run(cmd, session{newService(cfg, pool, guard), service.AsCommandLine(name)}, args)
 	}
+}
+
+func newService(cfg config.Config, pool *pgxpool.Pool, guard *netguard.Guard) *service.Service {
+	return service.New(pool, password.Default(),
+		service.WithMisskey(guard, secret.NewKeyring(cfg.KeyFile)))
+}
+
+// newGuard returns the guard for connections to Misskey.
+func newGuard(cfg config.Config) (*netguard.Guard, error) {
+	guard, err := netguard.New(cfg.DevMisskeyHosts)
+	if err != nil {
+		return nil, fmt.Errorf("MIKAO_DEV_MISSKEY_HOSTS: %w", err)
+	}
+	return guard, nil
 }
 
 // findUser returns the user an argument names, by name or id.

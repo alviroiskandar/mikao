@@ -1,0 +1,272 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"uuid"
+
+	"github.com/spf13/cobra"
+
+	"mikao/internal/api"
+	"mikao/internal/misskey"
+	"mikao/internal/service"
+)
+
+func accountCommand() *cobra.Command {
+	var owner string
+	cmd := group("account", "Manage the connected Misskey accounts",
+		accountListCommand(&owner),
+		accountShowCommand(&owner),
+		accountAddCommand(&owner),
+		accountCheckCommand(&owner),
+		accountSetKeyCommand(&owner),
+		changeAccountCommand(&owner, "disable <account>", "Keep a connection from being used, also by its owner", (*service.Service).DisableConnection),
+		changeAccountCommand(&owner, "enable <account>", "Let a disabled connection be used again", (*service.Service).EnableConnection),
+		accountRemoveCommand(&owner),
+	)
+	cmd.Long = `Manage the Misskey accounts that users have connected. <account> is
+<username>@<host>, with --owner if several users have connected it, or the
+id of the connection.`
+	cmd.PersistentFlags().StringVar(&owner, "owner", "", "the user whose connection it is, by name or id")
+	addJSONFlag(cmd)
+	return cmd
+}
+
+const accessTokenHelp = `The access token is asked for on the terminal, or read from standard input if
+that is no terminal. Its user makes it in the settings of Misskey, under Service
+integration.`
+
+// findOwner returns the id of the user that --owner names, or nil.
+func (s session) findOwner(ctx context.Context, owner string) (*uuid.UUID, error) {
+	if owner == "" {
+		return nil, nil
+	}
+	user, err := s.findUser(ctx, owner)
+	if err != nil {
+		return nil, err
+	}
+	return &user.ID, nil
+}
+
+// findConnection returns the connection an argument names, by address or
+// id.
+func (s session) findConnection(ctx context.Context, account, owner string) (service.Connection, error) {
+	ownerID, err := s.findOwner(ctx, owner)
+	if err != nil {
+		return service.Connection{}, err
+	}
+	var c service.Connection
+	if id, parseErr := uuid.Parse(account); parseErr == nil {
+		c, err = s.GetConnection(ctx, s.actor, id)
+		if err == nil && ownerID != nil && c.OwnerID != *ownerID {
+			err = service.ErrNotFound
+		}
+	} else {
+		c, err = s.FindConnection(ctx, s.actor, account, ownerID)
+	}
+	if err != nil {
+		return service.Connection{}, fmt.Errorf("account %q: %w", account, err)
+	}
+	return c, nil
+}
+
+func accountListCommand(owner *string) *cobra.Command {
+	var request service.PageRequest
+	cmd := &cobra.Command{
+		Use:   "list",
+		Short: "List the connections, the oldest first",
+		Args:  cobra.NoArgs,
+		RunE: withService(func(cmd *cobra.Command, s session, _ []string) error {
+			ownerID, err := s.findOwner(cmd.Context(), *owner)
+			if err != nil {
+				return err
+			}
+			page, err := s.ListConnections(cmd.Context(), s.actor, ownerID, request)
+			if err != nil {
+				return err
+			}
+			rows := [][]string{{"OWNER", "ACCOUNT", "STATE", "CHECKED", "ID"}}
+			for _, c := range page.Items {
+				rows = append(rows, []string{
+					c.OwnerName, c.Address(), connectionState(c), formatTime(c.CheckedAt), c.ID.String(),
+				})
+			}
+			return presentPage(cmd, api.NewPage(page, api.NewConnection), rows, page.Next)
+		}),
+	}
+	addPageFlags(cmd, &request)
+	return cmd
+}
+
+func accountShowCommand(owner *string) *cobra.Command {
+	return &cobra.Command{
+		Use:   "show <account>",
+		Short: "Show a connection as it was last checked",
+		Args:  cobra.ExactArgs(1),
+		RunE: withService(func(cmd *cobra.Command, s session, args []string) error {
+			c, err := s.findConnection(cmd.Context(), args[0], *owner)
+			if err != nil {
+				return err
+			}
+			return presentConnection(cmd, c)
+		}),
+	}
+}
+
+func accountAddCommand(owner *string) *cobra.Command {
+	return &cobra.Command{
+		Use:   "add <server> --owner <user>",
+		Short: "Connect an account to a user",
+		Long:  "Connect the account that an access token belongs to. <server> is a host name\nor a URL.\n\n" + accessTokenHelp,
+		Args:  cobra.ExactArgs(1),
+		RunE: withService(func(cmd *cobra.Command, s session, args []string) error {
+			ownerID, err := s.findOwner(cmd.Context(), *owner)
+			if err != nil {
+				return err
+			}
+			if ownerID == nil {
+				return usageError("whose account is it? Name the user with --owner")
+			}
+			key, err := readNewSecret(cmd, "access token for "+args[0])
+			if err != nil {
+				return err
+			}
+			c, err := s.Connect(cmd.Context(), s.actor, *ownerID, args[0], key)
+			if err != nil {
+				return err
+			}
+			return presentConnection(cmd, c)
+		}),
+	}
+}
+
+func accountCheckCommand(owner *string) *cobra.Command {
+	cmd := changeAccountCommand(owner, "check <account>", "Ask the server about the account and what its key allows", (*service.Service).CheckConnection)
+	cmd.Long = "Ask the server about the account and what its key allows. If the server\n" +
+		"refuses the key, the state is invalid afterwards; the exit code is still 0."
+	return cmd
+}
+
+func accountSetKeyCommand(owner *string) *cobra.Command {
+	return &cobra.Command{
+		Use:   "set-key <account>",
+		Short: "Give a connection another access token",
+		Long: "Give a connection another access token of the same account. The old one is\n" +
+			"revoked; with --json, oldKeyRevoked tells whether that succeeded.\n\n" + accessTokenHelp,
+		Args: cobra.ExactArgs(1),
+		RunE: withService(func(cmd *cobra.Command, s session, args []string) error {
+			c, err := s.findConnection(cmd.Context(), args[0], *owner)
+			if err != nil {
+				return err
+			}
+			key, err := readNewSecret(cmd, "access token for "+c.Address())
+			if err != nil {
+				return err
+			}
+			result, err := s.ReplaceKey(cmd.Context(), s.actor, c.ID, key)
+			if err != nil {
+				return err
+			}
+			warnUnrevoked(cmd, result)
+			return present(cmd, struct {
+				api.Connection
+				Revoked bool `json:"oldKeyRevoked"`
+			}{api.NewConnection(result.Connection), result.Err == nil}, connectionRows(result.Connection))
+		}),
+	}
+}
+
+func accountRemoveCommand(owner *string) *cobra.Command {
+	var yes bool
+	cmd := &cobra.Command{
+		Use:   "remove <account>",
+		Short: "Remove a connection and revoke its key",
+		Long: "Remove a connection and revoke its key on the server. The connection is\n" +
+			"removed even if that fails. It asks first; without a terminal it needs --yes.\n" +
+			"With --json it prints the connection that is gone, and in keyRevoked whether\n" +
+			"the key was revoked.",
+		Args: cobra.ExactArgs(1),
+		RunE: withService(func(cmd *cobra.Command, s session, args []string) error {
+			c, err := s.findConnection(cmd.Context(), args[0], *owner)
+			if err != nil {
+				return err
+			}
+			err = confirmUnless(yes, cmd, "to remove the connection",
+				fmt.Sprintf("Remove the connection of %s to %s?", c.OwnerName, c.Address()))
+			if err != nil {
+				return err
+			}
+			result, err := s.RemoveConnection(cmd.Context(), s.actor, c.ID)
+			if err != nil {
+				return err
+			}
+			warnUnrevoked(cmd, result)
+			return present(cmd, struct {
+				api.Connection
+				Revoked bool `json:"keyRevoked"`
+			}{api.NewConnection(result.Connection), result.Err == nil}, [][]string{{"removed " + c.Address()}})
+		}),
+	}
+	addYesFlag(cmd, &yes)
+	return cmd
+}
+
+// changeAccountCommand returns a command that does something with a
+// connection and needs nothing else.
+func changeAccountCommand(owner *string, use, short string, change func(*service.Service, context.Context, service.Actor, uuid.UUID) (service.Connection, error)) *cobra.Command {
+	return &cobra.Command{
+		Use:   use,
+		Short: short,
+		Args:  cobra.ExactArgs(1),
+		RunE: withService(func(cmd *cobra.Command, s session, args []string) error {
+			c, err := s.findConnection(cmd.Context(), args[0], *owner)
+			if err != nil {
+				return err
+			}
+			c, err = change(s.Service, cmd.Context(), s.actor, c.ID)
+			if err != nil {
+				return err
+			}
+			return presentConnection(cmd, c)
+		}),
+	}
+}
+
+func presentConnection(cmd *cobra.Command, c service.Connection) error {
+	return present(cmd, api.NewConnection(c), connectionRows(c))
+}
+
+func connectionRows(c service.Connection) [][]string {
+	rows := [][]string{
+		{"Account:", c.Address()},
+		{"Name:", c.DisplayName},
+		{"Owner:", c.OwnerName},
+		{"State:", connectionState(c)},
+	}
+	for _, permissions := range []struct {
+		title string
+		list  []misskey.Permission
+	}{{"Lacks:", c.Permissions.Missing}, {"Unclear:", c.Permissions.Unknown}} {
+		if len(permissions.list) == 0 {
+			continue
+		}
+		var names []string
+		for _, p := range permissions.list {
+			names = append(names, string(p))
+		}
+		rows = append(rows, []string{permissions.title, strings.Join(names, " ")})
+	}
+	return append(rows,
+		[]string{"Connected:", formatTime(c.CreatedAt)},
+		[]string{"Checked:", formatTime(c.CheckedAt)},
+		[]string{"ID:", c.ID.String()},
+	)
+}
+
+func connectionState(c service.Connection) string {
+	if c.DisabledBy != "" {
+		return "disabled by " + string(c.DisabledBy)
+	}
+	return string(c.State)
+}

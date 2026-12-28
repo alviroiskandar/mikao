@@ -33,6 +33,7 @@ func TestLoad(t *testing.T) {
 		"MIKAO_DATABASE_PASSWORD": "hunter2",
 		"MIKAO_ORIGIN":            "https://mikao.example/",
 		"MIKAO_RENDERER_URL":      "http://renderer:3000",
+		"MIKAO_KEY_FILE":          "/keys/mikao.key",
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -43,6 +44,7 @@ func TestLoad(t *testing.T) {
 		Database:    Database{URL: "postgres://mikao@db/mikao", Password: NewSecret("hunter2")},
 		Origin:      "https://mikao.example",
 		RendererURL: "http://renderer:3000",
+		KeyFile:     "/keys/mikao.key",
 	}
 	if cfg != want {
 		t.Errorf("got %+v, want %+v", cfg, want)

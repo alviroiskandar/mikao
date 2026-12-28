@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	"mikao/internal/authz"
+	"mikao/internal/misskey"
 	"mikao/internal/service"
 )
 
@@ -53,6 +54,78 @@ func NewUser(user service.User) User {
 		Disabled:  user.Disabled,
 		CreatedAt: user.CreatedAt.UTC(),
 	}
+}
+
+// Connection joins a user to an account on a Misskey server.
+type Connection struct {
+	ID    string `json:"id"`
+	Owner Owner  `json:"owner"`
+	// Account is <username>@<host>, which names the connection among
+	// those of its owner.
+	Account  string `json:"account"`
+	Server   string `json:"server"` // URL
+	Host     string `json:"host"`
+	UserID   string `json:"userId"` // on the server
+	Username string `json:"username"`
+	// DisplayName and AvatarURL are empty if the account has none.
+	DisplayName string                  `json:"displayName"`
+	AvatarURL   string                  `json:"avatarUrl"`
+	State       service.ConnectionState `json:"state"`
+	// DisabledBy is null unless the state is "disabled".
+	DisabledBy  *service.Party `json:"disabledBy"`
+	Permissions Permissions    `json:"permissions"`
+	CreatedAt   time.Time      `json:"createdAt"`
+	// CheckedAt is when the server last described the account and the
+	// permissions.
+	CheckedAt time.Time `json:"checkedAt"`
+}
+
+// Owner is the user a connection belongs to.
+type Owner struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// Permissions are those that mikao uses. Unknown are the ones the server
+// did not tell about.
+type Permissions struct {
+	Granted []misskey.Permission `json:"granted"`
+	Missing []misskey.Permission `json:"missing"`
+	Unknown []misskey.Permission `json:"unknown"`
+}
+
+// NewConnection presents a connection.
+func NewConnection(c service.Connection) Connection {
+	result := Connection{
+		ID:          c.ID.String(),
+		Owner:       Owner{ID: c.OwnerID.String(), Name: c.OwnerName},
+		Account:     c.Address(),
+		Server:      c.Origin,
+		Host:        c.Host,
+		UserID:      c.RemoteID,
+		Username:    c.Username,
+		DisplayName: c.DisplayName,
+		AvatarURL:   c.AvatarURL,
+		State:       c.State,
+		Permissions: Permissions{
+			Granted: notNull(c.Permissions.Granted),
+			Missing: notNull(c.Permissions.Missing),
+			Unknown: notNull(c.Permissions.Unknown),
+		},
+		CreatedAt: c.CreatedAt.UTC(),
+		CheckedAt: c.CheckedAt.UTC(),
+	}
+	if c.DisabledBy != "" {
+		result.DisabledBy = &c.DisabledBy
+	}
+	return result
+}
+
+func notNull[T any](list []T) []T {
+	if list == nil {
+		return []T{}
+	}
+	return list
 }
 
 // AuditEntry says who did what to whom, with the names as they were then.

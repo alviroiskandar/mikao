@@ -2,18 +2,26 @@ package main
 
 import (
 	"bytes"
+	"path/filepath"
 	"regexp"
 	"testing"
 
 	"mikao/internal/config"
 	"mikao/internal/dbtest"
+	"mikao/internal/secret"
 )
 
-// useDatabase makes the commands of the test use the database.
+// useDatabase makes the commands of the test use the database, and a key
+// file of their own.
 func useDatabase(t *testing.T, cfg config.Database) {
 	t.Helper()
 	t.Setenv("MIKAO_DATABASE_URL", cfg.URL)
 	t.Setenv("MIKAO_DATABASE_PASSWORD", cfg.Password.Reveal())
+	keyFile := filepath.Join(t.TempDir(), "mikao.key")
+	t.Setenv("MIKAO_KEY_FILE", keyFile)
+	if _, err := secret.CreateFile(keyFile); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestMigrate(t *testing.T) {

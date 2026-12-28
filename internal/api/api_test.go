@@ -8,6 +8,7 @@ import (
 
 	"mikao/internal/api"
 	"mikao/internal/authz"
+	"mikao/internal/misskey"
 	"mikao/internal/service"
 )
 
@@ -44,6 +45,20 @@ func TestJSON(t *testing.T) {
 			}),
 			`{"id":"` + id + `","at":"2026-12-28T12:30:00Z","actor":{"kind":"command_line","id":null,"name":"root"},` +
 				`"action":"settings.change","subject":{"id":null,"name":"hosts"},"details":{}}`,
+		},
+		"connection": {
+			api.NewConnection(service.Connection{
+				ID: parsed, OwnerID: parsed, OwnerName: "alice", Origin: "https://misskey.example.com:8443",
+				Host: "misskey.example.com:8443", RemoteID: "a1", Username: "ali", DisplayName: "Ali",
+				AvatarURL:   "https://misskey.example.com/a.png",
+				Permissions: misskey.KeyPermissions{Granted: []misskey.Permission{"read:account"}},
+				State:       service.StateDisabled, DisabledBy: service.PartyOwner, CreatedAt: at, CheckedAt: at,
+			}),
+			`{"id":"` + id + `","owner":{"id":"` + id + `","name":"alice"},"account":"ali@misskey.example.com:8443",` +
+				`"server":"https://misskey.example.com:8443","host":"misskey.example.com:8443","userId":"a1","username":"ali",` +
+				`"displayName":"Ali","avatarUrl":"https://misskey.example.com/a.png","state":"disabled","disabledBy":"owner",` +
+				`"permissions":{"granted":["read:account"],"missing":[],"unknown":[]},` +
+				`"createdAt":"2026-12-28T12:30:00Z","checkedAt":"2026-12-28T12:30:00Z"}`,
 		},
 		"page": {
 			api.NewPage(service.Page[service.User]{Items: []service.User{user}, Next: "alice"}, api.NewUser),

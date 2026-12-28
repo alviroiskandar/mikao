@@ -44,6 +44,12 @@ var explanations = []struct {
 	{service.ErrNameTaken, exitRefused, ""},
 	{service.ErrLastSuperadmin, exitRefused, "; create or enable another one first"},
 	{service.ErrSuperadminExists, exitRefused, `; "mikao user create --role superadmin" adds another`},
+	{service.ErrAlreadyConnected, exitRefused, `; "mikao account set-key" gives it another key`},
+	{service.ErrSeveralOwners, exitUsage, "; name one with --owner"},
+	{service.ErrOtherAccount, exitRefused, ""},
+	{service.ErrDisabled, exitRefused, "; enable it first"},
+	{service.ErrDisabledByAdministrator, exitRefused, "; enable it first"},
+	{service.ErrKeyInvalid, exitRefused, `; "mikao account set-key" takes one`},
 	{errDeclined, exitRefused, ""},
 }
 

@@ -102,6 +102,22 @@ func confirm(cmd *cobra.Command, question string) error {
 	return errDeclined
 }
 
+func addYesFlag(cmd *cobra.Command, yes *bool) {
+	cmd.Flags().BoolVar(yes, "yes", false, "do not ask")
+}
+
+// confirmUnless is confirm unless yes is set. Without a terminal it is a
+// mistake not to set it; doing completes "add --yes".
+func confirmUnless(yes bool, cmd *cobra.Command, doing, question string) error {
+	if yes {
+		return nil
+	}
+	if _, ok := terminal(cmd.InOrStdin()); !ok {
+		return usageError("there is no terminal to ask for confirmation; add --yes " + doing)
+	}
+	return confirm(cmd, question)
+}
+
 // terminal returns the file descriptor of in, and whether it is a
 // terminal.
 func terminal(in io.Reader) (fd int, ok bool) {
