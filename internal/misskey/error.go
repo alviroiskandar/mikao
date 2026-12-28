@@ -156,6 +156,9 @@ func explanation(body []byte, key Key) (code, message string) {
 	return code, clean(answer.Error.Message, key)
 }
 
+// internalError is the code for whatever Misskey did not expect.
+const internalError = "INTERNAL_ERROR"
+
 // kindOf classifies an error answer. Only Misskey's own code can blame
 // the key or the account, since a proxy in front of the server may
 // answer 401 or 403 for reasons of its own. Many codes come with status
@@ -174,7 +177,7 @@ func kindOf(status int, code string, upload bool) error {
 		return ErrAccountMoved
 	case "RATE_LIMIT_EXCEEDED":
 		return ErrRateLimited
-	case "INTERNAL_ERROR":
+	case internalError:
 		return ErrUnavailable
 	case "UNKNOWN_API_ENDPOINT":
 		return ErrNotMisskey

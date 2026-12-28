@@ -148,6 +148,7 @@ func TestErrorKinds(t *testing.T) {
 
 		{408, html, ErrUnavailable, ErrOutcomeUnknown, ErrOutcomeUnknown},
 		{500, misskeyError("INTERNAL_ERROR"), ErrUnavailable, ErrOutcomeUnknown, ErrOutcomeUnknown},
+		{400, misskeyError("INTERNAL_ERROR"), ErrUnavailable, ErrOutcomeUnknown, ErrOutcomeUnknown},
 		{500, misskeyError("FAILED_TO_RESOLVE_REMOTE_USER"), ErrRefused, ErrOutcomeUnknown, ErrOutcomeUnknown},
 		{502, html, ErrUnavailable, ErrOutcomeUnknown, ErrOutcomeUnknown},
 		{503, html, ErrUnavailable, ErrOutcomeUnknown, ErrOutcomeUnknown},

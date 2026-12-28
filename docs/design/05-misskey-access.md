@@ -12,7 +12,7 @@
   408. Anything else is reported to the user as unknown: a lost or broken
   answer, a redirect, and every status from 500 on. That includes
   Misskey's own internal errors, since it can fail after it has made a
-  note. An upload cut short stores nothing.
+  note. The code `INTERNAL_ERROR` counts as one with any status. An upload cut short stores nothing.
 - What makes a note is asked for with a key, so that it is not posted
   twice (below).
 - Collecting the key of a MiAuth session counts as a write, as Misskey
