@@ -18,7 +18,9 @@ export function NoteItem({
     <Note
       {...props}
       note={now}
-      actions={(original) => <NoteActions note={original} />}
+      actions={(original, renote) => (
+        <NoteActions note={original} renote={renote} />
+      )}
     />
   );
 }
