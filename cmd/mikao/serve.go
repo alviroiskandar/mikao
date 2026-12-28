@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"mikao/internal/config"
+	"mikao/internal/db"
 	"mikao/internal/web"
 )
 
@@ -24,6 +25,15 @@ func serveCommand() *cobra.Command {
 			}
 			log := slog.New(slog.NewJSONHandler(cmd.ErrOrStderr(),
 				&slog.HandlerOptions{Level: cfg.LogLevel}))
+
+			pool, err := db.Open(cmd.Context(), cfg.Database)
+			if err != nil {
+				return err
+			}
+			defer pool.Close()
+			if err := db.CheckSchema(cmd.Context(), pool); err != nil {
+				return err
+			}
 
 			var lc net.ListenConfig
 			ln, err := lc.Listen(cmd.Context(), "tcp", cfg.Listen)
