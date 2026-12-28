@@ -8,7 +8,8 @@ does everything the web interface does.
 ## State
 
 mikao is being built and not usable yet: the server only shows a front
-page. The command line manages users and reads the audit log.
+page. The command line manages users and their Misskey connections, and
+reads the audit log.
 
 ## Documentation
 

@@ -18,7 +18,7 @@ Page loads would otherwise repeat the same calls and use up rate limits.
 
 ## Depends on
 
-- `connections`
+Nothing.
 
 ## Done when
 
