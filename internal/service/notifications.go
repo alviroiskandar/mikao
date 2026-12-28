@@ -361,7 +361,7 @@ func (s *Service) CountUnread(ctx context.Context, actor Actor) ([]Unread, error
 	}
 	counts := []Unread{}
 	for _, c := range own.Items {
-		if c.State == StateActive {
+		if c.State == StateActive && c.Abilities().Notifications {
 			counts = append(counts, Unread{Connection: c})
 		}
 	}

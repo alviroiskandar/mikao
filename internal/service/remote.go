@@ -166,7 +166,7 @@ func (s *Service) origin(c db.Connection) (netguard.Origin, error) {
 // caller must have checked that the actor may do that.
 func (s *Service) server(c db.Connection) (remoteServer, error) {
 	if Software(c.Software) == SoftwareMastodon {
-		return nil, errMastodonUnused
+		return s.mastodonServer(c)
 	}
 	origin, err := s.origin(c)
 	if err != nil {

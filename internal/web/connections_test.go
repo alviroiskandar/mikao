@@ -307,10 +307,6 @@ func TestOAuth(t *testing.T) {
 	body = begin(path+"/miauth", "")
 	server.SetAccount("ali", mastodontest.FakeAccount{ID: "2", Username: "ali"})
 	checkError(t, "another account", b.send("POST", complete, body), http.StatusConflict, "other_account")
-	// Pages of the account say that it cannot be used.
-	if w := b.send("GET", "/a/ali@"+server.Host+"/home", ""); w.Code != http.StatusServiceUnavailable {
-		t.Errorf("got %d", w.Code)
-	}
 	server.Fail("/oauth/revoke", 500)
 	if got := b.ask("DELETE", path, "", http.StatusOK); got["keyRevoked"] != false {
 		t.Errorf("got %v", got)

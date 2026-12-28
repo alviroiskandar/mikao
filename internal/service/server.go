@@ -22,7 +22,7 @@ type keyClient interface {
 // software that runs. The words and the types are Misskey's;
 // docs/design/05-misskey-access.md says what they mean for other servers.
 //
-// Each method asks the server, but for Limits and Quotes. Methods without a
+// Each method asks the server, but for Limits, SendsEmojis and Quotes. Methods without a
 // comment are those of misskey.Client.
 type remoteServer interface {
 	keyClient
@@ -57,6 +57,9 @@ type remoteServer interface {
 	RejectFollowRequest(ctx context.Context, id string) error
 	CancelFollowRequest(ctx context.Context, id string) error
 
+	// SendsEmojis reports whether notes and users come with their own URLs and
+	// those of all their custom emoji, so that nothing has to be filled in.
+	SendsEmojis() bool
 	// Limits says what a note may have. It waits a little for the server at
 	// most; what is not known then is zero.
 	Limits(context.Context) Limits
@@ -89,6 +92,9 @@ type misskeyServer struct {
 	// long as the context allows, if the server or others are slow.
 	details func(context.Context) (misskey.Meta, error)
 }
+
+// SendsEmojis is false: Misskey leaves out those of its own users.
+func (misskeyServer) SendsEmojis() bool { return false }
 
 // detailsWait limits how long somebody waits for the limits of a server. A
 // page should not wait long for details it can do without.

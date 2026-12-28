@@ -113,6 +113,9 @@ func (s *Service) ReadComposer(ctx context.Context, actor Actor, id uuid.UUID, r
 	}
 	var c Composer
 	err := s.useConnection(ctx, actor, id, ActionConnectionReadNote, func(ctx context.Context, a *activeAccount) error {
+		if !a.can().Write {
+			return ErrNotSupported
+		}
 		var getting sync.WaitGroup
 		defer getting.Wait()
 		getting.Go(func() { c.Limits = a.Limits(ctx) })
@@ -209,6 +212,9 @@ func (s *Service) FindRecipient(ctx context.Context, actor Actor, id uuid.UUID, 
 	}
 	var user misskey.User
 	err := s.useConnection(ctx, actor, id, ActionConnectionReadProfile, func(ctx context.Context, a *activeAccount) error {
+		if !a.can().Write {
+			return ErrNotSupported
+		}
 		name, err := ParseUserName(text, a.connection.Host)
 		if err != nil {
 			return err

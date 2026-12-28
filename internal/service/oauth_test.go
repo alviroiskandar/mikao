@@ -142,9 +142,6 @@ func TestOAuth(t *testing.T) {
 	if end, err := f.ConnectionKeyEnd(t.Context(), owner, c.ID); err != nil || end != service.KeyRevocable {
 		t.Errorf("got %v, %v", end, err)
 	}
-	// Nothing reads with it yet.
-	_, err = f.ReadTimeline(t.Context(), owner, c.ID, service.TimelineHome, service.NotesRequest{})
-	wantError(t, "a timeline", err, misskey.ErrNotMisskey)
 }
 
 // Without the option that only tests have, a Mastodon server is refused like

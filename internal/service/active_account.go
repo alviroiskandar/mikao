@@ -38,6 +38,9 @@ func (s *Service) activeAccount(c db.Connection) (*activeAccount, error) {
 	return &activeAccount{server, s, c, origin}, nil
 }
 
+// can says what mikao can do with the account.
+func (a *activeAccount) can() Abilities { return Software(a.connection.Software).abilities() }
+
 func (a *activeAccount) cached() cache.Connection {
 	return cache.ForConnection(a.connection.ID, a.connection.KeyGeneration)
 }

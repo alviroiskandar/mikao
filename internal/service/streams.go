@@ -181,7 +181,15 @@ func newStreams(s *Service, log *slog.Logger, times StreamTimes) *streams {
 //
 // action is what the command line's use is recorded as, once.
 func (s *Service) OpenStream(ctx context.Context, actor Actor, id uuid.UUID, action Action, check func(context.Context) error) (*Stream, error) {
-	c, err := s.beginUse(ctx, actor, id, action, ownedConnection.usable)
+	c, err := s.beginUse(ctx, actor, id, action, func(c ownedConnection) error {
+		if err := c.usable(); err != nil {
+			return err
+		}
+		if !Software(c.Software).abilities().Live {
+			return ErrNotSupported
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}

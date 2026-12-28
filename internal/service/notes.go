@@ -161,7 +161,7 @@ type completion struct {
 }
 
 func (c *completion) finish(ctx context.Context, a *activeAccount) {
-	if len(c.names) == 0 {
+	if len(c.names) == 0 || a.SendsEmojis() {
 		return
 	}
 	urls := a.emojiURLs(ctx, c.names)
@@ -181,7 +181,7 @@ func (c *completion) user(u *misskey.User) {
 func (c *completion) note(a *activeAccount, n *misskey.Note) {
 	c.user(&n.User)
 	if n.User.Host == "" {
-		if n.URL == "" && n.URI == "" {
+		if n.URL == "" && n.URI == "" && !a.SendsEmojis() {
 			n.URL = a.origin.String() + "/notes/" + url.PathEscape(n.ID)
 		}
 		texts := []string{}

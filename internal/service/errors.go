@@ -58,6 +58,11 @@ var (
 	// ErrTimelineOff means that the server or a role of the account turns
 	// the timeline off.
 	ErrTimelineOff = errors.New("the server has turned this timeline off for the account")
+	// ErrNoTimeline means that the servers of this kind have no such timeline.
+	ErrNoTimeline = errors.New("the server has no such timeline")
+	// ErrNotSupported means that mikao cannot do something with the accounts
+	// on a server; see Abilities.
+	ErrNotSupported = errors.New("mikao can only read with accounts on this server so far")
 	// ErrUserUnresolved means that the account's server does not know a
 	// user of another server, and could not get them from there either.
 	ErrUserUnresolved = errors.New("the account's server cannot find this user on the other server")

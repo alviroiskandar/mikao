@@ -26,6 +26,7 @@ import (
 	"mikao/internal/cache"
 	"mikao/internal/db"
 	"mikao/internal/limiter"
+	"mikao/internal/mastodon"
 	"mikao/internal/misskey"
 	"mikao/internal/netguard"
 	"mikao/internal/password"
@@ -47,6 +48,8 @@ type Service struct {
 	answers *cache.Connections
 	metas   *cache.Servers[misskey.Meta]
 	emojis  *cache.Servers[emojiList]
+	// Of Mastodon servers.
+	instances *cache.Servers[mastodon.Instance]
 
 	mastodon bool // see WithMastodon
 
@@ -72,6 +75,7 @@ func WithCache(client *redis.Client, log *slog.Logger) Option {
 		s.answers = cache.NewConnections(client, log)
 		calls := cache.NewCalls(serverCallsPerUser, serverCalls)
 		s.metas = cache.NewServers("meta", metaLimits, calls, log, s.loadMeta, metaSize)
+		s.instances = cache.NewServers("instance", metaLimits, calls, log, s.loadInstance, instanceSize)
 		s.emojis = cache.NewServers("emojis", emojiLimits, calls, log, s.loadEmojis, emojiSize)
 	}
 }

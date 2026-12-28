@@ -33,9 +33,6 @@ func (Software) Values() []string {
 func WithMastodon() Option { return func(s *Service) { s.mastodon = true } }
 
 var (
-	// errMastodonUnused is the answer to whatever uses an account on a
-	// Mastodon server.
-	errMastodonUnused = fmt.Errorf("mikao cannot use accounts on Mastodon servers yet: %w", misskey.ErrNotMisskey)
 	// errAppLost says why a token cannot be revoked.
 	errAppLost = errors.New("the secret of the application that got the token is lost")
 )
@@ -172,14 +169,51 @@ func (s *Service) keyClient(ctx context.Context, c db.Connection) (keyClient, er
 	return s.mastodonKey(c, app)
 }
 
-func (s *Service) mastodonKey(c db.Connection, app *db.OauthApp) (keyClient, error) {
+// mastodonServer is server for a connection to Mastodon. It cannot revoke the
+// token, for which there is keyClient.
+func (s *Service) mastodonServer(c db.Connection) (remoteServer, error) {
+	key, err := s.mastodonKey(c, nil)
+	if err != nil {
+		return nil, err
+	}
 	origin, err := s.origin(c)
 	if err != nil {
 		return nil, err
 	}
+	key.client = key.client.WaitingOut(func() func() { return s.waiting.TryEnter(c.ID) })
+	return mastodonServer{
+		mastodonKey: key, origin: origin, self: c.RemoteID,
+		instance: func(ctx context.Context) (mastodon.Instance, error) { return s.instances.Get(ctx, c.OwnerID, origin) },
+	}, nil
+}
+
+// loadInstance asks a Mastodon server what it tells everybody about itself.
+func (s *Service) loadInstance(ctx context.Context, server netguard.Origin) (mastodon.Instance, error) {
+	found, err := mastodon.New(s.guard, server, mastodon.Secret{}).WaitingOut(func() func() { return func() {} }).Instance(ctx)
+	if err != nil {
+		return mastodon.Instance{}, fromMastodon(err)
+	}
+	// Only what is used, as the rest could have any size.
+	var kept mastodon.Instance
+	kept.AccountDomain = storable(found.AccountDomain)
+	feeds, from := &kept.Configuration.TimelinesAccess.LiveFeeds, found.Configuration.TimelinesAccess.LiveFeeds
+	feeds.Local, feeds.Remote = mastodon.FeedAccess(storable(string(from.Local))), mastodon.FeedAccess(storable(string(from.Remote)))
+	return kept, nil
+}
+
+func instanceSize(i mastodon.Instance) int {
+	feeds := i.Configuration.TimelinesAccess.LiveFeeds
+	return len(i.AccountDomain) + len(feeds.Local) + len(feeds.Remote)
+}
+
+func (s *Service) mastodonKey(c db.Connection, app *db.OauthApp) (mastodonKey, error) {
+	origin, err := s.origin(c)
+	if err != nil {
+		return mastodonKey{}, err
+	}
 	token, err := s.decryptKey(c)
 	if err != nil {
-		return nil, err
+		return mastodonKey{}, err
 	}
 	k := mastodonKey{client: s.mastodonClient(c.OwnerID, origin, token)}
 	for _, p := range mastodonPermissions {
@@ -193,7 +227,7 @@ func (s *Service) mastodonKey(c db.Connection, app *db.OauthApp) (keyClient, err
 	if app != nil {
 		found, err := s.openApp(*app)
 		if err != nil {
-			return nil, err
+			return mastodonKey{}, err
 		}
 		k.app = &found
 	}

@@ -54,6 +54,9 @@ func (s *Service) ReadTimeline(ctx context.Context, actor Actor, id uuid.UUID, n
 	}
 	var page NotePage
 	err = s.useConnection(ctx, actor, id, ActionConnectionReadTimeline, func(ctx context.Context, a *activeAccount) (err error) {
+		if !slices.Contains(a.can().Timelines, name) {
+			return ErrNoTimeline
+		}
 		page, err = a.notes(ctx, r, ask(a))
 		return err
 	})
