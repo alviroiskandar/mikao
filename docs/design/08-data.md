@@ -16,9 +16,16 @@ named by `MIKAO_DATABASE_PASSWORD_FILE`; a URL that contains one is
 refused. So the URL may appear in errors and logs, and the password is
 kept in a type that prints as `[hidden]`.
 
-Migrations are SQL files run by goose through `mikao migrate`. `mikao
-serve` refuses to start on a schema it does not match. Queries are
-written in SQL and turned into Go by sqlc.
+Migrations are SQL files run by goose through `mikao migrate`. They are
+numbered in sequence, so two branches that add one collide visibly and
+the later to merge renumbers its own. They only go forward: the way back
+is a backup. `mikao serve` refuses to start on a schema it does not
+match, whether older or newer. The first migration only checks that the
+database uses UTF-8.
+
+Queries are written in SQL in `internal/db/queries` and turned into Go
+by sqlc: `make generate` after changing one or the schema. The type
+`uuid` becomes the standard library's, whose `NewV7` makes the ids.
 
 ## Redis
 

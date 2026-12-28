@@ -1,0 +1,26 @@
+version: "2"
+sql:
+  - engine: postgresql
+    schema:
+      - migrations
+      - internal/db/goose.sql
+    queries: internal/db/queries
+    gen:
+      go:
+        package: db
+        out: internal/db
+        sql_package: pgx/v5
+        # Everything generated ends in .sql.go.
+        output_db_file_name: db.sql.go
+        output_models_file_name: models.sql.go
+        emit_empty_slices: true
+        omit_unused_structs: true
+        overrides:
+          - db_type: uuid
+            go_type: uuid.UUID
+          - db_type: uuid
+            nullable: true
+            go_type:
+              import: uuid
+              type: UUID
+              pointer: true
