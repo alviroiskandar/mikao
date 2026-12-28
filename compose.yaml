@@ -11,6 +11,8 @@ services:
     environment:
       MIKAO_LISTEN: ":8080"
       MIKAO_LOG_LEVEL: ${MIKAO_LOG_LEVEL:-info}
+      MIKAO_DATABASE_URL: postgres://mikao@postgres/mikao
+      MIKAO_DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
       - "127.0.0.1:${MIKAO_PORT:-0}:8080"
     depends_on:

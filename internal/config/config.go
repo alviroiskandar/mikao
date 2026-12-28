@@ -12,6 +12,7 @@ type Config struct {
 	Listen string
 	// LogLevel is the least severe level that is logged.
 	LogLevel slog.Level
+	Database Database
 }
 
 // Load reads the configuration through getenv, normally os.Getenv.
@@ -25,5 +26,10 @@ func Load(getenv func(string) string) (Config, error) {
 			return Config{}, fmt.Errorf("MIKAO_LOG_LEVEL: %w", err)
 		}
 	}
+	db, err := loadDatabase(getenv)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.Database = db
 	return cfg, nil
 }
