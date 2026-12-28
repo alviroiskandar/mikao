@@ -65,3 +65,26 @@ The health checks tell `docker compose up --wait` when to go on, and
 people what is wrong. Docker restarts only what has ended. mikao ends if
 it cannot start, and the renderer if it is stuck
 ([section 2](02-architecture.md)).
+
+## Upgrades
+
+`upgrade.sh` builds, stops mikao, makes a backup, migrates and starts.
+mikao is stopped before the backup, so that nothing is written that a
+restore would lose. Each migration is one transaction, but if a later one
+fails, the earlier ones stay, and neither the old nor the new mikao runs
+on such a schema. The way back is always the backup.
+
+With a plain `docker compose up`, `migrate` runs while the old mikao does,
+and if it fails, the old one goes on running.
+
+## Backups
+
+- `backup.sh` writes one file and reads it completely once.
+- `restore.sh` loads it into a new database, updates that, and checks that
+  the key file has every key it needs. Only then do the two databases
+  change their names. It ends all sessions, since some of them had been
+  ended after the backup, and empties Redis.
+- `drill.sh` does the same in a project of its own that has only
+  PostgreSQL, and replaces the encryption key there, which takes
+  decrypting everything. No server runs in it, because one would act on
+  what is in the backup.
