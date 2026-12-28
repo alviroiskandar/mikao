@@ -49,6 +49,15 @@ They are a compose project of their own, `mikao-misskey` in
   account of its own, since limits and content belong to an account and
   other tests run at the same time.
 
+### Forks
+
+`make forks-up` starts Sharkey in the same way, as the compose project
+`mikao-forks` with a file of credentials of its own, at
+`http://sharkey.localhost:4103`. `make test-forks` and `make
+test-forks-web` run the tests above against it, and `make forks-down` and
+`make forks-reset` stop and remove it. It is no supported server yet, and
+some of the tests fail.
+
 ## Tests
 
 - Unit tests need no services. The Misskey client's use recorded or

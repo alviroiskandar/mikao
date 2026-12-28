@@ -158,3 +158,4 @@ $(CACHE):
 	mkdir -p $(CACHE)/home
 
 include deploy/misskey/misskey.mk
+include deploy/misskey/forks.mk
