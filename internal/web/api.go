@@ -14,6 +14,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"mikao/internal/misskey"
+	"mikao/internal/netguard"
 	"mikao/internal/service"
 )
 
@@ -113,17 +115,60 @@ var apiErrors = []struct {
 	{service.ErrSettingChanged, http.StatusConflict, "setting_changed", "The setting has been changed in the meantime."},
 	{service.ErrConnectionsClosed, http.StatusForbidden, "connections_closed", "No further accounts may be connected at the moment."},
 	{service.ErrServerNotAllowed, http.StatusForbidden, "server_not_allowed", "Accounts on this server may not be connected here."},
+	{service.ErrAlreadyConnected, http.StatusConflict, "already_connected", "You have connected this account already."},
+	{service.ErrOtherAccount, http.StatusConflict, "other_account", "The access token belongs to another account than this connection."},
+	{service.ErrDisabledByAdministrator, http.StatusForbidden, "disabled_by_administrator", "An administrator has disabled this connection. Only an administrator can enable it again."},
+	{service.ErrDisabled, http.StatusConflict, "connection_disabled", "This connection is disabled. Enable it first."},
+	{service.ErrKeyInvalid, http.StatusConflict, "key_refused", "The server no longer accepts the access token of this connection. It needs a new one."},
+	{service.ErrNotApproved, http.StatusConflict, "not_approved", "The server knows of no approval. Please begin again."},
+
+	// Of a Misskey server, in mikao's words: its own are untrusted. The
+	// first that matches counts. An unknown outcome goes before its cause.
+	{misskey.ErrOutcomeUnknown, http.StatusBadGateway, "outcome_unknown", "The server gave no clear answer. This may have happened or not."},
+	{netguard.ErrAddressNotAllowed, http.StatusBadGateway, "server_not_public", "This server has no public address, so mikao does not connect to it."},
+	{netguard.ErrNotFound, http.StatusBadGateway, "server_not_found", "There is no server of this name."},
+	{netguard.ErrInvalidURL, http.StatusBadGateway, "server_not_possible", "mikao cannot connect to this server any more."},
+	{netguard.ErrNotHTTPS, http.StatusBadGateway, "server_not_possible", "mikao cannot connect to this server without HTTPS."},
+	{netguard.ErrUnreachable, http.StatusBadGateway, "server_unavailable", "The server cannot be reached at the moment."},
+	{misskey.ErrKeyRefused, http.StatusConflict, "key_refused", "The server no longer accepts the access token of this connection. It needs a new one."},
+	{misskey.ErrPermissionMissing, http.StatusForbidden, "permission_missing", "The access token of this connection does not allow this."},
+	{misskey.ErrAccountSuspended, http.StatusForbidden, "account_suspended", "The server has suspended this account."},
+	{misskey.ErrAccountDeleted, http.StatusConflict, "account_deleted", "This account has been deleted on its server."},
+	{misskey.ErrAccountMoved, http.StatusConflict, "account_moved", "This account has moved to another one and can no longer do this."},
+	{misskey.ErrRateLimited, http.StatusTooManyRequests, "rate_limited", "The server does not allow this so often."},
+	{misskey.ErrNotFound, http.StatusNotFound, "not_found_on_server", "This does not exist on the server."},
+	{misskey.ErrRefused, http.StatusConflict, "server_refused", "The server refused this."},
+	{misskey.ErrNotMisskey, http.StatusBadGateway, "not_misskey", "The server does not answer like a Misskey that mikao supports."},
+	{misskey.ErrUnavailable, http.StatusBadGateway, "server_unavailable", "The server does not answer properly at the moment."},
+
 	{context.DeadlineExceeded, http.StatusServiceUnavailable, "busy", "mikao is busy. Please try again in a moment."},
 }
 
 // describe returns the status and the body for an error. It reports
 // false if the error is a failure of mikao, which it does not describe.
 func describe(err error) (status int, detail errorDetail, known bool) {
+	var unrevoked *service.UnrevokedKeyError
+	if errors.As(err, &unrevoked) {
+		status, detail, known = describe(unrevoked.Err)
+		detail.Message += " The access token that was approved may still be valid; you can revoke it in the settings of Misskey."
+		return status, detail, known
+	}
 	var input *service.InputError
 	if errors.As(err, &input) {
 		return http.StatusUnprocessableEntity, errorDetail{
 			Code: "invalid", Message: "The " + input.Error() + ".", Field: input.Field,
 		}, true
+	}
+	var remote *misskey.Error
+	if errors.As(err, &remote) {
+		if errors.Is(remote.Kind, context.DeadlineExceeded) {
+			err = misskey.ErrUnavailable // It is not mikao that is busy.
+		}
+		if errors.Is(remote.Kind, misskey.ErrRateLimited) && remote.RetryAfter > 0 {
+			return http.StatusTooManyRequests, errorDetail{
+				Code: "rate_limited", Message: "The server does not allow this so often. Please try again in " + minutes(remote.RetryAfter) + ".",
+			}, true
+		}
 	}
 	var throttled *throttledError
 	if errors.As(err, &throttled) {
@@ -160,9 +205,9 @@ func writeError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err er
 	if !known && !errors.Is(err, context.Canceled) {
 		log.Error("request failed", "method", r.Method, "path", r.URL.Path, "error", err)
 	}
-	var throttled *throttledError
-	if errors.As(err, &throttled) {
-		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(throttled.retryAfter.Seconds()))))
+	logRemote(r, log, err)
+	if status == http.StatusTooManyRequests {
+		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(retryAfter(err).Seconds()))))
 	}
 	body, err := json.Marshal(errorAnswer{detail})
 	if err != nil { // It has only strings.
@@ -172,6 +217,35 @@ func writeError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err er
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_, _ = w.Write(body)
+}
+
+// retryAfter returns how long to wait after the status 429.
+func retryAfter(err error) time.Duration {
+	var throttled *throttledError
+	if errors.As(err, &throttled) {
+		return throttled.retryAfter
+	}
+	var remote *misskey.Error
+	if errors.As(err, &remote) && remote.RetryAfter > 0 {
+		return remote.RetryAfter
+	}
+	return time.Minute // The server did not say.
+}
+
+// logRemote logs what a Misskey server did, of which the answer has only
+// the kind.
+func logRemote(r *http.Request, log *slog.Logger, err error) {
+	var remote *misskey.Error
+	var unrevoked *service.UnrevokedKeyError // It hides one from the chain.
+	if !errors.As(err, &remote) && !errors.As(err, &unrevoked) || errors.Is(err, context.Canceled) {
+		return
+	}
+	attributes := []any{"method", r.Method, "path", r.URL.Path, "error", err}
+	var dial *netguard.DialError
+	if errors.As(err, &dial) {
+		attributes = append(attributes, "cause", dial.Cause)
+	}
+	log.Info("a Misskey server failed", attributes...)
 }
 
 // decode reads a JSON body into the struct that into points to. The

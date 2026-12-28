@@ -75,6 +75,11 @@ func (c *Client) CheckPermissions(ctx context.Context) (KeyPermissions, error) {
 	}
 	wg.Wait()
 	if err := context.Cause(ctx); err != nil {
+		var e *Error
+		if !errors.As(err, &e) {
+			// The caller's context ended, not a probe.
+			err = &Error{Endpoint: "i", Kind: err, Detail: "while the permissions were checked"}
+		}
 		return KeyPermissions{}, err
 	}
 

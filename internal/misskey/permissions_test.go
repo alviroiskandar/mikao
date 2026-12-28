@@ -1,6 +1,8 @@
 package misskey
 
 import (
+	"context"
+	"errors"
 	"io"
 	"net/http"
 	"slices"
@@ -92,6 +94,22 @@ func TestCheckPermissionsGivesUpWaiting(t *testing.T) {
 	}
 	if d := time.Since(start); d > 5*time.Second {
 		t.Errorf("took %v", d)
+	}
+}
+
+// An error without the server in it would look like one of mikao.
+func TestCheckPermissionsRunsOutOfTime(t *testing.T) {
+	client, _ := fakeServer(t, func(_ http.ResponseWriter, r *http.Request) {
+		// Only then the server notices that the client is gone.
+		_, _ = io.Copy(io.Discard, r.Body)
+		<-r.Context().Done()
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	_, err := client.CheckPermissions(ctx)
+	var e *Error
+	if !errors.As(err, &e) || !errors.Is(e.Kind, context.DeadlineExceeded) {
+		t.Errorf("got %v", err)
 	}
 }
 
