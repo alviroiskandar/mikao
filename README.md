@@ -37,6 +37,9 @@ Development happens on the `dev` branch. With Docker, make and git:
     make test-misskey-web
                         the same for those in a browser
 
+    make mastodon-up    start two local Mastodon instances
+    make test-mastodon  run the tests that need them
+
     make test-production
                         install the production stack and use it
 

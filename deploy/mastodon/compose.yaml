@@ -1,0 +1,201 @@
+# Two Mastodon instances for development and tests; "make mastodon-up"
+# starts and seeds them. The project has a fixed name because one pair
+# serves every work tree on the host.
+#
+# Mastodon insists on HTTPS, so a proxy with an authority of its own stands
+# in front. Only the proxy is on a network that leads outside: the
+# instances reach neither the internet nor each other's addresses, so they
+# do not federate, and they send no mail.
+#
+# The server for streams is a program of its own, which is not here, as
+# nothing uses it yet.
+
+name: mikao-mastodon
+
+x-mastodon: &mastodon
+  security_opt: [no-new-privileges:true]
+  networks: [data]
+  mem_limit: 800m
+  cpus: 1
+
+# One process with few threads. The secrets protect nothing: whoever can
+# reach these instances may read all that is in them.
+x-environment: &environment
+  DB_HOST: postgres
+  DB_USER: mastodon
+  REDIS_PORT: "6379"
+  BIND: 0.0.0.0
+  WEB_CONCURRENCY: "0"
+  MAX_THREADS: "3"
+  SIDEKIQ_CONCURRENCY: "2"
+  RAILS_LOG_LEVEL: warn
+  RAILS_SERVE_STATIC_FILES: "true"
+  SMTP_DELIVERY_METHOD: test
+  SECRET_KEY_BASE: &no-secret only-for-local-tests-only-for-local-tests-only-for-local-tests
+  ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY: *no-secret
+  ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY: *no-secret
+  ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT: *no-secret
+
+x-web: &web
+  <<: *mastodon
+  # Makes the database at the first start.
+  command: [sh, -c, "bundle exec rails db:prepare && exec bundle exec puma -C config/puma.rb"]
+  healthcheck:
+    test: [CMD, curl, -fsS, -o, /dev/null, "http://127.0.0.1:3000/health"]
+    start_period: 10m
+    start_interval: 2s
+    interval: 30s
+    timeout: 5s
+    retries: 3
+
+x-redis: &redis
+  image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+  # It has the home timelines and the queue of jobs.
+  command: [redis-server, --save, "60 1", --maxmemory, 64mb, --maxmemory-policy, noeviction]
+  networks: [data]
+  healthcheck:
+    test: [CMD, redis-cli, ping]
+    start_period: 1m
+    start_interval: 1s
+    interval: 30s
+    timeout: 5s
+    retries: 3
+  mem_limit: 128m
+  cpus: 0.3
+
+services:
+  # The current release. Its accounts have another domain than its web
+  # pages, as on many servers.
+  current-web: &current
+    <<: *web
+    image: ghcr.io/mastodon/mastodon:v5.0.4@sha256:43636fa58e4a441c44ad99aa2366de73f970b01517c69f1a32f8664d9067b526
+    environment:
+      <<: *environment
+      LOCAL_DOMAIN: accounts.localhost
+      WEB_DOMAIN: mastodon-current.localhost:${MASTODON_CURRENT_PORT:-4121}
+      DB_NAME: current
+      REDIS_HOST: current-redis
+    volumes:
+      - current-files:/opt/mastodon/public/system
+    depends_on:
+      postgres: {condition: service_healthy}
+      current-redis: {condition: service_healthy}
+  current-jobs:
+    <<: *current
+    command: [bundle, exec, sidekiq]
+    healthcheck: {disable: true}
+    depends_on:
+      current-web: {condition: service_healthy}
+
+  # The oldest release that mikao supports; docs/design/decisions/ says why.
+  oldest-web: &oldest
+    <<: *web
+    image: ghcr.io/mastodon/mastodon:v4.7.0@sha256:207fbb6199e7bc6edb59dad30e55f398f9a4b165c7d757e3f781a15cd85093c4
+    environment:
+      <<: *environment
+      LOCAL_DOMAIN: mastodon-oldest.localhost:${MASTODON_OLDEST_PORT:-4122}
+      DB_NAME: oldest
+      REDIS_HOST: oldest-redis
+    volumes:
+      - oldest-files:/opt/mastodon/public/system
+    depends_on:
+      postgres: {condition: service_healthy}
+      oldest-redis: {condition: service_healthy}
+  oldest-jobs:
+    <<: *oldest
+    command: [bundle, exec, sidekiq]
+    healthcheck: {disable: true}
+    depends_on:
+      oldest-web: {condition: service_healthy}
+
+  postgres:
+    image: postgres:18.7-trixie@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+    environment:
+      POSTGRES_USER: mastodon
+      POSTGRES_DB: current
+      # Only the two instances share a network with this server.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    networks: [data]
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: during its first start the server listens only on its
+      # socket, before the database is ready.
+      test: [CMD, pg_isready, --host=127.0.0.1, --username=mastodon, --dbname=current]
+      start_period: 1m
+      start_interval: 1s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    mem_limit: 512m
+    cpus: 1
+
+  # One for each, as Mastodon's messages do not keep to a database.
+  current-redis:
+    <<: *redis
+    volumes:
+      - current-redis:/data
+  oldest-redis:
+    <<: *redis
+    volumes:
+      - oldest-redis:/data
+
+  # Its addresses work from a browser on this host and from a container on
+  # the network "mikao-mastodon": browsers resolve *.localhost to the
+  # loopback address, Docker's DNS to the container, and the port is the
+  # same on both sides.
+  proxy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    ports:
+      - "127.0.0.1:${MASTODON_CURRENT_PORT:-4121}:${MASTODON_CURRENT_PORT:-4121}"
+      - "127.0.0.1:${MASTODON_OLDEST_PORT:-4122}:${MASTODON_OLDEST_PORT:-4122}"
+    networks:
+      data:
+      mastodon:
+        aliases: [mastodon-current.localhost, mastodon-oldest.localhost]
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - proxy:/data
+    healthcheck:
+      # The authority is made when Caddy starts for the first time.
+      test: [CMD, test, -s, /data/caddy/pki/authorities/local/root.crt]
+      start_period: 1m
+      start_interval: 1s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    mem_limit: 128m
+    cpus: 0.5
+
+configs:
+  caddyfile:
+    content: |
+      {
+        admin off
+        auto_https disable_redirects
+        skip_install_trust
+      }
+      https://mastodon-current.localhost:${MASTODON_CURRENT_PORT:-4121} {
+        tls internal
+        reverse_proxy current-web:3000
+      }
+      https://mastodon-oldest.localhost:${MASTODON_OLDEST_PORT:-4122} {
+        tls internal
+        reverse_proxy oldest-web:3000
+      }
+
+networks:
+  mastodon:
+    name: mikao-mastodon
+  data:
+    internal: true
+
+volumes:
+  current-files:
+  oldest-files:
+  current-redis:
+  oldest-redis:
+  postgres:
+  proxy:
