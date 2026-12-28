@@ -1,0 +1,447 @@
+/* Notes are written by strangers: whatever their markup does stays inside
+   the box of their text. */
+.mfm {
+  contain: paint;
+  padding: 0.2rem 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}
+
+.mfm-plain {
+  white-space: normal;
+}
+
+.emoji {
+  max-width: 100%;
+  height: 2em;
+  vertical-align: middle;
+  object-fit: contain;
+}
+
+.mfm-plain .emoji {
+  height: 1.4em;
+}
+
+.mfm blockquote {
+  margin: 0.4rem 0;
+  padding: 0.1rem 0 0.1rem 0.8rem;
+  border-inline-start: 3px solid var(--border);
+  color: var(--muted);
+}
+
+.mfm pre {
+  margin: 0.4rem 0;
+  padding: 0.6rem 0.8rem;
+  overflow-x: auto;
+  border-radius: var(--radius);
+  background: var(--background);
+}
+
+.mfm code {
+  font-size: 0.9em;
+}
+
+.mfm small {
+  color: var(--muted);
+}
+
+.mfm-center {
+  text-align: center;
+}
+
+.mfm-search,
+.mfm-time {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.mfm-search {
+  margin: 0.4rem 0;
+}
+
+/* Its own colour and ground, whatever the text around it does. */
+.mfm-host {
+  position: relative;
+  z-index: 1;
+  background: var(--background);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.mfm-x2 {
+  font-size: 200%;
+}
+
+.mfm-x3 {
+  font-size: 400%;
+}
+
+.mfm-x4 {
+  font-size: 600%;
+}
+
+.mfm-x2-half {
+  font-size: 150%;
+}
+
+.mfm-x3-half {
+  font-size: 250%;
+}
+
+.mfm-x4-half {
+  font-size: 350%;
+}
+
+/* The variables belong to one function, not to those inside it. */
+@property --mfm-speed {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --mfm-delay {
+  syntax: "*";
+  inherits: false;
+}
+
+.mfm-fn {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.mfm-fg {
+  color: var(--mfm-color);
+}
+
+.mfm-bg {
+  background-color: var(--mfm-color);
+}
+
+.mfm-border {
+  border: var(--mfm-width) var(--mfm-line) var(--mfm-color);
+  border-radius: var(--mfm-radius);
+}
+
+.mfm-clip {
+  overflow: clip;
+}
+
+.mfm-rotate {
+  transform: rotate(var(--mfm-angle));
+}
+
+.mfm-position {
+  transform: translate(var(--mfm-x), var(--mfm-y));
+}
+
+.mfm-scale {
+  transform: scale(var(--mfm-x), var(--mfm-y));
+}
+
+.mfm-flip-h {
+  transform: scaleX(-1);
+}
+
+.mfm-flip-v {
+  transform: scaleY(-1);
+}
+
+.mfm-flip-both {
+  transform: scale(-1);
+}
+
+.mfm-font-serif {
+  font-family: serif;
+}
+
+.mfm-font-monospace {
+  font-family: monospace;
+}
+
+.mfm-font-cursive {
+  font-family: cursive;
+}
+
+.mfm-font-fantasy {
+  font-family: fantasy;
+}
+
+.mfm-font-emoji {
+  font-family: emoji, sans-serif;
+}
+
+.mfm-font-math {
+  font-family: math, serif;
+}
+
+.mfm-blur {
+  filter: blur(0.4em);
+}
+
+.mfm-blur:hover,
+.mfm-blur:focus,
+.mfm-blur:focus-within {
+  filter: none;
+}
+
+.mfm-tada {
+  font-size: 150%;
+}
+
+.mfm-rainbow {
+  background: linear-gradient(
+    to right,
+    #d33,
+    #c70,
+    #a90,
+    #2a4,
+    #19b,
+    #55e,
+    #c3b
+  );
+  background-clip: text;
+  color: transparent;
+}
+
+.mfm-sparkle {
+  position: relative;
+}
+
+.mfm-sparkle::before,
+.mfm-sparkle::after {
+  position: absolute;
+  color: #e5b100;
+  content: "\2726" / "";
+  font-size: 0.7em;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.mfm-sparkle::before {
+  inset: 0 auto auto 0;
+}
+
+.mfm-sparkle::after {
+  inset: auto 0 0 auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mfm-tada,
+  .mfm-jelly,
+  .mfm-twitch,
+  .mfm-shake,
+  .mfm-jump,
+  .mfm-bounce,
+  .mfm-rainbow,
+  .mfm-spin,
+  .mfm-spin-x,
+  .mfm-spin-y {
+    animation: var(--mfm-speed, 1s) linear var(--mfm-delay, 0s) infinite both;
+  }
+
+  .mfm-tada {
+    animation-name: mfm-tada;
+  }
+
+  .mfm-jelly {
+    animation-name: mfm-jelly;
+  }
+
+  .mfm-twitch {
+    animation-name: mfm-twitch;
+    animation-duration: var(--mfm-speed, 0.5s);
+  }
+
+  .mfm-shake {
+    animation-name: mfm-shake;
+    animation-duration: var(--mfm-speed, 0.5s);
+  }
+
+  .mfm-jump {
+    animation-name: mfm-jump;
+    animation-duration: var(--mfm-speed, 0.75s);
+  }
+
+  .mfm-bounce {
+    transform-origin: bottom;
+    animation-name: mfm-bounce;
+    animation-duration: var(--mfm-speed, 0.75s);
+  }
+
+  .mfm-rainbow {
+    animation-name: mfm-rainbow;
+  }
+
+  .mfm-spin,
+  .mfm-spin-x,
+  .mfm-spin-y {
+    animation-name: mfm-spin;
+    animation-duration: var(--mfm-speed, 1.5s);
+  }
+
+  .mfm-spin-x {
+    animation-name: mfm-spin-x;
+  }
+
+  .mfm-spin-y {
+    animation-name: mfm-spin-y;
+  }
+
+  .mfm-reverse {
+    animation-direction: reverse;
+  }
+
+  .mfm-alternate {
+    animation-direction: alternate;
+  }
+
+  .mfm-sparkle::before,
+  .mfm-sparkle::after {
+    animation: mfm-sparkle 1.6s ease-in-out infinite;
+  }
+
+  .mfm-sparkle::after {
+    animation-delay: -0.8s;
+  }
+}
+
+@keyframes mfm-tada {
+  10%,
+  20% {
+    transform: scale(0.92) rotate(-4deg);
+  }
+
+  35%,
+  55%,
+  75% {
+    transform: scale(1.12) rotate(4deg);
+  }
+
+  45%,
+  65%,
+  85% {
+    transform: scale(1.12) rotate(-4deg);
+  }
+}
+
+@keyframes mfm-jelly {
+  25% {
+    transform: scale(1.2, 0.8);
+  }
+
+  50% {
+    transform: scale(0.85, 1.15);
+  }
+
+  75% {
+    transform: scale(1.08, 0.92);
+  }
+}
+
+@keyframes mfm-twitch {
+  15% {
+    transform: translate(-0.4em, 0.2em);
+  }
+
+  30% {
+    transform: translate(0.3em, -0.5em);
+  }
+
+  45% {
+    transform: translate(-0.2em, -0.3em);
+  }
+
+  60% {
+    transform: translate(0.5em, 0.3em);
+  }
+
+  80% {
+    transform: translate(-0.5em, -0.1em);
+  }
+}
+
+@keyframes mfm-shake {
+  20% {
+    transform: translate(-0.1em, 0.05em) rotate(-9deg);
+  }
+
+  40% {
+    transform: translate(0.1em, -0.1em) rotate(8deg);
+  }
+
+  60% {
+    transform: translate(-0.05em, -0.1em) rotate(-7deg);
+  }
+
+  80% {
+    transform: translate(0.1em, 0.1em) rotate(9deg);
+  }
+}
+
+@keyframes mfm-jump {
+  30% {
+    transform: translateY(-0.9em);
+  }
+
+  60% {
+    transform: none;
+  }
+
+  80% {
+    transform: translateY(-0.4em);
+  }
+}
+
+@keyframes mfm-bounce {
+  35% {
+    transform: translateY(-0.9em);
+  }
+
+  65% {
+    transform: none;
+  }
+
+  80% {
+    transform: scale(1.3, 0.7);
+  }
+}
+
+@keyframes mfm-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes mfm-spin-x {
+  from {
+    transform: perspective(8em) rotateX(0);
+  }
+
+  to {
+    transform: perspective(8em) rotateX(1turn);
+  }
+}
+
+@keyframes mfm-spin-y {
+  from {
+    transform: perspective(8em) rotateY(0);
+  }
+
+  to {
+    transform: perspective(8em) rotateY(1turn);
+  }
+}
+
+@keyframes mfm-rainbow {
+  to {
+    filter: hue-rotate(1turn);
+  }
+}
+
+@keyframes mfm-sparkle {
+  50% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}

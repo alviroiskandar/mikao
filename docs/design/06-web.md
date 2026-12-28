@@ -58,9 +58,28 @@ shows which account it posts from.
 
 A page is private, that is not indexed and not stored, unless the
 function gives it a canonical path. Components link to other pages with
-`Link`, use classes instead of `style`, which the content security
-policy blocks, and give the same result on the server and in the
-browser until an effect has run.
+`Link`, and give the same result on the server and in the browser until
+an effect has run.
+
+They use classes instead of `style`. The content security policy blocks
+style attributes in documents, and React does not repeat them when it
+takes over the page. It does not block what scripts set, so values that
+no class can name, such as a colour from a note, go through
+`useBrowserStyle` and apply once React runs.
+
+### Notes
+
+`web/src/notes/` has the components for notes; whatever shows them
+provides the path of the account's pages as `AccountPath`. Their data is
+in `internal/web/pagedata/note.go`. The URLs of custom emoji are part of
+it, also those of the account's server, for which Misskey refers to its
+list of emoji.
+
+Mentions lead to profiles in mikao. Hashtags lead to their page on the
+account's server, since mikao has no search.
+
+`make web-samples` shows samples of notes in a browser. They are the
+ones the tests use, and not part of the build.
 
 ## Search engines
 
@@ -76,7 +95,21 @@ Everything from Misskey is written by strangers.
 
 - Misskey's markup (MFM) is parsed with `mfm-js` into React elements.
   HTML from Misskey is never inserted.
-- Links open only for `http` and `https`.
+- Rendering blocks the renderer for everyone, so the length, depth,
+  elements and effects of a text are limited. The limits count and don't
+  measure time, since the server and the browser have to agree. Only the
+  start of a long text is parsed until the reader asks for more. A text
+  beyond Misskey's own limit shows without its markup.
+- Whatever markup moves or enlarges is clipped to the box of its text.
+  Animations need the reader not to prefer reduced motion, and are never
+  fast enough to flash.
+- Links open only for `http` and `https`. A link with a label also shows
+  its host, whatever the label is, and an address shows as the browser
+  understands it, with look-alike letters as `xn--`. Inside effects that
+  move or hide things, links are text, as these could part a label from
+  its host.
+- What a content warning hides and sensitive files are not in the page
+  until the reader asks, so nothing of them loads.
 - A strict content security policy allows scripts from mikao only.
   Documents contain no script of their own, so it needs no nonce. The
   embedded view is data the browser doesn't run, escaped so that no text
@@ -84,7 +117,8 @@ Everything from Misskey is written by strangers.
 - Images and videos load directly from their servers without a referrer.
   Those servers thus see the reader's address, as with Misskey's own
   client when it loads from another server. Proxying would hide it but
-  make mikao carry all media.
+  make mikao carry all media. The policy allows `https` only; without
+  its image, a custom emoji shows as its name.
 
 The frontend of Misskey is licensed under the AGPL. No code is copied
 from it. `misskey-js` and `mfm-js` are separate MIT-licensed libraries.

@@ -38,7 +38,7 @@ RUN := docker run --rm --init \
 RUN_WEB := $(RUN) --workdir /src/web --env npm_config_cache=/cache/npm
 
 .PHONY: build test vet lint fmt fmt-check tidy tidy-check generate check-generated check-todo image ci up down
-.PHONY: web-types web-build web-check web-lint web-fmt web-test web-e2e
+.PHONY: web-types web-build web-check web-lint web-fmt web-test web-samples web-e2e
 
 # The tag webassets embeds the browser's files; web/embed.go.
 build: web-build | $(CACHE)
@@ -107,8 +107,17 @@ web-fmt: $(NODE_MODULES)
 web-test: $(NODE_MODULES)
 	$(RUN_WEB) $(NODE_IMAGE) npm test
 
+# Shows samples of notes at http://127.0.0.1:SAMPLES_PORT until Ctrl-C.
+# They are not part of what "build" makes.
+SAMPLES_PORT ?= 4180
+web-samples: $(NODE_MODULES)
+	$(RUN_WEB) --publish 127.0.0.1:$(SAMPLES_PORT):4180 \
+		--env SAMPLES_HOST=0.0.0.0 --env SAMPLES_PORT=4180 $(NODE_IMAGE) \
+		sh -c 'npm run build-samples && exec node dist-samples/server/samples.js'
+
 # Runs what "build" made, in a browser, inside one container.
 web-e2e: build
+	$(RUN_WEB) $(NODE_IMAGE) npm run build-samples
 	POSTGRES_IMAGE=$(POSTGRES_IMAGE) REDIS_IMAGE=$(REDIS_IMAGE) \
 		scripts/with-test-servers.sh $(RUN_WEB) -- $(PLAYWRIGHT_IMAGE) npx playwright test
 

@@ -17,3 +17,75 @@ export type NotFound = Record<string, never>;
 export type ServerError = Record<string, never>;
 
 export type Theme = "system" | "light" | "dark";
+
+export interface MisskeyUser {
+  id: string;
+  username: string;
+  host: string;
+  name: string;
+  avatarUrl: string;
+  isBot: boolean;
+  emojis: Record<string, string>;
+}
+
+export type Visibility = "public" | "home" | "followers" | "specified";
+
+export interface NoteFile {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  url: string;
+  thumbnailUrl: string;
+  description: string;
+  sensitive: boolean;
+  width: number;
+  height: number;
+}
+
+export interface PollChoice {
+  text: string;
+  votes: number;
+  mine: boolean;
+}
+
+export interface Poll {
+  multiple: boolean;
+  expiresAt: string | null;
+  choices: Array<PollChoice>;
+}
+
+export interface NoteRef {
+  id: string;
+  deleted: boolean;
+  note: Note | null;
+}
+
+export interface Reaction {
+  reaction: string;
+  url: string;
+  count: number;
+  mine: boolean;
+}
+
+export interface Note {
+  id: string;
+  createdAt: string;
+  author: MisskeyUser;
+  hidden: boolean;
+  visibility: Visibility;
+  localOnly: boolean;
+  channel: string;
+  url: string;
+  cw: string | null;
+  text: string;
+  emojis: Record<string, string>;
+  files: Array<NoteFile>;
+  hasPoll: boolean;
+  poll: Poll | null;
+  reply: NoteRef | null;
+  renote: NoteRef | null;
+  repliesCount: number;
+  renotesCount: number;
+  reactions: Array<Reaction>;
+}

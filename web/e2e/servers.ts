@@ -42,6 +42,10 @@ class Server {
 export const startRenderer = () =>
   Server.start(["node", "dist-renderer/renderer.js"], { RENDERER_PORT: "0" });
 
+/** Shows the samples of notes, for which "npm run build-samples" is needed. */
+export const startSamples = () =>
+  Server.start(["node", "dist-samples/server/samples.js"], {});
+
 // scripts/with-test-servers.sh sets the variables.
 const database = {
   MIKAO_DATABASE_URL: process.env.MIKAO_TEST_DATABASE_URL ?? "",

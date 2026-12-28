@@ -23,9 +23,11 @@ const shutdownTimeout = 10 * time.Second
 
 // contentSecurityPolicy allows scripts from mikao's own files only. No
 // script is written into a document, so none needs a nonce or a hash:
-// the browser never runs the page data, whose type is JSON.
+// the browser never runs the page data, whose type is JSON. Media in notes
+// load from the servers that have them, which can be any.
 const contentSecurityPolicy = "default-src 'none'; " +
-	"script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; " +
+	"script-src 'self'; style-src 'self'; connect-src 'self'; " +
+	"img-src 'self' https:; media-src https:; " +
 	"base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 // Options is what Handler needs.
