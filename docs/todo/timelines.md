@@ -10,6 +10,7 @@ The home page is the centre of the client.
 ## Scope
 
 - Paging in both directions, service, API, pages and commands.
+- The page of a hashtag, which hashtags in notes link to.
 
 ## Design notes
 

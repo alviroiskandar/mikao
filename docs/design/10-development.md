@@ -33,6 +33,9 @@ They are a compose project of their own, `mikao-misskey` in
   `http://misskey-oldest.localhost:4102`, in a browser on the host as
   well as in containers on the network `mikao-misskey`. `docker network
   connect mikao-misskey <container>` adds a running mikao to it.
+- They serve files over plain HTTP, which the content security policy
+  blocks: avatars, custom emoji and attachments of the local instances
+  do not show in mikao.
 - Each has an administrator, `admin`, and the users `alice` and `bob`
   with sample notes and access tokens. Names, passwords and tokens are
   in `~/.local/state/mikao/misskey-credentials.json`, which only its
