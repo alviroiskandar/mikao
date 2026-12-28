@@ -26,6 +26,31 @@ database uses UTF-8.
 `mikao serve` removes ended sessions and expired browsers when it starts
 and every hour. Nothing depends on that: queries leave them out.
 
+### System settings
+
+A setting is defined in `internal/service/settings.go`, with its name,
+kind, default and description. The page and `mikao settings` show what is
+defined there. To add one, define it and list it in `definitions`; it
+needs no migration. A new kind also needs an input in
+`web/src/pages/SystemSettings.tsx` and a form in `internal/api`.
+
+- The table `settings` holds only values that differ from the default, as
+  text.
+- Names that mikao does not know are ignored and kept: another version
+  may have stored them. So a setting must never be renamed, nor its name
+  used again for something else.
+- A known setting whose value cannot be read is an error and never counts
+  as the default, which may allow more. `mikao settings reset` repairs
+  it.
+- Values are read in the transaction of the operation that needs them and
+  not kept. A change, also one by the command line, thus applies to the
+  next operation without a message to the server.
+- A change can name the value it is based on, and is refused if somebody
+  has changed the setting since. The page always does. The command line
+  prints the value it has replaced.
+
+### Queries
+
 Queries are written in SQL in `internal/db/queries` and turned into Go
 by sqlc: `make generate` after changing one or the schema. The type
 `uuid` becomes the standard library's, whose `NewV7` makes the ids.

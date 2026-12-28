@@ -12,7 +12,7 @@ decides who has it. It asks for no login.
                                     rename, disable, enable, delete,
                                     set-role, reset-password
     mikao account ...               manage Misskey connections
-    mikao settings ...              read and change system settings
+    mikao settings ...              system settings: list, get, set, reset
     mikao audit list                read the audit log
     mikao timeline, note, react, follow, profile, notifications,
           schedule ...              use a Misskey account
@@ -28,6 +28,11 @@ decides who has it. It asks for no login.
 
 A user is given by name or id. An id has 36 characters and a name at
 most 32, so one is never taken for the other.
+
+`mikao settings set` takes a list of servers as several arguments and
+replaces the whole list. An empty value is refused, as it may come from a
+variable that is not set; `any` allows every server. In JSON, that is an
+empty list.
 
 ## Who acts
 

@@ -56,7 +56,8 @@ Operations that change users run one at a time, under a lock on the
 table that readers do not notice. They are rare, and it spares each of
 them from reasoning about the others. An operation that changes something
 else reads its acting user `FOR SHARE` instead, so that the user is not
-disabled or demoted before it ends.
+disabled or demoted before it ends. Changes of settings run one at a time
+as well, under a lock on their table.
 
 `internal/web` limits how often passwords are tried, since only there
 strangers can. Finding the user of a session and removing expired ones
