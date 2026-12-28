@@ -7,6 +7,7 @@ import { ActionButton, Problem, useReady } from "../Form";
 import type {
   Account,
   Composer as ComposerData,
+  LocalNotes,
   MisskeyUser,
   NoteFile,
   Posted,
@@ -403,10 +404,10 @@ function Fields({
             change={(recipients) => change({ recipients })}
           />
         )}
-        <Switch
-          label="Only on this server"
-          checked={localOnly || target?.localOnly === true}
-          disabled={target?.localOnly === true}
+        <LocalOnly
+          server={composer.localNotes}
+          chosen={localOnly}
+          forced={target?.localOnly === true}
           change={(localOnly) => change({ localOnly })}
         />
         {!edited && (
@@ -505,6 +506,49 @@ function Switch({ label, checked, disabled = false, change }: SwitchProps) {
       />
       {label}
     </label>
+  );
+}
+
+interface LocalOnlyProps {
+  server: LocalNotes;
+  chosen: boolean;
+  /** The other note stays on the server, so this one has to. */
+  forced: boolean;
+  change: (on: boolean) => void;
+}
+
+/**
+ * Offers to keep the note on the server, where that exists. A draft that has
+ * it chosen shows it everywhere: its author has to know, and decide.
+ */
+function LocalOnly({ server, chosen, forced, change }: LocalOnlyProps) {
+  const on = chosen || forced;
+  if (server === "leave" && !on) return null;
+  return (
+    <>
+      <Switch
+        label="Only on this server"
+        checked={on}
+        disabled={forced}
+        change={change}
+      />
+      {server === "leave" && (
+        <p className="problem">
+          This server sends every note to other servers too.{" "}
+          {forced
+            ? "The other note is to stay here, so this one cannot be posted."
+            : "To post this one, you have to allow that."}
+        </p>
+      )}
+      {server === "unsure" && on && (
+        <p>
+          <small>
+            mikao does not know yet whether this server keeps notes to itself.
+            It asks before it sends this one, and sends nothing without a yes.
+          </small>
+        </p>
+      )}
+    </>
   );
 }
 

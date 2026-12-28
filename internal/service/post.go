@@ -180,7 +180,7 @@ func (a *activeAccount) newNote(ctx context.Context, p Post) (misskey.NewNote, e
 			note.Poll.ExpiresAt = time.Now().Add(time.Duration(p.Poll.OpenFor) * time.Second)
 		}
 	}
-	return note, nil
+	return note, a.checkLocal(ctx, note)
 }
 
 // Renote passes on a note, to those who may see the original if no
@@ -213,7 +213,8 @@ func (s *Service) Renote(ctx context.Context, actor Actor, id uuid.UUID, key, no
 			if !slices.Contains(allowed.visibilities, visibility) {
 				return misskey.NewNote{}, &InputError{"visibility", allowed.why}
 			}
-			return misskey.NewNote{RenoteID: noteID, Visibility: visibility, LocalOnly: allowed.localOnly}, nil
+			note := misskey.NewNote{RenoteID: noteID, Visibility: visibility, LocalOnly: allowed.localOnly}
+			return note, a.checkLocal(ctx, note)
 		})
 		return err
 	})

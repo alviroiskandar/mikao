@@ -74,7 +74,8 @@ type Limits struct {
 // Composer is what somebody has to know to write a note.
 type Composer struct {
 	Limits
-	Target *Target
+	LocalNotes LocalNotes
+	Target     *Target
 }
 
 // Target is a note to reply to or to quote.
@@ -116,6 +117,7 @@ func (s *Service) ReadComposer(ctx context.Context, actor Actor, id uuid.UUID, r
 		var getting sync.WaitGroup
 		defer getting.Wait()
 		getting.Go(func() { c.Limits = a.Limits(ctx) })
+		getting.Go(func() { c.LocalNotes = a.localNotes(ctx) })
 		if reply+quote == "" {
 			return nil
 		}

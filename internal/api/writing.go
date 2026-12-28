@@ -58,6 +58,8 @@ type Composer struct {
 	// many characters each.
 	MaxChoices  int `json:"maxChoices"`
 	ChoiceLimit int `json:"choiceLimit"`
+	// LocalNotes says whether the server can keep a note to itself.
+	LocalNotes service.LocalNotes `json:"localNotes"`
 	// Target is the note to reply to or to quote, or null.
 	Target *Target `json:"target"`
 }
@@ -80,7 +82,7 @@ type Target struct {
 func NewComposer(c service.Composer) Composer {
 	result := Composer{
 		TextLimit: c.TextLimit, CWLimit: c.CWLimit, FileLimit: c.FileLimit, MaxFiles: c.MaxFiles,
-		DescriptionLimit: c.DescriptionLimit, MaxChoices: c.MaxChoices, ChoiceLimit: c.ChoiceLimit,
+		DescriptionLimit: c.DescriptionLimit, MaxChoices: c.MaxChoices, ChoiceLimit: c.ChoiceLimit, LocalNotes: c.LocalNotes,
 	}
 	if t := c.Target; t != nil {
 		result.Target = &Target{

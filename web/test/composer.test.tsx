@@ -43,8 +43,12 @@ const compose = (changes: Partial<Composer> = {}): Page => ({
     },
   },
 });
-const about = (changes: Partial<Target>): Page =>
+const about = (
+  changes: Partial<Target>,
+  server: Partial<Composer> = {},
+): Page =>
   compose({
+    ...server,
     target: {
       note: noteWith({ id: "n1", text: "other" }),
       quote: false,
@@ -333,6 +337,41 @@ test("a reply in a channel says that everybody can read it", async () => {
     checked: true,
     disabled: true,
   });
+});
+
+const localOnly = "Only on this server";
+const leaves = "This server sends every note to other servers too.";
+
+test("a server that keeps no note to itself does not offer to", async () => {
+  await open(compose({ localNotes: "leave" }));
+  expect(text()).not.toContain(localOnly);
+  await open(compose({ localNotes: "unsure" }));
+  expect(text()).not.toContain("mikao does not know yet");
+  await act(async () => field(localOnly).click());
+  expect(text()).toContain("mikao does not know yet");
+});
+
+test("a draft that is to stay on the server says that it cannot", async () => {
+  await open(compose());
+  await type("Text", "hello");
+  await act(async () => field(localOnly).click());
+  await open(compose({ localNotes: "leave" }));
+  expect(text()).toContain(leaves);
+  answers.set(post, refusal("local_notes_leave", 422));
+  await click(button);
+  expect(sent()[0]?.post.localOnly).toBe(true);
+  // Only its author can change that.
+  await act(async () => field(localOnly).click());
+  expect(text()).not.toContain(localOnly);
+  answers.set(post, json(posted, 201));
+  await click(button);
+  expect(sent()[1]?.post.localOnly).toBe(false);
+});
+
+test("a reply that has to stay on such a server cannot be sent", async () => {
+  await open(about({ localOnly: true }, { localNotes: "leave" }));
+  expect(text()).toContain("so this one cannot be posted");
+  expect(field(localOnly)).toHaveProperty("disabled", true);
 });
 
 test("a poll and a content warning", async () => {

@@ -260,7 +260,7 @@ func (f *Fake) create(post FakePost, key *FakeKey) (answer any, status int, code
 			return nil, http.StatusBadRequest, map[bool]string{true: "NO_SUCH_REPLY_TARGET", false: "NO_SUCH_RENOTE_TARGET"}[id == post.ReplyID]
 		}
 	}
-	more := map[string]any{"visibility": post.Visibility, "localOnly": post.LocalOnly}
+	more := map[string]any{"visibility": post.Visibility, "localOnly": post.LocalOnly && !slices.Contains(f.ignoring, "localOnly")}
 	if post.Visibility == "specified" {
 		more["visibleUserIds"] = post.VisibleUserIDs
 	}

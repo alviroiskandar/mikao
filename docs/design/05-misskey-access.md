@@ -53,7 +53,7 @@
 can do. `activeAccount` holds one, and the operations reach the server in no
 other way, nor do they ask what software it runs
 ([decision](decisions/2026-12-29-mastodon-structure.md)). `misskeyServer` is
-the only one so far: the client of `internal/misskey`, with three methods of
+the only one so far: the client of `internal/misskey`, with four methods of
 its own.
 
 - `Thread` and `Replies` read a thread. How many calls that takes, and how
@@ -64,12 +64,13 @@ its own.
   server that allows less needs a check in `newNote`, where the length of
   the text is checked.
 
+- `LocalNotes` says whether the server can keep a note to itself.
+
 What comes from a `remoteServer` still has to go through `complete` or a
 `completion`.
 
 Only accounts that exist are reached like this. What a new server is and has
-(`new_server.go`), MiAuth, and the server details and emoji that are kept for
-all accounts still speak with Misskey directly.
+(`new_server.go`), MiAuth, and what is kept of a server for all accounts still speak with Misskey directly.
 
 The words of the interface are Misskey's. A client for Mastodon has to answer
 in them:
@@ -84,6 +85,7 @@ in them:
 | codes such as `ALREADY_FOLLOWING`, which mean that nothing had to change | no error, as Mastodon repeats such calls without one |
 | codes with a meaning of their own, such as `LTL_DISABLED` or `NO_FOLLOW_REQUEST` | the client sets the code where it can tell, by the details of the server or the status |
 | permissions                     | those that the scopes stand for, so that pages can explain what is missing. The server names the scopes only once, with the token, so `CheckPermissions` answers from what is stored |
+| `localOnly`                     | does not exist, so `LocalNotes` answers `LocalNotesLeave` |
 | `StreamConnected`               | Mastodon confirms nothing; the client makes it up after a moment without an error |
 | `StreamRefused`                 | an error of the endpoint `streaming` with the status 401 |
 
@@ -324,6 +326,13 @@ pages, commands and whatever comes later.
   asked for a direct one.
 - Direct notes cannot be quoted or renoted, and those for followers only
   by their author. What stays on its server does so with its replies.
+- A note that is to stay on its server is sent only if the server says that
+  it takes `localOnly` ([decision](decisions/2026-12-29-notes-that-stay.md)).
+  Otherwise it is refused before anything is sent, and so is one that has to
+  stay because the other note does. The composer offers the option where it
+  exists. If mikao could not find out in time, it offers it too, and says that
+  the note is only sent if the server confirms it. A draft that has the option
+  keeps it on any server, so that its author decides.
 - Misskey sends a direct reply to the author of the other note only, and to
   whom the text mentions. `ReadComposer` returns the others who take part,
   up to 20, so that they can be named and included.
@@ -371,6 +380,7 @@ has two parts, for what depends on who asks and for what does not
 | profiles       | 1 minute   | Redis  | going back and forth between pages; what the user does in other programs shows soon |
 | number of unread notifications, and whether there are follow requests | 50 seconds | Redis | a call for each account; a browser asks once a minute |
 | server details | 15 minutes | memory | only an administrator changes them |
+| whether a note can stay on the server | 15 minutes | memory | it changes only with the software; before such a note is sent, the server is asked again |
 | emoji          | 15 minutes | memory | the same, and big servers have thousands |
 
 Everything else is asked for each time. Timelines, threads and

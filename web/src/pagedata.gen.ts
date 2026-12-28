@@ -427,6 +427,8 @@ export interface Notifications {
   first: boolean;
 }
 
+export type LocalNotes = "kept" | "leave" | "unsure";
+
 export interface Target {
   note: Note;
   quote: boolean;
@@ -444,6 +446,7 @@ export interface Composer {
   descriptionLimit: number;
   maxChoices: number;
   choiceLimit: number;
+  localNotes: LocalNotes;
   target: Target | null;
 }
 

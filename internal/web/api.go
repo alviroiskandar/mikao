@@ -171,6 +171,8 @@ var apiErrors = []struct {
 	{service.ErrScheduledChanged, http.StatusConflict, "scheduled_changed", "This post has been changed in the meantime, perhaps from another tab. Load the page again to see it."},
 	{service.ErrNoteHidden, http.StatusForbidden, "note_hidden", "The author does not let this account see the note."},
 	{service.ErrNotToPassOn, http.StatusForbidden, "not_to_pass_on", "The author does not let others pass this note on."},
+	{service.ErrLocalNotesLeave, http.StatusUnprocessableEntity, "local_notes_leave", "Nothing was sent: this note is to stay on the server, but this server sends every note to other servers too."},
+	{service.ErrLocalNotesUnsure, http.StatusUnprocessableEntity, "local_notes_unsure", "Nothing was sent: this note is to stay on the server, but the server does not say whether it would keep it to itself."},
 	{service.ErrNotOwnNote, http.StatusForbidden, "not_own_note", "This account has not written the note."},
 	{service.ErrFileGone, http.StatusConflict, "file_gone", "A file is no longer in the drive of this account. Remove it and attach it again."},
 	{service.ErrProhibitedWords, http.StatusConflict, "prohibited_words", "The server does not allow some of the words in this note."},

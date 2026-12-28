@@ -72,6 +72,8 @@ var explanations = []struct {
 	{errAcceptedMeanwhile, exitRefused, ""},
 	{service.ErrNoteHidden, exitRefused, ""},
 	{service.ErrNotToPassOn, exitRefused, ""},
+	{service.ErrLocalNotesLeave, exitRefused, ""},
+	{service.ErrLocalNotesUnsure, exitRefused, ""},
 	{service.ErrNotOwnNote, exitRefused, ""},
 	{service.ErrFileGone, exitNotFound, ""},
 	{service.ErrTooManyScheduled, exitRefused, "; cancel some, or wait"},
