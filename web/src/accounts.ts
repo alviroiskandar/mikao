@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 
-import type { Account, ConnectionState, Party } from "./pagedata.gen";
+import type { Account, ConnectionState, Party, View } from "./pagedata.gen";
 
 /** The accounts of the reader. */
 interface Accounts {
@@ -39,6 +39,58 @@ export function explain(state: ConnectionState, disabledBy: Party | null) {
     : "You have disabled this account.";
 }
 
+const prefix = "mikao:";
+const readerKey = `${prefix}reader`;
+
+/** Whose pages this document shows; undefined until that is known. */
+let reader: string | null | undefined;
+
+/** Another tab may have logged out since, and removed everything. */
+const isStillReader = () =>
+  reader === undefined ||
+  (reader !== null && localStorage.getItem(readerKey) === reader);
+
+/**
+ * Must be told of every view. If nobody is logged in any more, or somebody
+ * else, it removes all that was kept for accounts: others may use the
+ * browser. It does not matter where the session has ended.
+ */
+export function noticeReader({ user, page }: Pick<View, "user" | "page">) {
+  // mikao may have failed to find out who it is.
+  if (page.name === "server-error") return;
+  try {
+    if (user === null || localStorage.getItem(readerKey) !== user.name) {
+      forgetAccounts();
+    }
+    reader = user?.name ?? null;
+    if (user !== null) localStorage.setItem(readerKey, user.name);
+  } catch {
+    // The browser keeps nothing.
+  }
+}
+
+const stored = () =>
+  Object.keys(localStorage).filter((key) => key.startsWith(prefix));
+
+/** Removes what was kept for all accounts, and keeps nothing from now on. */
+export function forgetAccounts() {
+  reader = null;
+  try {
+    for (const key of stored()) localStorage.removeItem(key);
+  } catch {
+    // Then there is nothing.
+  }
+}
+
+/** Whether something is kept for any account, which a logout would lose. */
+export function isAnythingKept(): boolean {
+  try {
+    return stored().some((key) => key !== readerKey);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * What this browser keeps for an account, such as drafts. Anything that
  * belongs to an account must be kept here and nowhere else in the
@@ -47,7 +99,7 @@ export function explain(state: ConnectionState, disabledBy: Party | null) {
  * connected the same account in the same browser.
  */
 export function accountStorage({ id }: Pick<Account, "id">) {
-  const key = (name: string) => `mikao:${id}:${name}`;
+  const key = (name: string) => `${prefix}${id}:${name}`;
   return {
     /** Returns null if there is nothing. */
     get(name: string): string | null {
@@ -57,9 +109,13 @@ export function accountStorage({ id }: Pick<Account, "id">) {
         return null;
       }
     },
-    /** Returns false if the browser does not allow it or has no room. */
+    /**
+     * Returns false if the browser does not allow it or has no room, or if
+     * the reader has logged out in another tab.
+     */
     set(name: string, value: string): boolean {
       try {
+        if (!isStillReader()) return false;
         localStorage.setItem(key(name), value);
         return true;
       } catch {

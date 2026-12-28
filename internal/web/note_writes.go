@@ -15,6 +15,7 @@ import (
 	apitypes "mikao/internal/api"
 	"mikao/internal/misskey"
 	"mikao/internal/service"
+	"mikao/internal/web/pagedata"
 )
 
 // noteWrites has the composer, and the operations that write notes, react
@@ -24,6 +25,10 @@ type noteWrites struct {
 }
 
 func (n *noteWrites) register(r chi.Router, accounts *accounts) {
+	accounts.page(r, "/compose", func(r *http.Request, login service.Login, c service.Connection) (page, error) {
+		found, err := n.composer(r, login, c)
+		return page{data: pagedata.Compose{Composer: found}}, err
+	})
 	accounts.operation(r, http.MethodGet, "/composer", func(w http.ResponseWriter, r *http.Request, login service.Login, c service.Connection) error {
 		found, err := n.composer(r, login, c)
 		if err != nil {

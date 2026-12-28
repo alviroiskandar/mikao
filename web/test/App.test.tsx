@@ -186,7 +186,7 @@ test("the header shows the account of the page, and so does the tab", async () =
 
   const parts = [...document.querySelectorAll("#root > nav a")];
   expect(parts.map((link) => link.getAttribute("href"))).toEqual(
-    ["home", "local", "social", "global"].map(
+    ["home", "local", "social", "global", "compose"].map(
       (name) => `/a/alice@misskey.example/${name}`,
     ),
   );

@@ -8,6 +8,8 @@ const titles: Record<string, string> = {
   timeline_off: "This timeline is turned off",
   permission_missing: "Not allowed",
   rate_limited: "Too many requests",
+  note_hidden: "Not allowed",
+  not_to_pass_on: "Not allowed",
 };
 
 export const titleOf = ({ code }: Data) =>

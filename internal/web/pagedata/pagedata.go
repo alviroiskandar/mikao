@@ -35,6 +35,7 @@ var Pages = []Data{
 	AdminConnections{},
 	Timeline{},
 	NoteThread{},
+	Compose{},
 	AccountUnusable{},
 	ServerProblem{},
 	NotFound{},
@@ -42,7 +43,7 @@ var Pages = []Data{
 }
 
 // Parts lists types that components use but no page's data contains.
-var Parts = []any{api.Composer{}, service.Post{}, api.Posted{}, api.ChangedNote{}, api.EmojiList{}}
+var Parts = []any{service.Post{}, api.Posted{}, api.ChangedNote{}, api.EmojiList{}}
 
 // Data is what one kind of page shows.
 type Data interface {
@@ -199,6 +200,11 @@ type NoteThread struct {
 	First bool `json:"first"`
 }
 
+// Compose is the page for writing a note with an account.
+type Compose struct {
+	Composer api.Composer `json:"composer"`
+}
+
 // AccountUnusable is shown in place of every page of an account whose
 // connection is disabled or has no valid key.
 type AccountUnusable struct {
@@ -265,6 +271,9 @@ func (Timeline) PageName() string { return "timeline" }
 
 // PageName implements Data.
 func (NoteThread) PageName() string { return "note" }
+
+// PageName implements Data.
+func (Compose) PageName() string { return "compose" }
 
 // PageName implements Data.
 func (AccountUnusable) PageName() string { return "account-unusable" }

@@ -12,7 +12,11 @@ export const AccountPath = createContext("");
 export function useAccountPages() {
   const base = useContext(AccountPath);
   return {
+    home: `${base}/home`,
     note: (id: string) => `${base}/notes/${encode(id)}`,
+    /** For a note about another one. */
+    compose: (what: "reply" | "quote", id: string) =>
+      `${base}/compose?${what}=${encode(id)}`,
     /** Without a host, the user is one of the account's server. */
     user: (username: string, host: string) =>
       `${base}/users/${encode(acct(username, host))}`,

@@ -10,6 +10,7 @@ import { AdminConnections } from "./pages/AdminConnections";
 import { AdminNewUser } from "./pages/AdminNewUser";
 import { AdminUser } from "./pages/AdminUser";
 import { AdminUsers } from "./pages/AdminUsers";
+import { Compose, titleOfComposer } from "./pages/Compose";
 import { ConnectionSettings } from "./pages/ConnectionSettings";
 import { Front } from "./pages/Front";
 import { Login } from "./pages/Login";
@@ -98,6 +99,10 @@ const definitions: { [N in Page["name"]]: Definition<DataOf<N>> } = {
     head: ({ thread: { note } }) => ({
       title: `Note by @${acct(note.author.username, note.author.host)} - mikao`,
     }),
+  },
+  compose: {
+    Component: Compose,
+    head: ({ composer }) => ({ title: `${titleOfComposer(composer)} - mikao` }),
   },
   "account-unusable": {
     Component: AccountUnusable,

@@ -30,6 +30,11 @@ const sections: Section[] = [
     isShown: (page: Page) =>
       page.name === "timeline" && page.data.name === name,
   })),
+  {
+    path: "/compose",
+    label: "Write",
+    isShown: (page) => page.name === "compose",
+  },
 ];
 
 /** Leads to the parts of the account whose page is shown. */

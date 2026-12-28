@@ -16,6 +16,7 @@ import (
 	apitypes "mikao/internal/api"
 	"mikao/internal/misskeytest"
 	"mikao/internal/service"
+	"mikao/internal/web/pagedata"
 )
 
 func submissionBody(c service.Connection, key, post string) string {
@@ -251,5 +252,32 @@ func TestUploadDeadlines(t *testing.T) {
 	n := len(control.deadlines)
 	if n < 2 || !control.deadlines[n-1].IsZero() || slices.ContainsFunc(control.deadlines[:n-1], time.Time.IsZero) {
 		t.Errorf("got %v", control.deadlines)
+	}
+}
+
+func TestComposePage(t *testing.T) {
+	s := newConnectedSite(t)
+	s.server.SetLimits(3000, 100)
+	c, _ := s.connect(s.alice, s.server, "ali")
+	ids := s.server.AddNotes(
+		misskeytest.FakeNote{By: "uma", Text: "x", More: map[string]any{"visibility": "home"}},
+		misskeytest.FakeNote{By: "uma", Text: "x", OnlyFor: "bo"},
+	)
+	b := s.browser().login()
+	path := "/a/" + c.Address() + "/compose"
+	view := b.view(path, http.StatusOK)
+	got := readAs[pagedata.Compose](t, view.Page.Data).Composer
+	if view.Page.Name != "compose" || view.Account.Address != c.Address() || got.TextLimit != 3000 || got.Target != nil {
+		t.Errorf("got %+v", view)
+	}
+	got = readAs[pagedata.Compose](t, b.view(path+"?quote="+ids[0], http.StatusOK).Page.Data).Composer
+	if got.Target == nil || !got.Target.Quote || got.Target.Visibilities[0] != "home" {
+		t.Errorf("got %+v", got)
+	}
+	if view = b.view(path+"?reply="+ids[1], http.StatusForbidden); view.Page.Name != "server-problem" {
+		t.Errorf("a hidden note: got %+v", view)
+	}
+	if view = b.view(path+"?reply=n9", http.StatusNotFound); view.Page.Name != "server-problem" {
+		t.Errorf("a missing note: got %+v", view)
 	}
 }

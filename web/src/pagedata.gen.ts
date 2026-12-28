@@ -23,6 +23,7 @@ export type Page =
   | { name: "admin-connections"; data: AdminConnections }
   | { name: "timeline"; data: Timeline }
   | { name: "note"; data: NoteThread }
+  | { name: "compose"; data: Compose }
   | { name: "account-unusable"; data: AccountUnusable }
   | { name: "server-problem"; data: ServerProblem }
   | { name: "not-found"; data: NotFound }
@@ -300,6 +301,25 @@ export interface NoteThread {
   first: boolean;
 }
 
+export interface Target {
+  note: Note;
+  quote: boolean;
+  visibilities: Array<Visibility>;
+  localOnly: boolean;
+  recipients: Array<MisskeyUser>;
+  omitted: number;
+}
+
+export interface Composer {
+  textLimit: number;
+  fileLimit: number;
+  target: Target | null;
+}
+
+export interface Compose {
+  composer: Composer;
+}
+
 export interface Account {
   id: string;
   address: string;
@@ -333,21 +353,6 @@ export interface AdminSection {
 export interface Reader {
   name: string;
   administration: Array<AdminSection>;
-}
-
-export interface Target {
-  note: Note;
-  quote: boolean;
-  visibilities: Array<Visibility>;
-  localOnly: boolean;
-  recipients: Array<MisskeyUser>;
-  omitted: number;
-}
-
-export interface Composer {
-  textLimit: number;
-  fileLimit: number;
-  target: Target | null;
 }
 
 export interface PostPoll {

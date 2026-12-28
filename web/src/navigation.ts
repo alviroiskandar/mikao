@@ -6,6 +6,7 @@ import { type Navigation, pathOf } from "./Link";
 import type { Account, Connection, View } from "./pagedata.gen";
 import { isKnown } from "./pages";
 import { currentPosition, type Position, restorePosition } from "./position";
+import { mayLeave } from "./unsent";
 
 // Go alone decides which page a URL shows. The browser asks it for the
 // view of the next URL instead of keeping a second table of routes.
@@ -213,7 +214,9 @@ export function useNavigation(initial: View, leave: Navigation["leave"]) {
     kept: shown.kept,
     visit,
     loading,
-    navigate: (href: string) => void show(href, "follow"),
+    navigate: (href: string) => {
+      if (mayLeave()) void show(href, "follow");
+    },
     reload: () => void show(location.href, "reload"),
   };
 }
