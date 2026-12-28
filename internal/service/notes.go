@@ -182,7 +182,7 @@ func (c *completion) note(a *activeAccount, n *misskey.Note) {
 			n.URL = a.origin.String() + "/notes/" + url.PathEscape(n.ID)
 		}
 		texts := []string{}
-		for _, text := range []*string{n.CW, n.Text} {
+		for _, text := range []*string{n.Warning(), n.Text} {
 			if text != nil {
 				texts = append(texts, *text)
 			}

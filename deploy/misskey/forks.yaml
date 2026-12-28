@@ -1,0 +1,105 @@
+# Forks of Misskey for development and tests, beside the pair of
+# compose.yaml; "make forks-up" starts and seeds them. The project has a
+# fixed name because it serves every work tree on the host.
+#
+# Each fork has its own database server, so that one can be added or
+# removed without touching the others. See compose.yaml for the addresses.
+
+name: mikao-forks
+
+# The database: a fork adds its volume.
+x-postgres: &postgres
+  image: postgres:18.7-trixie@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+  environment:
+    POSTGRES_USER: misskey
+    # Only the forks share a network with this server.
+    POSTGRES_HOST_AUTH_METHOD: trust
+  networks: [data]
+  healthcheck:
+    # Over TCP: during its first start the server listens only on its
+    # socket, before the database is ready.
+    test: [CMD, pg_isready, --host=127.0.0.1, --username=misskey]
+    start_period: 1m
+    start_interval: 1s
+    interval: 30s
+    timeout: 5s
+    retries: 3
+  mem_limit: 512m
+  cpus: 1
+
+services:
+  sharkey:
+    image: registry.activitypub.software/transfem-org/sharkey:2025.4.8@sha256:56026716657264660cca3f95278d334844d214b7ab8a3676265c471bb3ce2e66
+    depends_on:
+      sharkey-postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    security_opt: [no-new-privileges:true]
+    ports:
+      - "127.0.0.1:${SHARKEY_PORT:-4103}:${SHARKEY_PORT:-4103}"
+    networks:
+      data:
+      forks:
+        aliases: [sharkey.localhost]
+    configs:
+      - source: sharkey
+        target: /sharkey/.config/default.yml
+    volumes:
+      - sharkey-files:/sharkey/files
+    healthcheck:
+      # The image has no curl.
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:${SHARKEY_PORT:-4103}/healthz"]
+      start_period: 10m
+      start_interval: 2s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    mem_limit: 1g
+    cpus: 1.5
+
+  sharkey-postgres:
+    <<: *postgres
+    volumes:
+      - sharkey-postgres:/var/lib/postgresql
+
+  # One for all forks; each has a database and a prefix of its own.
+  redis:
+    image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+    # Misskey keeps notifications and its job queue here, so the data is
+    # saved and never evicted.
+    command: [redis-server, --save, "60 1", --maxmemory, 128mb, --maxmemory-policy, noeviction]
+    networks: [data]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      start_period: 1m
+      start_interval: 1s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    mem_limit: 256m
+    cpus: 0.5
+
+configs:
+  sharkey:
+    content: |
+      url: http://sharkey.localhost:${SHARKEY_PORT:-4103}/
+      port: ${SHARKEY_PORT:-4103}
+      id: aidx
+      clusterLimit: 1
+      db: {host: sharkey-postgres, port: 5432, db: misskey, user: misskey, pass: ""}
+      redis: {host: redis, port: 6379, db: 0, prefix: sharkey}
+      fulltextSearch: {provider: sqlLike}
+
+networks:
+  forks:
+    name: mikao-forks
+  data:
+    internal: true
+
+volumes:
+  sharkey-files:
+  sharkey-postgres:
+  redis:

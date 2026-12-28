@@ -183,6 +183,8 @@ func userDeleteCommand() *cobra.Command {
 		Short: "Delete a user for good",
 		Long: "Delete a user for good, with their Misskey connections, whose keys are\n" +
 			"revoked, and their scheduled posts. It asks first; without a terminal it needs --yes.\n" +
+			"Some servers do not let mikao revoke keys. These stay valid until their user\n" +
+			"deletes them there.\n" +
 			"With --json it prints the user that is gone, and in unrevokedAccounts the\n" +
 			"accounts whose key may still be valid, if there are any.",
 		Args: cobra.ExactArgs(1),
@@ -192,7 +194,8 @@ func userDeleteCommand() *cobra.Command {
 				return err
 			}
 			err = confirmUnless(yes, cmd, "to delete the user",
-				fmt.Sprintf("Delete %s (role %s, id %s) for good?", user.Name, user.Role, user.ID))
+				fmt.Sprintf("Access tokens that a server does not let mikao revoke stay valid until they are deleted there. "+
+					"Delete %s (role %s, id %s) for good?", user.Name, user.Role, user.ID))
 			if err != nil {
 				return err
 			}

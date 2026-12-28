@@ -42,6 +42,28 @@ func (in *Instance) Seed(ctx context.Context, save func() error) error {
 	if err := in.ensureAccount(ctx, &in.Admin, adminName, meta.RequireSetup, save); err != nil {
 		return err
 	}
+	if len(in.Users) == 0 {
+		// An instance for tests has no business with other servers. Those
+		// that were seeded before stay as they are.
+		params := map[string]string{"federation": "none"}
+		if err := in.Call(ctx, in.Admin.NativeToken, "admin/update-meta", params, nil); err != nil {
+			return err
+		}
+	}
+	if in.Unlimited == "" {
+		limited, err := in.limitsEverything(ctx)
+		if err != nil {
+			return err
+		}
+		if limited {
+			if in.Unlimited, err = in.createUnlimited(ctx); err != nil {
+				return err
+			}
+			if err := save(); err != nil {
+				return err
+			}
+		}
+	}
 	for i, name := range userNames {
 		if len(in.Users) == i {
 			in.Users = append(in.Users, Account{})

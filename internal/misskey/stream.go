@@ -44,9 +44,8 @@ type StreamKind int
 const (
 	// StreamConnected: what happens from now on in the channel ID is sent.
 	StreamConnected StreamKind = iota + 1
-	// StreamNote: the timeline ID has the new Note. Misskey sends it
-	// without looking who may read the note it replies to; see
-	// Note.HasReplyInside.
+	// StreamNote: the timeline ID has the new Note. Whether the account may
+	// read the notes inside it was not checked; see Note.IsUnchecked.
 	StreamNote
 	// StreamNotification: there is a new Notification.
 	StreamNotification
@@ -55,7 +54,8 @@ const (
 	// StreamAccount: the account has changed, and Unread and FollowRequests
 	// are as here unless they are nil.
 	StreamAccount
-	// StreamNoteChanged: the note NoteID has other reactions or votes.
+	// StreamNoteChanged: the note NoteID has other reactions or votes,
+	// or another text on a server where notes can be edited.
 	StreamNoteChanged
 	// StreamNoteDeleted: the note NoteID was deleted.
 	StreamNoteDeleted
@@ -238,7 +238,7 @@ func decodeStreamMessage(data []byte) (StreamMessage, bool) {
 		return StreamMessage{Kind: StreamConnected, ID: inner.ID}, true
 	case "noteUpdated":
 		switch inner.Type {
-		case "reacted", "unreacted", "pollVoted":
+		case "reacted", "unreacted", "pollVoted", "updated":
 			return StreamMessage{Kind: StreamNoteChanged, NoteID: inner.ID}, true
 		case "deleted":
 			return StreamMessage{Kind: StreamNoteDeleted, NoteID: inner.ID}, true
@@ -274,10 +274,38 @@ func decodeMain(kind string, body []byte) (StreamMessage, bool) {
 	return StreamMessage{}, false
 }
 
-// HasReplyInside reports whether the note, or one that it passes on,
-// comes with the note that it replies to. 2026.9.0 streams that one also to
-// accounts that may not read it, and does not mark it. The answers of
-// other calls do not have this problem.
-func (n Note) HasReplyInside() bool {
-	return n.Reply != nil || n.Renote != nil && n.Renote.HasReplyInside()
+// IsUnchecked reports whether the note, as a stream sent it, may hold another
+// one that the account may not read. What a stream sends was not checked for
+// this reader. The answers of other calls were, so the note should be asked
+// for again.
+//
+// That is so for any note it replies to, and for a note that it passes on or
+// quotes if that is not for everybody, or if its author does not show all
+// notes to everybody.
+func (n Note) IsUnchecked() bool {
+	return n.Reply != nil || n.Renote != nil && (n.Renote.mayBeHidden() || n.Renote.IsUnchecked())
+}
+
+func (n Note) mayBeHidden() bool {
+	return !n.IsHidden && (n.Visibility != VisibilityPublic && n.Visibility != VisibilityHome || n.User.HidesNotes != nil)
+}
+
+// WithoutUnchecked returns the note with nothing of what makes it unchecked,
+// but for who wrote that.
+func (n Note) WithoutUnchecked() Note {
+	if n.Reply != nil {
+		n.Reply = n.Reply.hidden()
+	}
+	if n.Renote != nil {
+		renote := n.Renote.WithoutUnchecked()
+		if renote.mayBeHidden() {
+			renote = *renote.hidden()
+		}
+		n.Renote = &renote
+	}
+	return n
+}
+
+func (n Note) hidden() *Note {
+	return &Note{ID: n.ID, CreatedAt: n.CreatedAt, User: n.User, Visibility: n.Visibility, IsHidden: true}
 }

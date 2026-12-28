@@ -108,6 +108,7 @@ func (c *Client) CheckPermissions(ctx context.Context) (KeyPermissions, error) {
 }
 
 func (c *Client) probe(ctx context.Context, r request) error {
+	r.impatient = true // It has a patience of its own.
 	for attempt := 1; ; attempt++ {
 		err := c.do(ctx, r)
 		var e *Error

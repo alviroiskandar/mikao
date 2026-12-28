@@ -18,7 +18,7 @@ the volume `keys`.
 
 Two Misskey instances run locally, because connecting to several servers
 is central to mikao: the current release and the
-[oldest one supported](decisions/2026-12-28-oldest-misskey.md). They do
+[oldest one supported](decisions/2026-12-29-optional-revocation.md). They do
 not federate with each other, so remote users and notes are not covered
 until that is added.
 
@@ -48,6 +48,22 @@ They are a compose project of their own, `mikao-misskey` in
   makes accounts and tokens. A test that changes anything uses an
   account of its own, since limits and content belong to an account and
   other tests run at the same time.
+
+### Forks
+
+`make forks-up` starts Sharkey in the same way, as the compose project
+`mikao-forks` with a file of credentials of its own, at
+`http://sharkey.localhost:4103`. `make test-forks` and `make
+test-forks-web` run the tests above against it, and `make forks-down` and
+`make forks-reset` stop and remove it.
+
+- Sharkey limits every endpoint. The accounts of most tests have a role
+  without limits. `TestMisskeyShortLimits` and the test in the browser use
+  accounts with them.
+- Tests ask an instance what it can do, with the methods of
+  `misskeytest.Instance`, and never look at its name or version.
+- A new fork gets a service with a database of its own in
+  `deploy/misskey/forks.yaml`, a port, and a line in `forks-seed`.
 
 ## Local Mastodon
 

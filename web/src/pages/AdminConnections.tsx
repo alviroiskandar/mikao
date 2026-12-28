@@ -146,8 +146,10 @@ function Actions({
       >
         <p>
           mikao asks the server to revoke the access token, and deletes the
-          posts that {owner} has scheduled with the account. They can connect it
-          again; if they must not, disable it instead.
+          posts that {owner} has scheduled with the account. Some servers do not
+          let mikao revoke tokens: then it stays valid until {owner} deletes it
+          there. They can connect the account again; if they must not, disable
+          it instead.
         </p>
       </ConfirmButton>
     </div>

@@ -128,6 +128,9 @@ test("removing asks first, and tells of a key that is left", async () => {
   expect(document.querySelector("dialog")?.textContent).toContain(
     "Remove alice@misskey.example?",
   );
+  expect(document.querySelector("dialog")?.textContent).toContain(
+    "stays valid until you delete it there",
+  );
   fetched.mockResolvedValueOnce(
     Response.json({ ...connection, keyRevoked: false }),
   );
@@ -152,11 +155,62 @@ test("connecting begins on the server", async () => {
   const input = document.querySelector("[name=server]") as HTMLInputElement;
   input.value = "misskey.example";
   const url = "https://misskey.example/miauth/x";
+  fetched.mockResolvedValueOnce(Response.json({ keyEnd: "revocable" }));
   fetched.mockResolvedValueOnce(Response.json({ url }));
   await click("Continue on the server");
+  const server = "misskey.example";
   expect(sent()).toEqual([
-    ["POST", "/api/v1/me/miauth", { server: "misskey.example" }],
+    ["POST", "/api/v1/me/connections/server", { server }],
+    ["POST", "/api/v1/me/miauth", { server }],
   ]);
+  expect(leave).toHaveBeenCalledWith(url);
+});
+
+test.each([
+  ["stays", "stays valid until you delete it"],
+  ["unsure", "may stay valid until you delete it"],
+])("before connecting, one learns that a token %s", async (keyEnd, says) => {
+  const dialog = () => document.querySelector("dialog");
+  const confirm = (name: string) =>
+    act(async () =>
+      [...(dialog()?.querySelectorAll("button") ?? [])]
+        .find((each) => each.textContent === name)
+        ?.click(),
+    );
+  await show(settings());
+  const server = "misskey.example";
+  const asks = ["POST", "/api/v1/me/connections/server", { server }];
+  for (const input of document.querySelectorAll("[name=server]")) {
+    (input as HTMLInputElement).value = server;
+  }
+  (document.querySelector("[name=key]") as HTMLInputElement).value = "k3y";
+
+  // Nothing happens to who reads it and thinks better of it.
+  fetched.mockResolvedValueOnce(Response.json({ keyEnd }));
+  await click("Connect");
+  expect(dialog()?.textContent).toContain(says);
+  await confirm("Cancel");
+  expect(dialog()).toBeNull();
+  expect(sent()).toEqual([asks]);
+
+  fetched.mockResolvedValueOnce(Response.json({ keyEnd }));
+  await click("Connect");
+  fetched.mockResolvedValueOnce(Response.json(connection));
+  fetched.mockResolvedValueOnce(Response.json(settings(connection)));
+  await confirm("Connect");
+  expect(sent().slice(1)).toEqual([
+    asks,
+    ["POST", "/api/v1/me/connections", { server, key: "k3y" }],
+  ]);
+  expect(status()).toContain("is connected");
+
+  fetched.mockClear();
+  const url = "https://misskey.example/miauth/x";
+  fetched.mockResolvedValueOnce(Response.json({ keyEnd }));
+  await click("Continue on the server");
+  expect(leave).not.toHaveBeenCalled();
+  fetched.mockResolvedValueOnce(Response.json({ url }));
+  await confirm("Continue on the server");
   expect(leave).toHaveBeenCalledWith(url);
 });
 

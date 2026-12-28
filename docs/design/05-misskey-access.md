@@ -37,8 +37,13 @@
   continues after them.
 - Misskey counts most limits per account and endpoint, across all of an
   account's clients. A refused call counts as well. After a 429 mikao
-  waits for `Retry-After` and shows the user when the action is possible
-  again.
+  shows the user when the action is possible again.
+- Some servers limit every endpoint, such as `notes/show` to two calls a
+  second, which one meets by reading two threads. So a read waits if
+  `Retry-After` is two seconds at most, up to twice, and only if the time of
+  whoever asked is enough. At most 8 reads of a connection wait at once; a
+  further one fails, which keeps them from piling up. What changes something
+  never waits: whoever wants it done should know when it is.
 - Notifications are read with `markAsRead` false. They are marked as
   read only when the user has seen them (below).
 
@@ -74,6 +79,11 @@ map null, hides what the account may not read, and tells notes that are
 gone from those that were not loaded. Misskey sends details of a note, of
 the original of a renote, and of that one's original. Only there does a
 missing note mean that it was deleted.
+
+On some servers, moderators can put a content warning on a user, on a
+server or on a note. The author's own warning, `cw`, says nothing of it.
+`Note.Warning` joins them, the author's first, so that it shows wherever the
+note does. A mere renote has none, as the original has its own.
 
 ## Users
 
@@ -206,7 +216,7 @@ call for each account.
 | older notifications                   | 1                             |
 | an open page, for all tabs of an account together | 1 WebSocket, and 1 to `i` when it opens and every 5 minutes |
 | each time the stream becomes live     | 1 for each tab that shows a timeline or notifications, and up to 2 more after a gap |
-| a new note that replies to another one | 1                            |
+| a new note that replies to another one, or passes on one that may be hidden | 1 |
 | other reactions to a note, or votes   | 1, at most once in 10 seconds for a note |
 
 The list of emoji comes on top, once in 15 minutes for each server.
@@ -271,12 +281,21 @@ pages, commands and whatever comes later.
   up to 20, so that they can be named and included.
 - mikao deletes only what the account itself has written. Misskey lets
   moderators delete the notes of others.
+- Some servers delete the replies to a note and quotes of it along with it,
+  and what replies to those, whoever wrote them. Nothing tells which servers
+  do. So mikao warns of it on every server before it deletes a note.
 
 A renote is taken back by deleting it by its own id. Misskey's
 `notes/unrenote` would delete the account's quotes of the note too.
 
 After a reaction or a vote the note is read again, since Misskey takes a
 heart for a reaction that it does not accept.
+
+What a list of notes says of one's own votes may not have been put together
+for this reader; what `notes/show` says is. Where that can be so, mikao
+shows no "your vote" in lists and offers to vote. Who has voted already is
+told so by the server. It takes a server for one of these if its notes have polls but no
+`hasPoll`, or if its users have the field `mandatoryCW`.
 
 ### Uploads
 
@@ -378,7 +397,7 @@ asks for:
 |----------------------|--------------------------------------------------|
 | the channel `main`   | new notifications; that all are read; changes of the account, with the number of unread ones and whether there are follow requests |
 | the channel of a timeline | its new notes                               |
-| changes of a note    | that it has other reactions or votes, or was deleted |
+| changes of a note    | that it has other reactions or votes, was deleted, or was edited on a server that allows it |
 
 - `main` carries more, such as logins with their addresses. mikao reads
   only the types above.
@@ -393,10 +412,16 @@ asks for:
   written. It can arrive after others that are newer, and `since` does
   not find it then.
 - 2026.12.1 watches at most 1536 notes for a WebSocket and allows 32
-  channels. 2026.9.0 has no limit on notes.
-- 2026.9.0 sends the note that a new one replies to even if the account
-  may not read that. So mikao reads every note again that comes with one
-  it replies to. If that fails, or if more arrive than there is time for, it
+  channels. 2026.9.0 has no limit on notes, and Sharkey one of 512. Changes
+  of the notes that were asked for first do not show then.
+- Sharkey does not send a direct note to the timelines of its recipients.
+  They get the notification at once, and the note when they load the
+  timeline again.
+- What a stream sends was not checked for this reader: a note can come with
+  another one inside that the account may not read. So mikao asks for the
+  note again if it replies to another one, or if it passes on or quotes one
+  that is not for everybody, or whose author does not show all notes to
+  everybody. If that fails, or if more arrive than there is time for, it
   hides the inner one.
 
 ### Who may have a stream
@@ -427,7 +452,7 @@ server that repeats the key loses the WebSocket.
 ### Notes that change
 
 Misskey tells that somebody has reacted or voted, but not what the note is
-like now. mikao reads the note again
+like now. The same goes for an edited note. mikao reads the note again
 ([decision](decisions/2026-12-28-changed-notes.md)): 2.5 seconds after the
 first change, at most one note a second for each connection, and the same
 one every 10 seconds. A note that was deleted needs no call.

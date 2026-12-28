@@ -15,6 +15,16 @@ has its own key and settings.
 - **Pasted key**: the user makes an access token in Misskey's settings
   and enters it with the server's URL.
 
+Before either, mikao looks at the server:
+
+- It must have all endpoints that mikao calls, by its own list. That is
+  asked only for new accounts: connections that exist go on as they are. A
+  server that does not give the list is not refused.
+- mikao asks whether it lets a key revoke itself. If not, or if that is not
+  clear, whoever connects the account is told so and decides, before they
+  approve mikao or hand over a key
+  ([decision](decisions/2026-12-29-optional-revocation.md)).
+
 ### Coming back from the server
 
 The server sends the browser to `/settings/connections/miauth` with the
@@ -154,18 +164,22 @@ Whatever can make a connection unusable, or give it another key, calls
   deletes the connection with its scheduled posts, whether or not that
   succeeded. This goes on if the browser is closed meanwhile. If an
   administrator disables the connection during that time, it stays, with
-  a key that no longer works.
+  a key that no longer works if the server has revoked it.
 - **Replacing a key** revokes the old one afterwards, unless it is the
   same.
 - **Deleting a user** deletes their connections and scheduled posts with
   them and then asks the servers to revoke the keys
   ([decision](decisions/2026-12-28-keys-of-deleted-users.md)).
 
-Whoever asked for it is told which keys may still be valid; their user
-can revoke them in Misskey's settings. A key needs no permission to
-revoke itself with `i/revoke-token`, but it cannot revoke another key. If
-two mikao users have pasted the same key, the end of one connection ends
-the other.
+Some servers do not let a key revoke itself. Then it stays valid until its
+user deletes it in the settings of the server. Pages and commands say so
+before a key is replaced or a connection or user is removed.
+
+Afterwards, whoever asked for it is told which keys may still be valid;
+their user can revoke them in Misskey's settings. Where a key can revoke
+itself with `i/revoke-token`, it needs no permission for that, but it
+cannot revoke another key. If two mikao users have pasted the same key, the
+end of one connection then ends the other.
 
 ## Keys at rest
 

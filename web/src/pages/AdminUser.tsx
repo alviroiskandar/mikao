@@ -277,7 +277,9 @@ function Access({ data, left }: AccessProps) {
         >
           <p>
             This cannot be undone. Connected Misskey accounts are removed as
-            well, with their scheduled posts. The audit log keeps the name.
+            well, with their scheduled posts. Access tokens that a server does
+            not let mikao revoke stay valid until {user.name} deletes them
+            there. The audit log keeps the name.
           </p>
           <OwnSession {...data} />
         </ConfirmButton>

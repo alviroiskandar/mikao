@@ -184,7 +184,7 @@ func newNote(n misskey.Note, depth int) Note {
 	if n.IsHidden {
 		return result
 	}
-	result.CW = n.CW
+	result.CW = n.Warning()
 	if n.Text != nil {
 		result.Text = *n.Text
 	}

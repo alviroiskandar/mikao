@@ -2,6 +2,7 @@ package misskey
 
 import (
 	"encoding/json"
+	"net/http"
 	"reflect"
 	"runtime"
 	"strings"
@@ -72,11 +73,106 @@ func TestNoteIsPureRenote(t *testing.T) {
 		`{"text":null,"renoteId":"a","cw":"x"}`: false,
 		`{"text":null,"renoteId":"a","replyId":"x"}`:   false,
 		`{"text":null,"renoteId":"a","hasPoll":true}`:  false,
+		`{"text":null,"renoteId":"a","poll":{}}`:       false,
 		`{"text":null,"renoteId":"a","fileIds":["x"]}`: false,
 		`{"text":null,"renoteId":"a","isHidden":true}`: false,
 	} {
 		if got := decode[Note](t, with(t, noteJSON, fields)).IsPureRenote(); got != want {
 			t.Errorf("%s: got %v", fields, got)
+		}
+	}
+}
+
+func TestNoteWarning(t *testing.T) {
+	const none = "(none)"
+	for fields, want := range map[string]string{
+		`{}`:                              none,
+		`{"cw":""}`:                       "",
+		`{"cw":"own"}`:                    "own",
+		`{"mandatoryCW":null}`:            none,
+		`{"mandatoryCW":"note"}`:          "note",
+		`{"user":{"mandatoryCW":"user"}}`: "user",
+		`{"cw":"","user":{"mandatoryCW":"user"}}`:                                                             "user",
+		`{"cw":"own","user":{"mandatoryCW":"user"}}`:                                                          "own, user",
+		`{"cw":"own, user","user":{"mandatoryCW":"user"}}`:                                                    "own, user",
+		`{"cw":"username","user":{"mandatoryCW":"user"}}`:                                                     "username, user",
+		`{"user":{"instance":null}}`:                                                                          none,
+		`{"user":{"instance":{"mandatoryCW":"server"}}}`:                                                      "server",
+		`{"cw":"own","mandatoryCW":"note","user":{"mandatoryCW":"user","instance":{"mandatoryCW":"server"}}}`: "own, note, user, server",
+		// A renote shows the original with its own warnings.
+		`{"text":null,"renoteId":"a","user":{"mandatoryCW":"user"}}`: none,
+	} {
+		fields = strings.ReplaceAll(fields, `"user":{`, `"user":{"id":"u1","username":"a",`)
+		n := decode[Note](t, with(t, noteJSON, fields))
+		got := none
+		if w := n.Warning(); w != nil {
+			got = *w
+		}
+		if got != want {
+			t.Errorf("%s: got %q, want %q", fields, got, want)
+		}
+	}
+}
+
+// Lists of some servers do not have the votes of the reader.
+func TestVotesInLists(t *testing.T) {
+	const poll = `"poll":{"multiple":false,"expiresAt":null,"choices":[{"text":"a","votes":1,"isVoted":true},{"text":"b","votes":0,"isVoted":false}]}`
+	user := func(more string) string { return `"user":{"id":"u","username":"a"` + more + `}` }
+	for name, c := range map[string]struct {
+		note string
+		want bool
+	}{
+		"told of the poll":     {`{"hasPoll":true,` + user("") + `,` + poll + `}`, true},
+		"not told of the poll": {`{` + user("") + `,` + poll + `}`, false},
+		"imposes warnings":     {`{"hasPoll":true,` + user(`,"mandatoryCW":null`) + `,` + poll + `}`, false},
+	} {
+		inside := with(t, noteJSON, c.note)
+		for place, object := range map[string]string{
+			"itself": inside, "renote": with(t, noteJSON, `{"renoteId":"x","renote":`+inside+`}`), "reply": with(t, noteJSON, `{"replyId":"x","reply":`+inside+`}`),
+			"notification": `{"id":"n","createdAt":"2026-12-28T00:00:00.000Z","type":"reply","note":` + inside + `}`,
+		} {
+			client, _ := fakeServer(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/api/notes/show" {
+					answer(http.StatusOK, object)(w, r)
+					return
+				}
+				answer(http.StatusOK, "["+object+"]")(w, r)
+			})
+			voted := func(n Note) bool {
+				for _, at := range []*Note{n.Renote, n.Reply} {
+					if at != nil {
+						n = *at
+					}
+				}
+				if len(n.Poll.Choices) != 2 || n.Poll.Choices[0].Votes != 1 || n.Poll.Choices[1].IsVoted {
+					t.Errorf("%s, %s: got %+v", name, place, n.Poll)
+				}
+				return n.Poll.Choices[0].IsVoted
+			}
+			if place == "notification" {
+				page, err := client.Notifications(t.Context(), Paging{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := voted(*page.Items[0].Note); got != c.want {
+					t.Errorf("%s, %s: voted %v", name, place, got)
+				}
+				continue
+			}
+			page, err := client.HomeTimeline(t.Context(), Paging{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := voted(page.Items[0]); got != c.want {
+				t.Errorf("%s, %s: voted %v", name, place, got)
+			}
+			alone, err := client.Note(t.Context(), "n1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !voted(alone) {
+				t.Errorf("%s, %s: a note alone lost the vote", name, place)
+			}
 		}
 	}
 }

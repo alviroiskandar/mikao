@@ -173,7 +173,7 @@ func (s *Service) client(c db.Connection) (*misskey.Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.clientFor(c.OwnerID, origin, key), nil
+	return s.waitingOut(s.clientFor(c.OwnerID, origin, key), c.ID), nil
 }
 
 // callsPerUser is how many calls to servers run at once for a user, apart
@@ -185,7 +185,25 @@ const callsPerUser = 16
 // can cause to be sent to a server goes through one, so that servers with
 // slow and long answers cannot fill the memory.
 func (s *Service) clientFor(userID uuid.UUID, origin netguard.Origin, key misskey.Key) *misskey.Client {
-	return misskey.New(s.guard, origin, key).InTurn(func(ctx context.Context) (func(), error) {
+	client := misskey.New(s.guard, origin, key).InTurn(func(ctx context.Context) (func(), error) {
 		return s.calls.Enter(ctx, userID)
 	})
+	return s.waitingOut(client, userID)
+}
+
+// waitingPerConnection is how many reads of a connection wait at once for a
+// limit of the server. Some servers allow two calls a second. Without a
+// bound, a page that somebody loads again and again would have more and
+// more of them wait, and take the limit from what they do next. The reads
+// that belong to no connection yet count for their user.
+const waitingPerConnection = 8
+
+func (s *Service) waitingOut(client *misskey.Client, id uuid.UUID) *misskey.Client {
+	return client.WaitingOut(func() func() { return s.waiting.TryEnter(id) })
+}
+
+// describing returns a client without a key, for what a server tells
+// everybody. internal/cache limits how many such calls there are.
+func (s *Service) describing(server netguard.Origin) *misskey.Client {
+	return misskey.New(s.guard, server, misskey.Key{}).WaitingOut(func() func() { return func() {} })
 }

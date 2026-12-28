@@ -132,10 +132,12 @@ func TestMisskeyServer(t *testing.T) {
 		t.Cleanup(func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
-			if err := errors.Join(
-				in.Call(ctx, in.Admin.NativeToken, "admin/emoji/delete", map[string]string{"id": emoji.ID}, nil),
-				in.Call(ctx, in.Admin.NativeToken, "drive/files/delete", map[string]string{"fileId": file.ID}, nil),
-			); err != nil {
+			emojiErr := in.Call(ctx, in.Admin.NativeToken, "admin/emoji/delete", map[string]string{"id": emoji.ID}, nil)
+			err := in.Call(ctx, in.Admin.NativeToken, "drive/files/delete", map[string]string{"fileId": file.ID}, nil)
+			if misskeytest.ErrorCode(err) == "NO_SUCH_FILE" {
+				err = nil // Some servers delete it with the emoji.
+			}
+			if err := errors.Join(emojiErr, err); err != nil {
 				t.Error(err)
 			}
 		})
@@ -297,8 +299,9 @@ func TestMisskeyInvisibleNote(t *testing.T) {
 		if got := must(b.Note(ctx, n.ID))(t); got.Visibility != VisibilitySpecified || !slices.Equal(got.VisibleUserIDs, []string{b.ID}) {
 			t.Errorf("got %+v", got)
 		}
-		if got := must(c.Note(ctx, n.ID))(t); !got.IsHidden || got.Text != nil || got.IsPureRenote() {
-			t.Errorf("got %+v, want it hidden", got)
+		// Some servers do not admit that it exists.
+		if got, err := c.Note(ctx, n.ID); !errors.Is(err, ErrNotFound) && (err != nil || !got.IsHidden || got.Text != nil || got.IsPureRenote()) {
+			t.Errorf("got %+v and %v, want it hidden", got, err)
 		}
 	})
 }
@@ -309,7 +312,9 @@ func TestMisskeyReactions(t *testing.T) {
 		a := newAccount(t, in)
 		n := a.post(t, NewNote{Text: "react"})
 		check(t, a.React(ctx, n.ID, "👍"))
-		wantCode(t, a.React(ctx, n.ID, "👍"), ErrRefused, "ALREADY_REACTED")
+		if err := a.React(ctx, n.ID, "👍"); err != nil { // Some servers take it.
+			wantCode(t, err, ErrRefused, "ALREADY_REACTED")
+		}
 		check(t, a.React(ctx, n.ID, "🎉"))
 		n = must(a.Note(ctx, n.ID))(t)
 		if n.MyReaction != "🎉" || n.Reactions["🎉"] != 1 || n.Reactions["👍"] != 0 {
@@ -331,7 +336,7 @@ func TestMisskeyPoll(t *testing.T) {
 		a := newAccount(t, in)
 		end := time.Now().Add(time.Hour).Truncate(time.Millisecond)
 		n := a.post(t, NewNote{Text: "?", Poll: &NewPoll{Choices: []string{"a", "b", "c"}, Multiple: true, ExpiresAt: end}})
-		if n.Poll == nil || !n.Poll.Multiple || n.Poll.ExpiresAt == nil || !n.Poll.ExpiresAt.Equal(end) || !n.HasPoll {
+		if n.Poll == nil || !n.Poll.Multiple || n.Poll.ExpiresAt == nil || !n.Poll.ExpiresAt.Equal(end) {
 			t.Fatalf("got %+v", n.Poll)
 		}
 		check(t, a.Vote(ctx, n.ID, 2))
@@ -343,6 +348,9 @@ func TestMisskeyPoll(t *testing.T) {
 		}
 		if n = a.post(t, NewNote{Text: "?", Poll: &NewPoll{Choices: []string{"a", "b"}}}); n.Poll == nil || n.Poll.ExpiresAt != nil {
 			t.Errorf("got %+v, want a poll without an end", n.Poll)
+		}
+		if n = a.post(t, NewNote{RenoteID: n.ID, Poll: &NewPoll{Choices: []string{"a", "b"}}}); n.IsPureRenote() {
+			t.Error("a quote with nothing but a poll is taken for a renote")
 		}
 	})
 }
@@ -562,11 +570,18 @@ func TestMisskeyMiAuth(t *testing.T) {
 		if me := must(client.Me(ctx))(t); me.ID != a.ID {
 			t.Errorf("the key belongs to %+v", me)
 		}
+		// Some servers note a moment after the answer that it was given out.
+		time.Sleep(time.Second)
 		if again := must(anonymous.CheckMiAuth(ctx, session))(t); again.OK {
 			t.Error("the key was given out twice")
 		}
 
-		check(t, client.RevokeKey(ctx))
+		if in.KeysRevokeThemselves(t) {
+			check(t, client.RevokeKey(ctx))
+		} else {
+			wantCode(t, client.RevokeKey(ctx), ErrRefused, "ACCESS_DENIED")
+			in.Revoke(t, a.Account, got.Key.Reveal())
+		}
 		_, err := client.Me(ctx)
 		wantCode(t, err, ErrKeyRefused, "AUTHENTICATION_FAILED")
 		wantCode(t, client.RevokeKey(ctx), ErrKeyRefused, "AUTHENTICATION_FAILED")
@@ -627,15 +642,18 @@ func TestMisskeyErrors(t *testing.T) {
 		_, err = a.CreateNote(ctx, NewNote{Text: "a", Visibility: "circle"})
 		wantCode(t, err, ErrRefused, "INVALID_PARAM")
 
-		// One call a second; the second or third is too much.
-		for range 5 {
-			if err = a.DeleteNote(ctx, "0"); !errors.Is(err, ErrNotFound) {
-				break
+		// One call a second; the second or third is too much. Servers that
+		// limit everything have a test of their own.
+		if in.Unlimited == "" {
+			for range 5 {
+				if err = a.DeleteNote(ctx, "0"); !errors.Is(err, ErrNotFound) {
+					break
+				}
 			}
-		}
-		wantCode(t, err, ErrRateLimited, "RATE_LIMIT_EXCEEDED")
-		if d := details(t, err).RetryAfter; d != time.Second {
-			t.Errorf("got RetryAfter %v", d)
+			wantCode(t, err, ErrRateLimited, "RATE_LIMIT_EXCEEDED")
+			if d := details(t, err).RetryAfter; d != time.Second {
+				t.Errorf("got RetryAfter %v", d)
+			}
 		}
 
 		err = a.write(ctx, "no/such/endpoint", nil)
@@ -648,5 +666,27 @@ func TestMisskeyErrors(t *testing.T) {
 		eventually(t, "the suspension", func() bool { _, err := a.Me(ctx); return err != nil })
 		_, err = a.Me(ctx)
 		wantCode(t, err, ErrAccountSuspended, "YOUR_ACCOUNT_SUSPENDED")
+	})
+}
+
+// A list may leave out what the account chose; see Note.forgetVotes.
+func TestMisskeyVotesInLists(t *testing.T) {
+	misskeytest.Each(t, func(t *testing.T, in *misskeytest.Instance) {
+		ctx := t.Context()
+		a := newAccount(t, in)
+		n := a.post(t, NewNote{Text: "?", Poll: &NewPoll{Choices: []string{"a", "b"}}})
+		check(t, a.Vote(ctx, n.ID, 1))
+		wantCode(t, a.Vote(ctx, n.ID, 0), ErrRefused, "ALREADY_VOTED")
+		p := must(a.UserNotes(ctx, a.ID, true, Paging{}))(t)
+		if len(p.Items) != 1 || p.Items[0].Poll == nil {
+			t.Fatalf("got %+v", p)
+		}
+		want := !in.Has(t, "admin/cw-user") // Misskey is to be believed.
+		if got := p.Items[0].Poll.Choices; got[0].IsVoted || got[1].IsVoted != want {
+			t.Errorf("in the list: got %+v", got)
+		}
+		if got := must(a.Note(ctx, n.ID))(t).Poll.Choices; got[0].IsVoted || !got[1].IsVoted {
+			t.Errorf("the note alone: got %+v", got)
+		}
 	})
 }

@@ -55,6 +55,16 @@ async function call(at: Instance, token: string, endpoint: string, body = {}) {
   return response.status === 204 ? undefined : response.json();
 }
 
+/** Whether an access token can revoke itself on the server. */
+async function revokesKeys(at: Instance): Promise<boolean> {
+  const response = await fetch(`${at.url}/api/i/revoke-token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  });
+  return !(await response.text()).includes("ACCESS_DENIED");
+}
+
 interface Account {
   id: string;
   username: string;
@@ -89,7 +99,7 @@ test("approval on real servers, reading and writing with an account of each", as
   context,
   problems,
 }) => {
-  expect(instances.length).toBeGreaterThan(1);
+  expect(instances.length).toBeGreaterThan(0);
   await page.goto("/login?next=/settings/connections");
   await page.getByLabel("Name").fill(addUser(password));
   await page.getByLabel("Password").fill(password);
@@ -106,6 +116,13 @@ test("approval on real servers, reading and writing with an account of each", as
       await page
         .getByRole("button", { name: "Continue on the server" })
         .click();
+      if (!(await revokesKeys(at))) {
+        const question = page.getByRole("alertdialog");
+        await expect(question).toContainText("stays valid until you delete it");
+        await question
+          .getByRole("button", { name: "Continue on the server" })
+          .click();
+      }
 
       await page.getByText(`@${account.username}`).first().click();
       await page.getByRole("button", { name: "Continue" }).click();
@@ -119,14 +136,17 @@ test("approval on real servers, reading and writing with an account of each", as
     }
 
     problems.length = 0; // Until here, they are of Misskey's own pages.
+    // One for each. If there is only one server, the second tab shows that
+    // nothing appears where nobody asked for it.
     const tabs = [page, await context.newPage()];
     const addresses = made.map(
       ([at, { username }]) => `${username}@${new URL(at.url).host}`,
     );
-    for (const [i, tab] of tabs.entries()) {
+    const used = tabs.slice(0, made.length);
+    for (const [i, tab] of used.entries()) {
       await tab.goto(`/a/${addresses[i]}/home`);
     }
-    for (const [i, tab] of tabs.entries()) {
+    for (const [i, tab] of used.entries()) {
       await tab.reload();
       await expect(tab).toHaveTitle(`${addresses[i]}: Home - mikao`);
       await expect(tab.getByRole("main")).toContainText("no notes yet");
@@ -204,6 +224,26 @@ test("approval on real servers, reading and writing with an account of each", as
       await tab.getByRole("button", { name: /tada/ }).click();
       await expect(written.locator(".mine")).toContainText("1");
 
+      // A reply with a poll, a vote in it, and its end.
+      await written.getByRole("button", { name: "Reply" }).click();
+      await tab.getByLabel("Text", { exact: true }).fill("Which one?");
+      await tab.getByLabel("Poll").check();
+      await tab.getByLabel("Choice 1").fill("This");
+      await tab.getByLabel("Choice 2").fill("That");
+      await tab
+        .getByRole("button", { name: `Post as ${addresses[i]}` })
+        .click();
+      await tab.getByRole("link", { name: "Show it" }).click();
+      await expect(written).toContainText("Which one?");
+      await written.getByRole("button", { name: "Vote for That" }).click();
+      const dialog = tab.getByRole("alertdialog");
+      await dialog.getByRole("button", { name: "Vote" }).click();
+      await expect(written).toContainText("That (your vote)");
+      await written.getByText("More", { exact: true }).click();
+      await written.getByRole("button", { name: "Delete" }).click();
+      await dialog.getByRole("button", { name: "Delete" }).click();
+      await expect(tab.getByRole("main")).toContainText("deleted");
+
       // The minute that has begun, by the clocks of the browser.
       const now = await tab.evaluate(() => {
         const at = new Date();
@@ -225,7 +265,7 @@ test("approval on real servers, reading and writing with an account of each", as
     }
 
     // Each tab hears of its own account only, without being loaded again.
-    for (const [i, tab] of tabs.entries()) {
+    for (const [i, tab] of used.entries()) {
       await tab.goto(`/a/${addresses[i]}/home`);
       await expect(tab.getByRole("main")).toContainText("appear by themselves");
     }

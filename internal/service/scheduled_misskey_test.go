@@ -73,7 +73,7 @@ func TestMisskeyScheduled(t *testing.T) {
 
 		// The key is revoked, as in the settings of Misskey.
 		held := schedule("held", func(*service.ScheduledContent) {})
-		must(t, m.in.Call(t.Context(), m.account.Token, "i/revoke-token", map[string]string{"token": m.account.Token}, nil))
+		m.in.Revoke(t, m.account, m.account.Token)
 		p.moveTo(held, time.Second)
 		p.until("the key is refused", func() bool { return p.now(held).Problem == service.ProblemUnusable })
 		p.want("without a key", held, service.ScheduledPending, service.ProblemUnusable)

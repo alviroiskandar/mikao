@@ -31,27 +31,45 @@ func NewPerUser(atOnce int) *PerUser {
 // Enter waits for the user's turn. Without an error, leave must be called
 // once at the end. The error is that of ctx.
 func (p *PerUser) Enter(ctx context.Context, user uuid.UUID) (leave func(), err error) {
-	p.mu.Lock()
-	of := p.users[user]
-	if of == nil {
-		of = &places{taken: make(chan struct{}, p.atOnce)}
-		p.users[user] = of
-	}
-	of.interested++
-	p.mu.Unlock()
-
-	forget := func() {
-		p.mu.Lock()
-		defer p.mu.Unlock()
-		if of.interested--; of.interested == 0 {
-			delete(p.users, user)
-		}
-	}
+	of, forget := p.approach(user)
 	select {
 	case of.taken <- struct{}{}:
 		return func() { <-of.taken; forget() }, nil
 	case <-ctx.Done():
 		forget()
 		return nil, ctx.Err()
+	}
+}
+
+// TryEnter is Enter for who would rather go away than wait. It returns nil
+// if there is no place.
+func (p *PerUser) TryEnter(user uuid.UUID) (leave func()) {
+	of, forget := p.approach(user)
+	select {
+	case of.taken <- struct{}{}:
+		return func() { <-of.taken; forget() }
+	default:
+		forget()
+		return nil
+	}
+}
+
+// approach returns the places of a user. The caller must call forget when
+// it needs them no more.
+func (p *PerUser) approach(user uuid.UUID) (of *places, forget func()) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	of = p.users[user]
+	if of == nil {
+		of = &places{taken: make(chan struct{}, p.atOnce)}
+		p.users[user] = of
+	}
+	of.interested++
+	return of, func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if of.interested--; of.interested == 0 {
+			delete(p.users, user)
+		}
 	}
 }

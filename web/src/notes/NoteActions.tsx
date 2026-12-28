@@ -198,8 +198,9 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
                 done={writes.reportRemoved}
               >
                 <p>
-                  It is deleted for good, with its reactions. Copies on other
-                  servers may stay.
+                  It is deleted for good, with its reactions. Depending on the
+                  server, replies to it and quotes of it by others may be
+                  deleted with it. Copies on other servers may stay.
                 </p>
               </ConfirmButton>
             )}

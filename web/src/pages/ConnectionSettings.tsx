@@ -3,12 +3,18 @@ import { type ReactNode, useState } from "react";
 import { Name } from "../AccountSwitcher";
 import { accountPath, explain } from "../accounts";
 import { send } from "../api";
-import { ActionButton, ConfirmButton, Field, Form } from "../Form";
+import {
+  ActionButton,
+  Confirmation,
+  ConfirmButton,
+  Field,
+  Form,
+} from "../Form";
 import { Link, useNavigate } from "../Link";
 import type { Connection, ConnectionSettings as Data } from "../pagedata.gen";
 import { PermissionProblems, permissions } from "../permissions";
 import { Time } from "../Time";
-import { Unrevoked } from "../Unrevoked";
+import { type KeyEnd, TokenStays, Unrevoked } from "../Unrevoked";
 
 /** Tells what has been done, after the page has been loaded again. */
 type Tell = (notice: ReactNode) => void;
@@ -153,8 +159,9 @@ function Remove({ connection, tell }: { connection: Connection; tell: Tell }) {
     >
       <p>
         mikao forgets the account and asks its server to revoke the access
-        token. Its scheduled posts are deleted and never sent. The account
-        itself stays as it is.
+        token. Some servers do not allow that: then the token stays valid until
+        you delete it there. Its scheduled posts are deleted and never sent. The
+        account itself stays as it is.
       </p>
     </ConfirmButton>
   );
@@ -183,6 +190,10 @@ function ReplaceKey({
     // Open where it is what helps.
     <details open={connection.state === "invalid"}>
       <summary>Replace the access token</summary>
+      <p>
+        mikao asks the server to revoke the old one. Some servers do not allow
+        that: then it stays valid until you delete it there.
+      </p>
       <p>
         <ActionButton
           title={`Approve mikao again for ${account}`}
@@ -214,10 +225,42 @@ function ReplaceKey({
   );
 }
 
+/** What to do on a server, once the reader knows what becomes of tokens. */
+interface Pending {
+  end: KeyEnd;
+  label: string;
+  go: () => Promise<void>;
+}
+
 function Connect({ tell }: { tell: Tell }) {
   const { leave } = useNavigate();
+  const [pending, setPending] = useState<Pending | null>(null);
+  /** Goes on at once if the server lets mikao revoke tokens, or asks. */
+  const connect = async (
+    server: FormDataEntryValue | null,
+    label: string,
+    go: () => Promise<void>,
+  ) => {
+    const { keyEnd } = await send<{ keyEnd: KeyEnd }>(
+      "POST",
+      "/me/connections/server",
+      { server },
+    );
+    if (keyEnd === "revocable") await go();
+    else setPending({ end: keyEnd, label, go });
+  };
   return (
     <section>
+      {pending && (
+        <Confirmation
+          label={pending.label}
+          question="Connect an account on this server?"
+          action={pending.go}
+          closed={() => setPending(null)}
+        >
+          <TokenStays end={pending.end} />
+        </Confirmation>
+      )}
       <h2>Connect an account</h2>
       <p>
         Your server asks you whether mikao may use the account, and then sends
@@ -225,9 +268,12 @@ function Connect({ tell }: { tell: Tell }) {
       </p>
       <Form
         label="Continue on the server"
-        submit={(values) =>
-          beginMiAuth(leave, "/me/miauth", { server: values.get("server") })
-        }
+        submit={(values) => {
+          const server = values.get("server");
+          return connect(server, "Continue on the server", () =>
+            beginMiAuth(leave, "/me/miauth", { server }),
+          );
+        }}
       >
         <ServerField />
       </Form>
@@ -242,14 +288,17 @@ function Connect({ tell }: { tell: Tell }) {
         </p>
         <Form
           label="Connect"
-          submit={async (values, form) => {
-            const { account } = await send<Connection>(
-              "POST",
-              "/me/connections",
-              { server: values.get("server"), key: values.get("key") },
-            );
-            form.reset();
-            tell(`${account} is connected.`);
+          submit={(values, form) => {
+            const server = values.get("server");
+            return connect(server, "Connect", async () => {
+              const { account } = await send<Connection>(
+                "POST",
+                "/me/connections",
+                { server, key: values.get("key") },
+              );
+              form.reset();
+              tell(`${account} is connected.`);
+            });
           }}
         >
           <ServerField />

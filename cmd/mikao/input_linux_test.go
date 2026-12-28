@@ -14,6 +14,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"mikao/internal/authz"
+	"mikao/internal/misskeytest"
 )
 
 // typist sits at a terminal on which a command runs. The terminal shows
@@ -188,5 +189,36 @@ func TestDeleteAsksOnTheTerminal(t *testing.T) {
 		if got := c.login("alice", goodPassword); got == (test.code == exitOK) {
 			t.Errorf("%q: login gives %t", test.answer, got)
 		}
+	}
+}
+
+// Some servers delete more than the note itself.
+func TestDeletingANoteWarns(t *testing.T) {
+	c := newAccountCLI(t)
+	connection, _ := c.connect("alice", c.server, "ali")
+	id := c.server.AddNotes(misskeytest.FakeNote{By: "ali", Text: "mine"})[0]
+	u := startOnTerminal(t, "note", "delete", id, "--account", connection.Account)
+	u.waitFor("replies and quotes by others may be deleted with it. Delete the note "+id+" of "+connection.Account+" for good? [y/N] ", true)
+	u.enter("n\n")
+	u.wait(exitRefused)
+	c.run(exitOK, "", "note", "show", id, "--account", connection.Account)
+}
+
+// Before a connection is removed, one learns that its key stays valid.
+func TestRemovingAsksOnTheTerminal(t *testing.T) {
+	c := newAccountCLI(t)
+	connection, key := c.connect("alice", c.server, "ali")
+	for _, stay := range []bool{true, false} {
+		c.server.SetKeysStay(stay)
+		u := startOnTerminal(t, "account", "remove", connection.Account)
+		u.waitFor("[y/N] ", true)
+		if got := strings.Contains(u.seen(), "does not let mikao revoke"); got != stay {
+			t.Errorf("the screen shows\n%s", u.seen())
+		}
+		u.enter("n\n")
+		u.wait(exitRefused)
+	}
+	if !c.server.Works(key) {
+		t.Error("the key was revoked")
 	}
 }

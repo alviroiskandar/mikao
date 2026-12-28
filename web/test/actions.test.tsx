@@ -215,6 +215,9 @@ test("a deletion is confirmed", async () => {
   await click("Delete");
   expect(asked).toEqual([]);
   const dialog = document.querySelector("dialog") as Element;
+  expect(dialog.textContent).toContain(
+    "replies to it and quotes of it by others",
+  );
   answers.set(`DELETE ${api}/notes/n1`, refusal("rate_limited", 429));
   await act(async () => find("Delete", dialog).click());
   expect(dialog.textContent).toContain("Because of rate_limited.");

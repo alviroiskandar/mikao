@@ -116,6 +116,9 @@ var (
 	ErrConnectionsClosed = errors.New("no further accounts may be connected")
 	// ErrServerNotAllowed means that the settings do not list the server.
 	ErrServerNotAllowed = errors.New("accounts on this server may not be connected")
+	// ErrServerLacks means that a server does not have all that mikao
+	// needs, by its own list. The text is for users.
+	ErrServerLacks = errors.New("this server lacks functions that mikao needs; it works with Misskey from 2026.9.0 on and with Sharkey from 2025.4.7 on")
 	// ErrTooManyConnections means that the owner has as many connections
 	// as the settings allow.
 	ErrTooManyConnections = errors.New("the user has as many connections as allowed")

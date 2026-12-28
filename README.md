@@ -1,7 +1,7 @@
 # mikao
 
-mikao is a self-hosted web client for Misskey. One mikao user can
-connect several Misskey accounts, on one server or many, and use them
+mikao is a self-hosted web client for Misskey and Sharkey. One mikao
+user can connect several accounts, on one server or many, and use them
 side by side, each under its own URL. A command line tool, `mikao`,
 does everything the web interface does.
 
@@ -15,6 +15,11 @@ and vote, at once or at a later time. New notes and notifications appear
 on open pages by themselves. Administrators manage users and their
 connections, read the audit log and change the system settings. All of
 this is possible on the command line too.
+
+It works with Misskey from release 2026.9.0 on and with Sharkey from
+2025.4.7 on. Other forks may work, but are not tested. Sharkey does not
+let mikao revoke access tokens: one that mikao no longer needs stays
+valid until you delete it in the settings of your server.
 
 ## Documentation
 
@@ -37,6 +42,8 @@ Development happens on the `dev` branch. With Docker, make and git:
     make test-misskey   run the tests that need them
     make test-misskey-web
                         the same for those in a browser
+    make forks-up, make test-forks, make test-forks-web
+                        the same with a local Sharkey
 
     make mastodon-up    start two local Mastodon instances
     make test-mastodon  run the tests that need them

@@ -5,6 +5,8 @@ package service_test
 import (
 	"errors"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -131,8 +133,10 @@ func TestMisskeyReadThread(t *testing.T) {
 		}
 		must(t, m.in.Call(t.Context(), other.Token, "notes/create",
 			map[string]any{"text": "secret", "visibility": "specified", "visibleUserIds": []string{}}, &created))
-		if got := read(created.CreatedNote.ID).Note; !got.Hidden || got.Text != "" {
-			t.Errorf("got %+v, want it hidden", got)
+		// Some servers do not admit that it exists.
+		secret, err := m.ReadThread(t.Context(), m.actor, c.ID, created.CreatedNote.ID, "")
+		if got := api.NewThread(secret).Note; !errors.Is(err, misskey.ErrNotFound) && (err != nil || !got.Hidden || got.Text != "") {
+			t.Errorf("got %+v and %v, want it hidden", got, err)
 		}
 
 		// Connecting has called this too, which Misskey allows once in a
@@ -143,8 +147,12 @@ func TestMisskeyReadThread(t *testing.T) {
 			_, err := m.ReadThread(t.Context(), m.actor, c.ID, third, "")
 			return errors.Is(err, misskey.ErrNotFound)
 		})
-		// Notes that refer to it stay, and Misskey tells that it is gone
-		// wherever it sends details.
+		// On some servers, notes that refer to it are deleted with it.
+		if _, err := m.ReadThread(t.Context(), m.actor, c.ID, quote, ""); errors.Is(err, misskey.ErrNotFound) {
+			return
+		}
+		// On others they stay, and Misskey tells that it is gone wherever
+		// it sends details.
 		for what, ref := range map[string]*api.NoteRef{
 			"the quote":               read(quote).Note.Renote,
 			"the reply":               read(reply).Note.Reply,
@@ -193,6 +201,106 @@ func TestMisskeyNewerNotesHaveReplies(t *testing.T) {
 				return slices.Equal(read(service.NotesRequest{Limit: 100}), []string{last, reply, first})
 			})
 			wantIDs(t, string(name), read(service.NotesRequest{Since: first, Limit: 100}), last, reply)
+		}
+	})
+}
+
+// A warning that moderators put on a user is not in the notes themselves.
+func TestMisskeyImposedWarning(t *testing.T) {
+	eachMisskey(t, func(t *testing.T, m *onMisskey) {
+		if !m.in.Has(t, "admin/cw-user") {
+			t.Skip("the server has no such warnings")
+		}
+		c, err := m.connectKey(m.account.Token)
+		must(t, err)
+		bob := m.in.NewAccount(t)
+		must(t, m.in.Call(t.Context(), m.in.Admin.NativeToken, "admin/cw-user", map[string]string{"userId": bob.ID, "cw": "spoilers"}, nil))
+		theirs := func(params map[string]any) string {
+			t.Helper()
+			var created struct {
+				CreatedNote struct{ ID string }
+			}
+			must(t, m.in.Call(t.Context(), bob.Token, "notes/create", params, &created))
+			return created.CreatedNote.ID
+		}
+		mine := m.post(map[string]any{"text": "mine"})
+		reply := theirs(map[string]any{"text": "a reply", "cw": "careful", "replyId": mine})
+		answer := m.post(map[string]any{"text": "an answer", "replyId": reply})
+		quote := m.post(map[string]any{"text": "a quote", "renoteId": reply})
+		const want = "careful, spoilers"
+		check := func(what string, got *string) {
+			t.Helper()
+			if got == nil || *got != want {
+				t.Errorf("%s: got the warning %v, want %q", what, got, want)
+			}
+		}
+		thread, err := m.ReadThread(t.Context(), m.actor, c.ID, reply, "")
+		must(t, err)
+		check("the note", api.NewThread(thread).Note.CW)
+		thread, err = m.ReadThread(t.Context(), m.actor, c.ID, answer, "")
+		must(t, err)
+		check("replied to", api.NewThread(thread).Note.Reply.Note.CW)
+		thread, err = m.ReadThread(t.Context(), m.actor, c.ID, quote, "")
+		must(t, err)
+		check("quoted", api.NewThread(thread).Note.Renote.Note.CW)
+		eventually(t, "the notification", func() bool {
+			page, err := m.ReadNotifications(t.Context(), m.actor, c.ID, service.NotificationsRequest{Limit: 10})
+			must(t, err)
+			for _, n := range api.NewNotificationPage(page).Items {
+				if n.MisskeyType == "reply" {
+					check("in the notification", n.Note.CW)
+					return true
+				}
+			}
+			return false
+		})
+	})
+}
+
+// Some servers allow two or three calls a second for what a page needs. An
+// account with these limits reads and answers threads one after the other.
+func TestMisskeyShortLimits(t *testing.T) {
+	eachMisskey(t, func(t *testing.T, m *onMisskey) {
+		if m.in.Unlimited == "" {
+			t.Skip("the server has no such limits")
+		}
+		limited := m.in.NewLimitedAccount(t)
+		c, err := m.connectKey(limited.Token)
+		must(t, err)
+		note := m.mustPost(c, public("a question"))
+		for range 4 {
+			_, err := m.ReadThread(t.Context(), m.actor, c.ID, note.ID, "")
+			must(t, err)
+		}
+		reply := public("an answer")
+		reply.ReplyID = note.ID
+		for range 3 {
+			m.mustPost(c, reply)
+		}
+		thread, err := m.ReadThread(t.Context(), m.actor, c.ID, note.ID, "")
+		must(t, err)
+		if n := len(thread.Replies.Items); n != 3 {
+			t.Errorf("got %d replies, want 3", n)
+		}
+
+		// What is too much stays an error that names the limit, and comes
+		// soon.
+		var limits atomic.Int32
+		var asking sync.WaitGroup
+		start := time.Now()
+		for range 40 {
+			asking.Go(func() {
+				_, err := m.ReadThread(t.Context(), m.actor, c.ID, note.ID, "")
+				if errors.Is(err, misskey.ErrRateLimited) {
+					limits.Add(1)
+				} else if err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		asking.Wait()
+		if limits.Load() == 0 || time.Since(start) > 15*time.Second {
+			t.Errorf("%d of 40 met the limit, after %v", limits.Load(), time.Since(start))
 		}
 	})
 }

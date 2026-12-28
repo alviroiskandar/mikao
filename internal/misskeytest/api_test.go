@@ -16,8 +16,8 @@ func TestMisskeySmoke(t *testing.T) {
 	for _, in := range Instances(t) {
 		versions[in.Version] = true
 	}
-	if len(versions) != 2 {
-		t.Errorf("got versions %v, want two different ones", versions)
+	if n := len(Instances(t)); len(versions) != n {
+		t.Errorf("got versions %v of %d instances, want different ones", versions, n)
 	}
 
 	Each(t, func(t *testing.T, in *Instance) {
@@ -111,12 +111,17 @@ func TestMisskeyPermissionComesBeforeParameters(t *testing.T) {
 // Limits are checked before permissions, so testing a key counts too.
 func TestMisskeyRateLimitSaysWhenToRetry(t *testing.T) {
 	Each(t, func(t *testing.T, in *Instance) {
-		token := in.NewToken(t, in.NewAccount(t))
-		// notes/delete allows one call a second.
+		token := in.NewToken(t, in.NewLimitedAccount(t))
+		// Misskey allows one call a second to notes/delete, and servers
+		// that limit everything two to users/followers.
+		endpoint, unlimited := "notes/delete", "PERMISSION_DENIED"
+		if in.Unlimited != "" {
+			endpoint, unlimited = "users/followers", "INVALID_PARAM"
+		}
 		var err error
 		for range 5 {
-			err = in.Call(t.Context(), token, "notes/delete", nil, nil)
-			if ErrorCode(err) != "PERMISSION_DENIED" {
+			err = in.Call(t.Context(), token, endpoint, nil, nil)
+			if ErrorCode(err) != unlimited {
 				break
 			}
 		}
@@ -138,6 +143,15 @@ func TestMisskeyTokenRevokesItself(t *testing.T) {
 		revoke := func(target string) error {
 			return in.Call(t.Context(), token, "i/revoke-token", map[string]string{"token": target}, nil)
 		}
+		if !in.KeysRevokeThemselves(t) {
+			if err := revoke(token); ErrorCode(err) != "ACCESS_DENIED" {
+				t.Errorf("revoking itself: got %v, want ACCESS_DENIED", err)
+			}
+			if err := in.Call(t.Context(), token, "i", nil, nil); ErrorCode(err) != "PERMISSION_DENIED" {
+				t.Errorf("using the token that was not revoked: got %v, want PERMISSION_DENIED", err)
+			}
+			return
+		}
 		if err := revoke(account.Token); ErrorCode(err) != "PERMISSION_DENIED" {
 			t.Errorf("revoking another token: got %v, want PERMISSION_DENIED", err)
 		}
@@ -155,6 +169,9 @@ func TestMisskeyTokenRevokesItself(t *testing.T) {
 
 func TestMisskeyAllowsOneScheduledNote(t *testing.T) {
 	Each(t, func(t *testing.T, in *Instance) {
+		if !in.Has(t, "notes/drafts/create") {
+			t.Skip("the server has no scheduled notes of this kind")
+		}
 		// The permission needed for this differs between releases.
 		account := in.NewAccount(t)
 		schedule := func() error {

@@ -47,7 +47,7 @@ func (s *Service) BeginMiAuth(ctx context.Context, actor Actor, server, callback
 	if err != nil {
 		return "", err
 	}
-	if err := s.checkServer(ctx, actor.userID, origin); err != nil {
+	if err := s.checkNewServer(ctx, actor.userID, origin); err != nil {
 		return "", err
 	}
 	return s.beginMiAuth(ctx, actor, origin, nil, callback)

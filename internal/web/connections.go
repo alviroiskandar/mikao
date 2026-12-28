@@ -32,6 +32,7 @@ func (c *connections) register(r chi.Router, pages *pages, api *api, accounts *a
 	pages.handle(r, "/settings/connections", c.page)
 	pages.handlePublic(r.With(noReferrer), miAuthReturnPath, c.returnPage)
 
+	api.handle(r, http.MethodPost, "/api/v1/me/connections/server", c.checkServer)
 	api.handle(r, http.MethodPost, "/api/v1/me/connections", c.connect)
 	api.handle(r, http.MethodPost, "/api/v1/me/miauth", c.beginMiAuth)
 	api.handle(r, http.MethodPost, "/api/v1/me/miauth/complete", c.completeMiAuth)
@@ -86,6 +87,26 @@ func (c *connections) returnPage(_ *http.Request, login *service.Login) (page, e
 		data.User = login.User.Name
 	}
 	return page{data: data}, nil
+}
+
+// newServer is what somebody should know of a server before they connect an
+// account there.
+type newServer struct {
+	KeyEnd service.KeyEnd `json:"keyEnd"`
+}
+
+func (c *connections) checkServer(w http.ResponseWriter, r *http.Request, login service.Login) error {
+	var input struct {
+		Server string `json:"server"`
+	}
+	if err := decode(w, r, &input); err != nil {
+		return err
+	}
+	end, err := c.service.CheckNewServer(r.Context(), login.Actor(), login.User.ID, input.Server)
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, newServer{end})
 }
 
 func (c *connections) connect(w http.ResponseWriter, r *http.Request, login service.Login) error {

@@ -8,7 +8,12 @@ import (
 	"image"
 	"image/png"
 	"net/http"
+	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"slices"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -16,6 +21,7 @@ import (
 	"mikao/internal/config"
 	"mikao/internal/misskey"
 	"mikao/internal/misskeytest"
+	"mikao/internal/netguard"
 	"mikao/internal/service"
 )
 
@@ -88,6 +94,59 @@ func TestMisskeyPost(t *testing.T) {
 	})
 }
 
+// If the answer is lost after the server has made a note, nothing asks for
+// that note again.
+func TestMisskeyLostAnswer(t *testing.T) {
+	eachMisskey(t, func(t *testing.T, m *onMisskey) {
+		c, err := m.connectKey(m.account.Token)
+		must(t, err)
+		lossy, asked := startLossyProxy(t, m.in.URL, "/api/notes/create")
+		m.guard, err = netguard.New(m.host + "," + strings.TrimPrefix(lossy, "http://"))
+		must(t, err)
+		m.restart(m.guard, m.keyFile)
+		m.exec("UPDATE connections SET origin = $1", lossy)
+
+		key := service.NewSubmissionKey()
+		for range 3 {
+			_, err = m.Post(t.Context(), m.actor, c.ID, key, public("once"))
+			wantError(t, "without an answer", err, misskey.ErrOutcomeUnknown)
+		}
+		if n := asked.Load(); n != 1 {
+			t.Errorf("the server was asked %d times", n)
+		}
+		notes := func() (n int) {
+			var list []struct{ Text string }
+			must(t, m.in.Call(t.Context(), m.account.Token, "users/notes", map[string]string{"userId": m.account.ID}, &list))
+			return len(list)
+		}
+		eventually(t, "the note is there", func() bool { return notes() > 0 })
+		if n := notes(); n != 1 {
+			t.Errorf("there are %d notes", n)
+		}
+	})
+}
+
+// startLossyProxy passes everything on to a server, and loses its answers
+// to one endpoint. It returns its own address, and how many it has lost.
+func startLossyProxy(t *testing.T, server, path string) (string, *atomic.Int32) {
+	t.Helper()
+	to, err := url.Parse(server)
+	must(t, err)
+	lost := new(atomic.Int32)
+	proxy := httputil.NewSingleHostReverseProxy(to)
+	proxy.ModifyResponse = func(res *http.Response) error {
+		if res.Request.URL.Path == path {
+			lost.Add(1)
+			return errors.New("lost")
+		}
+		return nil
+	}
+	proxy.ErrorHandler = func(http.ResponseWriter, *http.Request, error) { panic(http.ErrAbortHandler) }
+	srv := httptest.NewServer(proxy)
+	t.Cleanup(srv.Close)
+	return srv.URL, lost
+}
+
 // Replies and quotes keep to the audience of the other note, and direct
 // ones reach everybody who takes part.
 func TestMisskeyReplyAndQuote(t *testing.T) {
@@ -114,6 +173,20 @@ func TestMisskeyReplyAndQuote(t *testing.T) {
 		}
 		quote := service.Post{Text: "a quote", Visibility: misskey.VisibilityFollowers, QuoteID: home}
 		if got := m.mustPost(c, quote); got.RenoteID != home || got.IsPureRenote() || got.Visibility != misskey.VisibilityFollowers {
+			t.Errorf("got %+v", got)
+		}
+
+		// Servers differ in what they make of a public reply to a note for
+		// followers. mikao asks for none.
+		must(t, m.in.Call(t.Context(), m.account.NativeToken, "following/create", map[string]string{"userId": bob.ID}, nil))
+		private := service.Post{Text: "for followers", ReplyID: theirs(map[string]any{"text": "for followers", "visibility": "followers"})}
+		for _, wider := range []misskey.Visibility{misskey.VisibilityPublic, misskey.VisibilityHome} {
+			private.Visibility = wider
+			_, err = m.Post(t.Context(), m.actor, c.ID, service.NewSubmissionKey(), private)
+			wantInputError(t, string(wider), err, "visibility", "wider")
+		}
+		private.Visibility = misskey.VisibilityFollowers
+		if got := m.mustPost(c, private); got.ReplyID != private.ReplyID || got.Visibility != misskey.VisibilityFollowers {
 			t.Errorf("got %+v", got)
 		}
 
@@ -207,8 +280,10 @@ func TestMisskeyRenoteAndDelete(t *testing.T) {
 		}
 		var renotes []struct{ ID, Text string }
 		must(t, m.in.Call(t.Context(), m.account.Token, "notes/renotes", map[string]string{"noteId": note.ID}, &renotes))
-		if len(renotes) != 2 {
-			t.Errorf("got %+v, want the quote and one renote", renotes)
+		// Some servers leave out quotes here.
+		renotes = slices.DeleteFunc(renotes, func(n struct{ ID, Text string }) bool { return n.ID == quote.ID })
+		if len(renotes) != 1 {
+			t.Errorf("got %+v, want one renote", renotes)
 		}
 		_, err = m.Renote(t.Context(), m.actor, c.ID, service.NewSubmissionKey(), renote.ID, "")
 		wantInputError(t, "renote of a renote", err, "note", note.ID)
@@ -216,14 +291,16 @@ func TestMisskeyRenoteAndDelete(t *testing.T) {
 		eventuallyAllowed(t, "taking back", func() error { return m.TakeBackRenote(t.Context(), m.actor, c.ID, renote.ID) })
 		eventuallyAllowed(t, "deleting", func() error { return m.DeleteNote(t.Context(), m.actor, c.ID, note.ID) })
 		wantError(t, "gone", m.DeleteNote(t.Context(), m.actor, c.ID, note.ID), misskey.ErrNotFound)
-		if _, err := m.ReadThread(t.Context(), m.actor, c.ID, quote.ID, ""); err != nil {
+		// Some servers delete the quotes of a note with it.
+		if _, err := m.ReadThread(t.Context(), m.actor, c.ID, quote.ID, ""); err != nil && !errors.Is(err, misskey.ErrNotFound) {
 			t.Errorf("the quote: %v", err)
 		}
 
 		// The administrator could delete it.
 		admin, err := m.Connect(t.Context(), m.actor, m.owner.ID, m.in.URL, config.NewSecret(m.in.NewToken(t, m.in.Admin, misskeytest.Permissions...)))
 		must(t, err)
-		wantError(t, "somebody else's", m.DeleteNote(t.Context(), m.actor, admin.ID, quote.ID), service.ErrNotOwnNote)
+		other := m.mustPost(c, public("another one"))
+		wantError(t, "somebody else's", m.DeleteNote(t.Context(), m.actor, admin.ID, other.ID), service.ErrNotOwnNote)
 	})
 }
 

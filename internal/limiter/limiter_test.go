@@ -46,3 +46,28 @@ func TestPerUser(t *testing.T) {
 		}
 	})
 }
+
+func TestTryEnter(t *testing.T) {
+	p := NewPerUser(1)
+	alice, bob := uuid.New(), uuid.New()
+	leave := p.TryEnter(alice)
+	if leave == nil {
+		t.Fatal("no place for the first")
+	}
+	if p.TryEnter(alice) != nil {
+		t.Error("a place for the second")
+	}
+	ofBob := p.TryEnter(bob)
+	if ofBob == nil {
+		t.Fatal("no place for another user")
+	}
+	ofBob()
+	leave()
+	if leave = p.TryEnter(alice); leave == nil {
+		t.Fatal("no place after the first has left")
+	}
+	leave()
+	if len(p.users) != 0 {
+		t.Errorf("%d users are left", len(p.users))
+	}
+}

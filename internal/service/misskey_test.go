@@ -167,18 +167,21 @@ func TestMisskeyCachedProfiles(t *testing.T) {
 
 func TestMisskeyRemove(t *testing.T) {
 	eachMisskey(t, func(t *testing.T, m *onMisskey) {
+		// Where a key cannot revoke itself, it goes on working, and whoever
+		// asked is told.
+		ends := m.in.KeysRevokeThemselves(t)
 		c, err := m.connectKey(m.account.Token)
 		must(t, err)
 		next := m.in.NewToken(t, m.account, misskeytest.Permissions...)
 		replaced, err := m.ReplaceKey(t.Context(), m.actor, c.ID, config.NewSecret(next))
 		must(t, err)
-		if replaced.Err != nil || m.works(m.account.Token) || !m.works(next) {
-			t.Errorf("the old key was not revoked: %v", replaced.Err)
+		if (replaced.Err == nil) != ends || m.works(m.account.Token) == ends || !m.works(next) {
+			t.Errorf("the old key: %v", replaced.Err)
 		}
 		removed, err := m.RemoveConnection(t.Context(), m.actor, c.ID)
 		must(t, err)
-		if removed.Err != nil || m.works(next) {
-			t.Errorf("the key was not revoked: %v", removed.Err)
+		if (removed.Err == nil) != ends || m.works(next) == ends {
+			t.Errorf("the key: %v", removed.Err)
 		}
 		m.wantState(c.ID, "not found")
 
@@ -188,8 +191,22 @@ func TestMisskeyRemove(t *testing.T) {
 		must(t, err)
 		results, err := m.DeleteUser(t.Context(), commandLine, m.owner.ID)
 		must(t, err)
-		if len(results) != 1 || results[0].Err != nil || m.works(last) {
+		if len(results) != 1 || (results[0].Err == nil) != ends || m.works(last) == ends {
 			t.Errorf("got %+v", results)
+		}
+	})
+}
+
+func TestMisskeyNewServer(t *testing.T) {
+	eachMisskey(t, func(t *testing.T, m *onMisskey) {
+		end, err := m.CheckNewServer(t.Context(), m.actor, m.owner.ID, m.in.URL)
+		must(t, err) // It has all that mikao needs.
+		want := service.KeyStays
+		if m.in.KeysRevokeThemselves(t) {
+			want = service.KeyRevocable
+		}
+		if end != want {
+			t.Errorf("got %q, want %q", end, want)
 		}
 	})
 }

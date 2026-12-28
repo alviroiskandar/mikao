@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -39,8 +40,21 @@ func Each(t *testing.T, f func(t *testing.T, in *Instance)) {
 }
 
 // NewAccount makes an account for this test only, with an access token
-// that has mikao's permissions. It is deleted when the test ends.
+// that has mikao's permissions. It is deleted when the test ends. If the
+// server limits calls that Misskey does not limit, it does so for people and
+// not for this account; see NewLimitedAccount.
 func (in *Instance) NewAccount(t testing.TB) Account {
+	t.Helper()
+	return in.newAccount(t, true)
+}
+
+// NewLimitedAccount is NewAccount with all limits of the server.
+func (in *Instance) NewLimitedAccount(t testing.TB) Account {
+	t.Helper()
+	return in.newAccount(t, false)
+}
+
+func (in *Instance) newAccount(t testing.TB, unlimited bool) Account {
 	t.Helper()
 	// Misskey allows 20 characters. A name is never free again, even
 	// after its account is deleted.
@@ -58,6 +72,11 @@ func (in *Instance) NewAccount(t testing.TB) Account {
 			t.Errorf("deleting the test account: %v", err)
 		}
 	})
+	if unlimited {
+		if err := in.liftLimits(t.Context(), a); err != nil {
+			t.Fatal(err)
+		}
+	}
 	a.Permissions = Permissions
 	a.Token = in.NewToken(t, a, Permissions...)
 	return a
@@ -74,4 +93,38 @@ func (in *Instance) NewToken(t testing.TB, a Account, permissions ...string) str
 		t.Fatal(err)
 	}
 	return token
+}
+
+// Has reports whether the server has an endpoint.
+func (in *Instance) Has(t testing.TB, endpoint string) bool {
+	t.Helper()
+	var names []string
+	if err := in.Call(t.Context(), "", "endpoints", nil, &names); err != nil {
+		t.Fatal(err)
+	}
+	return slices.Contains(names, endpoint)
+}
+
+// KeysRevokeThemselves reports whether an access token can revoke itself.
+// Misskey can do that since 2026.9.0. Elsewhere it takes a login token.
+func (in *Instance) KeysRevokeThemselves(t testing.TB) bool {
+	t.Helper()
+	// Without a parameter it revokes nothing.
+	switch err := in.Call(t.Context(), in.Users[0].Token, "i/revoke-token", nil, nil); ErrorCode(err) {
+	case "INVALID_PARAM":
+		return true
+	case "ACCESS_DENIED":
+		return false
+	default:
+		t.Fatalf("whether a token can revoke itself: got %v", err)
+		return false
+	}
+}
+
+// Revoke makes an access token invalid, as its owner does in the settings.
+func (in *Instance) Revoke(t testing.TB, a Account, token string) {
+	t.Helper()
+	if err := in.Call(t.Context(), a.NativeToken, "i/revoke-token", map[string]string{"token": token}, nil); err != nil {
+		t.Fatal(err)
+	}
 }

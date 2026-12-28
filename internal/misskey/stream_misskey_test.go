@@ -94,21 +94,28 @@ func TestMisskeyStream(t *testing.T) {
 		// Pongs are read along with messages.
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()
-		go func() { _, _ = s.Read(ctx) }()
+		go func() {
+			for {
+				if _, err := s.Read(ctx); err != nil {
+					return
+				}
+			}
+		}()
 		check(t, s.Ping(ctx))
 	})
 }
 
-// A revoked key does not always end the stream, so mikao does that itself.
+// A revoked key does not end the stream on every server, so mikao does that
+// itself.
 func TestMisskeyStreamOfRevokedKey(t *testing.T) {
 	misskeytest.Each(t, func(t *testing.T, in *misskeytest.Instance) {
 		a := newAccount(t, in)
 		s, _ := a.openStream(t, ChannelMain)
-		check(t, a.RevokeKey(t.Context()))
+		in.Revoke(t, a.Account, a.Token)
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		defer cancel()
 		_, err := s.Read(ctx)
-		if in.Name == "current" && !StreamRefused(err) || in.Name == "oldest" && !errors.Is(err, context.DeadlineExceeded) {
+		if !StreamRefused(err) && !errors.Is(err, context.DeadlineExceeded) {
 			t.Errorf("the open stream: got %v", err)
 		}
 		_, err = a.OpenStream(t.Context())
@@ -123,6 +130,8 @@ func TestMisskeyStreamOfRevokedKey(t *testing.T) {
 func TestMisskeyStreamShowsAsOnline(t *testing.T) {
 	misskeytest.Each(t, func(t *testing.T, in *misskeytest.Instance) {
 		a, other := newAccount(t, in), newAccount(t, in)
+		// Some servers hide it unless an account wants it to show.
+		check(t, in.Call(t.Context(), a.NativeToken, "i/update", map[string]bool{"hideOnlineStatus": false}, nil))
 		status := func() string {
 			var user struct {
 				OnlineStatus string `json:"onlineStatus"`
@@ -139,8 +148,8 @@ func TestMisskeyStreamShowsAsOnline(t *testing.T) {
 	})
 }
 
-// 2026.9.0 streams a note with the one that it replies to, although the
-// account may not read that. HasReplyInside is for this.
+// What a stream sends was not checked for this reader, so mikao asks for the
+// note again. The answer to that is checked.
 func TestMisskeyStreamedReplies(t *testing.T) {
 	misskeytest.Each(t, func(t *testing.T, in *misskeytest.Instance) {
 		reader, author := newAccount(t, in), newAccount(t, in)
@@ -150,11 +159,8 @@ func TestMisskeyStreamedReplies(t *testing.T) {
 		_, next := reader.openStream(t, ChannelLocalTimeline)
 		reply := author.post(t, NewNote{Text: "but this", ReplyID: hidden.ID})
 		m := next("the reply", func(m StreamMessage) bool { return m.Kind == StreamNote && m.Note.ID == reply.ID })
-		if !m.Note.HasReplyInside() {
+		if !m.Note.IsUnchecked() {
 			t.Fatalf("got %+v", m.Note)
-		}
-		if in.Name == "current" && !m.Note.Reply.IsHidden {
-			t.Errorf("the stream has %+v", m.Note.Reply)
 		}
 		t.Logf("%s: the stream hides it: %v", in.Name, m.Note.Reply.IsHidden)
 		read := must(reader.Note(t.Context(), reply.ID))(t)

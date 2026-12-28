@@ -39,6 +39,7 @@ type Service struct {
 	guard     *netguard.Guard
 	keys      *secret.Keyring
 	calls     *limiter.PerUser // see clientFor
+	waiting   *limiter.PerUser // see waitingOut
 	counting  *limiter.PerUser // see activeAccount.unread
 	uploads   *limiter.PerUser
 
@@ -91,8 +92,8 @@ func WithClock(now func() time.Time) Option {
 func New(pool *pgxpool.Pool, passwords *password.Hasher, options ...Option) *Service {
 	s := &Service{
 		pool: pool, passwords: passwords, keys: secret.NewKeyring(""),
-		calls: limiter.NewPerUser(callsPerUser), counting: limiter.NewPerUser(countsPerUser),
-		uploads: limiter.NewPerUser(uploadsPerUser), now: time.Now,
+		calls: limiter.NewPerUser(callsPerUser), waiting: limiter.NewPerUser(waitingPerConnection),
+		counting: limiter.NewPerUser(countsPerUser), uploads: limiter.NewPerUser(uploadsPerUser), now: time.Now,
 	}
 	WithCache(nil, slog.New(slog.DiscardHandler))(s)
 	WithRedis(nil, slog.New(slog.DiscardHandler))(s)

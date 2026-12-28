@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -34,6 +35,8 @@ type Fake struct {
 	sessions map[string]string // from an approved MiAuth session to its key
 	calls    []string
 	emojis   map[string]string
+	keysStay bool
+	lacking  []string
 	fakeNotes
 	fakeUsers
 	fakeNotifications
@@ -162,6 +165,33 @@ func (f *Fake) SetDown(down bool) {
 	f.down = down
 }
 
+// SetKeysStay makes a server where access tokens cannot revoke themselves,
+// or one where they can.
+func (f *Fake) SetKeysStay(stay bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.keysStay = stay
+}
+
+// SetLacking takes endpoints off the server's list.
+func (f *Fake) SetLacking(endpoints ...string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.lacking = endpoints
+}
+
+// endpoints is the server's list of what it has.
+func (f *Fake) endpoints() []string {
+	list := []string{
+		"endpoints", "meta", "emojis", "i", "i/revoke-token", "users/notes", "notes/timeline", "notes/local-timeline", "notes/hybrid-timeline",
+		"notes/global-timeline", "notes/show", "notes/children", "notes/conversation",
+	}
+	for _, more := range []map[string]string{probed, userEndpoints, notificationEndpoints, writePermissions} {
+		list = slices.AppendSeq(list, maps.Keys(more))
+	}
+	return slices.DeleteFunc(list, func(name string) bool { return slices.Contains(f.lacking, name) })
+}
+
 // SetEmojis changes the server's custom emoji, URLs by name.
 func (f *Fake) SetEmojis(urls map[string]string) {
 	f.mu.Lock()
@@ -241,6 +271,16 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		answer(map[string]any{"emojis": f.emojiList()})
 	case endpoint == "meta":
 		answer(f.meta())
+	case endpoint == "endpoints":
+		answer(f.endpoints())
+	case endpoint == "i/revoke-token" && (token == "" || f.keysStay):
+		// Misskey looks whether an access token may do this before it looks
+		// at the token and the parameters.
+		if f.keysStay {
+			fail(http.StatusBadRequest, "ACCESS_DENIED")
+			return
+		}
+		fail(http.StatusBadRequest, "INVALID_PARAM")
 	case isMiAuth:
 		collected, ok := f.sessions[session]
 		if !ok {

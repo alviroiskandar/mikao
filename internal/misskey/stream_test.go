@@ -69,6 +69,7 @@ func TestStreamMessages(t *testing.T) {
 			inChannel("main", "readAllNotifications", "null"),
 			inChannel("main", "meUpdated", `{"unreadNotificationsCount":3,"hasPendingReceivedFollowRequest":true,"email":"a@example.com"}`),
 			`{"type":"noteUpdated","body":{"id":"n1","type":"reacted","body":{"reaction":"x","userId":"u"}}}`,
+			`{"type":"noteUpdated","body":{"id":"n1","type":"updated","body":{"text":"x"}}}`,
 			`{"type":"noteUpdated","body":{"id":"n1","type":"deleted","body":{"deletedAt":"x"}}}`,
 		)
 		_, _, _ = conn.Read(ctx)
@@ -99,8 +100,10 @@ func TestStreamMessages(t *testing.T) {
 	if m := next(); m.Kind != StreamAccount || *m.Unread != 3 || !*m.FollowRequests {
 		t.Errorf("got %+v", m)
 	}
-	if m := next(); m.Kind != StreamNoteChanged || m.NoteID != "n1" {
-		t.Errorf("got %+v", m)
+	for range 2 {
+		if m := next(); m.Kind != StreamNoteChanged || m.NoteID != "n1" {
+			t.Errorf("got %+v", m)
+		}
 	}
 	if m := next(); m.Kind != StreamNoteDeleted || m.NoteID != "n1" {
 		t.Errorf("got %+v", m)
@@ -274,21 +277,50 @@ func TestStreamSlowsDown(t *testing.T) {
 	})
 }
 
-func TestHasReplyInside(t *testing.T) {
-	plain := Note{ID: "a", ReplyID: "b"}
-	reply := Note{ID: "a", Reply: &plain}
-	for name, test := range map[string]struct {
-		note Note
-		want bool
+func TestUncheckedNotes(t *testing.T) {
+	text, limit := "secret", int64(-1)
+	inside := func(change func(*Note)) *Note {
+		n := &Note{ID: "i", User: User{ID: "u", Username: "uma"}, Visibility: VisibilityPublic, Text: &text, FileIDs: []string{"f"}}
+		change(n)
+		return n
+	}
+	plain := inside(func(*Note) {})
+	followers := inside(func(n *Note) { n.Visibility = VisibilityFollowers })
+	reserved := inside(func(n *Note) { n.User.HidesNotes = &limit })
+	hidden := inside(func(n *Note) { n.User.HidesNotes, n.IsHidden, n.Text, n.FileIDs = &limit, true, nil, nil })
+	for name, c := range map[string]struct {
+		note      Note
+		unchecked bool
+		// shown is whether the text inside may stay.
+		shown bool
 	}{
-		"plain":           {plain, false},
-		"reply":           {reply, true},
-		"renote":          {Note{ID: "c", Renote: &plain}, false},
-		"renoted reply":   {Note{ID: "c", Renote: &reply}, true},
-		"renote of quote": {Note{ID: "d", Renote: &Note{ID: "c", Renote: &reply}}, true},
+		"nothing inside":       {note: Note{ID: "a"}},
+		"a reply":              {note: Note{Reply: plain}, unchecked: true},
+		"a renote for all":     {note: Note{Renote: plain}, shown: true},
+		"a renote at home":     {note: Note{Renote: inside(func(n *Note) { n.Visibility = VisibilityHome })}, shown: true},
+		"for followers":        {note: Note{Renote: followers}, unchecked: true},
+		"of a reserved author": {note: Note{Renote: reserved}, unchecked: true},
+		"hidden already":       {note: Note{Renote: hidden}},
+		"a renote of a reply":  {note: Note{Renote: &Note{ID: "b", Visibility: VisibilityPublic, Reply: plain}}, unchecked: true},
+		"a renote of a quote":  {note: Note{Renote: &Note{ID: "b", Visibility: VisibilityPublic, Renote: reserved}}, unchecked: true},
+		"of a quote for all":   {note: Note{Renote: &Note{ID: "b", Visibility: VisibilityPublic, Renote: plain}}, shown: true},
 	} {
-		if got := test.note.HasReplyInside(); got != test.want {
+		if got := c.note.IsUnchecked(); got != c.unchecked {
 			t.Errorf("%s: got %v", name, got)
 		}
+		safe := c.note.WithoutUnchecked()
+		data, err := json.Marshal(safe)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(string(data), text); got != c.shown {
+			t.Errorf("%s: what is left is %s", name, data)
+		}
+		if safe.ID != c.note.ID || (safe.Reply == nil) != (c.note.Reply == nil) || (safe.Renote == nil) != (c.note.Renote == nil) {
+			t.Errorf("%s: got %+v", name, safe)
+		}
+	}
+	if *plain.Text != text || plain.IsHidden || reserved.IsHidden {
+		t.Error("the note itself was changed")
 	}
 }
