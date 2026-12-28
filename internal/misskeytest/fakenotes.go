@@ -113,6 +113,9 @@ func (f *Fake) answerNotes(endpoint string, body []byte, key *FakeKey) (answer a
 		UntilID string
 		Limit   int
 		Offset  int
+		// Of users/notes.
+		UserID      string
+		WithReplies bool
 	}
 	if json.Unmarshal(body, &params) != nil || params.Limit < 0 || params.Limit > 100 {
 		return nil, "INVALID_PARAM", true
@@ -143,6 +146,12 @@ func (f *Fake) answerNotes(endpoint string, body []byte, key *FakeKey) (answer a
 		}
 		return list(func(n FakeNote) bool {
 			return n.ReplyID == "" && (n.OnlyFor == "" || n.OnlyFor == key.Username && endpoint == "notes/timeline")
+		}), "", true
+	case endpoint == "users/notes":
+		return list(func(n FakeNote) bool {
+			// Misskey leaves out replies to others in the newest part only.
+			return "id"+n.By == params.UserID && (n.OnlyFor == "" || n.OnlyFor == key.Username) &&
+				(n.ReplyID == "" || params.WithReplies || params.SinceID != "" || params.UntilID != "")
 		}), "", true
 	case endpoint == "notes/children":
 		return list(func(n FakeNote) bool {
