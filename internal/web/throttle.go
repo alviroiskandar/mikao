@@ -15,6 +15,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
+	"mikao/internal/breaker"
 	"mikao/internal/config"
 	"mikao/internal/service"
 )
@@ -94,7 +95,7 @@ func (e *throttledError) Error() string {
 type throttle struct {
 	redis   *redis.Client // nil if there is none
 	prefix  string        // of the keys in Redis
-	breaker breaker
+	breaker breaker.Breaker
 	memory  counters
 	log     *slog.Logger
 }
@@ -173,7 +174,7 @@ func (t *throttle) takeBack(ctx context.Context, limits []limit) {
 // ask runs commands in one transaction and reports whether Redis
 // answered.
 func (t *throttle) ask(ctx context.Context, queue func(context.Context, redis.Pipeliner)) bool {
-	if t.redis == nil || !t.breaker.allow() {
+	if t.redis == nil || !t.breaker.Allow() {
 		return false
 	}
 	// A client that disconnects must neither keep its attempt from being
@@ -185,12 +186,12 @@ func (t *throttle) ask(ctx context.Context, queue func(context.Context, redis.Pi
 		return nil
 	})
 	if err != nil {
-		if t.breaker.failed() {
+		if t.breaker.Failed() {
 			t.log.Warn("redis is down, failed logins are counted in memory", "error", err)
 		}
 		return false
 	}
-	if t.breaker.succeeded() {
+	if t.breaker.Succeeded() {
 		t.log.Info("redis is back")
 	}
 	return true
