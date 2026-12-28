@@ -144,7 +144,7 @@ func TestAccountsOfOthers(t *testing.T) {
 	routes := 0
 	err := chi.Walk(s.Handler.(chi.Routes), func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
 		belongs := strings.Contains(route, "{account}")
-		if belongs != (strings.HasPrefix(route, accountPages) || strings.HasPrefix(route, pagesAPI+accountPages)) {
+		if belongs != (strings.HasPrefix(route, accountPages) || strings.HasPrefix(route, pagesAPI+accountPages) || strings.HasPrefix(route, accountsAPI)) {
 			t.Errorf("%s has its account in another place than the others", route)
 		}
 		if !belongs || method == "HEAD" || method == "OPTIONS" {
@@ -165,7 +165,7 @@ func TestAccountsOfOthers(t *testing.T) {
 		}
 		return nil
 	})
-	if err != nil || routes < 2 {
+	if err != nil || routes < 8 {
 		t.Errorf("%d routes, %v", routes, err)
 	}
 }
@@ -205,7 +205,7 @@ func TestAccountLoaderErrors(t *testing.T) {
 	owner := service.AsUser(s.alice.ID)
 	auth := &auth{s.service, &addresses{}}
 	p := &pages{auth: auth, log: slog.New(slog.DiscardHandler)}
-	a := &accounts{s.service, p}
+	a := &accounts{s.service, p, &api{auth, slog.New(slog.DiscardHandler)}}
 	calls := 0
 	r := chi.NewRouter()
 	var fail error

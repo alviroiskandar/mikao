@@ -4,8 +4,10 @@ import type { Page, View } from "./pagedata.gen";
 import { AccountHome } from "./pages/AccountHome";
 import { AccountSettings } from "./pages/AccountSettings";
 import { AccountUnusable } from "./pages/AccountUnusable";
+import { ConnectionSettings } from "./pages/ConnectionSettings";
 import { Front } from "./pages/Front";
 import { Login } from "./pages/Login";
+import { MiAuthReturn } from "./pages/MiAuthReturn";
 import { NotFound } from "./pages/NotFound";
 import { ServerError } from "./pages/ServerError";
 import { Start } from "./pages/Start";
@@ -49,6 +51,14 @@ const definitions: { [N in Page["name"]]: Definition<DataOf<N>> } = {
   "system-settings": {
     Component: SystemSettings,
     head: () => ({ title: "System settings - mikao" }),
+  },
+  "connection-settings": {
+    Component: ConnectionSettings,
+    head: () => ({ title: "Connections - mikao" }),
+  },
+  "miauth-return": {
+    Component: MiAuthReturn,
+    head: () => ({ title: "Connect an account - mikao" }),
   },
   "account-home": {
     Component: AccountHome,

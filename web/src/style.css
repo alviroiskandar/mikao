@@ -150,6 +150,96 @@ button:disabled {
   color: var(--problem);
 }
 
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.4rem var(--space);
+}
+
+.sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem var(--space);
+  margin-bottom: var(--space);
+}
+
+.sections [aria-current] {
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.pager {
+  display: flex;
+  gap: var(--space);
+  margin-top: var(--space);
+}
+
+/* Scrolls by itself where the screen is too narrow. */
+.table {
+  overflow-x: auto;
+  overflow-wrap: normal;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.4rem var(--space) 0.4rem 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.2rem var(--space);
+  margin: 0;
+}
+
+dt {
+  color: var(--muted);
+}
+
+dd {
+  margin: 0;
+}
+
+dialog {
+  max-width: min(28rem, calc(100vw - 2 * var(--space)));
+  padding: var(--space);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
+dialog h2 {
+  margin-top: 0;
+}
+
+.notice {
+  margin: var(--space) 0;
+  padding: 0 var(--space);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+}
+
+/* One click selects all of it. */
+.secret {
+  font-size: 1.1rem;
+  user-select: all;
+}
+
 .account {
   display: inline-flex;
   align-items: center;
@@ -174,6 +264,16 @@ button:disabled {
 .accounts [aria-current] {
   color: var(--text);
   text-decoration: none;
+}
+
+.connection {
+  padding-bottom: var(--space);
+  border-bottom: 1px solid var(--border);
+}
+
+form + details,
+.connection details {
+  margin-top: var(--space);
 }
 
 .switcher {

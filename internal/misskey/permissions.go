@@ -10,6 +10,15 @@ import (
 // Permission is something a key allows.
 type Permission string
 
+// Values returns Permissions as text, for the TypeScript of the pages.
+func (Permission) Values() []string {
+	values := make([]string, 0, len(Permissions))
+	for _, p := range Permissions {
+		values = append(values, string(p))
+	}
+	return values
+}
+
 // Permissions are all that mikao uses.
 var Permissions = []Permission{
 	"read:account",

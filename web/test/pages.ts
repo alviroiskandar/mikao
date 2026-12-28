@@ -1,4 +1,4 @@
-import type { Account, Page } from "../src/pagedata.gen";
+import type { Account, Connection, Page } from "../src/pagedata.gen";
 
 export const accounts: Account[] = [
   {
@@ -18,6 +18,23 @@ export const accounts: Account[] = [
 ];
 export const noAccounts = { account: null, accounts: [] };
 const [alice, bob] = accounts as [Account, Account];
+
+export const connection: Connection = {
+  id: "1",
+  owner: { id: "9", name: "carol" },
+  account: "alice@misskey.example",
+  server: "https://misskey.example",
+  host: "misskey.example",
+  userId: "a1",
+  username: "alice",
+  displayName: "Alice <b>",
+  avatarUrl: "https://media.example/alice.png",
+  state: "active",
+  disabledBy: null,
+  permissions: { granted: ["read:account"], missing: [], unknown: [] },
+  createdAt: "2026-12-01T08:00:00.123Z",
+  checkedAt: "2026-12-28T08:00:00Z",
+};
 
 /** At least one example of every page; the tests render each of them. */
 const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
@@ -68,6 +85,42 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
         ],
       },
     ],
+    "connection-settings": [
+      { connections: [], next: null, open: true },
+      {
+        connections: [
+          connection,
+          {
+            ...connection,
+            id: "2",
+            account: "bob@misskey.example",
+            state: "invalid",
+            permissions: {
+              granted: ["read:account"],
+              missing: ["write:notes"],
+              unknown: ["write:votes"],
+            },
+          },
+          {
+            ...connection,
+            id: "3",
+            account: "carol@misskey.example",
+            state: "disabled",
+            disabledBy: "owner",
+          },
+          {
+            ...connection,
+            id: "4",
+            account: "dave@misskey.example",
+            state: "disabled",
+            disabledBy: "administrator",
+          },
+        ],
+        next: "4",
+        open: false,
+      },
+    ],
+    "miauth-return": [{ user: "alice" }, { user: "" }],
     "account-home": [{ account: alice }],
     "account-unusable": [
       { account: bob, disabledBy: null },

@@ -14,6 +14,8 @@ export type Page =
   | { name: "login"; data: Login }
   | { name: "account-settings"; data: AccountSettings }
   | { name: "system-settings"; data: SystemSettings }
+  | { name: "connection-settings"; data: ConnectionSettings }
+  | { name: "miauth-return"; data: MiAuthReturn }
   | { name: "account-home"; data: AccountHome }
   | { name: "account-unusable"; data: AccountUnusable }
   | { name: "not-found"; data: NotFound }
@@ -57,7 +59,49 @@ export interface SystemSettings {
   settings: Array<Setting>;
 }
 
+export interface Owner {
+  id: string;
+  name: string;
+}
+
 export type ConnectionState = "disabled" | "invalid" | "active";
+
+export type Party = "owner" | "administrator";
+
+export type Permission = "read:account" | "read:following" | "read:notifications" | "write:drive" | "write:following" | "write:notes" | "write:notifications" | "write:reactions" | "write:votes";
+
+export interface Permissions {
+  granted: Array<Permission>;
+  missing: Array<Permission>;
+  unknown: Array<Permission>;
+}
+
+export interface Connection {
+  id: string;
+  owner: Owner;
+  account: string;
+  server: string;
+  host: string;
+  userId: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string;
+  state: ConnectionState;
+  disabledBy: Party | null;
+  permissions: Permissions;
+  createdAt: string;
+  checkedAt: string;
+}
+
+export interface ConnectionSettings {
+  connections: Array<Connection>;
+  next: string | null;
+  open: boolean;
+}
+
+export interface MiAuthReturn {
+  user: string;
+}
 
 export interface Account {
   id: string;
@@ -70,8 +114,6 @@ export interface Account {
 export interface AccountHome {
   account: Account;
 }
-
-export type Party = "owner" | "administrator";
 
 export interface AccountUnusable {
   account: Account;

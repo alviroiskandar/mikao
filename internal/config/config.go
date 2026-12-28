@@ -46,10 +46,7 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 	}
 	var err error
-	if cfg.Origin, err = origin(getenv("MIKAO_ORIGIN")); err != nil {
-		return Config{}, fmt.Errorf("MIKAO_ORIGIN: %w", err)
-	}
-	if err := checkSecure(cfg.Origin); err != nil {
+	if cfg.Origin, err = PublicOrigin(getenv("MIKAO_ORIGIN")); err != nil {
 		return Config{}, fmt.Errorf("MIKAO_ORIGIN: %w", err)
 	}
 	if cfg.TrustedProxies, err = proxies(getenv("MIKAO_TRUSTED_PROXIES")); err != nil {
@@ -72,6 +69,16 @@ func Load(getenv func(string) string) (Config, error) {
 // KeyFile returns Config.KeyFile alone, for commands that work without
 // the rest.
 func KeyFile(getenv func(string) string) string { return getenv("MIKAO_KEY_FILE") }
+
+// PublicOrigin checks that v is empty or an origin under which browsers
+// can use mikao, and returns it without a final slash.
+func PublicOrigin(v string) (string, error) {
+	v, err := origin(v)
+	if err != nil {
+		return "", err
+	}
+	return v, checkSecure(v)
+}
 
 // origin checks that v is empty or a URL of only a scheme and a host.
 func origin(v string) (string, error) {

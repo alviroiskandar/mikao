@@ -72,6 +72,9 @@ var (
 	errNotLoggedIn = errors.New("not logged in")
 	errWrongLogin  = errors.New("wrong name or password")
 
+	errOriginUnknown = errors.New("no address of mikao to come back to")
+	errMiAuthEnded   = errors.New("no such MiAuth session")
+
 	errCrossOrigin = errors.New("request from another site")
 	errNoJSON      = errors.New("the body is not JSON")
 	errMediaType   = errors.New("the body has another type than JSON")
@@ -106,6 +109,8 @@ var apiErrors = []struct {
 	{errNoJSON, http.StatusBadRequest, "malformed", "The request is malformed."},
 	{errMediaType, http.StatusUnsupportedMediaType, "media_type", "The request must have the type application/json."},
 	{errTooLarge, http.StatusRequestEntityTooLarge, "too_large", "The request is too large."},
+	{errOriginUnknown, http.StatusBadRequest, "origin_unknown", "mikao does not know its own address. Whoever runs it has to set MIKAO_ORIGIN."},
+	{errMiAuthEnded, http.StatusConflict, "miauth_ended", "This approval is not valid any more, or another user of mikao asked for it. Please begin again."},
 	{errNotFound, http.StatusNotFound, "not_found", "This does not exist."},
 	{service.ErrNotFound, http.StatusNotFound, "not_found", "This does not exist."},
 	{service.ErrNotAllowed, http.StatusForbidden, "not_allowed", "You are not allowed to do this."},
@@ -217,6 +222,18 @@ func writeError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err er
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_, _ = w.Write(body)
+}
+
+// writeJSON answers with a result.
+func writeJSON(w http.ResponseWriter, status int, result any) error {
+	body, err := json.Marshal(result)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_, _ = w.Write(body)
+	return nil
 }
 
 // retryAfter returns how long to wait after the status 429.

@@ -14,6 +14,7 @@ package pagedata
 import (
 	"time"
 
+	"mikao/internal/api"
 	"mikao/internal/service"
 )
 
@@ -24,6 +25,8 @@ var Pages = []Data{
 	Login{},
 	AccountSettings{},
 	SystemSettings{},
+	ConnectionSettings{},
+	MiAuthReturn{},
 	AccountHome{},
 	AccountUnusable{},
 	NotFound{},
@@ -95,6 +98,24 @@ func (SettingKind) Values() []string {
 	return []string{string(service.SettingSwitch), string(service.SettingServers)}
 }
 
+// ConnectionSettings is the page on one's own connections.
+type ConnectionSettings struct {
+	// Connections are in the order in which they were made.
+	Connections []api.Connection `json:"connections"`
+	// Next asks for the part of the list after this one, or is nil.
+	Next *string `json:"next"`
+	// Open is whether further accounts may be connected.
+	Open bool `json:"open"`
+}
+
+// MiAuthReturn is the page to which a Misskey server sends the browser
+// after its user has approved mikao there. The MiAuth session in its URL
+// is no part of the data, as it is a secret.
+type MiAuthReturn struct {
+	// User is who gets the connection, or empty if nobody is logged in.
+	User string `json:"user"`
+}
+
 // AccountHome is the first page of a Misskey account.
 type AccountHome struct {
 	Account Account `json:"account"`
@@ -128,6 +149,12 @@ func (AccountSettings) PageName() string { return "account-settings" }
 
 // PageName implements Data.
 func (SystemSettings) PageName() string { return "system-settings" }
+
+// PageName implements Data.
+func (ConnectionSettings) PageName() string { return "connection-settings" }
+
+// PageName implements Data.
+func (MiAuthReturn) PageName() string { return "miauth-return" }
 
 // PageName implements Data.
 func (AccountHome) PageName() string { return "account-home" }

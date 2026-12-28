@@ -10,13 +10,13 @@ export class ApiError extends Error {
 
 /**
  * Asks the JSON API to change something. Throws an ApiError, whose
- * message is meant for the reader.
+ * message is meant for the reader. T is what the operation answers.
  */
-export async function send(
+export async function send<T = void>(
   method: "POST" | "PUT" | "DELETE",
   path: string,
   body?: object,
-): Promise<void> {
+): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {
@@ -29,10 +29,12 @@ export async function send(
   } catch {
     throw new ApiError("unreachable", "mikao cannot be reached.");
   }
-  if (response.ok) return;
+  if (response.status === 204) return undefined as T;
   let error: { code: string; message: string };
   try {
-    error = (await response.json()).error;
+    const answer = await response.json();
+    if (response.ok) return answer;
+    error = answer.error;
     if (typeof error.message !== "string") throw new Error("no message");
   } catch {
     // From a proxy, for example.

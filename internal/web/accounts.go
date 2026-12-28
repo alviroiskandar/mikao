@@ -13,17 +13,21 @@ import (
 	"mikao/internal/web/pagedata"
 )
 
-// accountPages is the prefix of the pages of one account, which follows
-// as <user>@<host>.
-const accountPages = "/a/"
+// The prefixes of all that concerns one account, which follows them as
+// <user>@<host>.
+const (
+	accountPages = "/a/"
+	accountsAPI  = "/api/v1/accounts/"
+)
 
 // accounts turns the account in a URL into a connection of whoever is
-// logged in. Every page with an account in its URL is registered with
-// page, so that none can forget whose it is. Somebody else's account is
-// not found, for administrators too.
+// logged in. Whatever has an account in its URL is registered with page
+// or operation, so that nothing can forget whose it is. Somebody else's
+// account is not found, for administrators too.
 type accounts struct {
 	service *service.Service
 	pages   *pages
+	api     *api
 }
 
 // accountLoader is a loader for a page of an account that can be used.
@@ -63,6 +67,21 @@ func (a *accounts) page(r chi.Router, pattern string, load accountLoader) {
 		}
 		found.connection = &c
 		return found, err
+	})
+}
+
+// operation registers an operation of the JSON API on an account, at
+// /api/v1/accounts/<user>@<host><pattern>. The connection may be in any
+// state, as an operation may be what repairs it; the service refuses the
+// others. Every spelling of the account is accepted.
+func (a *accounts) operation(r chi.Router, method, pattern string, h func(http.ResponseWriter, *http.Request, service.Login, service.Connection) error) {
+	a.api.handle(r, method, accountsAPI+"{account}"+pattern, func(w http.ResponseWriter, r *http.Request, login service.Login) error {
+		written, _ := accountIn(r.URL.EscapedPath(), accountsAPI)
+		c, err := a.find(r, login, written)
+		if err != nil {
+			return err
+		}
+		return h(w, r, login, c)
 	})
 }
 

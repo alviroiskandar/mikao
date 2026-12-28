@@ -30,6 +30,7 @@ export function AccountSwitcher() {
             </li>
           ))}
         </ul>
+        <Link href="/settings/connections">Manage your connections</Link>
       </nav>
     </details>
   );

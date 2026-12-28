@@ -1,0 +1,259 @@
+import { type ReactNode, useState } from "react";
+
+import { Name } from "../AccountSwitcher";
+import { accountPath, explain } from "../accounts";
+import { send } from "../api";
+import { ActionButton, ConfirmButton, Field, Form } from "../Form";
+import { Link, useNavigate } from "../Link";
+import type { Connection, ConnectionSettings as Data } from "../pagedata.gen";
+import { PermissionProblems, permissions } from "../permissions";
+import { Time } from "../Time";
+import { Unrevoked } from "../Unrevoked";
+
+/** Tells what has been done, after the page has been loaded again. */
+type Tell = (notice: ReactNode) => void;
+
+export function ConnectionSettings({ data }: { data: Data }) {
+  const { reload } = useNavigate();
+  // Kept here: the connection it is about may be gone from the list.
+  const [notice, setNotice] = useState<ReactNode>();
+  const tell: Tell = (text) => {
+    setNotice(text);
+    reload();
+  };
+  return (
+    <>
+      <h1>Your connections</h1>
+      <div role="status">{notice}</div>
+      {data.connections.length === 0 && (
+        <p>You have no Misskey accounts here yet.</p>
+      )}
+      {data.connections.map((connection) => (
+        <Item key={connection.id} connection={connection} tell={tell} />
+      ))}
+      {data.next !== null && (
+        <p>
+          <Link href={`/settings/connections?after=${data.next}`}>
+            More connections
+          </Link>
+        </p>
+      )}
+      {data.open ? (
+        <Connect tell={tell} />
+      ) : (
+        <p>No further accounts may be connected at the moment.</p>
+      )}
+    </>
+  );
+}
+
+function Item({ connection, tell }: { connection: Connection; tell: Tell }) {
+  const { account, state, disabledBy } = connection;
+  const address = { address: account };
+  // Nothing but waiting helps then.
+  const locked = disabledBy === "administrator";
+  const path = `/accounts/${account}`;
+  return (
+    <section className="connection" aria-label={account}>
+      <h2>
+        <Link href={`${accountPath(address)}/home`}>
+          <Name account={{ ...connection, address: account }} />
+        </Link>
+      </h2>
+      {state !== "active" && (
+        <p className="problem">{explain(state, disabledBy)}</p>
+      )}
+      <PermissionProblems {...connection.permissions} />
+      <p>
+        <small>
+          Connected <Time value={connection.createdAt} />, checked{" "}
+          <Time value={connection.checkedAt} />
+        </small>
+      </p>
+      {!locked && (
+        <>
+          <div className="actions">
+            {state !== "disabled" && (
+              <ActionButton
+                title={`Check ${account}`}
+                action={async () => {
+                  const now = await send<Connection>("POST", `${path}/check`);
+                  tell(
+                    now.state === "active"
+                      ? `The server accepts the access token of ${account}.`
+                      : `${account} cannot be used.`,
+                  );
+                }}
+              >
+                Check
+              </ActionButton>
+            )}
+            {state === "disabled" ? (
+              <ActionButton
+                title={`Enable ${account}`}
+                action={async () => {
+                  await send("POST", `${path}/enable`);
+                  tell(`${account} is enabled.`);
+                }}
+              >
+                Enable
+              </ActionButton>
+            ) : (
+              <ActionButton
+                title={`Disable ${account}`}
+                action={async () => {
+                  await send("POST", `${path}/disable`);
+                  tell(`${account} is disabled.`);
+                }}
+              >
+                Disable
+              </ActionButton>
+            )}
+            <Remove connection={connection} tell={tell} />
+          </div>
+          <ReplaceKey connection={connection} tell={tell} />
+        </>
+      )}
+    </section>
+  );
+}
+
+function Remove({ connection, tell }: { connection: Connection; tell: Tell }) {
+  const { account } = connection;
+  return (
+    <ConfirmButton
+      label="Remove"
+      question={`Remove ${account}?`}
+      action={async () => {
+        const gone = await send<Connection & { keyRevoked: boolean }>(
+          "DELETE",
+          `/accounts/${account}`,
+        );
+        tell(
+          <>
+            <p>{account} is removed.</p>
+            {!gone.keyRevoked && <Unrevoked connection={gone} />}
+          </>,
+        );
+      }}
+    >
+      <p>
+        mikao forgets the account and asks its server to revoke the access
+        token. The account itself stays as it is.
+      </p>
+    </ConfirmButton>
+  );
+}
+
+/** Sends the browser to the server, which sends it back afterwards. */
+async function beginMiAuth(
+  leave: (href: string) => void,
+  path: string,
+  body?: object,
+) {
+  const { url } = await send<{ url: string }>("POST", path, body);
+  leave(url);
+}
+
+function ReplaceKey({
+  connection,
+  tell,
+}: {
+  connection: Connection;
+  tell: Tell;
+}) {
+  const { leave } = useNavigate();
+  const { account, host } = connection;
+  return (
+    // Open where it is what helps.
+    <details open={connection.state === "invalid"}>
+      <summary>Replace the access token</summary>
+      <p>
+        <ActionButton
+          title={`Approve mikao again for ${account}`}
+          action={() => beginMiAuth(leave, `/accounts/${account}/miauth`)}
+        >
+          Approve mikao again on {host}
+        </ActionButton>
+      </p>
+      <Form
+        label="Use this token"
+        submit={async (values, form) => {
+          const now = await send<Connection & { oldKeyRevoked: boolean }>(
+            "PUT",
+            `/accounts/${account}/key`,
+            { key: values.get("key") },
+          );
+          form.reset();
+          tell(
+            <>
+              <p>{account} has a new access token.</p>
+              {!now.oldKeyRevoked && <Unrevoked connection={now} />}
+            </>,
+          );
+        }}
+      >
+        <TokenField label="Or enter another access token of this account" />
+      </Form>
+    </details>
+  );
+}
+
+function Connect({ tell }: { tell: Tell }) {
+  const { leave } = useNavigate();
+  return (
+    <section>
+      <h2>Connect an account</h2>
+      <p>
+        Your server asks you whether mikao may use the account, and then sends
+        you back here.
+      </p>
+      <Form
+        label="Continue on the server"
+        submit={(values) =>
+          beginMiAuth(leave, "/me/miauth", { server: values.get("server") })
+        }
+      >
+        <ServerField />
+      </Form>
+      <details>
+        <summary>Enter an access token instead</summary>
+        <p>
+          Make one in the settings of Misskey, under Service integration, with
+          these permissions:
+        </p>
+        <p>
+          <small>{permissions.join(", ")}</small>
+        </p>
+        <Form
+          label="Connect"
+          submit={async (values, form) => {
+            const { account } = await send<Connection>(
+              "POST",
+              "/me/connections",
+              { server: values.get("server"), key: values.get("key") },
+            );
+            form.reset();
+            tell(`${account} is connected.`);
+          }}
+        >
+          <ServerField />
+          <TokenField label="Access token" />
+        </Form>
+      </details>
+    </section>
+  );
+}
+
+const ServerField = () => (
+  <Field
+    label="Misskey server"
+    name="server"
+    autoComplete="off"
+    hint="Such as misskey.example"
+  />
+);
+
+const TokenField = ({ label }: { label: string }) => (
+  <Field label={label} name="key" type="password" autoComplete="off" />
+);

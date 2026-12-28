@@ -241,6 +241,7 @@ func TestEveryRoute(t *testing.T) {
 	public := map[string]bool{
 		"/healthz": true, "/favicon.svg": true, "/assets/browser-1.js": true, "/assets/browser-2.css": true, "/assets/*": true,
 		"/": true, "/login": true, "/*": true,
+		miAuthReturnPath: true, pagesAPI + miAuthReturnPath: true,
 		pagesAPI + "/": true, pagesAPI + "/login": true, pagesAPI + "/*": true,
 		"/api/v1/login": true, "/api/v1/logout": true, "/api/*": true,
 	}
