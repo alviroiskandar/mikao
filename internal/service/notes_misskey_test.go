@@ -202,3 +202,55 @@ func TestMisskeyNewerNotesHaveReplies(t *testing.T) {
 		}
 	})
 }
+
+// A warning that moderators put on a user is not in the notes themselves.
+func TestMisskeyImposedWarning(t *testing.T) {
+	eachMisskey(t, func(t *testing.T, m *onMisskey) {
+		if !m.in.Has(t, "admin/cw-user") {
+			t.Skip("the server has no such warnings")
+		}
+		c, err := m.connectKey(m.account.Token)
+		must(t, err)
+		bob := m.in.NewAccount(t)
+		must(t, m.in.Call(t.Context(), m.in.Admin.NativeToken, "admin/cw-user", map[string]string{"userId": bob.ID, "cw": "spoilers"}, nil))
+		theirs := func(params map[string]any) string {
+			t.Helper()
+			var created struct {
+				CreatedNote struct{ ID string }
+			}
+			must(t, m.in.Call(t.Context(), bob.Token, "notes/create", params, &created))
+			return created.CreatedNote.ID
+		}
+		mine := m.post(map[string]any{"text": "mine"})
+		reply := theirs(map[string]any{"text": "a reply", "cw": "careful", "replyId": mine})
+		answer := m.post(map[string]any{"text": "an answer", "replyId": reply})
+		quote := m.post(map[string]any{"text": "a quote", "renoteId": reply})
+		const want = "careful, spoilers"
+		check := func(what string, got *string) {
+			t.Helper()
+			if got == nil || *got != want {
+				t.Errorf("%s: got the warning %v, want %q", what, got, want)
+			}
+		}
+		thread, err := m.ReadThread(t.Context(), m.actor, c.ID, reply, "")
+		must(t, err)
+		check("the note", api.NewThread(thread).Note.CW)
+		thread, err = m.ReadThread(t.Context(), m.actor, c.ID, answer, "")
+		must(t, err)
+		check("replied to", api.NewThread(thread).Note.Reply.Note.CW)
+		thread, err = m.ReadThread(t.Context(), m.actor, c.ID, quote, "")
+		must(t, err)
+		check("quoted", api.NewThread(thread).Note.Renote.Note.CW)
+		eventually(t, "the notification", func() bool {
+			page, err := m.ReadNotifications(t.Context(), m.actor, c.ID, service.NotificationsRequest{Limit: 10})
+			must(t, err)
+			for _, n := range api.NewNotificationPage(page).Items {
+				if n.MisskeyType == "reply" {
+					check("in the notification", n.Note.CW)
+					return true
+				}
+			}
+			return false
+		})
+	})
+}

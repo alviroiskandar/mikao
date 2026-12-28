@@ -80,6 +80,40 @@ func TestNoteJSON(t *testing.T) {
 	}
 }
 
+// What moderators impose on a user shows wherever a note of the user does,
+// along with the warning of the author.
+func TestImposedWarnings(t *testing.T) {
+	t.Parallel()
+	own := "careful"
+	n := misskeyNote("a")
+	n.User.MandatoryCW = "spoilers"
+	with := n
+	with.CW = &own
+	outer := misskeyNote("b")
+	outer.ReplyID, outer.Reply, outer.RenoteID, outer.Renote = "a", &n, "a", &with
+	note := api.NewNote(outer)
+	notification := api.NewNotification(service.NotificationGroup{Members: []misskey.Notification{{
+		ID: "n", Type: misskey.NotificationReply, User: &n.User, Note: &with,
+	}}})
+	for what, c := range map[string]struct {
+		got  *string
+		want string
+	}{
+		"alone":           {api.NewNote(n).CW, "spoilers"},
+		"both":            {api.NewNote(with).CW, "careful, spoilers"},
+		"replied to":      {note.Reply.Note.CW, "spoilers"},
+		"quoted":          {note.Renote.Note.CW, "careful, spoilers"},
+		"in notification": {notification.Note.CW, "careful, spoilers"},
+	} {
+		if c.got == nil || *c.got != c.want {
+			t.Errorf("%s: got %v, want %q", what, c.got, c.want)
+		}
+	}
+	if note.CW != nil {
+		t.Errorf("the note of another user has the warning %q", *note.CW)
+	}
+}
+
 func TestUnknownVisibilityIsTheNarrowest(t *testing.T) {
 	t.Parallel()
 	n := misskeyNote("a")

@@ -82,6 +82,37 @@ func TestNoteIsPureRenote(t *testing.T) {
 	}
 }
 
+func TestNoteWarning(t *testing.T) {
+	const none = "(none)"
+	for fields, want := range map[string]string{
+		`{}`:                              none,
+		`{"cw":""}`:                       "",
+		`{"cw":"own"}`:                    "own",
+		`{"mandatoryCW":null}`:            none,
+		`{"mandatoryCW":"note"}`:          "note",
+		`{"user":{"mandatoryCW":"user"}}`: "user",
+		`{"cw":"","user":{"mandatoryCW":"user"}}`:                                                             "user",
+		`{"cw":"own","user":{"mandatoryCW":"user"}}`:                                                          "own, user",
+		`{"cw":"own, user","user":{"mandatoryCW":"user"}}`:                                                    "own, user",
+		`{"cw":"username","user":{"mandatoryCW":"user"}}`:                                                     "username, user",
+		`{"user":{"instance":null}}`:                                                                          none,
+		`{"user":{"instance":{"mandatoryCW":"server"}}}`:                                                      "server",
+		`{"cw":"own","mandatoryCW":"note","user":{"mandatoryCW":"user","instance":{"mandatoryCW":"server"}}}`: "own, note, user, server",
+		// A renote shows the original with its own warnings.
+		`{"text":null,"renoteId":"a","user":{"mandatoryCW":"user"}}`: none,
+	} {
+		fields = strings.ReplaceAll(fields, `"user":{`, `"user":{"id":"u1","username":"a",`)
+		n := decode[Note](t, with(t, noteJSON, fields))
+		got := none
+		if w := n.Warning(); w != nil {
+			got = *w
+		}
+		if got != want {
+			t.Errorf("%s: got %q, want %q", fields, got, want)
+		}
+	}
+}
+
 func TestUserDetailRelation(t *testing.T) {
 	if u := decode[UserDetail](t, userJSON); u.IsFollowing != nil {
 		t.Error("made up a relation")

@@ -3,6 +3,7 @@ package misskey
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -52,6 +53,14 @@ type User struct {
 	// Emojis has the URLs of the custom emoji in the name and profile of
 	// a remote user. Those of local users are in the server's list.
 	Emojis map[string]string `json:"emojis"`
+	// MandatoryCW is a content warning that moderators have put on all
+	// notes of the user, and that of Instance on all of the user's server.
+	// Some servers have this. The notes themselves do not tell of it; see
+	// Note.Warning.
+	MandatoryCW string `json:"mandatoryCW"`
+	Instance    struct {
+		MandatoryCW string `json:"mandatoryCW"`
+	} `json:"instance"`
 }
 
 func (u User) valid() bool { return u.ID != "" && u.Username != "" }
@@ -137,7 +146,10 @@ type Note struct {
 	CreatedAt time.Time `json:"createdAt"`
 	User      User      `json:"user"`
 	Text      *string   `json:"text"`
-	CW        *string   `json:"cw"`
+	// CW is the content warning of the author. Warning has those of
+	// moderators too, of which MandatoryCW is for this note alone.
+	CW          *string `json:"cw"`
+	MandatoryCW string  `json:"mandatoryCW"`
 	// IsHidden means that the account may not read the note. Text, files
 	// and poll are missing then.
 	IsHidden       bool       `json:"isHidden"`
@@ -192,6 +204,27 @@ func (n Note) valid() bool {
 func (n Note) IsPureRenote() bool {
 	return n.RenoteID != "" && n.ReplyID == "" && n.Text == nil && n.CW == nil &&
 		len(n.FileIDs) == 0 && !n.HasPoll && n.Poll == nil && !n.IsHidden
+}
+
+// Warning returns the content warning to show with the note: the author's,
+// and after it those that moderators have imposed. It is nil if there is
+// none, and for a mere renote, which has no content of its own.
+func (n Note) Warning() *string {
+	if n.IsPureRenote() {
+		return nil
+	}
+	warning := n.CW
+	for _, imposed := range []string{n.MandatoryCW, n.User.MandatoryCW, n.User.Instance.MandatoryCW} {
+		switch {
+		case strings.TrimSpace(imposed) == "":
+		case warning == nil || strings.TrimSpace(*warning) == "":
+			warning = &imposed
+		case !strings.Contains(", "+*warning+", ", ", "+imposed+", "):
+			joined := *warning + ", " + imposed
+			warning = &joined
+		}
+	}
+	return warning
 }
 
 // Channel is the channel a note was posted in.

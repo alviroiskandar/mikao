@@ -75,6 +75,11 @@ gone from those that were not loaded. Misskey sends details of a note, of
 the original of a renote, and of that one's original. Only there does a
 missing note mean that it was deleted.
 
+On some servers, moderators can put a content warning on a user, on a
+server or on a note. The author's own warning, `cw`, says nothing of it.
+`Note.Warning` joins them, the author's first, so that it shows wherever the
+note does. A mere renote has none, as the original has its own.
+
 ## Users
 
 `internal/service/profiles.go` reads users, and `follows.go` changes whom
