@@ -65,30 +65,55 @@ func (s *Service) VerifyLogin(ctx context.Context, name string, password config.
 	return newUser(user), nil
 }
 
+// verifyOwnPassword returns the acting user if this is their password. The
+// operation that relies on it begins with stillVerified.
+func (s *Service) verifyOwnPassword(ctx context.Context, actor Actor, password config.Secret) (db.User, error) {
+	if actor.kind != KindUser {
+		return db.User{}, ErrNotAllowed
+	}
+	if len(password.Reveal()) > maxVerifiedBytes {
+		return db.User{}, ErrWrongPassword
+	}
+	var user db.User
+	err := s.read(ctx, actor, func(op *operation) (err error) {
+		user, err = op.visibleUser(ctx, actor.userID)
+		return err
+	})
+	if err != nil {
+		return db.User{}, err
+	}
+	ok, err := s.passwords.Verify(ctx, user.PasswordHash, password)
+	if err != nil {
+		return db.User{}, fmt.Errorf("verify the password: %w", err)
+	}
+	if !ok {
+		return db.User{}, ErrWrongPassword
+	}
+	return user, nil
+}
+
+// stillVerified returns the user whom verifyOwnPassword returned as they
+// are now, and keeps others from changing them. The password may have been
+// reset since it was verified. The hash alone does not tell, since a login
+// may upgrade it.
+func (op *operation) stillVerified(ctx context.Context, before db.User) (db.User, error) {
+	user, err := op.GetUserForUpdate(ctx, before.ID)
+	if err := op.checkVisible(user, err); err != nil {
+		return db.User{}, err
+	}
+	if user.SessionGeneration != before.SessionGeneration {
+		return db.User{}, ErrWrongPassword
+	}
+	return user, nil
+}
+
 // ChangeOwnPassword changes the password of the acting user, who must
 // know the current one, and ends their sessions. The session it returns
 // takes the place of the one in use.
 func (s *Service) ChangeOwnPassword(ctx context.Context, actor Actor, current, password config.Secret, client Client) (NewSession, error) {
-	if actor.kind != KindUser {
-		return NewSession{}, ErrNotAllowed
-	}
-	if len(current.Reveal()) > maxVerifiedBytes {
-		return NewSession{}, ErrWrongPassword
-	}
-	var before db.User
-	err := s.read(ctx, actor, func(op *operation) (err error) {
-		before, err = op.visibleUser(ctx, actor.userID)
-		return err
-	})
+	before, err := s.verifyOwnPassword(ctx, actor, current)
 	if err != nil {
 		return NewSession{}, err
-	}
-	ok, err := s.passwords.Verify(ctx, before.PasswordHash, current)
-	if err != nil {
-		return NewSession{}, fmt.Errorf("verify the password: %w", err)
-	}
-	if !ok {
-		return NewSession{}, ErrWrongPassword
 	}
 	hash, err := s.hashNew(ctx, password)
 	if err != nil {
@@ -97,14 +122,9 @@ func (s *Service) ChangeOwnPassword(ctx context.Context, actor Actor, current, p
 
 	var started NewSession
 	err = s.changeUsers(ctx, actor, func(op *operation) error {
-		user, err := op.visibleUser(ctx, actor.userID)
+		user, err := op.stillVerified(ctx, before)
 		if err != nil {
 			return err
-		}
-		// The password may have been reset since it was verified. The
-		// hash alone does not tell, since a login may upgrade it.
-		if user.SessionGeneration != before.SessionGeneration {
-			return ErrWrongPassword
 		}
 		user, err = op.ChangeUserPassword(ctx, db.ChangeUserPasswordParams{ID: user.ID, PasswordHash: hash})
 		if err != nil {
