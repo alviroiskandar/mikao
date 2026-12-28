@@ -55,8 +55,15 @@ They are a compose project of their own, `mikao-misskey` in
 `mikao-forks` with a file of credentials of its own, at
 `http://sharkey.localhost:4103`. `make test-forks` and `make
 test-forks-web` run the tests above against it, and `make forks-down` and
-`make forks-reset` stop and remove it. It is no supported server yet, and
-some of the tests fail.
+`make forks-reset` stop and remove it.
+
+- Sharkey limits every endpoint. The accounts of most tests have a role
+  without limits. `TestMisskeyShortLimits` and the test in the browser use
+  accounts with them.
+- Tests ask an instance what it can do, with the methods of
+  `misskeytest.Instance`, and never look at its name or version.
+- A new fork gets a service with a database of its own in
+  `deploy/misskey/forks.yaml`, a port, and a line in `forks-seed`.
 
 ## Tests
 

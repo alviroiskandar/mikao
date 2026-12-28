@@ -18,14 +18,16 @@ using several Misskey accounts at once without mixing them up.
 - Administration of users, connected accounts and system settings.
 - A command line tool covering the same functions.
 
+It works with Misskey from release 2026.9.0 on and with Sharkey from
+2025.4.7 on ([decision](decisions/2026-12-29-supported-forks.md)).
+
 ## Later
 
 - Chat, lists, antennas, clips, channels, search, drive management,
   mute and block.
 - Automation: actions run by rules and conditions, and convenient
   control of bot accounts.
-- Misskey forks such as Sharkey. Only mainline Misskey is supported at
-  first, from release 2026.9.0 on.
+- Forks of Misskey other than Sharkey.
 - TOTP as a second login step.
 
 The design leaves room for automation in one way only: every action on

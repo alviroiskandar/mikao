@@ -412,7 +412,11 @@ asks for:
   written. It can arrive after others that are newer, and `since` does
   not find it then.
 - 2026.12.1 watches at most 1536 notes for a WebSocket and allows 32
-  channels. 2026.9.0 has no limit on notes.
+  channels. 2026.9.0 has no limit on notes, and Sharkey one of 512. Changes
+  of the notes that were asked for first do not show then.
+- Sharkey does not send a direct note to the timelines of its recipients.
+  They get the notification at once, and the note when they load the
+  timeline again.
 - What a stream sends was not checked for this reader: a note can come with
   another one inside that the account may not read. So mikao asks for the
   note again if it replies to another one, or if it passes on or quotes one
