@@ -16,6 +16,11 @@ x-misskey: &misskey
     redis:
       condition: service_healthy
   security_opt: [no-new-privileges:true]
+  # The image has no directory for files, so Docker gives the volume to
+  # root and uploads would fail.
+  post_start:
+    - command: [chown, "misskey:misskey", /misskey/files]
+      user: root
   mem_limit: 1g
   cpus: 1.5
 
