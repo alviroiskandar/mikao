@@ -1,0 +1,276 @@
+package mastodon
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"math/rand/v2"
+	"net/http"
+	"net/http/httptrace"
+	"net/url"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"mikao/internal/netguard"
+)
+
+// retryPause is the shortest time before a read is repeated.
+const retryPause = 200 * time.Millisecond
+
+// Client calls one server, for one account or anonymously. It may be
+// used concurrently.
+type Client struct {
+	guard  *netguard.Guard
+	origin netguard.Origin
+	token  Secret
+	api    *http.Client
+	list   *http.Client
+	turn   func(context.Context) (leave func(), err error)
+}
+
+// New returns a Client. With the zero Secret it makes anonymous calls.
+func New(g *netguard.Guard, origin netguard.Origin, token Secret) *Client {
+	return &Client{guard: g, origin: origin, token: token, api: g.Client(netguard.API), list: g.Client(netguard.List)}
+}
+
+// InTurn returns a Client that calls wait before each call, and leave when
+// the answer has been read and decoded. This limits how many answers are in
+// memory. RevokeToken does without, as it must not fail because of others.
+func (c *Client) InTurn(wait func(context.Context) (leave func(), err error)) *Client {
+	limited := *c
+	limited.turn = wait
+	return &limited
+}
+
+// Quotes reports whether a text of the server contains the client's token,
+// which the server knows. Such a text must not be stored or shown.
+func (c *Client) Quotes(text string) bool {
+	return !c.token.IsZero() && strings.Contains(text, c.token.Reveal())
+}
+
+type request struct {
+	method string // GET if it is empty
+	path   string
+	name   string     // for errors, in place of a path with something in it
+	query  url.Values // of the URL, so nothing secret
+	// form is sent as the body. Its secrets must be in secrets too, which
+	// keeps them out of errors.
+	form      url.Values
+	secrets   []Secret
+	list      bool // allows a longer answer
+	urgent    bool // does not wait for its turn
+	anonymous bool // leaves out the token
+	// change marks calls that change something. They are not repeated.
+	change bool
+	// decode reads the answer. It is nil if there is nothing to read.
+	decode func(answer) error
+}
+
+// answer is a successful one.
+type answer struct {
+	status int
+	header http.Header
+	body   []byte
+}
+
+func (r request) call() string {
+	name := r.name
+	if name == "" {
+		name = r.path
+	}
+	return r.httpMethod() + " " + name
+}
+
+func (r request) httpMethod() string {
+	if r.method == "" {
+		return http.MethodGet
+	}
+	return r.method
+}
+
+func (c *Client) do(ctx context.Context, r request) error {
+	err := c.send(ctx, r)
+	var e *Error
+	if r.change || !errors.As(err, &e) || !e.transient {
+		return err
+	}
+	select {
+	case <-ctx.Done():
+		return err
+	case <-time.After(retryPause + rand.N(retryPause)): //nolint:gosec // spreads load, not a secret
+	}
+	return c.send(ctx, r)
+}
+
+func (c *Client) send(ctx context.Context, r request) error {
+	withToken := !r.anonymous && !c.token.IsZero()
+	secrets := append([]Secret{c.token}, r.secrets...)
+	if withToken && !c.token.usable() {
+		return &Error{Call: r.call(), Kind: ErrTokenRefused, Detail: "the token has characters no token has; nothing was sent"}
+	}
+	if err := ctx.Err(); err != nil {
+		return &Error{Call: r.call(), Kind: err}
+	}
+	if c.turn != nil && !r.urgent {
+		leave, err := c.turn(ctx)
+		if err != nil {
+			kind := ErrBusy
+			if errors.Is(err, context.Canceled) {
+				kind = context.Canceled
+			}
+			return &Error{Call: r.call(), Kind: kind, Detail: "nothing was sent"}
+		}
+		defer leave()
+	}
+
+	// Nothing is sent before there is a connection, which includes the
+	// TLS handshake.
+	var connected atomic.Bool
+	req, err := c.newRequest(httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+		GotConn: func(httptrace.GotConnInfo) { connected.Store(true) },
+	}), r, withToken)
+	if err != nil {
+		return &Error{Call: r.call(), Kind: ErrRefused, Detail: clean(err.Error(), secrets)}
+	}
+
+	client := c.api
+	if r.list {
+		client = c.list
+	}
+	var data []byte
+	resp, err := client.Do(req)
+	if err == nil {
+		// After "101 Switching Protocols" the body would never end.
+		if resp.StatusCode >= 200 {
+			data, err = io.ReadAll(resp.Body)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode >= 400 {
+			// The status says enough if the explanation is cut off.
+			return refusal(r, resp, data, withToken, secrets)
+		}
+	}
+	if err != nil {
+		return transportError(ctx, r, err, connected.Load(), secrets)
+	}
+
+	if err := read(r, answer{resp.StatusCode, resp.Header, data}); err != nil {
+		e := &Error{Call: r.call(), Kind: ErrNotMastodon, Status: resp.StatusCode, Detail: clean(err.Error(), secrets)}
+		if r.change {
+			e.Kind = ErrOutcomeUnknown
+		}
+		return e
+	}
+	return nil
+}
+
+func (c *Client) newRequest(ctx context.Context, r request, withToken bool) (*http.Request, error) {
+	target := c.origin.String() + r.path
+	if len(r.query) > 0 {
+		target += "?" + r.query.Encode()
+	}
+	var body io.Reader
+	if r.form != nil {
+		body = strings.NewReader(r.form.Encode())
+	}
+	// net/http repeats a POST by itself only if it wrote none of it.
+	req, err := http.NewRequestWithContext(ctx, r.httpMethod(), target, body)
+	if err != nil {
+		return nil, err
+	}
+	if r.form != nil {
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "mikao")
+	if withToken {
+		req.Header.Set("Authorization", "Bearer "+c.token.Reveal())
+	}
+	return req, nil
+}
+
+// refusal makes the error for an answer with status 400 or higher.
+func refusal(r request, resp *http.Response, data []byte, withToken bool, secrets []Secret) error {
+	status := resp.StatusCode
+	e := &Error{Call: r.call(), Status: status}
+	var isMastodon bool
+	e.Code, e.Message, isMastodon = explanation(data, secrets)
+	e.Kind = kindOf(status, resp.Header.Get("WWW-Authenticate"), e.Code, isMastodon, withToken)
+	switch {
+	case r.change && errors.Is(e.Kind, ErrUnavailable):
+		e.Kind = ErrOutcomeUnknown
+	case errors.Is(e.Kind, ErrRateLimited):
+		e.RetryAfter = retryAfter(resp.Header)
+	case status == http.StatusBadGateway, status == http.StatusServiceUnavailable, status == http.StatusGatewayTimeout:
+		e.transient = true
+	}
+	return e
+}
+
+// transportError makes the error for a call without a complete answer.
+func transportError(ctx context.Context, r request, err error, connected bool, secrets []Secret) error {
+	// The text of url.Error has the URL.
+	var inURL *url.Error
+	if errors.As(err, &inURL) {
+		err = inURL.Err
+	}
+	e := &Error{Call: r.call(), Kind: ErrUnavailable, Detail: clean(err.Error(), secrets)}
+
+	// Other errors stay out of the chain: they can quote the server.
+	var dial *netguard.DialError
+	isDial := errors.As(err, &dial)
+	switch {
+	case isDial:
+		e.cause = dial
+	case ctx.Err() != nil:
+		e.cause = ctx.Err()
+	default:
+		for _, known := range []error{netguard.ErrRedirect, netguard.ErrTooLarge, netguard.ErrNotHTTPS} {
+			if errors.Is(err, known) {
+				e.cause = known
+			}
+		}
+	}
+
+	var timeout interface{ Timeout() bool }
+	timedOut := errors.As(err, &timeout) && timeout.Timeout()
+	switch {
+	case r.change && connected && !isDial:
+		e.Kind = ErrOutcomeUnknown
+	case ctx.Err() != nil:
+		e.Kind, e.cause = ctx.Err(), nil
+	case errors.Is(err, netguard.ErrRedirect):
+		e.Kind = ErrNotMastodon
+	case timedOut:
+	case isDial:
+		e.transient = errors.Is(dial, netguard.ErrUnreachable)
+	default:
+		e.transient = connected && e.cause == nil
+	}
+	return e
+}
+
+func read(r request, a answer) error {
+	switch {
+	case a.status < 200 || a.status > 299:
+		return errors.New("unexpected status")
+	case r.decode != nil:
+		return r.decode(a)
+	case len(a.body) > 0 && !json.Valid(a.body):
+		// Something else answered, such as the login page of a proxy.
+		return errors.New("the answer is not JSON")
+	}
+	return nil
+}
+
+func readOne[T element](ctx context.Context, c *Client, r request) (T, error) {
+	var v T
+	r.decode = func(a answer) (err error) {
+		v, err = decodeOne[T](a.body)
+		return err
+	}
+	err := c.do(ctx, r)
+	return v, err
+}
