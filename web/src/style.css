@@ -240,6 +240,62 @@ dialog h2 {
   user-select: all;
 }
 
+.account {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  vertical-align: middle;
+}
+
+.account-avatar {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--border);
+  object-fit: cover;
+}
+
+.accounts {
+  padding: 0;
+  list-style: none;
+}
+
+.accounts [aria-current] {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.connection {
+  padding-bottom: var(--space);
+  border-bottom: 1px solid var(--border);
+}
+
+form + details,
+.connection details {
+  margin-top: var(--space);
+}
+
+.switcher {
+  overflow-wrap: anywhere;
+}
+
+.switcher[open] {
+  /* The list gets a line of its own. */
+  flex-basis: 100%;
+  order: 1;
+}
+
+.switcher summary {
+  cursor: pointer;
+}
+
+.switcher .accounts {
+  max-height: 60vh;
+  margin: 0.4rem 0 0;
+  overflow-y: auto;
+}
+
 .sessions {
   padding: 0;
   list-style: none;

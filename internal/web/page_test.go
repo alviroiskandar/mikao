@@ -76,7 +76,7 @@ func TestFrontPage(t *testing.T) {
 	w := httptest.NewRecorder()
 	testHandler(t, srv.URL).ServeHTTP(w, r)
 
-	view := `{"theme":"system","user":null,"page":{"name":"front","data":{}}}`
+	view := `{"theme":"system","user":null,"page":{"name":"front","data":{}},"account":null,"accounts":[]}`
 	if received != view {
 		t.Errorf("renderer received %s", received)
 	}
@@ -138,7 +138,7 @@ func TestNotFound(t *testing.T) {
 
 func TestViewOfAPage(t *testing.T) {
 	w := get(testHandler(t, ""), pagesAPI+"/", "theme=dark")
-	if got, want := w.Body.String(), `{"theme":"dark","user":null,"page":{"name":"front","data":{}}}`; got != want {
+	if got, want := w.Body.String(), `{"theme":"dark","user":null,"page":{"name":"front","data":{}},"account":null,"accounts":[]}`; got != want {
 		t.Errorf("got %s", got)
 	}
 	if got := w.Header().Get("Content-Type"); got != "application/json" {

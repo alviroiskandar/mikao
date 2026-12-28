@@ -1,6 +1,10 @@
 package service
 
-import "mikao/internal/authz"
+import (
+	"slices"
+
+	"mikao/internal/authz"
+)
 
 // What follows tells an interface what to offer to whom. It is no
 // permission: the operations decide for themselves, by the state of the
@@ -10,15 +14,19 @@ import "mikao/internal/authz"
 type Administration struct {
 	// Roles are those of the users they may manage, and those they may
 	// give to a new one. Nobody else but these users is shown to them.
-	Roles          []authz.Role
-	ReadAudit      bool
-	ChangeSettings bool
+	Roles             []authz.Role
+	ManageConnections bool
+	ReadAudit         bool
+	ChangeSettings    bool
 }
 
 // AdministrationBy returns what the user may administer.
 func AdministrationBy(user User) Administration {
 	return Administration{
-		Roles:          manageableRoles(user.Role),
+		Roles: manageableRoles(user.Role),
+		ManageConnections: slices.ContainsFunc(authz.Roles, func(owner authz.Role) bool {
+			return authz.Allowed(user.Role, authz.ManageConnections, owner)
+		}),
 		ReadAudit:      authz.Allowed(user.Role, authz.ReadAudit, ""),
 		ChangeSettings: authz.Allowed(user.Role, authz.ChangeSettings, ""),
 	}

@@ -22,6 +22,8 @@ type page struct {
 	// canonical is the path search engines list the page under. Without
 	// it the page is private: not indexed and never stored.
 	canonical string
+	// connection is the account whose page it is, if it is one's.
+	connection *service.Connection
 }
 
 // loader gets a page's data for a user who is logged in. It returns
@@ -88,6 +90,16 @@ func (p *pages) load(r *http.Request, load publicLoader) (shown, error) {
 		}
 		found, err = load(r, login)
 	}
+	account := found.connection // Also of its pages that do not exist.
+	accounts := []pagedata.Account{}
+	if login != nil {
+		list, listErr := accountsOf(r, p.auth.service, *login)
+		if listErr == nil {
+			accounts = list
+		} else if err == nil {
+			err = listErr
+		}
+	}
 	status := http.StatusOK
 	var elsewhere *redirectError
 	var input *service.InputError
@@ -104,7 +116,13 @@ func (p *pages) load(r *http.Request, load publicLoader) (shown, error) {
 		}
 		found, status = page{data: pagedata.ServerError{}}, http.StatusInternalServerError
 	}
-	return shown{pagedata.NewView(theme(r), user, found.data), status, found.canonical}, nil
+	view := pagedata.NewView(theme(r), user, found.data)
+	if account != nil {
+		current := newAccount(*account)
+		view.Account = &current
+	}
+	view.Accounts = accounts
+	return shown{view, status, found.canonical}, nil
 }
 
 func (p *pages) view(w http.ResponseWriter, r *http.Request, load publicLoader) {

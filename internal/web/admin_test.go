@@ -18,8 +18,8 @@ import (
 
 const adminUsers = "/api/v1/admin/users"
 
-// answer decodes a successful answer.
-func answer[T any](t *testing.T, w *httptest.ResponseRecorder, status int) T {
+// decoded returns a successful answer.
+func decoded[T any](t *testing.T, w *httptest.ResponseRecorder, status int) T {
 	t.Helper()
 	var result T
 	if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil || w.Code != status ||
@@ -112,7 +112,7 @@ func TestAdministrationLists(t *testing.T) {
 
 	names := func(b *browser, query string) (names string, next *string) {
 		t.Helper()
-		page := answer[apitypes.Page[apitypes.User]](t, b.send("GET", adminUsers+query, ""), http.StatusOK)
+		page := decoded[apitypes.Page[apitypes.User]](t, b.send("GET", adminUsers+query, ""), http.StatusOK)
 		for _, user := range page.Items {
 			names += user.Name + " "
 		}
@@ -129,7 +129,7 @@ func TestAdministrationLists(t *testing.T) {
 		t.Errorf("last page: %q, %v", got, next)
 	}
 
-	log := answer[apitypes.Page[apitypes.AuditEntry]](t, superadmin.send("GET", "/api/v1/admin/audit?limit=1", ""), http.StatusOK)
+	log := decoded[apitypes.Page[apitypes.AuditEntry]](t, superadmin.send("GET", "/api/v1/admin/audit?limit=1", ""), http.StatusOK)
 	if len(log.Items) != 1 || log.Items[0].Action != service.ActionUserLogin || log.Items[0].Subject.Name != "superadmin" || log.Next == nil {
 		t.Errorf("got %+v", log)
 	}
@@ -156,12 +156,12 @@ func TestCreateUser(t *testing.T) {
 		if role != "user" {
 			checkError(t, "admin creates "+role, create(admin, "new", role), http.StatusForbidden, "not_allowed")
 		}
-		created := answer[apitypes.UserWithPassword](t, create(superadmin, "new-"+role, role), http.StatusCreated)
+		created := decoded[apitypes.UserWithPassword](t, create(superadmin, "new-"+role, role), http.StatusCreated)
 		if created.Name != "new-"+role || string(created.Role) != role || created.Disabled {
 			t.Errorf("got %+v", created.User)
 		}
 	}
-	created := answer[apitypes.UserWithPassword](t, create(admin, "bob", "user"), http.StatusCreated)
+	created := decoded[apitypes.UserWithPassword](t, create(admin, "bob", "user"), http.StatusCreated)
 	if w := s.browser().tryLogin("bob", created.Password); w.Code != http.StatusNoContent {
 		t.Errorf("the password does not work: %d %s", w.Code, w.Body)
 	}
@@ -179,7 +179,7 @@ func TestChangeUser(t *testing.T) {
 	path := adminUsers + "/" + bob.ID.String()
 	change := func(method, operation, body string) apitypes.User {
 		t.Helper()
-		return answer[apitypes.User](t, root.send(method, path+operation, body), http.StatusOK)
+		return decoded[apitypes.User](t, root.send(method, path+operation, body), http.StatusOK)
 	}
 
 	session := s.browser().loginAs("bob")
@@ -197,7 +197,7 @@ func TestChangeUser(t *testing.T) {
 		t.Errorf("enable: got %+v", got)
 	}
 	session = s.browser().loginAs("robert")
-	reset := answer[apitypes.UserWithPassword](t, root.send("POST", path+"/reset-password", ""), http.StatusOK)
+	reset := decoded[apitypes.UserWithPassword](t, root.send("POST", path+"/reset-password", ""), http.StatusOK)
 	if session.loggedIn() {
 		t.Error("reset password: the session goes on")
 	}
@@ -244,7 +244,7 @@ func TestLastSuperadmin(t *testing.T) {
 	refused()
 
 	s.add("third", authz.Superadmin)
-	if got := answer[apitypes.User](t, b.send("PUT", path+"/role", object("role", "admin")), http.StatusOK); got.Role != authz.Admin {
+	if got := decoded[apitypes.User](t, b.send("PUT", path+"/role", object("role", "admin")), http.StatusOK); got.Role != authz.Admin {
 		t.Errorf("got %+v", got)
 	}
 	if b.loggedIn() {
@@ -257,7 +257,7 @@ func TestResetPasswordIgnoresTheBody(t *testing.T) {
 	s := newSite(t, nil)
 	s.add("admin", authz.Admin)
 	b := s.browser().loginAs("admin")
-	reset := answer[apitypes.UserWithPassword](t, b.send("POST", adminUsers+"/"+s.alice.ID.String()+"/reset-password", object("password", newPassword)), http.StatusOK)
+	reset := decoded[apitypes.UserWithPassword](t, b.send("POST", adminUsers+"/"+s.alice.ID.String()+"/reset-password", object("password", newPassword)), http.StatusOK)
 	if reset.Password == newPassword || len(reset.Password) < 20 {
 		t.Errorf("got %q", reset.Password)
 	}
@@ -266,8 +266,8 @@ func TestResetPasswordIgnoresTheBody(t *testing.T) {
 	}
 }
 
-// view is what the tests look at in the view of a page.
-type view struct {
+// adminView is what the tests look at in the view of a page.
+type adminView struct {
 	User struct {
 		Administration []struct{ Path string }
 	}
@@ -277,10 +277,10 @@ type view struct {
 	}
 }
 
-func (b *browser) view(path string) (view, int) {
+func (b *browser) adminView(path string) (adminView, int) {
 	b.site.t.Helper()
 	w := b.send("GET", pagesAPI+path, "")
-	var got view
+	var got adminView
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 		b.site.t.Fatalf("%s: %v in %s", path, err, w.Body)
 	}
@@ -293,27 +293,30 @@ func TestAdministrationPages(t *testing.T) {
 	other := s.add("other", authz.User)
 	const missing = "not-found"
 	pages := map[string]map[string]string{ // The page each reader gets.
-		"/admin/users":                              {"alice": missing, "admin": "admin-users", "superadmin": "admin-users"},
-		"/admin/users?after=%00":                    {"alice": missing, "admin": missing, "superadmin": missing},
-		"/admin/users/new":                          {"alice": missing, "admin": "admin-new-user", "superadmin": "admin-new-user"},
-		"/admin/users/" + s.alice.ID.String():       {"alice": missing, "admin": "admin-user", "superadmin": "admin-user"},
-		"/admin/users/" + other.ID.String():         {"alice": missing, "admin": "admin-user", "superadmin": "admin-user"},
-		"/admin/users/" + admin.ID.String():         {"alice": missing, "admin": "admin-user", "superadmin": "admin-user"},
-		"/admin/users/" + superadmin.ID.String():    {"alice": missing, "admin": missing, "superadmin": "admin-user"},
-		"/admin/users/" + uuid.New().String():       {"alice": missing, "admin": missing, "superadmin": missing},
-		"/admin/users/x":                            {"alice": missing, "admin": missing, "superadmin": missing},
-		"/admin/audit":                              {"alice": missing, "admin": missing, "superadmin": "admin-audit"},
-		"/admin/audit?after=x":                      {"alice": missing, "admin": missing, "superadmin": missing},
-		"/admin/audit?after=" + uuid.New().String(): {"alice": missing, "admin": missing, "superadmin": "admin-audit"},
-		"/admin/settings":                           {"alice": missing, "admin": missing, "superadmin": "system-settings"},
+		"/admin/users":                                  {"alice": missing, "admin": "admin-users", "superadmin": "admin-users"},
+		"/admin/users?after=%00":                        {"alice": missing, "admin": missing, "superadmin": missing},
+		"/admin/users/new":                              {"alice": missing, "admin": "admin-new-user", "superadmin": "admin-new-user"},
+		"/admin/users/" + s.alice.ID.String():           {"alice": missing, "admin": "admin-user", "superadmin": "admin-user"},
+		"/admin/users/" + other.ID.String():             {"alice": missing, "admin": "admin-user", "superadmin": "admin-user"},
+		"/admin/users/" + admin.ID.String():             {"alice": missing, "admin": "admin-user", "superadmin": "admin-user"},
+		"/admin/users/" + superadmin.ID.String():        {"alice": missing, "admin": missing, "superadmin": "admin-user"},
+		"/admin/users/" + uuid.New().String():           {"alice": missing, "admin": missing, "superadmin": missing},
+		"/admin/users/x":                                {"alice": missing, "admin": missing, "superadmin": missing},
+		"/admin/audit":                                  {"alice": missing, "admin": missing, "superadmin": "admin-audit"},
+		"/admin/audit?after=x":                          {"alice": missing, "admin": missing, "superadmin": missing},
+		"/admin/audit?after=" + uuid.New().String():     {"alice": missing, "admin": missing, "superadmin": "admin-audit"},
+		"/admin/connections":                            {"alice": missing, "admin": "admin-connections", "superadmin": "admin-connections"},
+		"/admin/connections?owner=" + other.ID.String(): {"alice": missing, "admin": "admin-connections", "superadmin": "admin-connections"},
+		"/admin/settings":                               {"alice": missing, "admin": missing, "superadmin": "system-settings"},
 	}
 	sections := map[string]string{
-		"alice": "[]", "admin": "[{/admin/users}]", "superadmin": "[{/admin/users} {/admin/audit} {/admin/settings}]",
+		"alice": "[]", "admin": "[{/admin/users} {/admin/connections}]",
+		"superadmin": "[{/admin/users} {/admin/connections} {/admin/audit} {/admin/settings}]",
 	}
 	for name, want := range sections {
 		b := s.browser().loginAs(name)
 		for path, readers := range pages {
-			got, status := b.view(path)
+			got, status := b.adminView(path)
 			wantStatus := http.StatusOK
 			if readers[name] == missing {
 				wantStatus = http.StatusNotFound
@@ -356,7 +359,7 @@ func TestUserPageOffers(t *testing.T) {
 		{"superadmin", admin, `"self":false,"manage":true,"resetPassword":true,"roles":["user","superadmin"]}`},
 		{"superadmin", superadmin, `"self":true,"manage":true,"resetPassword":false,"roles":["user","admin"]}`},
 	} {
-		got, _ := s.browser().loginAs(test.reader).view("/admin/users/" + test.subject.ID.String())
+		got, _ := s.browser().loginAs(test.reader).adminView("/admin/users/" + test.subject.ID.String())
 		if !strings.HasSuffix(string(got.Page.Data), test.want) {
 			t.Errorf("%s on %s: got %s, want %s", test.reader, test.subject.Name, got.Page.Data, test.want)
 		}
@@ -364,7 +367,7 @@ func TestUserPageOffers(t *testing.T) {
 	for reader, want := range map[string]string{
 		"admin": `{"roles":["user"]}`, "superadmin": `{"roles":["user","admin","superadmin"]}`,
 	} {
-		if got, _ := s.browser().loginAs(reader).view("/admin/users/new"); string(got.Page.Data) != want {
+		if got, _ := s.browser().loginAs(reader).adminView("/admin/users/new"); string(got.Page.Data) != want {
 			t.Errorf("%s: got %s, want %s", reader, got.Page.Data, want)
 		}
 	}
@@ -380,7 +383,7 @@ func TestPagesOfLists(t *testing.T) {
 	for path, list := range map[string]string{"/admin/users": "users", "/admin/audit": "entries"} {
 		part := func(query string) (count int, next string, first bool) {
 			t.Helper()
-			got, _ := b.view(path + query)
+			got, _ := b.adminView(path + query)
 			var data map[string]json.RawMessage
 			var page apitypes.Page[struct{ ID string }]
 			if err := json.Unmarshal(got.Page.Data, &data); err != nil {

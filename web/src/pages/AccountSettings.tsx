@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { ApiError, send } from "../api";
 import { ActionButton, Field, Form } from "../Form";
-import { useNavigate } from "../Link";
+import { Link, useNavigate } from "../Link";
 import type { AccountSettings as Data, Session } from "../pagedata.gen";
 import { Time } from "../Time";
 
@@ -10,6 +10,9 @@ export function AccountSettings({ data }: { data: Data }) {
   return (
     <>
       <h1>Settings of {data.name}</h1>
+      <p>
+        <Link href="/settings/connections">Your Misskey accounts</Link>
+      </p>
       <Password name={data.name} />
       <Sessions sessions={data.sessions} />
     </>

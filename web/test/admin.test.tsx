@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { App } from "../src/App";
 import type { AdminUser, Page, Reader, View } from "../src/pagedata.gen";
-import { pages, reader } from "./pages";
+import { noAccounts, pages, reader } from "./pages";
 
 let root: Root;
 const leave = vi.fn();
@@ -16,6 +16,7 @@ const viewOf = (page: Page, user: Reader = superadmin): View => ({
   theme: "system",
   user,
   page,
+  ...noAccounts,
 });
 
 const example = <N extends Page["name"]>(name: N) =>

@@ -26,7 +26,6 @@ and each decision it makes is a new file under
 
 ## Misskey access
 
-- [`web-connections`](todo/web-connections.md): Add the pages for one's connections, MiAuth, the account switcher and the administrators' view.
 
 ## Using an account
 

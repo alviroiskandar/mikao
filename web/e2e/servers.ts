@@ -96,12 +96,41 @@ export function addUser(password: string, role: Role = "user"): string {
   return name;
 }
 
+/** A server that answers like Misskey; internal/misskeytest/fakeserver. */
+export async function startMisskey() {
+  const server = await Server.start(["../bin/fakeserver"], {});
+  const host = `localhost:${server.port}`;
+  const post = async (path: string, form: Record<string, string>) => {
+    const body = new URLSearchParams(form);
+    const url = `http://${host}/test/${path}`;
+    return (await fetch(url, { method: "POST", body })).text();
+  };
+  return {
+    host,
+    url: `http://${host}`,
+    /** Makes an access token. */
+    addKey: (username: string, ...permissions: string[]) =>
+      post("key", { username, permissions: permissions.join(" ") }),
+    revoke: (key: string) => post("revoke", { key }),
+    setDown: (down: boolean) => post("down", { down: String(down) }),
+    stop: () => server.stop(),
+  };
+}
+
+export type Misskey = Awaited<ReturnType<typeof startMisskey>>;
+
 /** Each worker has a database of Redis, so that they throttle apart. */
-export const startMikao = (rendererPort: number, worker: number) =>
+export const startMikao = (
+  rendererPort: number,
+  worker: number,
+  origin: string,
+  misskeyHosts: string[],
+) =>
   Server.start(["../bin/mikao", "serve"], {
     ...database,
     MIKAO_REDIS_URL: `${process.env.MIKAO_TEST_REDIS_URL}/${worker % 16}`,
     MIKAO_LISTEN: "127.0.0.1:0",
-    MIKAO_ORIGIN: "https://mikao.example",
+    MIKAO_ORIGIN: origin,
+    MIKAO_DEV_MISSKEY_HOSTS: misskeyHosts.join(),
     MIKAO_RENDERER_URL: `http://127.0.0.1:${rendererPort}`,
   });

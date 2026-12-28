@@ -4,6 +4,8 @@ export interface View {
   theme: Theme;
   user: Reader | null;
   page: Page;
+  account: Account | null;
+  accounts: Array<Account>;
 }
 
 export type Page =
@@ -16,12 +18,19 @@ export type Page =
   | { name: "admin-new-user"; data: AdminNewUser }
   | { name: "admin-user"; data: AdminUser }
   | { name: "admin-audit"; data: AdminAudit }
+  | { name: "connection-settings"; data: ConnectionSettings }
+  | { name: "miauth-return"; data: MiAuthReturn }
+  | { name: "admin-connections"; data: AdminConnections }
+  | { name: "account-home"; data: AccountHome }
+  | { name: "account-unusable"; data: AccountUnusable }
   | { name: "not-found"; data: NotFound }
   | { name: "server-error"; data: ServerError };
 
 export type Front = Record<string, never>;
 
-export type Start = Record<string, never>;
+export interface Start {
+  open: boolean;
+}
 
 export interface Login {
   next: string;
@@ -115,6 +124,84 @@ export interface AuditEntryPage {
 export interface AdminAudit {
   entries: AuditEntryPage;
   first: boolean;
+}
+
+export interface Owner {
+  id: string;
+  name: string;
+}
+
+export type ConnectionState = "disabled" | "invalid" | "active";
+
+export type Party = "owner" | "administrator";
+
+export type Permission = "read:account" | "read:following" | "read:notifications" | "write:drive" | "write:following" | "write:notes" | "write:notifications" | "write:reactions" | "write:votes";
+
+export interface Permissions {
+  granted: Array<Permission>;
+  missing: Array<Permission>;
+  unknown: Array<Permission>;
+}
+
+export interface Connection {
+  id: string;
+  owner: Owner;
+  account: string;
+  server: string;
+  host: string;
+  userId: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string;
+  state: ConnectionState;
+  disabledBy: Party | null;
+  permissions: Permissions;
+  createdAt: string;
+  checkedAt: string;
+}
+
+export interface ConnectionSettings {
+  connections: Array<Connection>;
+  next: string | null;
+  open: boolean;
+}
+
+export interface MiAuthReturn {
+  user: string;
+}
+
+export interface ManagedConnection {
+  id: string;
+  own: boolean;
+  owner: string;
+  account: string;
+  state: ConnectionState;
+  disabledBy: Party | null;
+  createdAt: string;
+  checkedAt: string;
+}
+
+export interface AdminConnections {
+  owner: Owner | null;
+  connections: Array<ManagedConnection>;
+  next: string | null;
+}
+
+export interface Account {
+  id: string;
+  address: string;
+  displayName: string;
+  avatarUrl: string;
+  state: ConnectionState;
+}
+
+export interface AccountHome {
+  account: Account;
+}
+
+export interface AccountUnusable {
+  account: Account;
+  disabledBy: Party | null;
 }
 
 export type NotFound = Record<string, never>;

@@ -60,7 +60,7 @@ test("an admin creates, resets, disables and deletes a user", async ({
   await page.getByRole("link", { name: "Administration" }).click();
   await expect(page).toHaveTitle("Users - mikao");
   const sections = page.getByRole("navigation", { name: "Administration" });
-  await expect(sections.getByRole("link")).toHaveText(["Users"]);
+  await expect(sections.getByRole("link")).toHaveText(["Users", "Connections"]);
 
   await page.getByRole("link", { name: "New user" }).click();
   await expect(page.getByLabel("Role").locator("option")).toHaveText(["user"]);

@@ -23,6 +23,7 @@ var adminSections = []struct {
 	offered     func(service.Administration) bool
 }{
 	{"/admin/users", "Users", func(a service.Administration) bool { return len(a.Roles) > 0 }},
+	{adminConnectionsPath, "Connections", func(a service.Administration) bool { return a.ManageConnections }},
 	{"/admin/audit", "Audit log", func(a service.Administration) bool { return a.ReadAudit }},
 	{"/admin/settings", "Settings", func(a service.Administration) bool { return a.ChangeSettings }},
 }

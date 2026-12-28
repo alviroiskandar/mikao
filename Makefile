@@ -117,6 +117,7 @@ web-samples: $(NODE_MODULES)
 
 # Runs what "build" made, in a browser, inside one container.
 web-e2e: build
+	$(RUN) --env CGO_ENABLED=0 $(GO_IMAGE) go build -o bin/ ./internal/misskeytest/fakeserver
 	$(RUN_WEB) $(NODE_IMAGE) npm run build-samples
 	$(RUN) --env CGO_ENABLED=0 $(GO_IMAGE) go build -o bin/createdb ./internal/dbtest/createdb
 	POSTGRES_IMAGE=$(POSTGRES_IMAGE) REDIS_IMAGE=$(REDIS_IMAGE) \

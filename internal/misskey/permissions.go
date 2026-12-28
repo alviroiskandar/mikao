@@ -10,6 +10,15 @@ import (
 // Permission is something a key allows.
 type Permission string
 
+// Values returns Permissions as text, for the TypeScript of the pages.
+func (Permission) Values() []string {
+	values := make([]string, 0, len(Permissions))
+	for _, p := range Permissions {
+		values = append(values, string(p))
+	}
+	return values
+}
+
 // Permissions are all that mikao uses.
 var Permissions = []Permission{
 	"read:account",
@@ -75,6 +84,11 @@ func (c *Client) CheckPermissions(ctx context.Context) (KeyPermissions, error) {
 	}
 	wg.Wait()
 	if err := context.Cause(ctx); err != nil {
+		var e *Error
+		if !errors.As(err, &e) {
+			// The caller's context ended, not a probe.
+			err = &Error{Endpoint: "i", Kind: err, Detail: "while the permissions were checked"}
+		}
 		return KeyPermissions{}, err
 	}
 

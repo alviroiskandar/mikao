@@ -296,6 +296,16 @@ func (op *operation) checkNewConnection(ctx context.Context, origin netguard.Ori
 	return nil
 }
 
+// NewConnectionsOpen reports whether further accounts may be connected at
+// all, so that nobody is offered what is refused. Everybody may know it.
+func (s *Service) NewConnectionsOpen(ctx context.Context, actor Actor) (open bool, err error) {
+	err = s.read(ctx, actor, func(op *operation) error {
+		open, err = newConnections.read(ctx, op)
+		return err
+	})
+	return open, err
+}
+
 func parseSwitch(text string) (bool, error) {
 	switch text {
 	case "true", "false":

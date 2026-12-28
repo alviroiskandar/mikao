@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"uuid"
@@ -39,24 +40,44 @@ type site struct {
 	service *service.Service
 	alice   service.User
 	stop    func() // Closes the connections to the database.
+	log     *logged
 }
 
-func newSite(t *testing.T, client *redis.Client) *site {
+// logged is a log that a test can read.
+type logged struct {
+	mu   sync.Mutex
+	text strings.Builder
+}
+
+func (l *logged) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.text.Write(p)
+}
+
+func (l *logged) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.text.String()
+}
+
+func newSite(t *testing.T, client *redis.Client, options ...service.Option) *site {
 	t.Helper()
 	pool := dbtest.New(t)
-	svc := service.New(pool, password.New(password.Params{Memory: 64, Time: 1, Threads: 1}, 4))
+	svc := service.New(pool, password.New(password.Params{Memory: 64, Time: 1, Threads: 1}, 4), options...)
+	log := &logged{}
 	h, err := Handler(Options{
 		Origin:         "https://mikao.example",
 		Service:        svc,
 		Redis:          client,
 		TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.1/32")},
 		Assets:         testAssets,
-		Log:            slog.New(slog.DiscardHandler),
+		Log:            slog.New(slog.NewTextHandler(log, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &site{h, t, svc, service.User{}, pool.Close}
+	s := &site{h, t, svc, service.User{}, pool.Close, log}
 	s.alice = s.add("alice", authz.User)
 	return s
 }
@@ -225,6 +246,7 @@ func TestEveryRoute(t *testing.T) {
 	public := map[string]bool{
 		"/healthz": true, "/favicon.svg": true, "/assets/browser-1.js": true, "/assets/browser-2.css": true, "/assets/*": true,
 		"/": true, "/login": true, "/*": true,
+		miAuthReturnPath: true, pagesAPI + miAuthReturnPath: true,
 		pagesAPI + "/": true, pagesAPI + "/login": true, pagesAPI + "/*": true,
 		"/api/v1/login": true, "/api/v1/logout": true, "/api/*": true,
 	}
@@ -233,7 +255,7 @@ func TestEveryRoute(t *testing.T) {
 	routes := 0
 	err := chi.Walk(s.Handler.(chi.Routes), func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
 		routes++
-		path := strings.NewReplacer("*", "x", "{id}", uuid.New().String()).Replace(route)
+		path := strings.NewReplacer("*", "x", "{account}", "x@misskey.example", "{id}", uuid.New().String()).Replace(route)
 		if method != "GET" && method != "HEAD" && method != "OPTIONS" {
 			for name, header := range map[string]http.Header{
 				"another site":            {"Sec-Fetch-Site": {"cross-site"}, "Origin": {"https://evil.example"}},

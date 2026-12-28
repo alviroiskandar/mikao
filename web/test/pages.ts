@@ -1,4 +1,11 @@
-import type { Page, Reader, User } from "../src/pagedata.gen";
+import type {
+  Account,
+  Connection,
+  ManagedConnection,
+  Page,
+  Reader,
+  User,
+} from "../src/pagedata.gen";
 
 export const reader = (name: string, ...sections: string[]): Reader => ({
   name,
@@ -16,11 +23,58 @@ const someone: User = {
   createdAt: "2026-12-01T08:00:00.123Z",
 };
 
+export const accounts: Account[] = [
+  {
+    id: "1",
+    address: "alice@misskey.example",
+    displayName: "Alice <b>",
+    avatarUrl: "https://media.example/alice.png",
+    state: "active",
+  },
+  {
+    id: "2",
+    address: "bob@localhost:3000",
+    displayName: "",
+    avatarUrl: "http://localhost:3000/bob.png",
+    state: "invalid",
+  },
+];
+export const noAccounts = { account: null, accounts: [] };
+const [alice, bob] = accounts as [Account, Account];
+
+export const connection: Connection = {
+  id: "1",
+  owner: { id: "9", name: "carol" },
+  account: "alice@misskey.example",
+  server: "https://misskey.example",
+  host: "misskey.example",
+  userId: "a1",
+  username: "alice",
+  displayName: "Alice <b>",
+  avatarUrl: "https://media.example/alice.png",
+  state: "active",
+  disabledBy: null,
+  permissions: { granted: ["read:account"], missing: [], unknown: [] },
+  createdAt: "2026-12-01T08:00:00.123Z",
+  checkedAt: "2026-12-28T08:00:00Z",
+};
+
+export const managed: ManagedConnection = {
+  id: "1",
+  own: false,
+  owner: "carol",
+  account: "alice@misskey.example",
+  state: "active",
+  disabledBy: null,
+  createdAt: "2026-12-01T08:00:00.123Z",
+  checkedAt: "2026-12-28T08:00:00Z",
+};
+
 /** At least one example of every page; the tests render each of them. */
 const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
   {
     front: [{}],
-    start: [{}],
+    start: [{ open: true }, { open: false }],
     login: [{ next: "/" }],
     "account-settings": [
       {
@@ -135,6 +189,65 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
         first: false,
       },
       { entries: { items: [], next: null }, first: true },
+    ],
+    "connection-settings": [
+      { connections: [], next: null, open: true },
+      {
+        connections: [
+          connection,
+          {
+            ...connection,
+            id: "2",
+            account: "bob@misskey.example",
+            state: "invalid",
+            permissions: {
+              granted: ["read:account"],
+              missing: ["write:notes"],
+              unknown: ["write:votes"],
+            },
+          },
+          {
+            ...connection,
+            id: "3",
+            account: "carol@misskey.example",
+            state: "disabled",
+            disabledBy: "owner",
+          },
+          {
+            ...connection,
+            id: "4",
+            account: "dave@misskey.example",
+            state: "disabled",
+            disabledBy: "administrator",
+          },
+        ],
+        next: "4",
+        open: false,
+      },
+    ],
+    "miauth-return": [{ user: "alice" }, { user: "" }],
+    "admin-connections": [
+      { owner: null, connections: [], next: null },
+      {
+        owner: { id: "9", name: "carol" },
+        connections: [
+          managed,
+          { ...managed, id: "2", own: true, state: "invalid" },
+          {
+            ...managed,
+            id: "3",
+            state: "disabled",
+            disabledBy: "administrator",
+          },
+        ],
+        next: "3",
+      },
+    ],
+    "account-home": [{ account: alice }],
+    "account-unusable": [
+      { account: bob, disabledBy: null },
+      { account: { ...bob, state: "disabled" }, disabledBy: "owner" },
+      { account: { ...bob, state: "disabled" }, disabledBy: "administrator" },
     ],
     "not-found": [{}],
     "server-error": [{}],

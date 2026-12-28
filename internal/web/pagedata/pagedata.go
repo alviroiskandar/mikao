@@ -30,6 +30,11 @@ var Pages = []Data{
 	AdminNewUser{},
 	AdminUser{},
 	AdminAudit{},
+	ConnectionSettings{},
+	MiAuthReturn{},
+	AdminConnections{},
+	AccountHome{},
+	AccountUnusable{},
 	NotFound{},
 	ServerError{},
 }
@@ -46,8 +51,12 @@ type Data interface {
 // Front is the public front page.
 type Front struct{}
 
-// Start is the front page for a user who is logged in.
-type Start struct{}
+// Start is the front page for a user who is logged in. Their accounts are
+// part of every view.
+type Start struct {
+	// Open is whether further accounts may be connected.
+	Open bool `json:"open"`
+}
 
 // Login is the login page.
 type Login struct {
@@ -127,6 +136,62 @@ type AdminAudit struct {
 	First bool `json:"first"`
 }
 
+// ConnectionSettings is the page on one's own connections.
+type ConnectionSettings struct {
+	// Connections are in the order in which they were made.
+	Connections []api.Connection `json:"connections"`
+	// Next asks for the part of the list after this one, or is nil.
+	Next *string `json:"next"`
+	// Open is whether further accounts may be connected.
+	Open bool `json:"open"`
+}
+
+// MiAuthReturn is the page to which a Misskey server sends the browser
+// after its user has approved mikao there. The MiAuth session in its URL
+// is no part of the data, as it is a secret.
+type MiAuthReturn struct {
+	// User is who gets the connection, or empty if nobody is logged in.
+	User string `json:"user"`
+}
+
+// AdminConnections lists the connections that the reader may manage.
+type AdminConnections struct {
+	// Owner is the user whose connections these are, or nil if they are
+	// those of all.
+	Owner       *api.Owner          `json:"owner"`
+	Connections []ManagedConnection `json:"connections"`
+	// Next asks for the part of the list after this one, or is nil.
+	Next *string `json:"next"`
+}
+
+// ManagedConnection is what administrators need to know of a connection:
+// that it exists and in which state.
+type ManagedConnection struct {
+	ID string `json:"id"`
+	// Own is whether it is the reader's, who then is no administrator of
+	// it.
+	Own        bool                    `json:"own"`
+	Owner      string                  `json:"owner"`
+	Account    string                  `json:"account"`
+	State      service.ConnectionState `json:"state"`
+	DisabledBy *service.Party          `json:"disabledBy"`
+	CreatedAt  time.Time               `json:"createdAt"`
+	CheckedAt  time.Time               `json:"checkedAt"`
+}
+
+// AccountHome is the first page of a Misskey account.
+type AccountHome struct {
+	Account Account `json:"account"`
+}
+
+// AccountUnusable is shown in place of every page of an account whose
+// connection is disabled or has no valid key.
+type AccountUnusable struct {
+	Account Account `json:"account"`
+	// DisabledBy is nil if the key is what is wrong.
+	DisabledBy *service.Party `json:"disabledBy"`
+}
+
 // NotFound is shown for a URL that leads to nothing the reader may see.
 type NotFound struct{}
 
@@ -161,6 +226,21 @@ func (AdminUser) PageName() string { return "admin-user" }
 func (AdminAudit) PageName() string { return "admin-audit" }
 
 // PageName implements Data.
+func (ConnectionSettings) PageName() string { return "connection-settings" }
+
+// PageName implements Data.
+func (MiAuthReturn) PageName() string { return "miauth-return" }
+
+// PageName implements Data.
+func (AdminConnections) PageName() string { return "admin-connections" }
+
+// PageName implements Data.
+func (AccountHome) PageName() string { return "account-home" }
+
+// PageName implements Data.
+func (AccountUnusable) PageName() string { return "account-unusable" }
+
+// PageName implements Data.
 func (NotFound) PageName() string { return "not-found" }
 
 // PageName implements Data.
@@ -173,6 +253,22 @@ type View struct {
 	// User is who is logged in, or nil. The header shows it.
 	User *Reader `json:"user"`
 	Page Page    `json:"page"`
+	// Account is the one whose page it is, or nil.
+	Account *Account `json:"account"`
+	// Accounts are those of the user, the oldest first.
+	Accounts []Account `json:"accounts"`
+}
+
+// Account is a Misskey account that the reader has connected.
+type Account struct {
+	// ID is that of the connection. What the browser keeps for an account
+	// is stored under it.
+	ID string `json:"id"`
+	// Address is <user>@<host>.
+	Address     string                  `json:"address"`
+	DisplayName string                  `json:"displayName"` // may be empty
+	AvatarURL   string                  `json:"avatarUrl"`   // may be empty
+	State       service.ConnectionState `json:"state"`
 }
 
 // Reader is what every page knows about the user who looks at it.
@@ -194,9 +290,9 @@ type Page struct {
 	Data Data   `json:"data"`
 }
 
-// NewView returns the view showing data.
+// NewView returns the view showing data, without accounts.
 func NewView(theme Theme, user *Reader, data Data) View {
-	return View{Theme: theme, User: user, Page: Page{Name: data.PageName(), Data: data}}
+	return View{Theme: theme, User: user, Page: Page{Name: data.PageName(), Data: data}, Accounts: []Account{}}
 }
 
 // Theme is the reader's choice of colours.

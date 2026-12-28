@@ -23,7 +23,8 @@ type Fake struct {
 	URL  string
 	Host string
 
-	t testing.TB
+	// problem tells of a call that no test expects.
+	problem func(format string, args ...any)
 
 	mu       sync.Mutex
 	before   func(endpoint string)
@@ -48,12 +49,24 @@ type FakeKey struct {
 // NewFake starts a server that runs until the test ends.
 func NewFake(t testing.TB) *Fake {
 	t.Helper()
-	f := &Fake{t: t, keys: map[string]*FakeKey{}, sessions: map[string]string{}}
-	server := httptest.NewServer(http.HandlerFunc(f.serve))
+	f := &Fake{}
+	server := httptest.NewUnstartedServer(f)
+	f.init(server.Listener.Addr().String(), t.Errorf)
+	server.Start()
 	t.Cleanup(server.Close)
-	f.URL = server.URL
-	f.Host = server.Listener.Addr().String()
 	return f
+}
+
+// NewFakeAt returns a Fake that somebody else serves at a host and port.
+func NewFakeAt(host string, problem func(format string, args ...any)) *Fake {
+	f := &Fake{}
+	f.init(host, problem)
+	return f
+}
+
+func (f *Fake) init(host string, problem func(format string, args ...any)) {
+	f.URL, f.Host, f.problem = "http://"+host, host, problem
+	f.keys, f.sessions = map[string]*FakeKey{}, map[string]string{}
 }
 
 // Guard returns a guard that allows these servers.
@@ -166,10 +179,11 @@ var probed = map[string]string{
 	"notes/polls/vote":          "write:votes",
 }
 
-func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
+// ServeHTTP implements http.Handler.
+func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		f.t.Errorf("read a request: %v", err)
+		f.problem("read a request: %v", err)
 	}
 	endpoint := strings.TrimPrefix(r.URL.Path, "/api/")
 	session, isMiAuth := strings.CutSuffix(strings.TrimPrefix(endpoint, "miauth/"), "/check")
@@ -199,7 +213,7 @@ func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 	case f.down:
 		w.WriteHeader(http.StatusServiceUnavailable)
 	case (endpoint == "meta" || endpoint == "emojis") && token != "":
-		f.t.Errorf("%s was called with a key", endpoint)
+		f.problem("%s was called with a key", endpoint)
 		fail(http.StatusForbidden, "PERMISSION_DENIED")
 	case endpoint == "emojis":
 		list := []map[string]string{}
@@ -250,7 +264,7 @@ func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 			"isFollowing": slices.Contains(key.Follows, params.UserID),
 		})
 	case probed[endpoint] == "":
-		f.t.Errorf("unexpected call of %s", endpoint)
+		f.problem("unexpected call of %s", endpoint)
 		fail(http.StatusNotFound, "UNKNOWN_API_ENDPOINT")
 	case !slices.Contains(key.Permissions, probed[endpoint]):
 		fail(http.StatusForbidden, "PERMISSION_DENIED")

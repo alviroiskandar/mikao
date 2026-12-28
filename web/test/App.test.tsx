@@ -5,12 +5,13 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { App } from "../src/App";
 import type { Page, View } from "../src/pagedata.gen";
-import { reader } from "./pages";
+import { accounts, noAccounts, reader } from "./pages";
 
 const viewOf = (name: Page["name"]): View => ({
   theme: "system",
   user: null,
   page: { name, data: {} } as Page,
+  ...noAccounts,
 });
 
 let root: Root;
@@ -159,4 +160,43 @@ test("the theme applies at once and is kept in a cookie", async () => {
   expect(select.value).toBe("dark");
   expect(document.documentElement.dataset.theme).toBe("dark");
   expect(document.cookie).toContain("theme=dark");
+});
+
+test("the header shows the account of the page, and so does the tab", async () => {
+  const [alice, bob] = accounts;
+  const viewFor = (account: typeof alice): View => ({
+    ...viewOf("front"),
+    user: reader("alice"),
+    page: { name: "account-home", data: { account } } as Page,
+    account: account ?? null,
+    accounts,
+  });
+  fetched.mockResolvedValueOnce(Response.json(viewFor(alice)));
+  await click();
+  const summary = () => document.querySelector("header summary")?.textContent;
+  expect(summary()).toContain("alice@misskey.example");
+  expect(document.title).toBe("alice@misskey.example: Home - mikao");
+
+  const links = [...document.querySelectorAll("header nav a")];
+  expect(links.map((link) => link.getAttribute("href"))).toEqual([
+    "/a/alice@misskey.example/home",
+    "/a/bob@localhost:3000/home",
+    "/settings/connections",
+  ]);
+  expect(links.map((link) => link.getAttribute("aria-current"))).toEqual([
+    "true",
+    null,
+    null,
+  ]);
+  expect(links[1]?.textContent).toContain("needs a new key");
+
+  // Nothing of one account stays for the next.
+  document.querySelector("details")?.setAttribute("open", "");
+  const heading = document.querySelector("h1");
+  fetched.mockResolvedValueOnce(Response.json(viewFor(bob)));
+  await act(async () => (links[1] as HTMLElement).click());
+  expect(location.pathname).toBe("/a/bob@localhost:3000/home");
+  expect(summary()).toContain("bob@localhost:3000");
+  expect(document.querySelector("details")?.open).toBe(false);
+  expect(document.querySelector("h1")).not.toBe(heading);
 });

@@ -17,7 +17,7 @@ MISSKEY_RUN = $(RUN) \
 	--volume $(dir $(MIKAO_MISSKEY_CREDENTIALS)):/credentials \
 	--env MIKAO_MISSKEY_CREDENTIALS=/credentials/$(notdir $(MIKAO_MISSKEY_CREDENTIALS))
 
-.PHONY: misskey-up misskey-down misskey-reset test-misskey
+.PHONY: misskey-up misskey-down misskey-reset test-misskey test-misskey-web
 
 # Starts both instances and makes the accounts, tokens and notes that are
 # missing.
@@ -43,3 +43,10 @@ test-misskey: | $(CACHE)
 	POSTGRES_IMAGE=$(POSTGRES_IMAGE) REDIS_IMAGE=$(REDIS_IMAGE) TEST_NETWORK=$(MISSKEY_NETWORK) \
 		scripts/with-test-servers.sh $(MISSKEY_RUN) -- $(GO_IMAGE) \
 		go test -race -count=1 -timeout 5m -tags misskey -run '^TestMisskey' ./...
+
+# Approves mikao on the pages of the instances, in a browser.
+test-misskey-web: build
+	$(RUN) --env CGO_ENABLED=0 $(GO_IMAGE) go build -o bin/ ./internal/dbtest/... ./internal/misskeytest/fakeserver
+	POSTGRES_IMAGE=$(POSTGRES_IMAGE) REDIS_IMAGE=$(REDIS_IMAGE) TEST_NETWORK=$(MISSKEY_NETWORK) \
+		scripts/with-test-servers.sh $(MISSKEY_RUN) --workdir /src/web -- $(PLAYWRIGHT_IMAGE) \
+		npx playwright test misskey.spec.ts --project "with renderer"

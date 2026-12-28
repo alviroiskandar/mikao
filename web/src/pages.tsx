@@ -1,13 +1,18 @@
 import type { ComponentType } from "react";
 
-import type { Page } from "./pagedata.gen";
+import type { Page, View } from "./pagedata.gen";
+import { AccountHome } from "./pages/AccountHome";
 import { AccountSettings } from "./pages/AccountSettings";
+import { AccountUnusable } from "./pages/AccountUnusable";
 import { AdminAudit } from "./pages/AdminAudit";
+import { AdminConnections } from "./pages/AdminConnections";
 import { AdminNewUser } from "./pages/AdminNewUser";
 import { AdminUser } from "./pages/AdminUser";
 import { AdminUsers } from "./pages/AdminUsers";
+import { ConnectionSettings } from "./pages/ConnectionSettings";
 import { Front } from "./pages/Front";
 import { Login } from "./pages/Login";
+import { MiAuthReturn } from "./pages/MiAuthReturn";
 import { NotFound } from "./pages/NotFound";
 import { ServerError } from "./pages/ServerError";
 import { Start } from "./pages/Start";
@@ -68,6 +73,26 @@ const definitions: { [N in Page["name"]]: Definition<DataOf<N>> } = {
     Component: AdminAudit,
     head: () => ({ title: "Audit log - mikao" }),
   },
+  "connection-settings": {
+    Component: ConnectionSettings,
+    head: () => ({ title: "Connections - mikao" }),
+  },
+  "miauth-return": {
+    Component: MiAuthReturn,
+    head: () => ({ title: "Connect an account - mikao" }),
+  },
+  "admin-connections": {
+    Component: AdminConnections,
+    head: () => ({ title: "Connections of users - mikao" }),
+  },
+  "account-home": {
+    Component: AccountHome,
+    head: () => ({ title: "Home - mikao" }),
+  },
+  "account-unusable": {
+    Component: AccountUnusable,
+    head: () => ({ title: "Not usable - mikao" }),
+  },
   "not-found": {
     Component: NotFound,
     head: () => ({ title: "Page not found - mikao" }),
@@ -86,8 +111,11 @@ export function isKnown(page: Page): boolean {
   return Object.hasOwn(definitions, page.name);
 }
 
-export function headOf(page: Page): Head {
-  return definitionOf(page.name).head(page.data);
+/** Tabs begin with the account, if the page belongs to one. */
+export function headOf({ page, account }: View): Head {
+  const head = definitionOf(page.name).head(page.data);
+  if (account === null) return head;
+  return { ...head, title: `${account.address}: ${head.title}` };
 }
 
 export function PageContent({ page }: { page: Page }) {

@@ -1,0 +1,83 @@
+// Command fakeserver runs a misskeytest.Fake for browser tests, with the
+// page on which users approve a MiAuth session. It serves whoever can
+// reach it, so it is for tests only.
+package main
+
+import (
+	"fmt"
+	"html/template"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
+	"time"
+
+	"mikao/internal/misskeytest"
+)
+
+// approval is what Misskey's page does, with a field for whose account it
+// is in place of a login.
+var approval = template.Must(template.New("").Parse(`<!DOCTYPE html>
+<title>Approval</title>
+<h1>Allow {{.Get "name"}}?</h1>
+<form method="post">
+<label>Account <input name="username"></label>
+<button>Accept</button>
+</form>
+`))
+
+func main() {
+	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	if err := run(log); err != nil {
+		log.Error("fakeserver failed", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run(log *slog.Logger) error {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return err
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	// Another site than mikao, which the tests open at 127.0.0.1.
+	fake := misskeytest.NewFakeAt(fmt.Sprintf("localhost:%d", port), func(format string, args ...any) {
+		log.Error("problem: " + fmt.Sprintf(format, args...))
+	})
+
+	mux := http.NewServeMux()
+	mux.Handle("/api/", fake)
+	mux.HandleFunc("GET /miauth/{session}", func(w http.ResponseWriter, r *http.Request) {
+		_ = approval.Execute(w, r.URL.Query())
+	})
+	mux.HandleFunc("POST /miauth/{session}", func(w http.ResponseWriter, r *http.Request) {
+		session := r.PathValue("session")
+		callback, err := url.Parse(r.URL.Query().Get("callback"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		fake.Approve(session, fake.AddKey(r.FormValue("username")))
+		callback.RawQuery = url.Values{"session": {session}}.Encode()
+		http.Redirect(w, r, callback.String(), http.StatusSeeOther) //nolint:gosec // MiAuth lets anybody name the callback
+	})
+	// For the tests: makes a key, or ends one, or turns the server off.
+	mux.HandleFunc("POST /test/key", func(w http.ResponseWriter, r *http.Request) {
+		name := r.FormValue("username")
+		_, _ = w.Write([]byte(fake.Add(misskeytest.FakeKey{
+			ID: "id" + name, Username: name, Permissions: strings.Fields(r.FormValue("permissions")),
+		})))
+	})
+	mux.HandleFunc("POST /test/revoke", func(_ http.ResponseWriter, r *http.Request) {
+		fake.Revoke(r.FormValue("key"))
+	})
+	mux.HandleFunc("POST /test/down", func(_ http.ResponseWriter, r *http.Request) {
+		fake.SetDown(r.FormValue("down") == "true")
+	})
+
+	log.Info("listening", "port", port)
+	server := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	return server.Serve(ln)
+}

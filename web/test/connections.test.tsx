@@ -1,0 +1,244 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import { App } from "../src/App";
+import type {
+  Connection,
+  ManagedConnection,
+  Page,
+  View,
+} from "../src/pagedata.gen";
+import { connection, managed, noAccounts, reader } from "./pages";
+
+let root: Root;
+const leave = vi.fn();
+const fetched = vi.fn<typeof fetch>();
+
+const viewOf = (page: Page, user = true): View => ({
+  theme: "system",
+  user: user ? reader("carol") : null,
+  page,
+  ...noAccounts,
+});
+const settings = (...connections: Connection[]) =>
+  viewOf({
+    name: "connection-settings",
+    data: { connections, next: null, open: true },
+  });
+const returned = (user: string) =>
+  viewOf({ name: "miauth-return", data: { user } }, user !== "");
+
+const show = (view: View) =>
+  act(async () => root.render(<App view={view} leave={leave} />));
+
+const button = (name: string) => {
+  const found = [...document.querySelectorAll("main button")].find(
+    (each) =>
+      each.getAttribute("aria-label") === name || each.textContent === name,
+  );
+  if (!found) throw new Error(`no button ${name}`);
+  return found as HTMLButtonElement;
+};
+const click = (name: string) => act(async () => button(name).click());
+const names = () =>
+  [...document.querySelectorAll("main .actions button")].map(
+    (each) => each.textContent,
+  );
+const text = () => document.querySelector("main")?.textContent;
+const status = () => document.querySelector("[role=status]")?.textContent;
+
+/** What was sent to change something. */
+const sent = () =>
+  fetched.mock.calls
+    .filter(([, init]) => init?.method !== undefined)
+    .map(([url, init]) => [
+      init?.method,
+      url,
+      init?.body ? JSON.parse(String(init.body)) : undefined,
+    ]);
+const refusal = (code: string, status: number) =>
+  Response.json({ error: { code, message: `It is ${code}.` } }, { status });
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("fetch", fetched);
+  history.replaceState(null, "", "/settings/connections");
+  document.body.innerHTML = '<div id="root"></div>';
+  root = createRoot(document.body.firstElementChild as Element);
+  // jsdom knows no modal dialogs.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+    this.dispatchEvent(new Event("close"));
+  };
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  vi.resetAllMocks();
+  sessionStorage.clear();
+});
+
+test.each([
+  [{}, ["Check", "Disable", "Remove"]],
+  [{ state: "invalid" }, ["Check", "Disable", "Remove"]],
+  [{ state: "disabled", disabledBy: "owner" }, ["Enable", "Remove"]],
+  [{ state: "disabled", disabledBy: "administrator" }, []],
+] as [Partial<Connection>, string[]][])(
+  "what %o offers",
+  async (change, offered) => {
+    await show(settings({ ...connection, ...change }));
+    expect(names()).toEqual(offered);
+    const replace = [...document.querySelectorAll("summary")].some(
+      (each) => each.textContent === "Replace the access token",
+    );
+    expect(replace).toBe(change.disabledBy !== "administrator");
+  },
+);
+
+test("removing asks first, and tells of a key that is left", async () => {
+  await show(settings(connection));
+  await click("Remove");
+  expect(sent()).toEqual([]);
+  expect(document.querySelector("dialog")?.textContent).toContain(
+    "Remove alice@misskey.example?",
+  );
+  fetched.mockResolvedValueOnce(
+    Response.json({ ...connection, keyRevoked: false }),
+  );
+  fetched.mockResolvedValueOnce(Response.json(settings()));
+  await act(async () =>
+    document
+      .querySelector<HTMLButtonElement>("dialog button:last-of-type")
+      ?.click(),
+  );
+  expect(sent()).toEqual([
+    ["DELETE", "/api/v1/accounts/alice@misskey.example", undefined],
+  ]);
+  expect(document.querySelector(".connection")).toBeNull();
+  expect(status()).toContain("is removed");
+  expect(status()).toContain("may still be valid");
+  const link = document.querySelector<HTMLAnchorElement>("[role=status] a");
+  expect(link?.href).toBe("https://misskey.example/settings/apps");
+});
+
+test("connecting begins on the server", async () => {
+  await show(settings());
+  const input = document.querySelector("[name=server]") as HTMLInputElement;
+  input.value = "misskey.example";
+  const url = "https://misskey.example/miauth/x";
+  fetched.mockResolvedValueOnce(Response.json({ url }));
+  await click("Continue on the server");
+  expect(sent()).toEqual([
+    ["POST", "/api/v1/me/miauth", { server: "misskey.example" }],
+  ]);
+  expect(leave).toHaveBeenCalledWith(url);
+});
+
+const back = "/settings/connections/miauth";
+
+test("coming back changes nothing until the reader says so", async () => {
+  history.replaceState(null, "", `${back}?session=s3cret`);
+  await show(returned("carol"));
+  expect(location.pathname + location.search).toBe(back);
+  expect(text()).toContain("carol");
+  expect(document.body.innerHTML).not.toContain("s3cret");
+  expect(fetched).not.toHaveBeenCalled();
+
+  fetched.mockResolvedValueOnce(
+    Response.json({ ...connection, oldKeyRevoked: true }),
+  );
+  fetched.mockResolvedValueOnce(Response.json(returned("carol")));
+  await click("Connect the account");
+  expect(sent()).toEqual([
+    ["POST", "/api/v1/me/miauth/complete", { session: "s3cret" }],
+  ]);
+  // The header is loaded anew, without the session.
+  expect(fetched.mock.calls[1]?.[0]).toBe(`/api/v1/pages${back}`);
+  expect(document.querySelector("h1")?.textContent).toContain("is connected");
+  expect(sessionStorage.length).toBe(0);
+});
+
+test("the session outlives a login, but not a refusal", async () => {
+  history.replaceState(null, "", `${back}?session=s3cret`);
+  await show(returned(""));
+  const login = document.querySelector<HTMLAnchorElement>("main a");
+  expect(login?.getAttribute("href")).toBe(`/login?next=${back}`);
+  await act(async () => root.unmount());
+
+  root = createRoot(document.body.firstElementChild as Element);
+  await show(returned("carol"));
+  fetched.mockResolvedValueOnce(refusal("not_logged_in", 401));
+  await click("Connect the account");
+  expect(leave).toHaveBeenCalledWith(new URL(back, location.href).href);
+  expect(sessionStorage.length).toBe(1);
+
+  fetched.mockResolvedValueOnce(refusal("already_connected", 409));
+  fetched.mockResolvedValueOnce(Response.json(returned("carol")));
+  await click("Connect the account");
+  expect(document.querySelector("[role=alert]")?.textContent).toBe(
+    "It is already_connected.",
+  );
+  expect(document.querySelector("main button")).toBeNull();
+  expect(sessionStorage.length).toBe(0);
+});
+
+test("coming back without a session", async () => {
+  history.replaceState(null, "", back);
+  await show(returned("carol"));
+  expect(text()).toContain("nothing to connect");
+  expect(document.querySelector("main button")).toBeNull();
+});
+
+test("what administrators can do to the connections of others", async () => {
+  const view = (...connections: ManagedConnection[]) =>
+    viewOf({
+      name: "admin-connections",
+      data: { owner: null, connections, next: null },
+    });
+  await show(
+    view(
+      managed,
+      { ...managed, id: "2", state: "disabled", disabledBy: "owner" },
+      { ...managed, id: "3", state: "disabled", disabledBy: "administrator" },
+      { ...managed, id: "4", own: true },
+    ),
+  );
+  const rows = [...document.querySelectorAll("tbody tr")];
+  expect(
+    rows.map((row) =>
+      [...row.querySelectorAll("button")].map((each) => each.textContent),
+    ),
+  ).toEqual([
+    ["Disable", "Remove"],
+    ["Disable", "Remove"],
+    ["Enable", "Remove"],
+    [],
+  ]);
+
+  fetched.mockResolvedValueOnce(refusal("not_found", 404));
+  await act(async () => rows[0]?.querySelector("button")?.click());
+  expect(sent()).toEqual([
+    ["POST", "/api/v1/admin/connections/1/disable", undefined],
+  ]);
+  expect(rows[0]?.querySelector("[role=alert]")?.textContent).toBe(
+    "It is not_found.",
+  );
+
+  await act(async () => rows[0]?.querySelectorAll("button")[1]?.click());
+  fetched.mockResolvedValueOnce(
+    Response.json({ ...connection, keyRevoked: false }),
+  );
+  fetched.mockResolvedValueOnce(Response.json(view()));
+  await act(async () =>
+    document
+      .querySelector<HTMLButtonElement>("dialog button:last-of-type")
+      ?.click(),
+  );
+  // It is not for the administrator to revoke it.
+  expect(status()).toContain("carol can revoke it");
+});

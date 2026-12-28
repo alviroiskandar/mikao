@@ -23,7 +23,7 @@ their own. Everything else a user can make mikao keep or do is limited.
 
 ## Depends on
 
-- `web-connections`
+Nothing.
 
 ## Done when
 

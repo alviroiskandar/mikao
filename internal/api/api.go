@@ -122,6 +122,30 @@ func NewConnection(c service.Connection) Connection {
 	return result
 }
 
+// ReplacedKey is a connection that has got another key.
+type ReplacedKey struct {
+	Connection
+	// OldKeyRevoked is false if the key it had may still be valid.
+	OldKeyRevoked bool `json:"oldKeyRevoked"`
+}
+
+// NewReplacedKey presents the result of replacing a key.
+func NewReplacedKey(result service.Revocation) ReplacedKey {
+	return ReplacedKey{NewConnection(result.Connection), result.Err == nil}
+}
+
+// RemovedConnection is a connection that is gone.
+type RemovedConnection struct {
+	Connection
+	// KeyRevoked is false if its key may still be valid.
+	KeyRevoked bool `json:"keyRevoked"`
+}
+
+// NewRemovedConnection presents the result of removing a connection.
+func NewRemovedConnection(result service.Revocation) RemovedConnection {
+	return RemovedConnection{NewConnection(result.Connection), result.Err == nil}
+}
+
 func notNull[T any](list []T) []T {
 	if list == nil {
 		return []T{}

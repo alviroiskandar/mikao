@@ -168,6 +168,9 @@ func TestCreateUserPermissions(t *testing.T) {
 		if _, err := f.ListAudit(t.Context(), actor, service.PageRequest{}); administration.ReadAudit != (err == nil) {
 			t.Errorf("%s is offered the audit log: %v, but reading it: %v", actorRole, administration.ReadAudit, err)
 		}
+		if _, err := f.ListConnections(t.Context(), actor, nil, service.PageRequest{}); administration.ManageConnections != (err == nil) {
+			t.Errorf("%s is offered connections: %v, but listing them: %v", actorRole, administration.ManageConnections, err)
+		}
 		if _, err := f.ListSettings(t.Context(), actor); administration.ChangeSettings != (err == nil) {
 			t.Errorf("%s is offered the settings: %v, but reading them: %v", actorRole, administration.ChangeSettings, err)
 		}

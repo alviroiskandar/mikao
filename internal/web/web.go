@@ -90,9 +90,10 @@ func Handler(o Options) (http.Handler, error) {
 		writeError(w, r, o.Log, errNotFound)
 	})
 
-	p.handlePublic(r, "/", func(_ *http.Request, login *service.Login) (page, error) {
+	p.handlePublic(r, "/", func(r *http.Request, login *service.Login) (page, error) {
 		if login != nil {
-			return page{data: pagedata.Start{}}, nil
+			open, err := o.Service.NewConnectionsOpen(r.Context(), login.Actor())
+			return page{data: pagedata.Start{Open: open}}, err
 		}
 		return page{data: pagedata.Front{}, canonical: "/"}, nil
 	})
@@ -100,6 +101,10 @@ func Handler(o Options) (http.Handler, error) {
 	account.register(r, p, api)
 	(&settings{o.Service}).register(r, p, api)
 	(&admin{auth}).register(r, p, api)
+	accounts := &accounts{o.Service, p, api}
+	accounts.register(r)
+	(&connections{o.Service, o.Origin, o.Log}).register(r, p, api, accounts)
+	(&adminConnections{o.Service, o.Log}).register(r, p, api)
 	p.handlePublic(r, "/*", func(*http.Request, *service.Login) (page, error) {
 		return page{}, errNotFound
 	})

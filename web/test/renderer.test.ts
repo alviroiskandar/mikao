@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import type { Rendered } from "../src/renderer/render";
 import { createRenderServer } from "../src/renderer/server";
-import { pages } from "./pages";
+import { noAccounts, pages } from "./pages";
 
 const log = vi.fn();
 let server: Server;
@@ -28,7 +28,7 @@ test.each(pages)("renders $name", async (page) => {
   const url = await start();
   const response = await post(
     url,
-    JSON.stringify({ theme: "dark", user: null, page }),
+    JSON.stringify({ theme: "dark", user: null, page, ...noAccounts }),
   );
   expect(response.status).toBe(200);
   const { html, head } = (await response.json()) as Rendered;

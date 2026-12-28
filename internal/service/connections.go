@@ -33,6 +33,11 @@ const (
 	StateActive  ConnectionState = "active"
 )
 
+// Values returns the states as text, for the TypeScript of the pages.
+func (ConnectionState) Values() []string {
+	return []string{string(StateDisabled), string(StateInvalid), string(StateActive)}
+}
+
 // Party is who disabled a connection.
 type Party string
 
@@ -41,6 +46,11 @@ const (
 	PartyOwner         Party = "owner"
 	PartyAdministrator Party = "administrator"
 )
+
+// Values returns the parties as text, for the TypeScript of the pages.
+func (Party) Values() []string {
+	return []string{string(PartyOwner), string(PartyAdministrator)}
+}
 
 // Connection joins a user to an account on a Misskey server. It does not
 // hold the key.

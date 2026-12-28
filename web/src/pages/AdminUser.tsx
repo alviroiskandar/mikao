@@ -35,6 +35,19 @@ export function AdminUser({ data }: { data: Data }) {
           <Link href="/settings/account">your settings</Link>.
         </p>
       )}
+      {manage && (
+        <p>
+          <Link
+            href={
+              self
+                ? "/settings/connections"
+                : `/admin/connections?owner=${user.id}`
+            }
+          >
+            Misskey accounts
+          </Link>
+        </p>
+      )}
       {manage && <Rename data={data} />}
       {roles.length > 0 && <ChangeRole data={data} />}
       {resetPassword && <ResetPassword data={data} />}

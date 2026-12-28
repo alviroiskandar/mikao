@@ -19,6 +19,8 @@ mikao is to be used, not only developed.
   mount its directory and not the file alone.
 - The database password is a file, `MIKAO_DATABASE_PASSWORD_FILE`; a URL
   that contains it is refused.
+- The reverse proxy should not log the query of
+  `/settings/connections/miauth`, which has a secret (design section 4).
 - `MIKAO_ORIGIN` must be set, and `MIKAO_DEV_MISSKEY_HOSTS` must not.
 - `MIKAO_TRUSTED_PROXIES` must have the address of the reverse proxy, as
   mikao sees it. Otherwise all users count as one client, and a
@@ -32,7 +34,7 @@ mikao is to be used, not only developed.
 
 ## Depends on
 
-- `web-connections`
+Nothing.
 
 ## Done when
 
