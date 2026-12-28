@@ -35,7 +35,6 @@ Users connect their accounts in the browser.
 ## Depends on
 
 - `connections`
-- `system-settings`
 
 ## Done when
 
