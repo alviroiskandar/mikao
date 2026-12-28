@@ -110,6 +110,14 @@ export function addUser(password: string, role: Role = "user"): string {
   return name;
 }
 
+interface FakeUser {
+  username: string;
+  host?: string;
+  locked?: boolean;
+  /** Further fields of the profile, as Misskey calls them. */
+  more?: Record<string, unknown>;
+}
+
 interface FakeNote {
   by: string;
   text?: string;
@@ -138,6 +146,12 @@ export async function startMisskey() {
     /** Makes notes, as internal/misskeytest/fakenotes.go has them. */
     addNotes: async (...notes: FakeNote[]): Promise<string[]> =>
       JSON.parse(await post("notes", { notes: JSON.stringify(notes) })),
+    /** Makes users, as internal/misskeytest/fakeusers.go has them. */
+    addUsers: (...users: FakeUser[]) =>
+      post("users", { users: JSON.stringify(users) }),
+    /** Has a user follow another one, or only ask to; both by name. */
+    addFollow: (from: string, to: string, request = false) =>
+      post("follow", { from, to, request: String(request) }),
     /** Makes an endpoint fail, or work again without a status. */
     fail: (endpoint: string, { status = 0, code = "", retryAfter = 0 } = {}) =>
       post("fail", {
