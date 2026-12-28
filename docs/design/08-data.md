@@ -5,6 +5,9 @@
 Everything that must survive: users, sessions, connections, scheduled
 posts, system settings and the audit log. Rows are identified by UUIDv7.
 
+MiAuth requests that are not completed are there too, for half an hour:
+Redis may lose them, and the user would have to begin again.
+
 Misskey content is not stored. The exceptions are the user name, display
 name and avatar URL of connected accounts, and the text of posts that
 are still scheduled. Deletions on Misskey therefore need no follow-up
@@ -15,6 +18,9 @@ is given apart from it, in `MIKAO_DATABASE_PASSWORD` or in the file
 named by `MIKAO_DATABASE_PASSWORD_FILE`; a URL that contains one is
 refused. So the URL may appear in errors and logs, and the password is
 kept in a type that prints as `[hidden]`.
+
+`MIKAO_KEY_FILE` names the file with the keys that encrypt access tokens
+(section 4). It is never in the database.
 
 Migrations are SQL files run by goose through `mikao migrate`. They are
 numbered in sequence, so two branches that add one collide visibly and

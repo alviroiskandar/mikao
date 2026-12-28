@@ -12,7 +12,8 @@ Scheduling is part of the first version.
 
 ## Design notes
 
-- design.md section 7.
+- design.md section 7. `RemoveConnection` and `DeleteUser` must cancel the
+  scheduled posts.
 
 ## Depends on
 

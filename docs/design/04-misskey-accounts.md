@@ -7,14 +7,26 @@ has its own key and settings.
 ## Connecting
 
 - **MiAuth**: the user names a server and approves mikao there. mikao
-  asks for exactly the permissions it uses, listed below. It accepts the
-  callback only from the session that began it, and collects the key
-  from the server itself.
+  asks for exactly the permissions it uses, listed below, and collects
+  the key from the server itself. Only the user who began can complete
+  it, once and within half an hour. Whoever knows the MiAuth session can
+  collect the key, so only its hash is stored. A key that was collected
+  but cannot be used is revoked, since nobody else knows of it.
 - **Pasted key**: the user makes an access token in Misskey's settings
   and enters it with the server's URL.
 
 Misskey also has native login tokens, exactly 16 characters long, which
-can change the password and delete the account. mikao refuses them.
+can change the password and delete the account. mikao refuses them before
+it sends anything, and so whatever has other characters than letters and
+digits, which might be a password.
+
+Before a key is sent, the server must say that its own address is the one
+the user gave. Many servers also answer at another port of their proxy.
+One account could then be connected twice, and the second connection
+would get around an administrator who disabled the first.
+
+An owner can connect an account only once, and `<user>@<host>` names one
+of their connections. The host includes a port that is not the default.
 
 | Permission                                | Used for                     |
 |-------------------------------------------|------------------------------|
@@ -29,7 +41,8 @@ can change the password and delete the account. mikao refuses them.
 Local and global timelines, threads, profiles, followers and emoji need
 no permission.
 
-A new key is checked by reading the account it belongs to. Misskey has
+A new key is checked by reading the account it belongs to. That needs
+`read:account`, so a key without it is refused. Misskey has
 no way to ask which permissions a key has, but it checks permissions
 before parameters: a call that lacks a required parameter fails with
 `PERMISSION_DENIED` or `INVALID_PARAM`. Only endpoints that cannot act
@@ -50,25 +63,90 @@ with fewer functions.
 
 - **active**
 - **disabled**: by its owner or by an administrator. An owner cannot
-  re-enable or remove a connection an administrator disabled, nor get
-  around it by connecting the account again.
+  re-enable or remove a connection an administrator disabled, give it a
+  new key, or get around it by connecting the account again. An
+  administrator cannot enable what the owner disabled. The command line
+  disables as an administrator, and enables whoever it was.
 - **invalid**: Misskey refused the key. The owner supplies a new one,
-  which must belong to the same account.
+  which must belong to the same account. If the old one works again when
+  it is checked, the connection is active again.
 
-Removing a connection cancels its scheduled posts, asks Misskey to
-revoke the key, and deletes it here whether or not that succeeds. The
-user is told if the revocation failed. A key needs no permission to
-revoke itself with `i/revoke-token`, but it cannot revoke another key.
+These are stored as separate facts, and the state shown is the first
+that applies: disabled by an administrator, by the owner, invalid. When
+one is undone, the others remain
+([decision](decisions/2026-12-28-connection-state.md)).
+
+## Using a connection
+
+Every operation on a Misskey account gets its client from
+`useConnection` in `internal/service`. It admits only the owner and the
+command line, only while the connection is active; for anybody else the
+connection does not exist. It records the use by the command line before
+it happens, and makes the connection invalid if Misskey refuses the key.
+
+A running server may hold a WebSocket open with a key. After
+`DisableConnection`, `RemoveConnection`, `DeleteUser`, `ReplaceKey` and
+`markRefused` have committed is the place to tell it through Redis; that
+comes with live updates.
+
+## The end of a key
+
+- **Removing a connection** cancels its scheduled posts, asks Misskey to
+  revoke the key, and then deletes the connection whether or not that
+  succeeded. This goes on if the browser is closed meanwhile. If an
+  administrator disables the connection during that time, it stays, with
+  a key that no longer works.
+- **Replacing a key** revokes the old one afterwards, unless it is the
+  same.
+- **Deleting a user** deletes their connections with them and then asks
+  the servers to revoke the keys
+  ([decision](decisions/2026-12-28-keys-of-deleted-users.md)).
+
+Whoever asked for it is told which keys may still be valid; their user
+can revoke them in Misskey's settings. A key needs no permission to
+revoke itself with `i/revoke-token`, but it cannot revoke another key. If
+two mikao users have pasted the same key, the end of one connection ends
+the other.
 
 ## Keys at rest
 
 Keys are encrypted with AES-256-GCM, bound to their connection's id so
 that a value copied to another row does not decrypt. The encryption key
-comes from a file outside the database and carries an identifier, so
-keys can be rotated. Losing it means reconnecting every account.
+comes from a file outside the database, which `MIKAO_KEY_FILE` names
+([decision](decisions/2026-12-28-key-file.md)). Each value is stored with
+the id of its key.
 
 Whoever holds both the database and the key file holds every connected
 account. The two must not be backed up together.
+
+### The key file
+
+`mikao key create` makes it, readable only by the user who runs it. Each
+line has an id, a space and 32 random bytes in base64; lines that begin
+with `#` are comments. The id is derived from the key, so a damaged line
+is noticed. The first key is for new values, the others are for reading
+older ones.
+
+mikao refuses a file that others can read or the group can write. The
+group may read it, for a server that runs as another user than the one
+who made the file. `mikao serve` does not start if the file is missing,
+refused, or lacks a key that a connection needs. On the command line,
+only what needs a key fails: a connection or user can always be deleted,
+but then the keys are not revoked, which is told.
+
+To replace the key while the server runs:
+
+1. `mikao key add` puts a new key first. It replaces the file, so the
+   directory must be writable. A server that is running reads the file
+   again before it encrypts and when it meets an unknown key.
+2. `mikao key rotate` encrypts everything with it, in one transaction,
+   and tells which keys are no longer used.
+3. Delete the lines of those keys, after another look at `mikao key
+   list`. Backups of the database from before still need them.
+
+If a key is lost, `mikao key abandon <id>` makes the connections that
+need it invalid, and their owners supply new access tokens. Losing the
+only key means that for every account.
 
 ## Server addresses
 

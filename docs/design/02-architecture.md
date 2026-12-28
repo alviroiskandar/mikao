@@ -55,7 +55,14 @@ Operations that change users run one at a time, under a lock on the
 table that readers do not notice. They are rare, and it spares each of
 them from reasoning about the others. An operation that changes something
 else reads its acting user `FOR SHARE` instead, so that the user is not
-disabled or demoted before it ends.
+disabled or demoted before it ends. One that changes a connection locks
+the actor first, then the owner, then the connection; in another order,
+two operations could block each other.
+
+No transaction is open while Misskey is asked. The operation checks
+beforehand whether it is allowed, and decides again afterwards, with what
+is true then. An answer about a key says nothing if the key has been
+replaced since: each connection counts its keys.
 
 ## A page request
 

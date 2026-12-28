@@ -17,7 +17,11 @@
   the installation.
 - In the web interface, administrators see that a Misskey connection
   exists and its state. They cannot read or post through it, and no one
-  is ever shown its key.
+  is ever shown its key. Nor can they connect an account for somebody
+  else or replace a key.
+- For one's own connections everybody is the owner and nothing more. If
+  an administrator has disabled a superadmin's connection, another
+  superadmin or the command line has to enable it.
 - Administrators see only the users they may manage, and everybody sees
   themselves. Any other user is "not found", the same as one that does
   not exist. "Not allowed" is only said about a user the actor can see,
@@ -74,5 +78,6 @@ and time. Keys, passwords and note texts are never recorded.
   actor or the subject has been deleted.
 - Only superadmins read it
   ([decision](decisions/2026-12-28-audit-log-readers.md)).
+- Replacing the keys that encrypt access tokens is recorded as well.
 - A failed login is not recorded: strangers could fill the log, and
   people type passwords into the field for the name.

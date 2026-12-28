@@ -16,6 +16,10 @@ The Misskey client updates live.
 
 - design.md section 5. Disabling a connection or ending a session closes
   its streams.
+- `internal/service/connection_state.go` names the operations after which
+  the running server must be told that a connection or its key has ended,
+  also when the command line ran them. Design section 8 says how.
+- A stream gets its client from `useConnection`.
 
 ## Depends on
 

@@ -15,8 +15,13 @@ Users connect their accounts in the browser.
 
 ## Design notes
 
-- design.md sections 4 and 6. A MiAuth callback is bound to the session
-  that began it.
+- design.md sections 4 and 6. `BeginMiAuth` returns the page to send the
+  browser to, and the callback passes its parameter `session` to
+  `CompleteMiAuth`, which only accepts the user who began. The parameter
+  is a secret until then, so it must not be logged.
+- `BeginMiAuthAgain` does the same to replace the key of a connection.
+- Say in words of mikao why something failed. The text of errors from
+  `internal/misskey` is for logs.
 
 ## Depends on
 
