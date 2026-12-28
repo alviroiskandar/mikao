@@ -23,7 +23,14 @@ decides who has it. It asks for no login.
                                     timeline of an account
     mikao note show <id>            show a note, what it replies to and
                                     the replies
-    mikao note, react, follow, profile, notifications,
+    mikao note post, reply <id>, quote <id>
+                                    write a note, with files or a poll
+    mikao note renote <id>, delete <id>
+                                    pass on a note; delete one, or take
+                                    back a renote
+    mikao note react <id>, unreact <id>, vote <id>
+                                    react to a note, vote in its poll
+    mikao follow, profile, notifications,
           schedule ...              use a Misskey account in other ways
 
 - Commands that use a Misskey account name it with
@@ -32,6 +39,10 @@ decides who has it. It asks for no login.
 - Unlike administrators in the web interface, the command line can read
   and post through any connection. The audit log records each use with
   the operating system user.
+- Commands that write name the account in their result and in the errors of
+  its server. The audit log has no text of a note.
+- The text of a note is an argument, or `-` for standard input. Files are
+  uploaded once nothing else is wrong.
 - `--follow` on `timeline` and `notifications` shows new entries as they
   arrive.
 
@@ -100,8 +111,8 @@ help to remember and prove nothing.
   direction of text, are printed as `\u001b` or the like. Otherwise a
   name could take control of the terminal. In JSON this is part of the
   format, so programs read the original text.
-- `user delete`, `account remove` and `key abandon` ask for confirmation.
-  Without a terminal they need `--yes`.
+- `user delete`, `account remove`, `key abandon` and `note delete` ask for
+  confirmation. Without a terminal they need `--yes`.
 - If a key could not be revoked on its server, the command still
   succeeds. It says so on standard error, and in JSON in `keyRevoked`,
   `oldKeyRevoked` or `unrevokedAccounts`. `account check` succeeds as
@@ -116,6 +127,7 @@ help to remember and prove nothing.
 | 2    | The command line, or a value in it or in the input, is not valid. |
 | 3    | What the command names does not exist. |
 | 4    | Refused: not allowed, a name that is taken, the last superadmin, a limit or a missing permission on a Misskey server, or a question not answered with yes. Nothing was changed. |
+| 5    | A Misskey server gave no clear answer. It may have been done or not; look before trying again, as a note could be posted twice. |
 | 130  | Interrupted by a signal. A change may have been made if that came at its very end. |
 
 `cmd/mikao/errors.go` holds the codes and what is said about each error

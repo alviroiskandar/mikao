@@ -14,6 +14,10 @@ Scheduling is part of the first version.
 
 - design.md section 7. `RemoveConnection` and `DeleteUser` must cancel the
   scheduled posts.
+- `service.Post` is what to store. `Check` finds mistakes when a post is
+  scheduled, and `post` of the account with `newNote` sends it: the
+  scheduler has states of its own, and needs no key.
+- `Composer` in `web/src/notes` writes the content.
 
 ## Depends on
 

@@ -13,6 +13,8 @@
   answer, a redirect, and every status from 500 on. That includes
   Misskey's own internal errors, since it can fail after it has made a
   note. An upload cut short stores nothing.
+- What makes a note is asked for with a key, so that it is not posted
+  twice (below).
 - Collecting the key of a MiAuth session counts as a write, as Misskey
   gives it out only once.
 - Only Misskey's own error codes say that a key is refused or lacks a
@@ -87,6 +89,76 @@ missing note mean that it was deleted.
 The list of emoji comes on top, once in 15 minutes for each server.
 Misskey itself does not limit these endpoints; a proxy in front of it may.
 
+## Writing notes
+
+`service.Post` is the content of a note, a reply or a quote. It can be
+stored as JSON and posted later: files are named by their ids in the
+account's drive, recipients by theirs on the server, and the end of a poll
+counts from the time of posting.
+
+### Posting once
+
+`Post` and `Renote` take a key that the caller makes up for each note
+([decision](decisions/2026-12-28-posting-once.md)). The table `submissions`
+has a row for it before Misskey is asked.
+
+| What became of it        | The same key again                         |
+|--------------------------|--------------------------------------------|
+| it was posted            | gives that note                            |
+| Misskey refused, or nothing was sent | posts, as the row is deleted   |
+| it is being sent         | `ErrStillSending`                          |
+| nobody knows             | `ErrOutcomeUnknown`, without asking Misskey |
+| the content was another  | `ErrKeyUsed`, whatever became of it        |
+
+- A row that says for two minutes that it is being sent is from a process
+  that has ended, so nobody knows. Posting itself takes a minute at most.
+- Posting goes on if the browser goes away. Otherwise closing a tab would
+  make the outcome unknown.
+- Once Misskey has made a note, nothing is an error any more. If it
+  describes the note in a way that cannot be shown, the answer has only its
+  id.
+- Rows are removed after a week. They have hashes of the key and of the
+  content and the id of the note, but no text.
+
+Reactions need no key: the same one twice is refused, and mikao takes that
+for success. Neither do votes and deletions, which happen once at most.
+
+### Who sees it
+
+Before a reply, quote or renote, the service reads the other note and
+allows only what `audienceFor` returns. That costs one call, and holds for
+pages, commands and whatever comes later.
+
+- A reply, quote or renote is never visible to more people than the other
+  note. Misskey has the same rule, but changes the visibility without a
+  word.
+- A reply in a channel must be public. Misskey publishes it even if it was
+  asked for a direct one.
+- Direct notes cannot be quoted or renoted, and those for followers only
+  by their author. What stays on its server does so with its replies.
+- Misskey sends a direct reply to the author of the other note only, and to
+  whom the text mentions. `ReadComposer` returns the others who take part,
+  up to 20, so that they can be named and included.
+- mikao deletes only what the account itself has written. Misskey lets
+  moderators delete the notes of others.
+
+A renote is taken back by deleting it by its own id. Misskey's
+`notes/unrenote` would delete the account's quotes of the note too.
+
+After a reaction or a vote the note is read again, since Misskey takes a
+heart for a reaction that it does not accept.
+
+### Uploads
+
+A file is passed on while it is read and never kept, neither in memory nor
+on disk. Its size must be known in advance. It is limited to what the
+server says, and to 1 GiB. A user uploads three files at once; further
+ones wait for up to 30 seconds. Misskey accepts 120 files an hour. A file
+that is not used in the end stays in the account's drive.
+
+The limits of a server for texts and files come from its details, for
+which nobody waits longer than two seconds. Without them, Misskey decides.
+
 ## Caching
 
 Answers are cached briefly to absorb repeated page loads. `internal/cache`
@@ -127,6 +199,8 @@ new call.
 
 - These calls are made without a key. The function that makes them is
   told only the server.
+- The list of emoji has their categories, aliases and restrictions too,
+  for choosing one.
 - Users choose the servers. An entry is counted for the user who caused
   it. Someone who brings in too much loses their own entries first, and
   the emoji of one server are cut at a fixed size.

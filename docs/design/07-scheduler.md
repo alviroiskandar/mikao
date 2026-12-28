@@ -19,6 +19,8 @@ the `sending` state before calling Misskey. A post found in `sending`
 after a restart becomes `unknown`: it may or may not have been posted.
 It is never sent again by itself. The user looks and decides.
 
+- What is posted is a `service.Post`
+  ([section 5](05-misskey-access.md)), with files by their ids.
 - A 429 returns the post to `pending` for the time Misskey gives.
 - Attachments are uploaded to the account's drive when the post is
   scheduled, not when it is sent.

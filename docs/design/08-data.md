@@ -5,13 +5,17 @@
 Everything that must survive: users, sessions, known browsers,
 connections, scheduled posts, system settings and the audit log. Rows are identified by UUIDv7.
 
+The keys of posted notes are there for a week
+([section 5](05-misskey-access.md)), with hashes of what was posted.
+
 MiAuth requests that are not completed are there too, for half an hour:
 Redis may lose them, and the user would have to begin again.
 
 Misskey content is not stored. The exceptions are the user name, display
 name and avatar URL of connected accounts, and the text of posts that
 are still scheduled. Deletions on Misskey therefore need no follow-up
-here.
+here. Drafts are only in the browser
+([section 6](06-web.md)), and files pass through without being stored.
 
 `MIKAO_DATABASE_URL` names the server, user and database. The password
 is given apart from it, in `MIKAO_DATABASE_PASSWORD` or in the file
@@ -29,8 +33,9 @@ is a backup. `mikao serve` refuses to start on a schema it does not
 match, whether older or newer. The first migration only checks that the
 database uses UTF-8.
 
-`mikao serve` removes ended sessions and expired browsers when it starts
-and every hour. Nothing depends on that: queries leave them out.
+`mikao serve` removes ended sessions, expired browsers and old keys of
+notes when it starts and every hour. Nothing depends on that: queries leave
+out the first two, and a key that is remembered for longer does no harm.
 
 ### System settings
 
