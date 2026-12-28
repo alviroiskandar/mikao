@@ -4,7 +4,7 @@ import { send } from "./api";
 import { ActionButton } from "./Form";
 import { Link, NavigationProvider } from "./Link";
 import { useNavigation } from "./navigation";
-import type { User, View } from "./pagedata.gen";
+import type { Reader, View } from "./pagedata.gen";
 import { type Head, headOf, PageContent } from "./pages";
 import { ThemePicker } from "./ThemePicker";
 
@@ -46,7 +46,7 @@ export function App({ view: initial, leave = loadDocument }: Props) {
 function Account({
   user,
   leave,
-}: { user: User | null } & Required<Pick<Props, "leave">>) {
+}: { user: Reader | null } & Required<Pick<Props, "leave">>) {
   if (user === null) return <Link href="/login">Log in</Link>;
   return (
     <>

@@ -35,13 +35,13 @@ type enum interface{ Values() []string }
 
 // typeScript returns the TypeScript definitions of View, pages and parts.
 func typeScript(pages []Data, parts []any) string {
-	g := generator{done: map[reflect.Type]bool{}}
+	g := generator{done: map[string]reflect.Type{"View": nil, "Page": nil}}
 	var union strings.Builder
 	for _, page := range pages {
 		fmt.Fprintf(&union, "\n  | { name: %q; data: %s }", page.PageName(), g.name(reflect.TypeOf(page)))
 	}
 	theme := g.name(reflect.TypeFor[Theme]())
-	user := g.name(reflect.TypeFor[*User]())
+	user := g.name(reflect.TypeFor[*Reader]())
 	for _, part := range parts {
 		g.name(reflect.TypeOf(part))
 	}
@@ -51,8 +51,23 @@ func typeScript(pages []Data, parts []any) string {
 }
 
 type generator struct {
-	out  strings.Builder
-	done map[reflect.Type]bool
+	out strings.Builder
+	// done has the names that are taken, and by which type.
+	done map[string]reflect.Type
+}
+
+// definedName returns what the TypeScript type is called. An instance of
+// a generic type becomes a type of its own: Page[api.User] is UserPage.
+func definedName(t reflect.Type) string {
+	base, argument, generic := strings.Cut(t.Name(), "[")
+	if !generic {
+		return base
+	}
+	argument = strings.TrimSuffix(argument, "]")
+	if strings.ContainsAny(argument, "[,") {
+		panic("pagedata: no TypeScript for the type arguments of " + t.String())
+	}
+	return argument[strings.LastIndex(argument, ".")+1:] + base
 }
 
 // name returns the TypeScript for a use of t, and defines t if it is a
@@ -63,9 +78,9 @@ func (g *generator) name(t reflect.Type) string {
 	}
 	if v, ok := reflect.Zero(t).Interface().(enum); ok && t.Kind() == reflect.String {
 		g.define(t, func() string {
-			return "export type " + t.Name() + ` = "` + strings.Join(v.Values(), `" | "`) + "\";\n"
+			return "export type " + definedName(t) + ` = "` + strings.Join(v.Values(), `" | "`) + "\";\n"
 		})
-		return t.Name()
+		return definedName(t)
 	}
 	switch t.Kind() {
 	case reflect.String:
@@ -82,25 +97,29 @@ func (g *generator) name(t reflect.Type) string {
 		return "Record<string, " + g.name(t.Elem()) + ">"
 	case reflect.Struct:
 		g.define(t, func() string { return g.structure(t) })
-		return t.Name()
+		return definedName(t)
 	}
 	panic("pagedata: no TypeScript for " + t.String())
 }
 
 func (g *generator) define(t reflect.Type, definition func() string) {
-	if !g.done[t] {
-		g.done[t] = true
+	name := definedName(t)
+	if other, taken := g.done[name]; !taken {
+		g.done[name] = t
 		text := definition()
 		g.out.WriteString("\n" + text)
+	} else if other != t {
+		// TypeScript would silently merge two interfaces of one name.
+		panic(fmt.Sprintf("pagedata: %v and %v would both be called %s", t, other, name))
 	}
 }
 
 func (g *generator) structure(t reflect.Type) string {
 	if t.NumField() == 0 {
-		return "export type " + t.Name() + " = Record<string, never>;\n"
+		return "export type " + definedName(t) + " = Record<string, never>;\n"
 	}
 	var b strings.Builder
-	b.WriteString("export interface " + t.Name() + " {\n")
+	b.WriteString("export interface " + definedName(t) + " {\n")
 	for field := range t.Fields() {
 		name, options, _ := strings.Cut(field.Tag.Get("json"), ",")
 		if name == "" || name == "-" || field.Anonymous {
@@ -130,7 +149,13 @@ type sample struct {
 func (sample) PageName() string { return "sample" }
 
 type part struct {
-	Inner *innerPart `json:"inner"`
+	Inner *innerPart      `json:"inner"`
+	List  generic[part]   `json:"list"`
+	Words generic[string] `json:"words"`
+}
+
+type generic[T any] struct {
+	Items []T `json:"items"`
 }
 
 // innerPart and part contain each other.
@@ -155,6 +180,14 @@ func TestTypeScriptRules(t *testing.T) {
 }`,
 		`export interface part {
   inner: innerPart | null;
+  list: partgeneric;
+  words: stringgeneric;
+}`,
+		`export interface partgeneric {
+  items: Array<part>;
+}`,
+		`export interface stringgeneric {
+  items: Array<string>;
 }`,
 		`export interface innerPart {
   parts: Array<part>;
@@ -164,6 +197,29 @@ func TestTypeScriptRules(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing\n%s\nin\n%s", want, got)
 		}
+	}
+}
+
+type named[T any] struct {
+	Value T `json:"value"`
+}
+
+func TestTypeScriptNamesAreUnique(t *testing.T) {
+	type Reader struct{}
+	type Page struct{}
+	for name, parts := range map[string][]any{
+		"another type's":  {Reader{}},
+		"the view's":      {Page{}},
+		"unclear generic": {named[map[string]int]{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			defer func() {
+				if recover() == nil {
+					t.Error("accepted")
+				}
+			}()
+			typeScript(nil, parts)
+		})
 	}
 }
 

@@ -79,12 +79,12 @@ type shown struct {
 // load returns the page to show. Its only errors are errNotLoggedIn and
 // a redirectError; for others there is a page.
 func (p *pages) load(r *http.Request, load publicLoader) (shown, error) {
-	var user *pagedata.User
+	var user *pagedata.Reader
 	var found page
 	login, err := p.auth.login(r)
 	if err == nil {
 		if login != nil {
-			user = &pagedata.User{Name: login.User.Name}
+			user = &pagedata.Reader{Name: login.User.Name}
 		}
 		found, err = load(r, login)
 	}

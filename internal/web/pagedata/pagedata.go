@@ -91,12 +91,12 @@ func (ServerError) PageName() string { return "server-error" }
 type View struct {
 	Theme Theme `json:"theme"`
 	// User is who is logged in, or nil. The header shows it.
-	User *User `json:"user"`
-	Page Page  `json:"page"`
+	User *Reader `json:"user"`
+	Page Page    `json:"page"`
 }
 
-// User is what every page knows about its reader.
-type User struct {
+// Reader is what every page knows about the user who looks at it.
+type Reader struct {
 	Name string `json:"name"`
 }
 
@@ -107,7 +107,7 @@ type Page struct {
 }
 
 // NewView returns the view showing data.
-func NewView(theme Theme, user *User, data Data) View {
+func NewView(theme Theme, user *Reader, data Data) View {
 	return View{Theme: theme, User: user, Page: Page{Name: data.PageName(), Data: data}}
 }
 

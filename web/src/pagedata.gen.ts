@@ -2,7 +2,7 @@
 
 export interface View {
   theme: Theme;
-  user: User | null;
+  user: Reader | null;
   page: Page;
 }
 
@@ -42,7 +42,7 @@ export type ServerError = Record<string, never>;
 
 export type Theme = "system" | "light" | "dark";
 
-export interface User {
+export interface Reader {
   name: string;
 }
 
