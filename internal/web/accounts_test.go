@@ -1,13 +1,16 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/go-chi/chi/v5"
@@ -16,6 +19,7 @@ import (
 	"mikao/internal/config"
 	"mikao/internal/misskey"
 	"mikao/internal/misskeytest"
+	"mikao/internal/netguard"
 	"mikao/internal/secret"
 	"mikao/internal/service"
 	"mikao/internal/web/pagedata"
@@ -204,7 +208,9 @@ func TestAccountLoaderErrors(t *testing.T) {
 	c, _ := s.connect(s.alice, s.server, "ali")
 	owner := service.AsUser(s.alice.ID)
 	auth := &auth{s.service, &addresses{}}
-	p := &pages{auth: auth, log: slog.New(slog.DiscardHandler)}
+	log := &logged{}
+	p := &pages{auth: auth, log: slog.New(slog.NewTextHandler(log, nil))}
+	remote := func(kind error) error { return &misskey.Error{Kind: kind, RetryAfter: 90 * time.Second} }
 	a := &accounts{s.service, p, &api{auth, slog.New(slog.DiscardHandler)}}
 	calls := 0
 	r := chi.NewRouter()
@@ -222,19 +228,48 @@ func TestAccountLoaderErrors(t *testing.T) {
 		err    error
 		status int
 		name   string
+		says   string
 	}{
-		{errNotFound, http.StatusNotFound, "not-found"},
-		{errors.New("broken"), http.StatusInternalServerError, "server-error"},
-		{&misskey.Error{Kind: misskey.ErrKeyRefused}, http.StatusOK, "account-unusable"},
+		{errNotFound, http.StatusNotFound, "not-found", "{}"},
+		{errors.New("broken"), http.StatusInternalServerError, "server-error", "{}"},
+		{context.DeadlineExceeded, http.StatusInternalServerError, "server-error", "{}"},
+		{remote(misskey.ErrUnavailable), http.StatusBadGateway, "server-problem", `"code":"server_unavailable","message":"The server does not answer`},
+		{remote(context.DeadlineExceeded), http.StatusBadGateway, "server-problem", `"code":"server_unavailable"`},
+		{fmt.Errorf("x: %w", netguard.ErrAddressNotAllowed), http.StatusBadGateway, "server-problem", `"code":"server_not_public"`},
+		// As from an answer that has the key.
+		{fmt.Errorf("x: %w", misskey.ErrNotMisskey), http.StatusBadGateway, "server-problem", `"code":"not_misskey"`},
+		{remote(misskey.ErrNotFound), http.StatusNotFound, "server-problem", `"code":"not_found_on_server"`},
+		{remote(misskey.ErrPermissionMissing), http.StatusForbidden, "server-problem", `"code":"permission_missing"`},
+		// 409 would make the script load the document.
+		{remote(misskey.ErrRefused), http.StatusForbidden, "server-problem", `"code":"server_refused"`},
+		{service.ErrTimelineOff, http.StatusForbidden, "server-problem", `"code":"timeline_off"`},
+		{remote(misskey.ErrRateLimited), http.StatusTooManyRequests, "server-problem", `so often.","retryAt":"20`},
+		{remote(misskey.ErrKeyRefused), http.StatusOK, "account-unusable", ""},
 	} {
 		fail = test.err
+		before := len(log.String())
 		view := b.view("/a/"+c.Address()+"/x", test.status)
-		if view.Page.Name != test.name || view.Account == nil {
-			t.Errorf("%v: got %+v", test.err, view)
+		if view.Page.Name != test.name || view.Account == nil || !strings.Contains(string(view.Page.Data), test.says) {
+			t.Errorf("%v: got %+v, %s", test.err, view, view.Page.Data)
+		}
+		// mikao's own failures are errors in the log, and others' are not.
+		text := log.String()[before:]
+		if own := test.name == "server-error"; strings.Contains(text, "level=ERROR") != own {
+			t.Errorf("%v: logged %q", test.err, text)
+		}
+		if test.name == "server-problem" && !errors.Is(test.err, service.ErrTimelineOff) && !strings.Contains(text, "a Misskey server failed") {
+			t.Errorf("%v: logged %q", test.err, text)
+		}
+		if test.status == http.StatusTooManyRequests {
+			for _, path := range []string{"", pagesAPI} {
+				if got := b.send("GET", path+"/a/"+c.Address()+"/x", "").Header().Get("Retry-After"); got != "90" {
+					t.Errorf("%s: Retry-After is %q", path, got)
+				}
+			}
 		}
 	}
 	b.view("/a/"+c.Address()+"/x", http.StatusOK)
-	if calls != 3 {
+	if calls != 15 {
 		t.Errorf("the loader was called %d times, also for a disabled connection", calls)
 	}
 }

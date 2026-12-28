@@ -23,6 +23,7 @@ export type Page =
   | { name: "admin-connections"; data: AdminConnections }
   | { name: "account-home"; data: AccountHome }
   | { name: "account-unusable"; data: AccountUnusable }
+  | { name: "server-problem"; data: ServerProblem }
   | { name: "not-found"; data: NotFound }
   | { name: "server-error"; data: ServerError };
 
@@ -202,6 +203,12 @@ export interface AccountHome {
 export interface AccountUnusable {
   account: Account;
   disabledBy: Party | null;
+}
+
+export interface ServerProblem {
+  code: string;
+  message: string;
+  retryAt: string | null;
 }
 
 export type NotFound = Record<string, never>;

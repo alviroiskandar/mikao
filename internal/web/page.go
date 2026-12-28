@@ -9,9 +9,11 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
+	"mikao/internal/misskey"
 	"mikao/internal/service"
 	"mikao/internal/web/pagedata"
 )
@@ -29,7 +31,8 @@ type page struct {
 // loader gets a page's data for a user who is logged in. It returns
 // errNotFound for what does not exist or is not the reader's to see. The
 // service's errors for that, for what is not allowed and for input, here
-// from the URL, have the same answer. Any other error answers 500.
+// from the URL, have the same answer. For a page of an account, an error
+// of its server says what is wrong there. Any other error answers 500.
 type loader func(*http.Request, service.Login) (page, error)
 
 // publicLoader is a loader for everybody. login is nil if nobody is
@@ -76,6 +79,8 @@ type shown struct {
 	view      pagedata.View
 	status    int
 	canonical string // of page
+	// retryAfter is how long to wait after the status 429.
+	retryAfter time.Duration
 }
 
 // load returns the page to show. Its only errors are errNotLoggedIn and
@@ -101,6 +106,7 @@ func (p *pages) load(r *http.Request, load publicLoader) (shown, error) {
 		}
 	}
 	status := http.StatusOK
+	var wait time.Duration
 	var elsewhere *redirectError
 	var input *service.InputError
 	switch {
@@ -109,6 +115,15 @@ func (p *pages) load(r *http.Request, load publicLoader) (shown, error) {
 	case errors.Is(err, errNotFound) || errors.Is(err, service.ErrNotFound) ||
 		errors.Is(err, service.ErrNotAllowed) || errors.As(err, &input):
 		found, status = page{data: pagedata.NotFound{}}, http.StatusNotFound
+	case account != nil && !errors.Is(err, context.Canceled) &&
+		(isOfServer(err) || errors.Is(err, service.ErrTimelineOff)):
+		logRemote(r, p.log, err)
+		var data pagedata.ServerProblem
+		data, status = serverProblem(err)
+		found = page{data: data}
+		if status == http.StatusTooManyRequests {
+			wait = retryAfter(err)
+		}
 	case err != nil:
 		// The script gives up a page when the reader goes on to another.
 		if !errors.Is(err, context.Canceled) {
@@ -122,7 +137,31 @@ func (p *pages) load(r *http.Request, load publicLoader) (shown, error) {
 		view.Account = &current
 	}
 	view.Accounts = accounts
-	return shown{view, status, found.canonical}, nil
+	return shown{view, status, found.canonical, wait}, nil
+}
+
+func (s shown) setRetryAfter(w http.ResponseWriter) {
+	if s.retryAfter > 0 {
+		setRetryAfter(w, s.retryAfter)
+	}
+}
+
+// serverProblem returns what to show for a server problem, and the status.
+func serverProblem(err error) (pagedata.ServerProblem, int) {
+	status, detail, _ := describe(err)
+	data := pagedata.ServerProblem{Code: detail.Code, Message: detail.Message}
+	var remote *misskey.Error
+	if status == http.StatusTooManyRequests && errors.As(err, &remote) && remote.RetryAfter > 0 {
+		// The page shows the time by itself, and keeps it current.
+		_, detail, _ = describe(misskey.ErrRateLimited)
+		at := time.Now().Add(remote.RetryAfter).UTC()
+		data.Message, data.RetryAt = detail.Message, &at
+	}
+	if status == http.StatusConflict {
+		// For a page, the script takes this status for a redirect.
+		status = http.StatusForbidden
+	}
+	return data, status
 }
 
 func (p *pages) view(w http.ResponseWriter, r *http.Request, load publicLoader) {
@@ -138,6 +177,7 @@ func (p *pages) view(w http.ResponseWriter, r *http.Request, load publicLoader) 
 		return
 	}
 	private(w)
+	found.setRetryAfter(w)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(found.status)
 	_, _ = w.Write(view)
@@ -195,6 +235,7 @@ func (p *pages) document(w http.ResponseWriter, r *http.Request, load publicLoad
 		// It depends on cookies, so only the reader's browser may keep it.
 		w.Header().Set("Cache-Control", "private, no-cache")
 	}
+	found.setRetryAfter(w)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(found.status)
 	_, _ = w.Write(body.Bytes())

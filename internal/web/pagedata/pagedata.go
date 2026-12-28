@@ -35,6 +35,7 @@ var Pages = []Data{
 	AdminConnections{},
 	AccountHome{},
 	AccountUnusable{},
+	ServerProblem{},
 	NotFound{},
 	ServerError{},
 }
@@ -192,6 +193,17 @@ type AccountUnusable struct {
 	DisabledBy *service.Party `json:"disabledBy"`
 }
 
+// ServerProblem is shown in place of a page of an account if its Misskey
+// server failed or refused what the page needs.
+type ServerProblem struct {
+	// Code and Message are those of the JSON API for the same problem.
+	Code    string `json:"code"`
+	Message string `json:"message"`
+	// RetryAt is when the server allows it again, or nil if it did not
+	// say or if that is not the problem.
+	RetryAt *time.Time `json:"retryAt"`
+}
+
 // NotFound is shown for a URL that leads to nothing the reader may see.
 type NotFound struct{}
 
@@ -239,6 +251,9 @@ func (AccountHome) PageName() string { return "account-home" }
 
 // PageName implements Data.
 func (AccountUnusable) PageName() string { return "account-unusable" }
+
+// PageName implements Data.
+func (ServerProblem) PageName() string { return "server-problem" }
 
 // PageName implements Data.
 func (NotFound) PageName() string { return "not-found" }

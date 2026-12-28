@@ -249,6 +249,16 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
       { account: { ...bob, state: "disabled" }, disabledBy: "owner" },
       { account: { ...bob, state: "disabled" }, disabledBy: "administrator" },
     ],
+    "server-problem": [
+      { code: "server_unavailable", message: "It is down.", retryAt: null },
+      { code: "not_found_on_server", message: "It is gone.", retryAt: null },
+      { code: "permission_missing", message: "It is not.", retryAt: null },
+      {
+        code: "rate_limited",
+        message: "Not so often.",
+        retryAt: "2026-12-28T08:00:00Z",
+      },
+    ],
     "not-found": [{}],
     "server-error": [{}],
   };

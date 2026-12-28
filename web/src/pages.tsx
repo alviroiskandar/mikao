@@ -15,6 +15,7 @@ import { Login } from "./pages/Login";
 import { MiAuthReturn } from "./pages/MiAuthReturn";
 import { NotFound } from "./pages/NotFound";
 import { ServerError } from "./pages/ServerError";
+import { ServerProblem, titleOf } from "./pages/ServerProblem";
 import { Start } from "./pages/Start";
 import { SystemSettings } from "./pages/SystemSettings";
 
@@ -92,6 +93,10 @@ const definitions: { [N in Page["name"]]: Definition<DataOf<N>> } = {
   "account-unusable": {
     Component: AccountUnusable,
     head: () => ({ title: "Not usable - mikao" }),
+  },
+  "server-problem": {
+    Component: ServerProblem,
+    head: (data) => ({ title: `${titleOf(data)} - mikao` }),
   },
   "not-found": {
     Component: NotFound,

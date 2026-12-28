@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/url"
@@ -53,7 +54,10 @@ func (a *accounts) page(r chi.Router, pattern string, load accountLoader) {
 		}
 		var found page
 		if c.State == service.StateActive {
-			found, err = load(r, login, c)
+			// Like operations, so that no page waits long for a server.
+			ctx, cancel := context.WithTimeout(r.Context(), apiTimeout)
+			found, err = load(r.WithContext(ctx), login, c)
+			cancel()
 			if saysUnusable(err) {
 				now, readErr := a.service.GetConnection(r.Context(), login.Actor(), c.ID)
 				if readErr != nil {
