@@ -16,8 +16,16 @@ import (
 	"mikao/internal/netguard"
 )
 
-// retryPause is the shortest time before a read is repeated.
-const retryPause = 200 * time.Millisecond
+const (
+	// retryPause is the shortest time before a read is repeated.
+	retryPause = 200 * time.Millisecond
+	// maxLimitWait is the longest time for which a read waits until a limit
+	// allows it, limitWaits how often it does, and limitSpread how much
+	// longer it waits at most, so that not all come back at once.
+	maxLimitWait = 2 * time.Second
+	limitWaits   = 2
+	limitSpread  = 300 * time.Millisecond
+)
 
 // Client calls one server, for one account or anonymously. It may be
 // used concurrently.
@@ -28,6 +36,7 @@ type Client struct {
 	api    *http.Client
 	list   *http.Client
 	turn   func(context.Context) (leave func(), err error)
+	wait   func() (leave func())
 }
 
 // New returns a Client. With the zero Secret it makes anonymous calls.
@@ -42,6 +51,16 @@ func (c *Client) InTurn(wait func(context.Context) (leave func(), err error)) *C
 	limited := *c
 	limited.turn = wait
 	return &limited
+}
+
+// WaitingOut returns a Client whose reads wait if the server allows them
+// again within a moment, instead of failing at once. Before they wait they
+// call wait, and leave afterwards. If wait returns nil, too many wait
+// already, and the read fails. What changes something never waits.
+func (c *Client) WaitingOut(wait func() (leave func())) *Client {
+	patient := *c
+	patient.wait = wait
+	return &patient
 }
 
 // Quotes reports whether a text of the server contains the client's token,
@@ -91,17 +110,56 @@ func (r request) httpMethod() string {
 }
 
 func (c *Client) do(ctx context.Context, r request) error {
+	err := c.sendAgain(ctx, r)
+	for range limitWaits {
+		if !c.waitForLimit(ctx, r, err) {
+			break
+		}
+		err = c.sendAgain(ctx, r)
+	}
+	return err
+}
+
+// waitForLimit waits until the server allows a read again. It returns false
+// if err is another one, or if waiting is of no use.
+func (c *Client) waitForLimit(ctx context.Context, r request, err error) bool {
+	var e *Error
+	if r.change || c.wait == nil || !errors.As(err, &e) || !errors.Is(e.Kind, ErrRateLimited) ||
+		e.RetryAfter == 0 || e.RetryAfter > maxLimitWait {
+		return false
+	}
+	pause := e.RetryAfter + rand.N(limitSpread) //nolint:gosec // spreads load, not a secret
+	if end, ok := ctx.Deadline(); ok && time.Until(end) <= pause {
+		return false // The limit says more than that the time is up.
+	}
+	leave := c.wait()
+	if leave == nil {
+		return false
+	}
+	defer leave()
+	return sleep(ctx, pause) == nil
+}
+
+// sendAgain repeats a read once if the connection or a gateway failed.
+func (c *Client) sendAgain(ctx context.Context, r request) error {
 	err := c.send(ctx, r)
 	var e *Error
 	if r.change || !errors.As(err, &e) || !e.transient {
 		return err
 	}
-	select {
-	case <-ctx.Done():
+	if sleep(ctx, retryPause+rand.N(retryPause)) != nil { //nolint:gosec // spreads load, not a secret
 		return err
-	case <-time.After(retryPause + rand.N(retryPause)): //nolint:gosec // spreads load, not a secret
 	}
 	return c.send(ctx, r)
+}
+
+func sleep(ctx context.Context, d time.Duration) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(d):
+		return nil
+	}
 }
 
 func (c *Client) send(ctx context.Context, r request) error {
