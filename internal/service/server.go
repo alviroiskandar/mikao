@@ -21,7 +21,8 @@ type keyClient interface {
 // software that runs. The words and the types are Misskey's;
 // docs/design/05-misskey-access.md says what they mean for other servers.
 //
-// Each method but Quotes asks the server. They are those of misskey.Client.
+// Each method but Quotes asks the server. Those without a comment are of
+// misskey.Client.
 type remoteServer interface {
 	keyClient
 
@@ -33,8 +34,12 @@ type remoteServer interface {
 	MarkNotificationsRead(context.Context) error
 
 	Note(ctx context.Context, id string) (misskey.Note, error)
-	NoteChildren(ctx context.Context, id string, p misskey.Paging) (misskey.Page[misskey.Note], error)
-	NoteConversation(ctx context.Context, id string, limit, offset int) (misskey.Page[misskey.Note], error)
+	// Thread returns a note, what it replies to and the replies to it after
+	// the one given, or from the first on. Replies returns only the latter,
+	// without the replies to them. How much of a thread they have, and in
+	// how many calls, is up to them.
+	Thread(ctx context.Context, noteID, after string) (Thread, error)
+	Replies(ctx context.Context, noteID, after string) (Replies, error)
 
 	UserByID(ctx context.Context, id string) (misskey.UserDetail, error)
 	UserByName(ctx context.Context, username, host string) (misskey.UserDetail, error)
