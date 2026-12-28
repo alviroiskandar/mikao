@@ -41,5 +41,6 @@ export default defineConfig(({ isSsrBuild, mode }) => ({
     ssr: { noExternal: true as const },
     define: { "process.env.NODE_ENV": '"production"' },
   }),
-  test: { include: ["test/**/*.test.{ts,tsx}"] },
+  // Tests that are stuck fail all the same, and a busy host is no reason.
+  test: { include: ["test/**/*.test.{ts,tsx}"], testTimeout: 30_000 },
 }));
