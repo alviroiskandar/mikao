@@ -8,8 +8,9 @@ does everything the web interface does.
 ## State
 
 mikao is being built and not usable yet: users can log in, change their
-password and end their sessions, but not connect Misskey accounts. The
-command line manages users and reads the audit log.
+password and end their sessions, but not connect Misskey accounts.
+Administrators manage users and read the audit log, in the web interface
+or on the command line.
 
 ## Documentation
 

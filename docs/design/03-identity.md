@@ -25,6 +25,8 @@
   taken cannot be used, even if its owner is hidden.
 - Only superadmins can edit, disable or delete themselves.
   Nobody resets their own password: it is changed, with the current one.
+- Whoever is refused is refused before a password is hashed, so that they
+  cannot keep logins waiting.
 - The last enabled superadmin cannot be disabled, deleted or demoted,
   not even from the command line or by two requests at once.
 - The first superadmin is created with `mikao bootstrap`, which refuses
@@ -53,6 +55,10 @@ look the same as Latin ones, and a user could pass for another.
   who have not logged in since still have a cheaper hash, and differ.
 - There is no mail, so a forgotten password is reset by an administrator
   or on the command line.
+- In the web interface mikao makes up the password of a new user and of
+  a reset ([decision](decisions/2026-12-28-generated-passwords.md)). The
+  administrator sees it once, to pass it on. It is not stored or logged,
+  and the page forgets it when it is left.
 - A session is a random token in the cookie `__Host-mikao-session`
   (`Secure`, `HttpOnly`, `SameSite=Lax`). PostgreSQL stores only its
   SHA-256. Every login and every change of one's password gives a new

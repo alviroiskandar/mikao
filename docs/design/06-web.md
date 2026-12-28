@@ -13,11 +13,14 @@
 | `/a/<user>@<host>/scheduled`     | scheduled posts                       |
 | `/settings/account`              | one's password and sessions           |
 | `/settings/...`                  | one's own user and connections        |
-| `/admin/...`                     | administration                        |
+| `/admin/users`, `.../new`, `.../<id>` | users                            |
+| `/admin/audit`                   | audit log                             |
+| `/admin/...`                     | further parts of the administration   |
 | `/api/v1/pages/<path>`           | the view of the page at `/<path>`, as JSON |
 | `/api/v1/accounts/<user>@<host>/...` | JSON API and event stream         |
 | `/api/v1/login`, `/api/v1/logout` | begin and end a session              |
 | `/api/v1/me/...`                 | JSON API for one's own user           |
+| `/api/v1/admin/...`              | JSON API for users and the audit log  |
 
 The account is always part of the URL. The session holds no "current
 account", so tabs with different accounts cannot affect each other. An
@@ -71,6 +74,10 @@ function gives it a canonical path. Components link to other pages with
 `Link`, and give the same result on the server and in the browser until
 an effect has run.
 
+A component starts afresh on every page that is visited, also if the page
+before had the same one. It keeps its state while the page is only
+reloaded, as after a change.
+
 They use classes instead of `style`. The content security policy blocks
 style attributes in documents, and React does not repeat them when it
 takes over the page. It does not block what scripts set, so values that
@@ -91,8 +98,8 @@ account's server, since mikao has no search.
 `make web-samples` shows samples of notes in a browser. They are the
 ones the tests use, and not part of the build.
 
-The view of every page also says who is logged in, as `user`, or `null`.
-The header shows it. It comes with each navigation, so the header is
+The view of every page also says who is logged in, as `user`, or `null`,
+and which parts of the administration they may use. The header shows it. It comes with each navigation, so the header is
 right even if the session has ended in the meantime.
 
 ### Changing something
@@ -123,6 +130,29 @@ steps. Their buttons are disabled until the script runs. A browser that
 sent a login form by itself would put the password into the URL. Forms
 thus need the script, but not the renderer. After a login or logout the
 browser loads a document, so that nothing private stays in memory.
+
+### Administration
+
+Pages offer only what their reader may do. The loader asks the service,
+with `AdministrationBy` and `ActionsOn`, and puts the answer into the
+page's data, so neither handlers nor components know the role matrix.
+The operations decide again when they are called.
+
+- `adminSections` in `internal/web/admin.go` lists the parts of the
+  administration and to whom each is offered. A line there adds a part
+  to the navigation and, if it is somebody's first, to the header.
+- `adminPage` wraps the loader of each page. Somebody who administers
+  nothing gets "not found".
+- `Administration` in `web/src` is the frame of the pages.
+- Whatever ends sessions or cannot be undone uses `ConfirmButton`, which
+  asks in a modal dialog.
+- What administrators do to themselves may end their session: changing
+  their role, disabling and deleting. The dialog says so, and afterwards
+  the browser loads the front page. The page doesn't say in advance that
+  somebody is the last superadmin; the dialog shows the refusal.
+- A password made up by mikao is only in the answer to the request and
+  in the state of the component that shows it, never in a view, which
+  the renderer would see, or in a URL.
 
 ## Search engines
 
