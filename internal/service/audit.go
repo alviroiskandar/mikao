@@ -60,6 +60,13 @@ const (
 	ActionConnectionUnreact    Action = "connection.unreact"
 	ActionConnectionVote       Action = "connection.vote"
 	ActionConnectionUpload     Action = "connection.upload"
+
+	ActionConnectionSchedule         Action = "connection.schedule"
+	ActionConnectionReadScheduled    Action = "connection.read_scheduled"
+	ActionConnectionEditScheduled    Action = "connection.edit_scheduled"
+	ActionConnectionCancelScheduled  Action = "connection.cancel_scheduled"
+	ActionConnectionRetryScheduled   Action = "connection.retry_scheduled"
+	ActionConnectionResolveScheduled Action = "connection.resolve_scheduled"
 )
 
 // ActionSettingChange is recorded with the old and the new value, also

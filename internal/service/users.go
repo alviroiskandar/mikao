@@ -236,7 +236,11 @@ func (s *Service) DeleteUser(ctx context.Context, actor Actor, id uuid.UUID) ([]
 		if err := op.LockConnectionsOf(ctx, id); err != nil {
 			return db.User{}, fmt.Errorf("lock the connections: %w", err)
 		}
-		var err error
+		// They are deleted with the connections.
+		scheduled, err := op.CountScheduledPostsOf(ctx, id)
+		if err != nil {
+			return db.User{}, fmt.Errorf("count the scheduled posts: %w", err)
+		}
 		deleted, err = op.DeleteConnectionsOf(ctx, id)
 		if err != nil {
 			return db.User{}, connectionWriteError(err)
@@ -247,6 +251,9 @@ func (s *Service) DeleteUser(ctx context.Context, actor Actor, id uuid.UUID) ([]
 		details := Details{"role": string(user.Role)}
 		if len(deleted) > 0 {
 			details["connections"] = strconv.Itoa(len(deleted))
+		}
+		if scheduled > 0 {
+			details["scheduled_posts"] = strconv.FormatInt(scheduled, 10)
 		}
 		return user, op.record(ctx, ActionUserDelete, &id, user.Name, details)
 	})

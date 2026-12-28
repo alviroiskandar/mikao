@@ -66,6 +66,22 @@ var (
 	// ErrKeyUsed means that something else was posted with the key, or may
 	// have been.
 	ErrKeyUsed = errors.New("another note was sent with this key")
+	// ErrAlreadyScheduled means that the draft with this key was scheduled,
+	// perhaps with another text or time.
+	ErrAlreadyScheduled = errors.New("the draft with this key is scheduled already")
+	// ErrTooManyScheduled means that the owner has MaxScheduled posts.
+	ErrTooManyScheduled = errors.New("the user has as many scheduled posts as allowed")
+	// These say in which state a scheduled post is that does not allow
+	// what was asked for.
+	ErrScheduledPending   = errors.New("the scheduled post still waits for its time")
+	ErrScheduledSending   = errors.New("the scheduled post is being sent at this moment")
+	ErrScheduledPosted    = errors.New("the scheduled post was posted already")
+	ErrScheduledFailed    = errors.New("the scheduled post has failed and will not be sent by itself")
+	ErrScheduledUnknown   = errors.New("nobody knows whether the scheduled post was posted")
+	ErrScheduledCancelled = errors.New("the scheduled post was cancelled")
+	// ErrScheduledChanged means that a scheduled post is not any more what
+	// the actor has seen.
+	ErrScheduledChanged = errors.New("the scheduled post has been changed in the meantime")
 	// ErrNoteHidden means that the account may not read a note.
 	ErrNoteHidden = errors.New("the author does not let the account see the note")
 	// ErrNotToPassOn means that a note is not for everybody, so that others
