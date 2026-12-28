@@ -26,9 +26,15 @@ Reading alone is not a client.
 - Taking back a renote deletes the renote itself. Misskey's
   `notes/unrenote` would delete the account's quotes of the note too.
 
+- The buttons for a note belong into `web/src/notes/NoteActions.tsx`,
+  which is empty. Every page shows it for each note. `useReportNote` tells
+  the page what became of a note.
+- What a note action answers goes through `complete` in the service and
+  `api.NewNote`, like all notes.
+
 ## Depends on
 
-- `timelines`
+Nothing.
 
 ## Done when
 

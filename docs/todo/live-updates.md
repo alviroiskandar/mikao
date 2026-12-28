@@ -21,6 +21,14 @@ The Misskey client updates live.
 - `internal/service/connection_state.go` names the operations after which
   the running server must be told that a connection or its key has ended,
   also when the command line ran them. Design section 8 says how.
+- New notes enter an open list through `withNewer` in
+  `web/src/notes/list.ts`, which refuses them unless they follow its
+  newest one. After a gap in the stream, ask for `since` first. A list
+  that has lost its newest notes takes none until they are loaded again.
+- Changes of notes, such as reactions and deletions, go to
+  `useReportNote`, which applies them wherever the page has the note.
+- Inserting notes above needs `useStill`, so that what one reads stays
+  where it is. Pages that are kept for going back get no new notes.
 - A stream gets its client from `useConnection`.
 
 ## Depends on
