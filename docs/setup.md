@@ -141,6 +141,23 @@ passes on connections from the host itself. Set it in `.env` if:
 To see whether it is right, log in and look at the address of your
 session in the settings of your account.
 
+## Servers that block yours
+
+Some Misskey servers, or the services that protect them, refuse the
+addresses of hosting companies. mikao then says that the server refuses
+its connections. Ask its administrators first. If you have a SOCKS5 proxy
+elsewhere, mikao can use it for these servers. Write its URL,
+`socks5://user:password@host:port`, into `/srv/mikao/secrets/proxy` with
+the mode 600, and add a Compose file of your own to `COMPOSE_FILE`:
+
+    services:
+      mikao:
+        environment:
+          MIKAO_MISSKEY_PROXY_FILE: /run/secrets/proxy
+          MIKAO_MISSKEY_PROXY_HOSTS: misskey.example
+        volumes:
+          - /srv/mikao/secrets/proxy:/run/secrets/proxy:ro
+
 ## Upgrading
 
     cd ~/mikao
