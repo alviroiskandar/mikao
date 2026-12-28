@@ -43,6 +43,12 @@ var (
 	// ErrTimelineOff means that the server or a role of the account turns
 	// the timeline off.
 	ErrTimelineOff = errors.New("the server has turned this timeline off for the account")
+	// ErrUserUnresolved means that the account's server does not know a
+	// user of another server, and could not get them from there either.
+	ErrUserUnresolved = errors.New("the account's server cannot find this user on the other server")
+	// ErrListHidden means that a user does not let the account see who
+	// follows them or whom they follow.
+	ErrListHidden = errors.New("the user hides this list from the account")
 	// ErrNotApproved means that a MiAuth request was not approved, or
 	// that its key was collected before.
 	ErrNotApproved = errors.New("the server knows of no approval")

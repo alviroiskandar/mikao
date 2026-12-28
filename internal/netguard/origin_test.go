@@ -144,3 +144,19 @@ func FuzzParse(f *testing.F) {
 		}
 	})
 }
+
+func TestNormalizeHost(t *testing.T) {
+	for text, want := range map[string]string{
+		"Misskey.Example": "misskey.example", "a.example:443": "a.example", "a.example:80": "a.example:80",
+		"localhost:3000": "localhost:3000", "bücher.example": "xn--bcher-kva.example",
+	} {
+		if got, err := NormalizeHost(text); err != nil || got != want {
+			t.Errorf("%s: got %q, %v", text, got, err)
+		}
+	}
+	for _, text := range []string{"", "a/", "a/b", "http://a", "a@b", "a b", "a?b", "a:x", "a_b.example", "127.1"} {
+		if got, err := NormalizeHost(text); err == nil {
+			t.Errorf("%s: got %q", text, got)
+		}
+	}
+}
