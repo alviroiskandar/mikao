@@ -27,6 +27,7 @@ RUN := docker run --rm --init \
 	--env GOTOOLCHAIN=local
 
 .PHONY: build test vet lint fmt fmt-check tidy tidy-check check-todo image ci up down
+.PHONY: web-types
 
 build: | $(CACHE)
 	$(RUN) --env CGO_ENABLED=0 $(GO_IMAGE) go build -trimpath -ldflags '$(LDFLAGS)' -o bin/mikao ./cmd/mikao
@@ -51,6 +52,10 @@ tidy: | $(CACHE)
 
 tidy-check: | $(CACHE)
 	$(RUN) $(GO_IMAGE) go mod tidy -diff
+
+# Writes the TypeScript definitions of internal/web/pagedata.
+web-types: | $(CACHE)
+	$(RUN) $(GO_IMAGE) go test ./internal/web/pagedata -run TypeScriptIsCurrent -update
 
 check-todo:
 	scripts/check-todo.py
