@@ -44,7 +44,8 @@ test-misskey: | $(CACHE)
 		scripts/with-test-servers.sh $(MISSKEY_RUN) -- $(GO_IMAGE) \
 		go test -race -count=1 -timeout 5m -tags misskey -run '^TestMisskey' ./...
 
-# Approves mikao on the pages of the instances, in a browser.
+# Approves mikao on the pages of the instances and reads notes, in a
+# browser.
 test-misskey-web: build
 	$(RUN) --env CGO_ENABLED=0 $(GO_IMAGE) go build -o bin/ ./internal/dbtest/... ./internal/misskeytest/fakeserver
 	POSTGRES_IMAGE=$(POSTGRES_IMAGE) REDIS_IMAGE=$(REDIS_IMAGE) TEST_NETWORK=$(MISSKEY_NETWORK) \

@@ -235,5 +235,6 @@ for the name before mikao sends a request.
 
 `MIKAO_DEV_MISSKEY_HOSTS`, a comma-separated list of `host:port`, exempts
 exactly these from the HTTPS, name and address rules, for local
-development instances. It is empty by default. When it is set,
+development instances. Browsers may then load pictures, videos and sound
+from them over plain HTTP too. It is empty by default. When it is set,
 `mikao serve` logs a warning with the list at every start.

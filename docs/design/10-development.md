@@ -24,7 +24,8 @@ until that is added.
 
     make misskey-up      start both; make missing accounts and notes
     make test-misskey    run the tests that need them
-    make test-misskey-web  approve mikao on their pages, in a browser
+    make test-misskey-web  approve mikao on their pages and read notes,
+                         in a browser
     make misskey-down    stop them, keep their data
     make misskey-reset   remove them with their data
 
@@ -35,9 +36,8 @@ They are a compose project of their own, `mikao-misskey` in
   `http://misskey-oldest.localhost:4102`, in a browser on the host as
   well as in containers on the network `mikao-misskey`. `docker network
   connect mikao-misskey <container>` adds a running mikao to it.
-- They serve files over plain HTTP, which the content security policy
-  blocks: avatars, custom emoji and attachments of the local instances
-  do not show in mikao.
+- They serve files over plain HTTP. The content security policy allows
+  that only for the hosts in `MIKAO_DEV_MISSKEY_HOSTS`.
 - Each has an administrator, `admin`, and the users `alice` and `bob`
   with sample notes and access tokens. Names, passwords and tokens are
   in `~/.local/state/mikao/misskey-credentials.json`, which only its
@@ -62,9 +62,10 @@ They are a compose project of their own, `mikao-misskey` in
 - Misskey tests run against the local instances and confirm what the
   design assumes about its API. They have a PostgreSQL and Redis of their
   own, like the integration tests.
-- `misskeytest.Fake` answers like Misskey for connecting accounts. It can
-  fail, lie, or let something else happen while it is asked. For browser
-  tests it runs as a command, with a page to approve MiAuth sessions.
+- `misskeytest.Fake` answers like Misskey for connecting accounts and
+  reading notes. It can fail, lie, or let something else happen while it
+  is asked. For browser tests it runs as a command, with a page to
+  approve MiAuth sessions.
 - Browser tests cover rendering with and without the renderer, and two
   accounts in two tabs. They fail on anything the browser complains
   about, such as blocked content or differing renderings. Each worker has

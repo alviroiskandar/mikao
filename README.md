@@ -7,11 +7,11 @@ does everything the web interface does.
 
 ## State
 
-mikao is being built and not usable yet: users can log in, change their
-password, end their sessions and connect Misskey accounts, but not read
-or post with them. Administrators manage users and their connections,
-read the audit log and change the system settings. All of this is
-possible on the command line too.
+mikao is being built: users can log in, change their password, end their
+sessions, connect Misskey accounts and read timelines and threads with
+them, but not post yet. Administrators manage users and their
+connections, read the audit log and change the system settings. All of
+this is possible on the command line too.
 
 ## Documentation
 

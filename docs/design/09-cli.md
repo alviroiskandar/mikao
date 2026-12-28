@@ -19,8 +19,12 @@ decides who has it. It asks for no login.
                                     abandon
     mikao settings ...              system settings: list, get, set, reset
     mikao audit list                read the audit log
-    mikao timeline, note, react, follow, profile, notifications,
-          schedule ...              use a Misskey account
+    mikao timeline <name>           show the home, local, social or global
+                                    timeline of an account
+    mikao note show <id>            show a note, what it replies to and
+                                    the replies
+    mikao note, react, follow, profile, notifications,
+          schedule ...              use a Misskey account in other ways
 
 - Commands that use a Misskey account name it with
   `--account <user>@<host>`, and with `--owner <name>` if several mikao
@@ -86,6 +90,12 @@ help to remember and prove nothing.
 - A list is printed one page at a time (`--limit`, `--after`). If there
   is more, a hint tells how to continue; in JSON, `next` is the value for
   `--after`, or null.
+- Timelines go to older notes with `--after` and to newer ones with
+  `--since`, which JSON has as `next` and `newer`. `note show` continues
+  the replies with `--after`.
+- Notes are printed as text, each with a line that says who wrote it and
+  when, and all else indented below it. No text can thus pass for another
+  note. A timeline leaves out what is behind a content warning.
 - Control characters and invisible ones, such as those that change the
   direction of text, are printed as `\u001b` or the like. Otherwise a
   name could take control of the terminal. In JSON this is part of the
@@ -105,7 +115,7 @@ help to remember and prove nothing.
 | 1    | Failure, such as a database that cannot be reached. |
 | 2    | The command line, or a value in it or in the input, is not valid. |
 | 3    | What the command names does not exist. |
-| 4    | Refused: not allowed, a name that is taken, the last superadmin, or a question not answered with yes. Nothing was changed. |
+| 4    | Refused: not allowed, a name that is taken, the last superadmin, a limit or a missing permission on a Misskey server, or a question not answered with yes. Nothing was changed. |
 | 130  | Interrupted by a signal. A change may have been made if that came at its very end. |
 
 `cmd/mikao/errors.go` holds the codes and what is said about each error
