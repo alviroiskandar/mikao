@@ -24,7 +24,7 @@ func (n *notifications) register(r chi.Router, api *api, accounts *accounts) {
 			return page{}, err
 		}
 		return page{data: pagedata.Notifications{
-			Notifications: apitypes.NewNotificationPage(found), First: request.Until == "",
+			Notifications: apitypes.NewNotificationPage(found), First: request.Until == "" && request.Since == "",
 		}}, nil
 	})
 	accounts.operation(r, http.MethodGet, "/notifications", func(w http.ResponseWriter, r *http.Request, login service.Login, c service.Connection) error {
@@ -43,7 +43,8 @@ func (n *notifications) register(r chi.Router, api *api, accounts *accounts) {
 const pageNotifications = 30
 
 func notificationsRequest(r *http.Request) service.NotificationsRequest {
-	return service.NotificationsRequest{Until: r.URL.Query().Get("until"), Limit: pageNotifications}
+	query := r.URL.Query()
+	return service.NotificationsRequest{Until: query.Get("until"), Since: query.Get("since"), Limit: pageNotifications}
 }
 
 func (n *notifications) markRead(w http.ResponseWriter, r *http.Request, login service.Login, c service.Connection) error {
