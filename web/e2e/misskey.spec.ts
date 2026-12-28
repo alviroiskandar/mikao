@@ -36,6 +36,10 @@ test.use({
 });
 test.setTimeout(60_000);
 
+/** A picture of one pixel. */
+const dot =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
 const password = "correct horse battery staple";
 
 async function call(at: Instance, token: string, endpoint: string, body = {}) {
@@ -80,7 +84,7 @@ async function addAccount(at: Instance, context: BrowserContext) {
   return account;
 }
 
-test("approval on real servers, and reading with an account of each", async ({
+test("approval on real servers, reading and writing with an account of each", async ({
   page,
   context,
   problems,
@@ -172,6 +176,33 @@ test("approval on real servers, and reading with an account of each", async ({
         // Other tests may post at the same time.
         await expect(notes.first()).toBeVisible();
       }
+
+      await tab.getByRole("link", { name: "Write" }).click();
+      const text = `Written with mikao on ${at.name}.`;
+      await tab.getByLabel("Text", { exact: true }).fill(text);
+      await tab.getByLabel("Attach files").setInputFiles({
+        name: "dot.png",
+        mimeType: "image/png",
+        buffer: Buffer.from(dot, "base64"),
+      });
+      await tab.getByLabel("Description").fill("A dot");
+      await tab
+        .getByRole("button", { name: `Post as ${addresses[i]}` })
+        .click();
+      await tab.getByRole("link", { name: "Show it" }).click();
+      const written = tab.locator(".thread-note");
+      await expect(written).toContainText(text);
+      await expect
+        .poll(() =>
+          written
+            .getByRole("img", { name: "A dot" })
+            .evaluate((image: HTMLImageElement) => image.naturalWidth),
+        )
+        .toBe(1);
+      await written.getByRole("button", { name: "React", exact: true }).click();
+      await tab.getByLabel("Search").fill("tada");
+      await tab.getByRole("button", { name: /tada/ }).click();
+      await expect(written.locator(".mine")).toContainText("1");
     }
     expect(problems).toEqual([]);
   } finally {
