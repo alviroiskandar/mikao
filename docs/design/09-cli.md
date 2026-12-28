@@ -8,6 +8,7 @@ decides who has it. It asks for no login.
     mikao bootstrap <name>          create the first superadmin
     mikao migrate                   update the database schema
     mikao serve                     run the web server
+    mikao healthcheck               ask the web server whether it answers
     mikao user ...                  manage users: list, show, create,
                                     rename, disable, enable, delete,
                                     set-role, reset-password
