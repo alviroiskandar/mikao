@@ -11,6 +11,7 @@ export type Page =
   | { name: "start"; data: Start }
   | { name: "login"; data: Login }
   | { name: "account-settings"; data: AccountSettings }
+  | { name: "system-settings"; data: SystemSettings }
   | { name: "not-found"; data: NotFound }
   | { name: "server-error"; data: ServerError };
 
@@ -34,6 +35,20 @@ export interface Session {
 export interface AccountSettings {
   name: string;
   sessions: Array<Session>;
+}
+
+export type SettingKind = "switch" | "servers";
+
+export interface Setting {
+  name: string;
+  kind: SettingKind;
+  title: string;
+  description: string;
+  value: string;
+}
+
+export interface SystemSettings {
+  settings: Array<Setting>;
 }
 
 export type NotFound = Record<string, never>;
