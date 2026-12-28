@@ -17,6 +17,7 @@ type Config struct {
 	// use plain HTTP and private addresses: host:port, comma-separated.
 	DevMisskeyHosts string
 	Database        Database
+	Redis           Redis
 	// Origin is the scheme and host under which browsers reach mikao,
 	// such as https://mikao.example. It may be empty.
 	Origin string
@@ -45,6 +46,9 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	cfg.DevMisskeyHosts = getenv("MIKAO_DEV_MISSKEY_HOSTS")
 	if cfg.Database, err = loadDatabase(getenv); err != nil {
+		return Config{}, err
+	}
+	if cfg.Redis, err = loadRedis(getenv); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil
