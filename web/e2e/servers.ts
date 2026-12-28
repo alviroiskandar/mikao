@@ -119,6 +119,14 @@ interface FakeNote {
   renoteId?: string;
 }
 
+interface FakeNotification {
+  for: string;
+  type: string;
+  by?: string;
+  noteId?: string;
+  reaction?: string;
+}
+
 /** A server that answers like Misskey; internal/misskeytest/fakeserver. */
 export async function startMisskey() {
   const server = await Server.start(["../bin/fakeserver"], {});
@@ -138,6 +146,12 @@ export async function startMisskey() {
     /** Makes notes, as internal/misskeytest/fakenotes.go has them. */
     addNotes: async (...notes: FakeNote[]): Promise<string[]> =>
       JSON.parse(await post("notes", { notes: JSON.stringify(notes) })),
+    /** Makes notifications; internal/misskeytest/fakenotifications.go. */
+    notify: async (...list: FakeNotification[]): Promise<string[]> =>
+      JSON.parse(await post("notify", { notifications: JSON.stringify(list) })),
+    /** How many notifications a user has not read. */
+    unread: async (username: string): Promise<number> =>
+      JSON.parse(await post("unread", { username })),
     /** Makes an endpoint fail, or work again without a status. */
     fail: (endpoint: string, { status = 0, code = "", retryAfter = 0 } = {}) =>
       post("fail", {
