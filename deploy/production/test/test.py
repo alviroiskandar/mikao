@@ -351,6 +351,8 @@ def connect_account(client):
     check_connection()
     answer = upload(client)
     check(answer.status == 201, "upload:", answer.status, answer.data)
+    fake("/test/streaming", on="true")
+    check_stream(client, b'"type":"live"')
     return session
 
 
@@ -364,6 +366,24 @@ def upload(client):
     return client.request("POST", "/api/v1/accounts/bob@misskey.example:3000/files", bytes(3 << 20),
                           {"Content-Type": "application/octet-stream",
                            "Content-Disposition": "attachment; filename=zeros"})
+
+
+def check_stream(client, expected):
+    """An open page gets live updates, or is told why it does not."""
+    shown = json.loads(mikao("account", "show", "bob@misskey.example:3000", "--json"))
+    cookies = "; ".join(f"{k}={v}" for k, v in client.cookies.items())
+    with client.socket() as connection:
+        connection.sendall(
+            f"GET /api/v1/accounts/bob@misskey.example:3000/stream?connection={shown['id']} HTTP/1.1\r\n"
+            f"Host: {HOST}\r\nOrigin: {ORIGIN}\r\nCookie: {cookies}\r\n"
+            "Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\n"
+            "Sec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==\r\n\r\n".encode())
+        answer = b""
+        while expected not in answer.partition(b"\r\n\r\n")[2]:
+            part = connection.recv(4096)
+            check(part, "the stream ended after", answer)
+            answer += part
+    check(b" 101 " in answer.split(b"\r\n")[0], "no WebSocket:", answer)
 
 
 POSTS = "/api/v1/accounts/bob@misskey.example:3000/scheduled"
@@ -692,6 +712,8 @@ def check_own_proxy():
     # This fake server is new and knows no keys, but mikao has to say so.
     answer = upload(client)
     check(b"key_refused" in answer.data, "upload:", answer.status, answer.data)
+    # For the same reason it closes the stream, with the code 4403.
+    check_stream(client, b"\x88\x02" + (4403).to_bytes(2, "big"))
     path = f"{RETURN_PAGE}?session={MARKER}"
     check(client.request("GET", path).status == 200, "return page")
     compose("stop", "mikao")

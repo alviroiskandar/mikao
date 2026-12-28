@@ -99,15 +99,16 @@ and if it fails, the old one goes on running.
 ## Test
 
 `make test-production` follows the guide under a random project name, on
-ports that Docker picks on 127.0.0.1, with certificates from an authority
-of Caddy's own. It changes nothing else about the stack. It logs in over
-HTTPS from the host and from another container, lets the renderer hang and
-a migration fail, loses the installation and restores it, and looks for
-secrets in the logs. Scheduled posts are sent, changed and cancelled
-between a backup and its restore. The variant for another proxy runs behind the nginx
-example. Both proxies have to pass on a file of some megabytes. The test needs Python on the host, and takes some minutes, so it
-is not part of `make ci`.
+ports that Docker picks on 127.0.0.1, with certificates from an
+authority of Caddy's own. It changes nothing else about the stack. It
+logs in over HTTPS from the host and from another container, lets the
+renderer hang and a migration fail, loses the installation and restores
+it, and looks for secrets in the logs. Scheduled posts are sent, changed
+and cancelled between a backup and its restore. The variant for another
+proxy runs behind the nginx example. Both proxies have to pass on a file
+of some megabytes, and the stream of an open page. The test needs Python
+on the host, and takes some minutes, so it is not part of `make ci`.
 
-Not covered: a certificate from a public authority, clients over IPv6 from
-outside the host, HTTP/3, WebSockets through nginx, a new major version of
-PostgreSQL, and an installation made by root.
+Not covered: a certificate from a public authority, clients over IPv6
+from outside the host, HTTP/3, a new major version of PostgreSQL, and an
+installation made by root.
