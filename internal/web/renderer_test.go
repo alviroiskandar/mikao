@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"mikao/internal/breaker"
 )
 
 // fakeRenderer returns a client of a renderer that answers with h, and
@@ -55,10 +57,10 @@ func TestRendererDownIsNotAskedEveryTime(t *testing.T) {
 			t.Fatal("rendered without an answer")
 		}
 	}
-	if n := asked.Load(); n != breakerFailures {
-		t.Errorf("asked %d times, want %d", n, breakerFailures)
+	if n := asked.Load(); n != breaker.Failures {
+		t.Errorf("asked %d times, want %d", n, breaker.Failures)
 	}
-	if took := time.Since(start); took > (breakerFailures+2)*renderTimeout {
+	if took := time.Since(start); took > (breaker.Failures+2)*renderTimeout {
 		t.Errorf("50 requests took %v", took)
 	}
 	if n := strings.Count(log.String(), "renderer is down"); n != 1 {
@@ -94,12 +96,12 @@ func TestBadPagesDoNotStopRendering(t *testing.T) {
 				asked++
 				h(w, r)
 			})
-			for range breakerFailures + 1 {
+			for range breaker.Failures + 1 {
 				if _, ok := r.render(t.Context(), "bad", []byte(`"secret"`)); ok {
 					t.Error("accepted")
 				}
 			}
-			if asked != breakerFailures+1 {
+			if asked != breaker.Failures+1 {
 				t.Errorf("asked %d times", asked)
 			}
 			if !strings.Contains(log.String(), "page=bad") || strings.Contains(log.String(), "secret") {
@@ -115,14 +117,20 @@ func TestDisconnectedClientsAreNoFailures(t *testing.T) {
 		leave()
 		write(`{"html":"<p>"}`)(w, r)
 	})
-	for range 2 * breakerFailures {
+	for range 2 * breaker.Failures {
 		var ctx context.Context
 		ctx, leave = context.WithCancel(t.Context())
 		r.render(ctx, "front", nil)
 		r.render(ctx, "front", nil) // Gone before the renderer is asked.
 		leave()
 	}
-	if r.breaker.failures != 0 || log.Len() != 0 {
-		t.Errorf("%d failures, log:\n%s", r.breaker.failures, log)
+	if log.Len() != 0 {
+		t.Errorf("log:\n%s", log)
+	}
+	// If one had counted, fewer than usual would open the breaker.
+	for range breaker.Failures - 1 {
+		if r.breaker.Failed() {
+			t.Error("a client that left counts as a failure")
+		}
 	}
 }

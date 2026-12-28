@@ -1,4 +1,4 @@
-package web
+package breaker
 
 import (
 	"testing"
@@ -8,38 +8,38 @@ import (
 
 func TestBreaker(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		var b breaker
+		var b Breaker
 		allow := func(want bool) {
 			t.Helper()
-			if got := b.allow(); got != want {
-				t.Fatalf("allow() = %v, want %v", got, want)
+			if got := b.Allow(); got != want {
+				t.Fatalf("Allow() = %v, want %v", got, want)
 			}
 		}
 
-		for i := range breakerFailures {
+		for i := range Failures {
 			allow(true)
-			if opened := b.failed(); opened != (i == breakerFailures-1) {
+			if opened := b.Failed(); opened != (i == Failures-1) {
 				t.Fatalf("failure %d: opened = %v", i+1, opened)
 			}
 		}
 		allow(false)
 
-		time.Sleep(breakerPause)
+		time.Sleep(pause)
 		allow(true) // One request tries,
 		allow(false)
-		if b.failed() { // and fails.
+		if b.Failed() { // and fails.
 			t.Error("opened while open")
 		}
 		allow(false)
 
 		// The next one's result never comes; that must not block others.
-		time.Sleep(breakerPause)
+		time.Sleep(pause)
 		allow(true)
 		allow(false)
 
-		time.Sleep(breakerPause)
+		time.Sleep(pause)
 		allow(true)
-		if !b.succeeded() {
+		if !b.Succeeded() {
 			t.Error("a success did not close the breaker")
 		}
 		allow(true)
@@ -48,10 +48,10 @@ func TestBreaker(t *testing.T) {
 }
 
 func TestBreakerCountsFailuresInARow(t *testing.T) {
-	var b breaker
-	for range 3 * breakerFailures {
-		b.failed()
-		if b.succeeded() || !b.allow() {
+	var b Breaker
+	for range 3 * Failures {
+		b.Failed()
+		if b.Succeeded() || !b.Allow() {
 			t.Fatal("opened although the service answers in between")
 		}
 	}

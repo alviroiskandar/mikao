@@ -42,6 +42,10 @@ replaces the whole list. An empty value is refused, as it may come from a
 variable that is not set; `any` allows every server. In JSON, that is an
 empty list.
 
+Commands need the same `MIKAO_REDIS_URL` as the server. Without it, or if
+Redis is down, they work, but a change they make to an account may show
+in the web interface only when what it has cached expires (section 5).
+
 ## Who acts
 
 The audit log names the operating system user the process runs as, and

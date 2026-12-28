@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -15,7 +16,7 @@ import (
 )
 
 // Fake is a server that answers like Misskey what connecting an account
-// needs. Its errors repeat the key it was sent, which no real server
+// needs, and what mikao caches. Its errors repeat the key it was sent, which no real server
 // does, so that a test notices if they are passed on.
 type Fake struct {
 	// URL is what the server calls itself.
@@ -30,6 +31,7 @@ type Fake struct {
 	keys     map[string]*FakeKey
 	sessions map[string]string // from an approved MiAuth session to its key
 	calls    []string
+	emojis   map[string]string
 }
 
 // FakeKey is a key of the server, and the account it belongs to.
@@ -39,6 +41,8 @@ type FakeKey struct {
 	Name        string
 	AvatarURL   string
 	Permissions []string
+	// Follows has the ids of users.
+	Follows []string
 }
 
 // NewFake starts a server that runs until the test ends.
@@ -133,6 +137,13 @@ func (f *Fake) SetDown(down bool) {
 	f.down = down
 }
 
+// SetEmojis changes the server's custom emoji, URLs by name.
+func (f *Fake) SetEmojis(urls map[string]string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.emojis = urls
+}
+
 // Calls returns the endpoints called since the last time.
 func (f *Fake) Calls() []string {
 	f.mu.Lock()
@@ -187,6 +198,15 @@ func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case f.down:
 		w.WriteHeader(http.StatusServiceUnavailable)
+	case (endpoint == "meta" || endpoint == "emojis") && token != "":
+		f.t.Errorf("%s was called with a key", endpoint)
+		fail(http.StatusForbidden, "PERMISSION_DENIED")
+	case endpoint == "emojis":
+		list := []map[string]string{}
+		for _, name := range slices.Sorted(maps.Keys(f.emojis)) {
+			list = append(list, map[string]string{"name": name, "url": f.emojis[name]})
+		}
+		answer(map[string]any{"emojis": list})
 	case endpoint == "meta":
 		answer(map[string]string{"version": "2026.12.1", "uri": f.URL})
 	case isMiAuth:
@@ -213,6 +233,22 @@ func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		answer(map[string]string{"id": key.ID, "username": key.Username, "name": key.Name, "avatarUrl": key.AvatarURL})
+	case endpoint == "users/show":
+		// The user tells who asks, by the name and the relation.
+		var params struct{ UserID, Username string }
+		if json.Unmarshal(body, &params) != nil {
+			fail(http.StatusBadRequest, "INVALID_PARAM")
+			return
+		}
+		if params.UserID == "" {
+			params.UserID = "id" + params.Username
+		}
+		answer(map[string]any{
+			"id": params.UserID, "username": strings.TrimPrefix(params.UserID, "id"),
+			"name":        "seen by " + key.Username,
+			"description": key.Name,
+			"isFollowing": slices.Contains(key.Follows, params.UserID),
+		})
 	case probed[endpoint] == "":
 		f.t.Errorf("unexpected call of %s", endpoint)
 		fail(http.StatusNotFound, "UNKNOWN_API_ENDPOINT")

@@ -10,6 +10,8 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	"mikao/internal/breaker"
 )
 
 const (
@@ -35,7 +37,7 @@ type head struct {
 type renderer struct {
 	url     string
 	client  http.Client
-	breaker breaker
+	breaker breaker.Breaker
 	log     *slog.Logger
 }
 
@@ -65,7 +67,7 @@ var errNoAnswer = errors.New("no answer")
 // render returns the HTML of the page called name from its encoded view,
 // or false if the browser has to render it.
 func (r *renderer) render(ctx context.Context, name string, view []byte) (rendered, bool) {
-	if ctx.Err() != nil || !r.breaker.allow() {
+	if ctx.Err() != nil || !r.breaker.Allow() {
 		return rendered{}, false
 	}
 	// A client that disconnects doesn't end the request to the renderer,
@@ -73,12 +75,12 @@ func (r *renderer) render(ctx context.Context, name string, view []byte) (render
 	// stop halfway anyway.
 	out, err := r.ask(context.WithoutCancel(ctx), view)
 	if errors.Is(err, errNoAnswer) {
-		if r.breaker.failed() {
+		if r.breaker.Failed() {
 			r.log.Warn("renderer is down, browsers render pages", "error", err)
 		}
 		return rendered{}, false
 	}
-	if r.breaker.succeeded() {
+	if r.breaker.Succeeded() {
 		r.log.Info("renderer is back")
 	}
 	if err != nil {

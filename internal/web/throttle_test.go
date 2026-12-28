@@ -6,9 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"net/netip"
-	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -19,41 +17,13 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"mikao/internal/config"
-	"mikao/internal/redisconn"
+	"mikao/internal/redistest"
 	"mikao/internal/service"
 )
 
-// testRedis returns a client for the Redis that "make test" starts.
-func testRedis(t *testing.T) *redis.Client {
-	t.Helper()
-	url := os.Getenv("MIKAO_TEST_REDIS_URL")
-	if url == "" {
-		t.Fatal(`MIKAO_TEST_REDIS_URL is not set; run the tests with "make test"`)
-	}
-	return redisAt(t, url)
-}
+func testRedis(t *testing.T) *redis.Client { return redistest.New(t) }
 
-func redisAt(t *testing.T, url string) *redis.Client {
-	t.Helper()
-	client, err := redisconn.New(config.Redis{URL: url}, slog.New(slog.DiscardHandler))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = client.Close() })
-	return client
-}
-
-// silentRedis returns the URL of a server that accepts connections and
-// never answers.
-func silentRedis(t *testing.T) string {
-	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = ln.Close() })
-	return "redis://" + ln.Addr().String()
-}
+func redisAt(t *testing.T, url string) *redis.Client { return redistest.At(t, url) }
 
 func testThrottle(client *redis.Client) *throttle {
 	t := newThrottle(client, slog.New(slog.DiscardHandler))
@@ -82,7 +52,7 @@ func TestThrottle(t *testing.T) {
 		"with Redis":          testRedis(t),
 		"without Redis":       nil,
 		"Redis not running":   redisAt(t, "redis://127.0.0.1:1"),
-		"Redis not answering": redisAt(t, silentRedis(t)),
+		"Redis not answering": redisAt(t, redistest.Silent(t)),
 	} {
 		t.Run(name, func(t *testing.T) {
 			th := testThrottle(client)

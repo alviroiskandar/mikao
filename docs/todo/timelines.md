@@ -15,7 +15,7 @@ The home page is the centre of the client.
 
 - Servers can turn off the local and global timelines.
 - Converting Misskey's notes to `internal/web/pagedata/note.go` fills in
-  the URLs of the server's own emoji from its list, sorts the reactions
+  the URLs of the server's own emoji with `emojiURLs`, sorts the reactions
   and leaves no slice or map nil. A remote note without `url` has `uri`.
 - The policy blocks media over plain HTTP, so those of the local
   instances do not show. Allowing the hosts in `MIKAO_DEV_MISSKEY_HOSTS`
@@ -24,7 +24,6 @@ The home page is the centre of the client.
 ## Depends on
 
 - `web-connections`
-- `cache`
 
 ## Done when
 

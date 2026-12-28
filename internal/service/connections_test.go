@@ -195,6 +195,27 @@ func TestConnectRefusesStrangeAccounts(t *testing.T) {
 	must(t, connect(key))
 }
 
+// Misskey puts the URL of the original into that of its proxy, so avatar
+// URLs can be long. Half of one is of no use.
+func TestLongAvatarURL(t *testing.T) {
+	t.Parallel()
+	f := newConnected(t)
+	alice := f.add("alice", authz.User)
+	long := "https://misskey.example/proxy/avatar.webp?url=" + strings.Repeat("a", 1000) + "&avatar=1"
+	for name, test := range map[string]struct{ url, want string }{
+		"long":     {long, long},
+		"too long": {long + strings.Repeat("a", 2048), ""},
+	} {
+		username := strings.ReplaceAll(name, " ", "_")
+		got, err := f.Connect(t.Context(), service.AsUser(alice.ID), alice.ID, f.server.URL, config.NewSecret(f.server.Add(
+			misskeytest.FakeKey{ID: strings.ReplaceAll(name, " ", ""), Username: username, AvatarURL: test.url, Permissions: misskeytest.Permissions})))
+		must(t, err)
+		if got.AvatarURL != test.want {
+			t.Errorf("%s: got %q", name, got.AvatarURL)
+		}
+	}
+}
+
 // The same server under another name would allow a second connection to
 // an account that an administrator has disabled.
 func TestConnectNeedsTheServersOwnAddress(t *testing.T) {
@@ -265,8 +286,8 @@ var connectionOperations = map[string]func(context.Context, *connected, service.
 		return err
 	},
 	"use": func(ctx context.Context, f *connected, a service.Actor, c service.Connection) error {
-		return service.UseConnection(f.Service, ctx, a, c.ID, "account.test", func(ctx context.Context, client *misskey.Client) error {
-			_, err := client.Me(ctx)
+		return service.UseConnection(f.Service, ctx, a, c.ID, "account.test", func(ctx context.Context, account *service.ActiveAccount) error {
+			_, err := account.Me(ctx)
 			return err
 		})
 	},

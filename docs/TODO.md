@@ -27,7 +27,6 @@ and each decision it makes is a new file under
 ## Misskey access
 
 - [`web-connections`](todo/web-connections.md): Add the pages for one's connections, MiAuth, the account switcher and the administrators' view.
-- [`cache`](todo/cache.md): Cache Misskey answers in Redis, per server or per connection.
 
 ## Using an account
 

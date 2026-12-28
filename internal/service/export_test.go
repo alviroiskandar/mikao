@@ -1,5 +1,31 @@
 package service
 
-// UseConnection is for the tests. Only operations in this package call
-// it.
+import (
+	"context"
+
+	"mikao/internal/misskey"
+)
+
+// What follows is for the tests. Only operations in this package use it.
+
 var UseConnection = (*Service).useConnection
+
+type ActiveAccount = activeAccount
+
+const EmojiWait = emojiWait
+
+func (a *activeAccount) Profile(ctx context.Context, id string) (misskey.UserDetail, error) {
+	return a.profile(ctx, id)
+}
+
+func (a *activeAccount) ProfileByName(ctx context.Context, username, host string) (misskey.UserDetail, error) {
+	return a.profileByName(ctx, username, host)
+}
+
+func (a *activeAccount) Changed(ctx context.Context) { a.changed(ctx) }
+
+func (a *activeAccount) Server(ctx context.Context) (misskey.Meta, error) { return a.server(ctx) }
+
+func (a *activeAccount) EmojiURLs(ctx context.Context, names ...string) map[string]string {
+	return a.emojiURLs(ctx, names)
+}

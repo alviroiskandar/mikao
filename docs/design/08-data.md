@@ -65,14 +65,31 @@ by sqlc: `make generate` after changing one or the schema. The type
 
 Only what may be lost at any time: cached Misskey answers, login
 throttling counters, and messages by which the command line tells the
-server about a change, such as a disabled connection. The server also
-rereads that state periodically, since such a message can be lost.
+server about a change, such as a disabled connection. The command line
+uses the same cache as the server, so that each drops what the other has
+made invalid. The server also rereads that state periodically, since
+such a message can be lost.
 
-If Redis is down, mikao works without its cache. Login failures are
-always counted in memory too, and the higher count is used, so neither
-the loss of Redis nor a restart of mikao alone forgets any. Commands get
-half a second. After several failures only one request every few seconds
-tries Redis, like with the renderer.
+Whoever can read Redis sees the profiles that users have looked at in
+the last minute, with the relation between the two, such as following,
+blocking and muting. The names of the entries have the id of the
+connection, which the database connects to a user. So Redis tells who
+has just used mikao and whom they looked at. It never has access tokens,
+session tokens, notes or notifications. The login counters show the
+network addresses from which wrong passwords came. Whoever can write to
+it can also change what users see in profiles. It must be reachable by
+mikao only.
+
+A connection has at most 64 entries of each kind of answer, of 32 KiB
+each, so that a server that answers with nonsense cannot fill Redis. The
+number of connections is not limited. A full Redis drops login counters
+too, but those in memory remain.
+
+If Redis is down, mikao works without the cached profiles. Login
+failures are always counted in memory too, and the higher count is used,
+so neither the loss of Redis nor a restart of mikao alone forgets any.
+Commands get half a second. After several failures only one request
+every few seconds tries Redis, like with the renderer.
 
 `MIKAO_REDIS_URL` names the server, and may be left out to do without.
 The password is given apart from it, like that of PostgreSQL, in
