@@ -13,10 +13,12 @@ A mikao password opens every connected account.
 ## Design notes
 
 - Planned for after the first version.
+- The second step goes between `VerifyLogin` and `StartSession`, and its
+  attempts are throttled like passwords.
 
 ## Depends on
 
-- `web-login`
+Nothing.
 
 ## Done when
 

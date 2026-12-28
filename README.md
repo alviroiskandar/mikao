@@ -7,8 +7,8 @@ does everything the web interface does.
 
 ## State
 
-mikao is being built and not usable yet: the server only shows a front
-page.
+mikao is being built and not usable yet: users can log in, change their
+password and end their sessions, but not connect Misskey accounts.
 
 ## Documentation
 

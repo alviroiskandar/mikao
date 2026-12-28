@@ -19,7 +19,6 @@ Superadmins control installation-wide behaviour without a restart.
 ## Depends on
 
 - `cli-users`
-- `web-login`
 
 ## Done when
 
