@@ -108,3 +108,9 @@ func NewEmojiList(emojis []service.Emoji) EmojiList {
 	}
 	return list
 }
+
+// DeletedNote is a note that was deleted.
+type DeletedNote struct {
+	Account string `json:"account"`
+	ID      string `json:"id"`
+}

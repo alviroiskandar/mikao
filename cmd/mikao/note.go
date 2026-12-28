@@ -79,10 +79,14 @@ func timelineCommand() *cobra.Command {
 }
 
 func noteCommand() *cobra.Command {
-	cmd := group("note", "Read notes")
+	cmd := group("note", "Read, post and delete notes, react and vote")
 	flags := addAccountFlags(cmd)
 	addJSONFlag(cmd)
-	cmd.AddCommand(noteShowCommand(flags))
+	cmd.AddCommand(
+		noteShowCommand(flags), notePostCommand(flags), noteReplyCommand(flags), noteQuoteCommand(flags),
+		noteRenoteCommand(flags), noteDeleteCommand(flags), noteReactCommand(flags), noteUnreactCommand(flags),
+		noteVoteCommand(flags),
+	)
 	return cmd
 }
 
