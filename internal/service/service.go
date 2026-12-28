@@ -48,6 +48,8 @@ type Service struct {
 	metas   *cache.Servers[misskey.Meta]
 	emojis  *cache.Servers[emojiList]
 
+	mastodon bool // see WithMastodon
+
 	access  *access
 	streams *streams
 

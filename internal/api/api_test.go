@@ -48,21 +48,21 @@ func TestJSON(t *testing.T) {
 		},
 		"connection": {
 			api.NewConnection(service.Connection{
-				ID: parsed, OwnerID: parsed, OwnerName: "alice", Origin: "https://misskey.example.com:8443",
+				ID: parsed, OwnerID: parsed, OwnerName: "alice", Software: service.SoftwareMisskey, Origin: "https://misskey.example.com:8443",
 				Host: "misskey.example.com:8443", RemoteID: "a1", Username: "ali", DisplayName: "Ali",
 				AvatarURL:   "https://misskey.example.com/a.png",
 				Permissions: misskey.KeyPermissions{Granted: []misskey.Permission{"read:account"}},
 				State:       service.StateDisabled, DisabledBy: service.PartyOwner, CreatedAt: at, CheckedAt: at,
 			}),
-			`{"id":"` + id + `","owner":{"id":"` + id + `","name":"alice"},"account":"ali@misskey.example.com:8443",` +
+			`{"id":"` + id + `","owner":{"id":"` + id + `","name":"alice"},"software":"misskey","account":"ali@misskey.example.com:8443",` +
 				`"server":"https://misskey.example.com:8443","host":"misskey.example.com:8443","userId":"a1","username":"ali",` +
 				`"displayName":"Ali","avatarUrl":"https://misskey.example.com/a.png","state":"disabled","disabledBy":"owner",` +
 				`"permissions":{"granted":["read:account"],"missing":[],"unknown":[]},` +
 				`"createdAt":"2026-12-28T12:30:00Z","checkedAt":"2026-12-28T12:30:00Z"}`,
 		},
 		"encryption key": {
-			api.NewEncryptionKey(service.EncryptionKey{ID: "k", Current: true, InFile: true, Connections: 2, Usable: 1, TOTPUsers: 3}),
-			`{"id":"k","current":true,"inFile":true,"connections":2,"usable":1,"totpUsers":3}`,
+			api.NewEncryptionKey(service.EncryptionKey{ID: "k", Current: true, InFile: true, Connections: 2, Usable: 1, TOTPUsers: 3, Apps: 4}),
+			`{"id":"k","current":true,"inFile":true,"connections":2,"usable":1,"totpUsers":3,"applications":4}`,
 		},
 		"page": {
 			api.NewPage(service.Page[service.User]{Items: []service.User{user}, Next: "alice"}, api.NewUser),

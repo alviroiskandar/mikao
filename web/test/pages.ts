@@ -63,6 +63,7 @@ const [, bob] = accounts as [Account, Account];
 export const connection: Connection = {
   id: "1",
   owner: { id: "9", name: "carol" },
+  software: "misskey",
   account: "alice@misskey.example",
   server: "https://misskey.example",
   host: "misskey.example",

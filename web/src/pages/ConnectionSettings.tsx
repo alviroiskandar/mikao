@@ -202,25 +202,28 @@ function ReplaceKey({
           Approve mikao again on {host}
         </ActionButton>
       </p>
-      <Form
-        label="Use this token"
-        submit={async (values, form) => {
-          const now = await send<Connection & { oldKeyRevoked: boolean }>(
-            "PUT",
-            `/accounts/${account}/key`,
-            { key: values.get("key") },
-          );
-          form.reset();
-          tell(
-            <>
-              <p>{account} has a new access token.</p>
-              {!now.oldKeyRevoked && <Unrevoked connection={now} />}
-            </>,
-          );
-        }}
-      >
-        <TokenField label="Or enter another access token of this account" />
-      </Form>
+      {/* mikao could not revoke a token there that it has not got itself. */}
+      {connection.software !== "mastodon" && (
+        <Form
+          label="Use this token"
+          submit={async (values, form) => {
+            const now = await send<Connection & { oldKeyRevoked: boolean }>(
+              "PUT",
+              `/accounts/${account}/key`,
+              { key: values.get("key") },
+            );
+            form.reset();
+            tell(
+              <>
+                <p>{account} has a new access token.</p>
+                {!now.oldKeyRevoked && <Unrevoked connection={now} />}
+              </>,
+            );
+          }}
+        >
+          <TokenField label="Or enter another access token of this account" />
+        </Form>
+      )}
     </details>
   );
 }

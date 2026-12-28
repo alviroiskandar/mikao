@@ -140,6 +140,8 @@ type UnrevokedKeyError struct {
 	// Cause says why the key may still be valid. It is not part of the
 	// chain, or it could be taken for the reason of the failure.
 	Cause error
+	// Software is what the server runs.
+	Software Software
 }
 
 func (e *UnrevokedKeyError) Error() string {

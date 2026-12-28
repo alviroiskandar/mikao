@@ -229,6 +229,7 @@ func (s *Service) EnableUser(ctx context.Context, actor Actor, id uuid.UUID) (Us
 // and a user who stays must not lose their keys.
 func (s *Service) DeleteUser(ctx context.Context, actor Actor, id uuid.UUID) ([]Revocation, error) {
 	var deleted []db.Connection
+	var apps []db.OauthApp
 	user, err := s.changeUser(ctx, actor, id, authz.ManageUser, func(op *operation, user db.User) (db.User, error) {
 		if err := op.checkNotLast(ctx, user); err != nil {
 			return db.User{}, err
@@ -249,6 +250,9 @@ func (s *Service) DeleteUser(ctx context.Context, actor Actor, id uuid.UUID) ([]
 		if err != nil {
 			return db.User{}, connectionWriteError(err)
 		}
+		if apps, err = op.DeleteOAuthAppsOf(ctx, id); err != nil {
+			return db.User{}, fmt.Errorf("delete the applications: %w", err)
+		}
 		if err := op.DeleteUser(ctx, id); err != nil {
 			return db.User{}, writeError(err)
 		}
@@ -265,7 +269,7 @@ func (s *Service) DeleteUser(ctx context.Context, actor Actor, id uuid.UUID) ([]
 	if err != nil {
 		return nil, err
 	}
-	return s.revokeAll(ctx, deleted, user.Name), nil
+	return s.revokeAll(ctx, deleted, apps, user.Name), nil
 }
 
 // ChangeRole gives a user another role and ends their sessions.

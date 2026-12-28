@@ -165,6 +165,9 @@ func (s *Service) origin(c db.Connection) (netguard.Origin, error) {
 // server returns the server of a connection, reached with its key. The
 // caller must have checked that the actor may do that.
 func (s *Service) server(c db.Connection) (remoteServer, error) {
+	if Software(c.Software) == SoftwareMastodon {
+		return nil, errMastodonUnused
+	}
 	origin, err := s.origin(c)
 	if err != nil {
 		return nil, err

@@ -44,6 +44,8 @@ type Connection struct {
 	KeyRefused              bool
 	CreatedAt               time.Time
 	CheckedAt               time.Time
+	Software                string
+	AppID                   *uuid.UUID
 }
 
 type MiauthSession struct {
@@ -52,6 +54,28 @@ type MiauthSession struct {
 	Origin       string
 	ConnectionID *uuid.UUID
 	ExpiresAt    time.Time
+}
+
+type OauthApp struct {
+	ID              uuid.UUID
+	OwnerID         uuid.UUID
+	Origin          string
+	Callback        string
+	Scopes          string
+	ClientID        string
+	EncryptedSecret []byte
+	EncryptionKeyID string
+	CreatedAt       time.Time
+}
+
+type OauthApproval struct {
+	StateHash         []byte
+	OwnerID           uuid.UUID
+	AppID             uuid.UUID
+	ConnectionID      *uuid.UUID
+	EncryptedVerifier []byte
+	EncryptionKeyID   string
+	ExpiresAt         time.Time
 }
 
 type ScheduledPost struct {

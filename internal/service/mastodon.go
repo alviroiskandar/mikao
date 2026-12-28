@@ -1,0 +1,201 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"uuid"
+
+	"mikao/internal/db"
+	"mikao/internal/mastodon"
+	"mikao/internal/misskey"
+	"mikao/internal/netguard"
+)
+
+// Software is what a server runs.
+type Software string
+
+// The kinds of software.
+const (
+	SoftwareMisskey  Software = "misskey" // and its forks
+	SoftwareMastodon Software = "mastodon"
+)
+
+// Values returns the kinds as text, for the TypeScript of the pages.
+func (Software) Values() []string {
+	return []string{string(SoftwareMisskey), string(SoftwareMastodon)}
+}
+
+// WithMastodon lets accounts on Mastodon servers be connected. It is only for
+// tests: mikao cannot read with such accounts yet, so without this, their
+// servers are refused like any that is not Misskey.
+func WithMastodon() Option { return func(s *Service) { s.mastodon = true } }
+
+var (
+	// errMastodonUnused is the answer to whatever uses an account on a
+	// Mastodon server.
+	errMastodonUnused = fmt.Errorf("mikao cannot use accounts on Mastodon servers yet: %w", misskey.ErrNotMisskey)
+	// errAppLost says why a token cannot be revoked.
+	errAppLost = errors.New("the secret of the application that got the token is lost")
+)
+
+// mastodonPermissions has the permissions that mikao asks for on a Mastodon
+// server, by Misskey's names, with the scopes that each takes.
+var mastodonPermissions = []struct {
+	permission misskey.Permission
+	scopes     []string
+}{
+	{"read:account", mastodon.ReadScopes},
+}
+
+// mastodonScopes are all scopes that mikao asks for.
+var mastodonScopes = mastodon.ReadScopes
+
+// permissionsOf says what a token with these scopes allows.
+func permissionsOf(scopes []string) (found misskey.KeyPermissions) {
+	for _, p := range mastodonPermissions {
+		lacks := func(scope string) bool { return !slices.Contains(scopes, scope) }
+		if slices.ContainsFunc(p.scopes, lacks) {
+			found.Missing = append(found.Missing, p.permission)
+		} else {
+			found.Granted = append(found.Granted, p.permission)
+		}
+	}
+	return found
+}
+
+// mastodonClient is clientFor for a Mastodon server.
+func (s *Service) mastodonClient(userID uuid.UUID, origin netguard.Origin, token misskey.Key) *mastodon.Client {
+	return mastodon.New(s.guard, origin, mastodon.NewSecret(token.Reveal())).InTurn(func(ctx context.Context) (func(), error) {
+		return s.calls.Enter(ctx, userID)
+	})
+}
+
+// mastodonKey is the keyClient for an access token of a Mastodon server.
+type mastodonKey struct {
+	client *mastodon.Client
+	// app got the token. It is nil if its secret is lost.
+	app *mastodon.App
+	// permissions are those of the token. The server tells the scopes only
+	// together with the token.
+	permissions misskey.KeyPermissions
+}
+
+func (k mastodonKey) Me(ctx context.Context) (misskey.Me, error) {
+	me, err := k.client.Me(ctx)
+	if errors.Is(err, mastodon.ErrForbidden) {
+		// It says only in words whether that is for good.
+		return misskey.Me{}, asMisskey(err, misskey.ErrAccountSuspended)
+	}
+	if err != nil {
+		return misskey.Me{}, fromMastodon(err)
+	}
+	return misskey.Me{UserDetail: misskey.UserDetail{User: misskey.User{
+		ID: me.ID, Username: me.Username, Name: me.DisplayName, AvatarURL: me.Avatar,
+	}}}, nil
+}
+
+func (k mastodonKey) CheckPermissions(context.Context) (misskey.KeyPermissions, error) {
+	return k.permissions, nil
+}
+
+func (k mastodonKey) RevokeKey(ctx context.Context) error {
+	if k.app == nil {
+		return errAppLost
+	}
+	return fromMastodon(k.client.RevokeToken(ctx, *k.app))
+}
+
+func (k mastodonKey) Quotes(text string) bool { return k.client.Quotes(text) }
+
+// remoteError is an error of a Mastodon server that also is one of
+// Misskey's kinds, so that whoever deals with those need not know of others.
+type remoteError struct {
+	misskey  *misskey.Error
+	original error
+}
+
+func (e *remoteError) Error() string   { return e.original.Error() }
+func (e *remoteError) Unwrap() []error { return []error{e.misskey, e.original} }
+
+// fromMastodon gives an error of internal/mastodon the kind that it has in
+// internal/misskey.
+func fromMastodon(err error) error {
+	for _, k := range []struct{ mastodon, misskey error }{
+		// An unknown outcome goes before its cause, and a special kind
+		// before the one that it belongs to.
+		{mastodon.ErrOutcomeUnknown, misskey.ErrOutcomeUnknown},
+		{mastodon.ErrTokenRefused, misskey.ErrKeyRefused},
+		{mastodon.ErrScopeMissing, misskey.ErrPermissionMissing},
+		{mastodon.ErrForbidden, misskey.ErrRefused},
+		{mastodon.ErrRateLimited, misskey.ErrRateLimited},
+		{mastodon.ErrNotFound, misskey.ErrNotFound},
+		{mastodon.ErrRefused, misskey.ErrRefused},
+		{mastodon.ErrLoginNeeded, misskey.ErrNotMisskey},
+		{mastodon.ErrUnavailable, misskey.ErrUnavailable},
+		{mastodon.ErrBusy, misskey.ErrBusy},
+		{mastodon.ErrTurnedAway, misskey.ErrTurnedAway},
+		{mastodon.ErrNotMastodon, misskey.ErrNotMisskey},
+	} {
+		if errors.Is(err, k.mastodon) {
+			return asMisskey(err, k.misskey)
+		}
+	}
+	return err // None, or the caller gave up.
+}
+
+func asMisskey(err, kind error) error {
+	var e *mastodon.Error
+	if !errors.As(err, &e) {
+		return err
+	}
+	return &remoteError{&misskey.Error{
+		Endpoint: e.Call, Kind: kind, Status: e.Status, Message: e.Message, Detail: e.Detail, RetryAfter: e.RetryAfter,
+	}, err}
+}
+
+// keyClient returns what asks the server of a connection about its key. The
+// caller must have checked that the actor may do that.
+func (s *Service) keyClient(ctx context.Context, c db.Connection) (keyClient, error) {
+	if Software(c.Software) != SoftwareMastodon {
+		return s.server(c)
+	}
+	var app *db.OauthApp
+	if c.AppID != nil {
+		found, err := db.New(s.pool).GetOAuthApp(ctx, *c.AppID)
+		if err != nil {
+			return nil, fmt.Errorf("read the application: %w", err)
+		}
+		app = &found
+	}
+	return s.mastodonKey(c, app)
+}
+
+func (s *Service) mastodonKey(c db.Connection, app *db.OauthApp) (keyClient, error) {
+	origin, err := s.origin(c)
+	if err != nil {
+		return nil, err
+	}
+	token, err := s.decryptKey(c)
+	if err != nil {
+		return nil, err
+	}
+	k := mastodonKey{client: s.mastodonClient(c.OwnerID, origin, token)}
+	for _, p := range mastodonPermissions {
+		// It may be one that mikao did not ask for at that time.
+		if slices.Contains(c.PermissionsGranted, string(p.permission)) {
+			k.permissions.Granted = append(k.permissions.Granted, p.permission)
+		} else {
+			k.permissions.Missing = append(k.permissions.Missing, p.permission)
+		}
+	}
+	if app != nil {
+		found, err := s.openApp(*app)
+		if err != nil {
+			return nil, err
+		}
+		k.app = &found
+	}
+	return k, nil
+}

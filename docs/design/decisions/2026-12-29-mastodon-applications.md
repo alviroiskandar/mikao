@@ -18,6 +18,12 @@ Rejected:
   revoke them without the secret, nor see what they allow. The command line
   can have the server show a code to copy instead.
 
-Within one user, two approvals can still give one token. So before mikao
-revokes the token of an approval that failed, it must look whether a
-connection of that user has it.
+Within one user, two approvals can still give one token. So mikao looks
+whether another connection of the user has a token before it revokes it, and
+does one such thing at a time for a user on a server, with a reservation in the
+database. Rejected for that:
+
+- A lock of PostgreSQL. It would take a connection to the database for as long
+  as a server takes to answer, and users choose the servers. A few slow ones
+  would leave none for others.
+- A lock in the memory of `mikao serve`. The command line is another process.

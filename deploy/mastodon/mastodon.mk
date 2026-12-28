@@ -13,12 +13,12 @@ MASTODON_OLDEST_PORT ?= 4122
 export MASTODON_CURRENT_PORT MASTODON_OLDEST_PORT
 
 MASTODON_COMPOSE := docker compose --file deploy/mastodon/compose.yaml
-MASTODON_RUN = $(RUN) --network mikao-mastodon \
+MASTODON_RUN = $(RUN) \
 	--volume $(MIKAO_MASTODON_STATE):/mastodon \
 	--env MIKAO_MASTODON_STATE=/mastodon \
 	--env SSL_CERT_FILE=/mastodon/ca.crt
 
-.PHONY: mastodon-up mastodon-down mastodon-reset test-mastodon
+.PHONY: mastodon-up mastodon-down mastodon-reset mastodon-forget-limits test-mastodon test-mastodon-web
 
 # Starts both instances and makes the accounts, tokens and posts that are
 # missing.
@@ -34,7 +34,7 @@ mastodon-up: | $(CACHE)
 			<$(MIKAO_MASTODON_STATE)/password || exit 1; \
 	done
 	$(RUN) $(GO_IMAGE) go mod download
-	$(MASTODON_RUN) $(GO_IMAGE) go run ./internal/mastodontest/seed \
+	$(MASTODON_RUN) --network mikao-mastodon $(GO_IMAGE) go run ./internal/mastodontest/seed \
 		current=https://mastodon-current.localhost:$(MASTODON_CURRENT_PORT) \
 		oldest=https://mastodon-oldest.localhost:$(MASTODON_OLDEST_PORT)
 
@@ -47,14 +47,26 @@ mastodon-reset:
 	$(MASTODON_COMPOSE) down --volumes
 	rm -f $(addprefix $(MIKAO_MASTODON_STATE)/,ca.crt password credentials.json credentials.json.lock)
 
-# Runs the tests that need the instances; "make mastodon-up" comes first.
 # Mastodon allows few registrations of applications and logins for each
-# address, which repeated runs would use up, so it forgets them before.
-test-mastodon: | $(CACHE)
-	$(RUN) $(GO_IMAGE) go mod download
+# address, which repeated tests would use up.
+mastodon-forget-limits:
 	for name in current oldest; do \
 		$(MASTODON_COMPOSE) exec -T $$name-redis sh -c \
 			'redis-cli --scan --pattern "*rack::attack*" | xargs -r redis-cli del' >/dev/null || exit 1; \
 	done
-	$(MASTODON_RUN) $(GO_IMAGE) \
-		go test -race -count=1 -timeout 5m -tags mastodon -run '^TestMastodon' ./internal/mastodon/... ./internal/mastodontest/...
+
+# Runs the tests that need the instances; "make mastodon-up" comes first.
+test-mastodon: mastodon-forget-limits | $(CACHE)
+	$(RUN) $(GO_IMAGE) go mod download
+	POSTGRES_IMAGE=$(POSTGRES_IMAGE) REDIS_IMAGE=$(REDIS_IMAGE) TEST_NETWORK=mikao-mastodon \
+		scripts/with-test-servers.sh $(MASTODON_RUN) -- $(GO_IMAGE) \
+		go test -race -count=1 -timeout 5m -tags mastodon -run '^TestMastodon' ./internal/mastodon ./internal/service ./cmd/mikao
+
+# Connects accounts on the pages of the instances, in a browser. It takes a
+# mikao that is built for this test, as a normal one refuses Mastodon.
+test-mastodon-web: build mastodon-forget-limits
+	$(RUN) --env CGO_ENABLED=0 $(GO_IMAGE) go build -tags webassets,mastodon -o bin/mikao-with-mastodon ./cmd/mikao
+	$(RUN) --env CGO_ENABLED=0 $(GO_IMAGE) go build -o bin/ ./internal/dbtest/... ./internal/misskeytest/fakeserver
+	POSTGRES_IMAGE=$(POSTGRES_IMAGE) REDIS_IMAGE=$(REDIS_IMAGE) TEST_NETWORK=mikao-mastodon \
+		scripts/with-test-servers.sh $(MASTODON_RUN) --env MIKAO_BINARY=../bin/mikao-with-mastodon --workdir /src/web -- $(PLAYWRIGHT_IMAGE) \
+		npx playwright test mastodon.spec.ts --project "with renderer"

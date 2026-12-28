@@ -41,7 +41,7 @@ func must[T any](v T, err error) func(*testing.T) T {
 func approve(t *testing.T, in *mastodontest.Instance, a Approval) Secret {
 	t.Helper()
 	back := must(in.Approve(t.Context(), "alice", instanceClient(t, in, Secret{}).ApprovalURL(a)))(t)
-	if got := back.Query().Get("state"); got != a.State.Reveal() || !strings.HasPrefix(back.String(), a.RedirectURI+"?") {
+	if got := back.Query().Get("state"); got != a.State.Reveal() || !strings.HasPrefix(back.String(), a.RedirectURI) {
 		t.Fatalf("came back to %s with the state %q", back.Path, got)
 	}
 	return NewSecret(back.Query().Get("code"))
@@ -62,10 +62,20 @@ func TestMastodonConnect(t *testing.T) {
 		_, err := anonymous.Me(ctx)
 		checkError(t, err, ErrLoginNeeded)
 
-		const back = "http://localhost:4100/settings/connections/back"
+		// The query is part of the address, and comes back with it.
+		const back = "http://localhost:4100/settings/connections/back?app=1"
 		app := must(anonymous.RegisterApp(ctx, NewApp{"mikao", back, ReadScopes}))(t)
 		ask := func(scopes ...string) Approval {
 			return Approval{App: app, RedirectURI: back, Scopes: scopes, State: RandomSecret(), Verifier: RandomSecret()}
+		}
+
+		if known, err := anonymous.KnowsApp(ctx, app); err != nil || !known {
+			t.Errorf("the application: got %v, %v", known, err)
+		}
+		for _, unknown := range []App{{app.ClientID, RandomSecret()}, {"nobody", app.Secret}} {
+			if known, err := anonymous.KnowsApp(ctx, unknown); err != nil || known {
+				t.Errorf("another application: got %v, %v", known, err)
+			}
 		}
 
 		a := ask(ReadScopes...)

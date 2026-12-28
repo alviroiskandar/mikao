@@ -130,11 +130,20 @@ func accountAddCommand(owner *string) *cobra.Command {
 			if ownerID == nil {
 				return usageError("whose account is it? Name the user with --owner")
 			}
-			end, err := s.CheckNewServer(cmd.Context(), s.actor, *ownerID, args[0])
+			found, err := s.CheckNewServer(cmd.Context(), s.actor, *ownerID, args[0])
 			if err != nil {
 				return err
 			}
-			warnKeyEnd(cmd, end)
+			warnKeyEnd(cmd, found.KeyEnd)
+			if found.Software == service.SoftwareMastodon {
+				result, err := s.approveByCode(cmd, func() (service.CodeApproval, error) {
+					return s.BeginByCode(cmd.Context(), s.actor, *ownerID, args[0])
+				})
+				if err != nil {
+					return err
+				}
+				return presentConnection(cmd, result.Connection)
+			}
 			key, err := readNewSecret(cmd, "access token for "+args[0])
 			if err != nil {
 				return err
@@ -146,6 +155,22 @@ func accountAddCommand(owner *string) *cobra.Command {
 			return presentConnection(cmd, c)
 		}),
 	}
+}
+
+// approveByCode has somebody approve mikao on the page of a server, which
+// shows a code, and connects the account with that.
+func (s session) approveByCode(cmd *cobra.Command, begin func() (service.CodeApproval, error)) (service.Revocation, error) {
+	approval, err := begin()
+	if err != nil {
+		return service.Revocation{}, err
+	}
+	_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "Open this page in a browser, log in as the account and approve mikao:\n\n  %s\n\n"+
+		"The server then shows a code, which is good for ten minutes.\n", escape(approval.URL, ""))
+	code, err := readSecret(cmd, "code")
+	if err != nil {
+		return service.Revocation{}, err
+	}
+	return s.CompleteByCode(cmd.Context(), s.actor, approval, code)
 }
 
 func accountCheckCommand(owner *string) *cobra.Command {
@@ -173,6 +198,16 @@ func accountSetKeyCommand(owner *string) *cobra.Command {
 				return err
 			}
 			warnKeyEnd(cmd, end)
+			if c.Software == service.SoftwareMastodon {
+				result, err := s.approveByCode(cmd, func() (service.CodeApproval, error) {
+					return s.BeginByCodeAgain(cmd.Context(), s.actor, c.ID)
+				})
+				if err != nil {
+					return err
+				}
+				warnUnrevoked(cmd, result)
+				return present(cmd, api.NewReplacedKey(result), connectionRows(result.Connection))
+			}
 			key, err := readNewSecret(cmd, "access token for "+c.Address())
 			if err != nil {
 				return err

@@ -67,6 +67,9 @@ its own.
 What comes from a `remoteServer` still has to go through `complete` or a
 `completion`.
 
+For an account on a Mastodon server there is only the part of the interface
+that is about its key, `keyClient`, which `mastodonKey` answers.
+
 Only accounts that exist are reached like this. What a new server is and has
 (`new_server.go`), MiAuth, and the server details and emoji that are kept for
 all accounts still speak with Misskey directly.
@@ -84,6 +87,7 @@ in them:
 | codes such as `ALREADY_FOLLOWING`, which mean that nothing had to change | no error, as Mastodon repeats such calls without one |
 | codes with a meaning of their own, such as `LTL_DISABLED` or `NO_FOLLOW_REQUEST` | the client sets the code where it can tell, by the details of the server or the status |
 | permissions                     | those that the scopes stand for, so that pages can explain what is missing. The server names the scopes only once, with the token, so `CheckPermissions` answers from what is stored |
+| `Emojis` of a note or user of the account's server, which `completion` fills in | come with each post and account; `completion` must not replace them |
 | `StreamConnected`               | Mastodon confirms nothing; the client makes it up after a moment without an error |
 | `StreamRefused`                 | an error of the endpoint `streaming` with the status 401 |
 

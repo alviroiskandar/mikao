@@ -53,6 +53,7 @@ var explanations = []struct {
 	{service.ErrAlreadyConnected, exitRefused, `; "mikao account set-key" gives it another key`},
 	{service.ErrSeveralOwners, exitUsage, "; name one with --owner"},
 	{service.ErrOtherAccount, exitRefused, ""},
+	{service.ErrNotApproved, exitRefused, "; a code works once, and for ten minutes"},
 	{service.ErrDisabled, exitRefused, "; enable it first"},
 	{service.ErrDisabledByAdministrator, exitRefused, "; enable it first"},
 	{service.ErrKeyInvalid, exitRefused, `; "mikao account set-key" takes one`},

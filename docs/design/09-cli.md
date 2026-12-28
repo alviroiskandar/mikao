@@ -117,7 +117,11 @@ help to remember and prove nothing.
 ## Secrets
 
 - Access tokens are read like passwords.
-- A secret is typed twice on the terminal, which does not show it. If
+- For an account on a Mastodon server, `mikao account add` and `set-key` print
+  the page on which to approve mikao, and ask for the code that the server
+  shows then. They wait for it on standard input meanwhile.
+- A secret is typed twice on the terminal, which does not show it. A code of a
+  Mastodon server is typed once. If
   standard input is no terminal, the secret is all it holds, on one
   line. With `docker exec`, the first needs `-it` and the second `-i`.
 - It is never taken from arguments or the environment, which others may

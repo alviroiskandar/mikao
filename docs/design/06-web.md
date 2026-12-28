@@ -14,7 +14,7 @@
 | `/a/<user>@<host>/follow-requests` | who asks to follow the account      |
 | `/a/<user>@<host>/scheduled`     | scheduled posts; `.../<id>` for changing one |
 | `/settings/account`              | one's password, second login step and sessions |
-| `/settings/connections`          | one's connections; `.../miauth` is where servers send the browser back |
+| `/settings/connections`          | one's connections; `.../miauth` is where servers send the browser back, also those of Mastodon |
 | `/settings/...`                  | one's own user and connections        |
 | `/admin/users`, `.../new`, `.../<id>` | users                            |
 | `/admin/audit`                   | audit log                             |

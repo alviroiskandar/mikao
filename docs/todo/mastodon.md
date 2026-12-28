@@ -8,20 +8,24 @@ Many people have accounts on both, and want them side by side.
 
 ## Scope
 
-Each step is merged on its own. `internal/mastodon` has the calls for the
-first and second already, tested with the instances of `make mastodon-up`.
-`remoteServer` in `internal/service` is the interface that they have to meet;
-[section 5](../design/05-misskey-access.md) says how.
+Each step is merged on its own. Accounts can be connected already, but only by
+tests ([section 4](../design/04-misskey-accounts.md)). `internal/mastodon` has
+the calls for the first step, tested with the instances of `make
+mastodon-up`. `remoteServer` in `internal/service` is the interface that they
+have to meet; [section 5](../design/05-misskey-access.md) says how.
 
-1. Connecting by OAuth, revoking, in the web interface and on the command
-   line; the tables for applications and pending approvals, which `mikao key`
-   must know too. Only tests can connect until the next step is there.
-2. Reading: timelines, threads, profiles, content as HTML, media, polls,
-   emoji and the filters of the account. From here on users can connect.
-3. Notifications, following and follow requests.
-4. Writing: posts, replies, direct posts, boosts, favourites, votes, deleting,
+1. Reading: timelines, threads, profiles, content as HTML, media, polls,
+   emoji and the filters of the account. From here on users can connect:
+   what `WithMastodon` in `internal/service` allows is then normal.
+2. Notifications, following and follow requests.
+3. Writing: posts, replies, direct posts, boosts, favourites, votes, deleting,
    files and quotes, now or at a later time.
-5. Live updates.
+4. Live updates.
+
+Each step that needs more scopes adds them to `mastodonScopes` and
+`mastodonPermissions`. mikao then registers another application, and
+connections from before show what they lack, once they are checked, until they
+are approved again.
 
 Not planned: editing posts, bookmarks, lists, editing filters, Mastodon's own
 scheduled posts.

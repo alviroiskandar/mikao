@@ -4,11 +4,15 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"mikao/internal/authz"
+	"mikao/internal/mastodontest"
 	"mikao/internal/misskeytest"
+	"mikao/internal/netguard"
+	"mikao/internal/secret"
 	"mikao/internal/service"
 )
 
@@ -247,6 +251,77 @@ func TestMiAuth(t *testing.T) {
 	contains(t, w.Body.String(), "may still be valid")
 
 	if log := s.log.String(); strings.Contains(log, session) || strings.Contains(log, key) || !strings.Contains(log, "could not be revoked") {
+		t.Errorf("the log is %s", log)
+	}
+}
+
+func TestOAuth(t *testing.T) {
+	const complete = "/api/v1/me/oauth/complete"
+	server := mastodontest.NewFake(t)
+	guard, err := netguard.New(server.Host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyFile := filepath.Join(t.TempDir(), "mikao.key")
+	if _, err := secret.CreateFile(keyFile); err != nil {
+		t.Fatal(err)
+	}
+	s := newSite(t, nil, service.WithMisskey(guard, secret.NewKeyring(keyFile)), service.WithMastodon())
+	s.add("eve", authz.Superadmin)
+	b := s.browser().login()
+	if got := b.ask("POST", "/api/v1/me/connections/server", object("server", server.URL), http.StatusOK); got["keyEnd"] != "revocable" {
+		t.Errorf("got %v", got)
+	}
+	begin := func(path, body string) string {
+		t.Helper()
+		page, _ := b.ask("POST", path, body, http.StatusOK)["url"].(string)
+		back := server.Approve(t, "ali", page)
+		// It comes back to the page whose query proxies keep out of their logs.
+		if u, err := url.Parse(page); err != nil || u.Query().Get("redirect_uri") != "https://mikao.example"+miAuthReturnPath+"?app="+back.Get("app") {
+			t.Errorf("got %s", page)
+		}
+		w := b.send("GET", miAuthReturnPath+"?"+back.Encode(), "")
+		if w.Code != http.StatusOK || strings.Contains(w.Body.String(), back.Get("code")) || strings.Contains(w.Body.String(), back.Get("state")) ||
+			w.Header().Get("Referrer-Policy") != "no-referrer" || w.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("got %d %s with %v", w.Code, w.Body, w.Header())
+		}
+		return object("app", back.Get("app"), "state", back.Get("state"), "code", back.Get("code"))
+	}
+	body := begin("/api/v1/me/miauth", object("server", server.URL))
+	if tokens := server.Tokens(); len(tokens) > 0 {
+		t.Error("a GET got a token")
+	}
+	checkError(t, "another user", s.browser().loginAs("eve").send("POST", complete, body), http.StatusConflict, "miauth_ended")
+	foreign := s.browser().login()
+	foreign.header = http.Header{"Sec-Fetch-Site": {"cross-site"}}
+	checkError(t, "another site", foreign.send("POST", complete, body), http.StatusForbidden, "cross_origin")
+	checkError(t, "nobody", s.browser().send("POST", complete, body), http.StatusUnauthorized, "not_logged_in")
+	got := b.ask("POST", complete, body, http.StatusOK)
+	if got["account"] != "ali@"+server.Host || got["software"] != "mastodon" || got["oldKeyRevoked"] != true {
+		t.Errorf("got %v", got)
+	}
+	checkError(t, "again", b.send("POST", complete, body), http.StatusConflict, "miauth_ended")
+	path := accountsAPI + "ali@" + server.Host
+	checkError(t, "a token", b.send("PUT", path+"/key", object("key", "abcdefghijklmnopqrstuvwxyz")), http.StatusUnprocessableEntity, "invalid")
+
+	body = begin(path+"/miauth", "")
+	server.SetAccount("ali", mastodontest.FakeAccount{ID: "2", Username: "ali"})
+	checkError(t, "another account", b.send("POST", complete, body), http.StatusConflict, "other_account")
+	// Pages of the account say that it cannot be used.
+	if w := b.send("GET", "/a/ali@"+server.Host+"/home", ""); w.Code != http.StatusServiceUnavailable {
+		t.Errorf("got %d", w.Code)
+	}
+	server.Fail("/oauth/revoke", 500)
+	if got := b.ask("DELETE", path, "", http.StatusOK); got["keyRevoked"] != false {
+		t.Errorf("got %v", got)
+	}
+	log := s.log.String()
+	for _, one := range server.Secrets() {
+		if strings.Contains(log, one) {
+			t.Errorf("the log is %s", log)
+		}
+	}
+	if !strings.Contains(log, "could not be revoked") {
 		t.Errorf("the log is %s", log)
 	}
 }

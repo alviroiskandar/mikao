@@ -15,9 +15,11 @@ import (
 	"mikao/internal/web/pagedata"
 )
 
-// miAuthReturnPath is where a Misskey server sends the browser after its
-// user has approved mikao. The URL then has the parameter "session",
-// which is a secret until the key has been collected.
+// miAuthReturnPath is where a server sends the browser after its user has
+// approved mikao. The URL of a Misskey server then has the parameter
+// "session", which is a secret until the key has been collected, and that of
+// a Mastodon server "code" and "state". It is one path for both, since those
+// who run mikao keep its query out of the logs of their proxies.
 const miAuthReturnPath = "/settings/connections/miauth"
 
 // connections has the pages and operations on one's own connections.
@@ -36,6 +38,7 @@ func (c *connections) register(r chi.Router, pages *pages, api *api, accounts *a
 	api.handle(r, http.MethodPost, "/api/v1/me/connections", c.connect)
 	api.handle(r, http.MethodPost, "/api/v1/me/miauth", c.beginMiAuth)
 	api.handle(r, http.MethodPost, "/api/v1/me/miauth/complete", c.completeMiAuth)
+	api.handle(r, http.MethodPost, "/api/v1/me/oauth/complete", c.completeOAuth)
 
 	accounts.operation(r, http.MethodGet, "", c.show)
 	accounts.operation(r, http.MethodPost, "/check", change(c.service.CheckConnection))
@@ -102,11 +105,11 @@ func (c *connections) checkServer(w http.ResponseWriter, r *http.Request, login 
 	if err := decode(w, r, &input); err != nil {
 		return err
 	}
-	end, err := c.service.CheckNewServer(r.Context(), login.Actor(), login.User.ID, input.Server)
+	found, err := c.service.CheckNewServer(r.Context(), login.Actor(), login.User.ID, input.Server)
 	if err != nil {
 		return err
 	}
-	return writeJSON(w, http.StatusOK, newServer{end})
+	return writeJSON(w, http.StatusOK, newServer{found.KeyEnd})
 }
 
 func (c *connections) connect(w http.ResponseWriter, r *http.Request, login service.Login) error {
@@ -185,6 +188,26 @@ func (c *connections) completeMiAuth(w http.ResponseWriter, r *http.Request, log
 		return err
 	}
 	result, err := c.service.CompleteMiAuth(r.Context(), login.Actor(), config.NewSecret(input.Session))
+	return c.approved(w, r, result, err)
+}
+
+func (c *connections) completeOAuth(w http.ResponseWriter, r *http.Request, login service.Login) error {
+	var input struct {
+		App   string `json:"app"`
+		State string `json:"state"`
+		Code  string `json:"code"`
+	}
+	if err := decode(w, r, &input); err != nil {
+		return err
+	}
+	result, err := c.service.CompleteOAuth(r.Context(), login.Actor(), service.OAuthReturn{
+		App: input.App, State: config.NewSecret(input.State), Code: config.NewSecret(input.Code),
+	})
+	return c.approved(w, r, result, err)
+}
+
+// approved answers with what completing an approval led to.
+func (c *connections) approved(w http.ResponseWriter, r *http.Request, result service.Revocation, err error) error {
 	if errors.Is(err, service.ErrNotFound) {
 		return errMiAuthEnded
 	}

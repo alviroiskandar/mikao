@@ -29,7 +29,8 @@ const (
 // BeginMiAuth prepares connecting an account by MiAuth and returns the
 // URL of the server's page on which its user approves mikao. That sends
 // the browser to callback, with the parameter "session" added, which
-// CompleteMiAuth needs.
+// CompleteMiAuth needs. For a Mastodon server it does the same by OAuth, and
+// the browser comes back with what CompleteOAuth needs.
 func (s *Service) BeginMiAuth(ctx context.Context, actor Actor, server, callback string) (string, error) {
 	if actor.kind != KindUser { // It takes a browser.
 		return "", ErrNotAllowed
@@ -47,8 +48,12 @@ func (s *Service) BeginMiAuth(ctx context.Context, actor Actor, server, callback
 	if err != nil {
 		return "", err
 	}
-	if err := s.checkNewServer(ctx, actor.userID, origin); err != nil {
+	software, err := s.checkNewServer(ctx, actor.userID, origin)
+	if err != nil {
 		return "", err
+	}
+	if software == SoftwareMastodon {
+		return s.beginOAuth(ctx, actor, origin, nil, callback)
 	}
 	return s.beginMiAuth(ctx, actor, origin, nil, callback)
 }
@@ -65,6 +70,9 @@ func (s *Service) BeginMiAuthAgain(ctx context.Context, actor Actor, id uuid.UUI
 	origin, err := s.origin(c.Connection)
 	if err != nil {
 		return "", err
+	}
+	if Software(c.Software) == SoftwareMastodon {
+		return s.beginOAuth(ctx, actor, origin, &id, callback)
 	}
 	return s.beginMiAuth(ctx, actor, origin, &id, callback)
 }
@@ -145,7 +153,7 @@ func (s *Service) CompleteMiAuth(ctx context.Context, actor Actor, session confi
 		// Nobody else has the key, so nobody would miss it or revoke it.
 		client := s.clientFor(actor.userID, origin, approval.Key)
 		if revokeErr := revokeKey(ctx, client); revokeErr != nil {
-			err = &UnrevokedKeyError{Err: err, Cause: revokeErr}
+			err = &UnrevokedKeyError{Err: err, Cause: revokeErr, Software: SoftwareMisskey}
 		}
 		return Revocation{}, err
 	}
@@ -160,10 +168,11 @@ func (s *Service) useApproval(ctx context.Context, actor Actor, origin netguard.
 	if err != nil {
 		return Revocation{}, err
 	}
+	got := newKey{key: key, software: SoftwareMisskey, by: "miauth"}
 	if connection != nil {
-		return s.replaceKey(ctx, actor, *connection, key, account, "miauth")
+		return s.replaceKey(ctx, actor, *connection, got, account)
 	}
-	c, err := s.createConnection(ctx, actor, actor.userID, origin, key, account, "miauth")
+	c, err := s.createConnection(ctx, actor, actor.userID, origin, got, account)
 	return Revocation{Connection: c}, err
 }
 

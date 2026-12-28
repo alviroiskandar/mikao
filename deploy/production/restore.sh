@@ -72,6 +72,9 @@ for id in $missing; do
 done
 # Among them are some that have been ended since the backup.
 sql mikao_restore --command="DELETE FROM sessions"
+# Each is good for one use, which may have been made since.
+sql mikao_restore --command="DELETE FROM oauth_approvals" \
+	--command="DELETE FROM oauth_reservations"
 
 # From here on it takes a moment only.
 stopped=$(docker compose ps --quiet --status running mikao)

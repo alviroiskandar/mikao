@@ -119,7 +119,7 @@ func TestApprovalURL(t *testing.T) {
 	challenge := sha256.Sum256([]byte(a.Verifier.Reveal()))
 	want := url.Values{
 		"response_type": {"code"}, "client_id": {"id"}, "redirect_uri": {"https://m.example/back"}, "scope": {"read:x read:y"},
-		"state": {a.State.Reveal()}, "code_challenge": {base64.RawURLEncoding.EncodeToString(challenge[:])}, "code_challenge_method": {"S256"},
+		"state": {a.State.Reveal()}, "code_challenge": {base64.RawURLEncoding.EncodeToString(challenge[:])}, "code_challenge_method": {"S256"}, "force_login": {"true"},
 	}
 	if u.Scheme+"://"+u.Host != client.origin.String() || u.Path != "/oauth/authorize" || !reflect.DeepEqual(u.Query(), want) {
 		t.Errorf("got %v", u)

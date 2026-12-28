@@ -99,6 +99,74 @@ at most. A permission is reported as unknown if the limit lasts longer,
 or if the account has moved: Misskey then refuses reactions and votes
 before it looks at the permission.
 
+### Mastodon servers
+
+mikao cannot use accounts on Mastodon servers yet
+([`mastodon`](../todo/mastodon.md)), but it can connect them. A normal mikao
+refuses their servers like any that is not Misskey. Only `WithMastodon` in
+`internal/service` allows them, which tests pass. No setting does: a program
+that has it must be built with the tag `mastodon`.
+
+A server that does not answer like Misskey is asked whether it is Mastodon.
+Both the name of its software and the number of its API must say so. One that
+answers like both counts as Misskey. Other software is refused by name.
+
+- mikao registers an application at the server, one for each of its users and
+  each address to come back to
+  ([decision](decisions/2026-12-29-mastodon-applications.md)). Before each
+  approval it asks whether the server still knows it.
+- The user approves on the page of the server, which always shows who is
+  logged in there, also if they have approved mikao before.
+- The browser comes back to the same path as with MiAuth, so everything in
+  "Coming back from the server" holds here too, and whoever keeps the query of
+  that path out of the logs of a proxy need not change anything.
+- mikao gets the token with the code from the URL, the application's secret
+  and a verifier (PKCE), which never leave it otherwise. The answer names the
+  scopes. mikao stores them as the permissions they stand for, since the
+  server does not tell them again.
+- There are no pasted tokens. On the command line, the server shows a code
+  instead of sending the browser anywhere.
+
+An approval belongs to the user of mikao who began it. It is good for one use
+and half an hour, of which the server gives ten minutes to the code. A user
+has ten at most. These are the ways to misuse one, and what is against them:
+
+| Somebody                                  | is stopped by                  |
+|-------------------------------------------|--------------------------------|
+| sees the URL to which the browser comes back | the verifier and the secret, which the URL lacks, and the login of the user |
+| sends a user the URL of an approval of their own, or the user's browser there | the approval, which only its user can complete, with a button |
+| puts the code of another user or approval into their own | the application, which each user has for themselves, and the verifier |
+| runs a server and sends the browser on to another one, to be given its code | the parameter `app` of the address to come back to, which each application has for itself. mikao compares it with the approval before it sends the code |
+| uses a URL again, or two at once          | the approval, which is deleted by the first use, whatever comes of it |
+
+#### Names
+
+An account is `<user>@<host>`, as for Misskey, with the host of the server's
+web pages: the one that the user has entered, and that the server confirms as
+its own by the `issuer` of its OAuth metadata. So no server can give an
+account a name on another one, and the name is unique for an owner. mikao's
+URLs and commands have it too, and `allowed-servers` means this host.
+
+People on the fediverse may know the account by another name: a server can
+have its accounts under `example.com` and its pages under
+`social.example.com`. That domain is only what the server says, and mikao does
+not use it. If pages ever show it, then as a claim of the server.
+
+#### One token, several approvals
+
+Mastodon gives an application the same token again if the same account
+approves the same scopes, as long as that token is valid. So before mikao
+revokes a token, it compares it with those of the user's other connections on
+the server. If another one has it, it stays. If mikao cannot read one of them,
+it stays too, and that is told.
+
+A token could also be given out anew while mikao is about to revoke it. So
+whoever gets or gives up a token of a user on a server first reserves that, in
+the table `oauth_reservations`; others wait up to 15 seconds and are then
+told that mikao is busy. All that is done meanwhile takes less than the three
+minutes after which a reservation ends by itself. No transaction is open
+during that time.
+
 ### What the installation allows
 
 Three system settings ([section 8](08-data.md)) limit what may be
@@ -193,6 +261,10 @@ The secrets of authenticator apps ([section 3](03-identity.md)) are
 encrypted in the same way, bound to the user. What follows applies to them
 as well.
 
+The secret of an application and the verifier of an approval are encrypted in
+the same way, bound to their application and to the state of the approval,
+with words before it that keep one from passing for the other.
+
 Whoever holds both the database and the key file holds every connected
 account. The two must not be backed up together.
 
@@ -221,7 +293,10 @@ To replace the key while the server runs:
 3. Delete the lines of those keys, after another look at `mikao key
    list`. Backups of the database from before still need them.
 
-If a key is lost, `mikao key abandon <id>` makes the connections that
+If a key is lost, `mikao key abandon <id>` also forgets the applications whose
+secret needs it, and approvals that are not completed. mikao registers new
+applications when it needs them, but cannot revoke the tokens of the old ones.
+It makes the connections that
 need it invalid, and their owners supply new access tokens. Users whose app
 needs it still have a second login step, but only recovery codes work
 ([decision](decisions/2026-12-29-lost-secrets-of-apps.md)). Losing the only
