@@ -23,7 +23,6 @@ and each decision it makes is a new file under
 
 ## Identity
 
-- [`users-roles`](todo/users-roles.md): Add users, roles and permission checks to the service layer, with password hashing and the audit log.
 - [`cli-users`](todo/cli-users.md): Add `mikao bootstrap`, `mikao user` and `mikao audit`.
 - [`web-login`](todo/web-login.md): Add login, logout, sessions and the account settings page.
 - [`web-admin-users`](todo/web-admin-users.md): Add the administration pages for users and the audit log.

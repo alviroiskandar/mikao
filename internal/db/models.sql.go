@@ -3,3 +3,32 @@
 //   sqlc v1.32.0
 
 package db
+
+import (
+	"time"
+
+	"mikao/internal/authz"
+	"uuid"
+)
+
+type AuditLog struct {
+	ID          uuid.UUID
+	At          time.Time
+	ActorKind   string
+	ActorID     *uuid.UUID
+	ActorName   string
+	Action      string
+	SubjectID   *uuid.UUID
+	SubjectName string
+	Details     []byte
+}
+
+type User struct {
+	ID                uuid.UUID
+	Name              string
+	Role              authz.Role
+	PasswordHash      string
+	Disabled          bool
+	SessionGeneration int64
+	CreatedAt         time.Time
+}

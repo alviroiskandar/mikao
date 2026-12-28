@@ -25,6 +25,7 @@ TLS is ended by a reverse proxy in front of `mikao serve`.
     internal/config     environment variables
     internal/service    every operation, with its permission checks
     internal/authz      roles and what they may do
+    internal/password   hashing passwords
     internal/db         queries (sqlc), transactions, migrating
     internal/dbtest     a database of its own for each test
     internal/misskey    client for the Misskey API and streaming
@@ -41,6 +42,19 @@ touches the database or Misskey itself.
 Every operation takes an actor: a logged-in user, the command line, or
 the scheduler. The service decides from the actor what is allowed, and
 the audit log records it. Automation will be one more kind of actor.
+
+An operation checks its input and does what takes long, such as hashing
+a password, before it begins its transaction. In the transaction it
+reads who acts and in which role, decides, writes, and adds the audit
+entry, so a change and its entry exist together or not at all. An actor
+who is a user carries only an id: the role and whether the user is
+disabled always come from the database, never from the session.
+
+Operations that change users run one at a time, under a lock on the
+table that readers do not notice. They are rare, and it spares each of
+them from reasoning about the others. An operation that changes something
+else reads its acting user `FOR SHARE` instead, so that the user is not
+disabled or demoted before it ends.
 
 ## A page request
 

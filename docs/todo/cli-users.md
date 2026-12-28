@@ -17,7 +17,7 @@ The first superadmin can only come from the command line.
 
 ## Depends on
 
-- `users-roles`
+Nothing.
 
 ## Done when
 
