@@ -23,7 +23,6 @@ and each decision it makes is a new file under
 
 ## Identity
 
-- [`cli-users`](todo/cli-users.md): Add `mikao bootstrap`, `mikao user` and `mikao audit`.
 - [`web-login`](todo/web-login.md): Add login, logout, sessions and the account settings page.
 - [`web-admin-users`](todo/web-admin-users.md): Add the administration pages for users and the audit log.
 - [`system-settings`](todo/system-settings.md): Add system settings, their page and `mikao settings`.
