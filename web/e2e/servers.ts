@@ -73,6 +73,20 @@ export function mikao(...args: string[]) {
   });
 }
 
+/** Connects an account to a user, by its access token. */
+export function connect(user: string, server: string, key: string) {
+  const args = ["account", "add", server, "--owner", user];
+  execFileSync("../bin/mikao", args, {
+    env: {
+      ...process.env,
+      ...database,
+      MIKAO_DEV_MISSKEY_HOSTS: new URL(server).host,
+    },
+    input: key,
+    stdio: ["pipe", "ignore", "inherit"],
+  });
+}
+
 /** Creates the worker's database, once. */
 export function createDatabase() {
   execFileSync("../bin/createdb", [name], {
@@ -96,6 +110,15 @@ export function addUser(password: string, role: Role = "user"): string {
   return name;
 }
 
+interface FakeNote {
+  by: string;
+  text?: string;
+  cw?: string;
+  onlyFor?: string;
+  replyId?: string;
+  renoteId?: string;
+}
+
 /** A server that answers like Misskey; internal/misskeytest/fakeserver. */
 export async function startMisskey() {
   const server = await Server.start(["../bin/fakeserver"], {});
@@ -112,6 +135,19 @@ export async function startMisskey() {
     addKey: (username: string, ...permissions: string[]) =>
       post("key", { username, permissions: permissions.join(" ") }),
     revoke: (key: string) => post("revoke", { key }),
+    /** Makes notes, as internal/misskeytest/fakenotes.go has them. */
+    addNotes: async (...notes: FakeNote[]): Promise<string[]> =>
+      JSON.parse(await post("notes", { notes: JSON.stringify(notes) })),
+    /** Makes an endpoint fail, or work again without a status. */
+    fail: (endpoint: string, { status = 0, code = "", retryAfter = 0 } = {}) =>
+      post("fail", {
+        endpoint,
+        status: String(status),
+        code,
+        retryAfter: String(retryAfter),
+      }),
+    /** The endpoints called since the last time. */
+    calls: async (): Promise<string[]> => JSON.parse(await post("calls", {})),
     setDown: (down: boolean) => post("down", { down: String(down) }),
     stop: () => server.stop(),
   };
