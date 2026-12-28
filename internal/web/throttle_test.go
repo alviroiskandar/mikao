@@ -57,7 +57,7 @@ func TestThrottle(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			th := testThrottle(client)
 			start := time.Now()
-			limits := []limit{{"a", 3}, {"b", 5}}
+			limits := []limit{{"a", 3, throttleWindow}, {"b", 5, throttleWindow}}
 			for range 20 {
 				if err := th.try(t.Context(), limits, right); err != nil {
 					t.Fatalf("a right password counted: %v", err)
@@ -79,11 +79,11 @@ func TestThrottle(t *testing.T) {
 			}
 			// What was refused did not count, so b has two left.
 			for range 2 {
-				if err := th.try(t.Context(), []limit{{"c", 5}, {"b", 5}}, wrong); !errors.Is(err, service.ErrWrongPassword) {
+				if err := th.try(t.Context(), []limit{{"c", 5, throttleWindow}, {"b", 5, throttleWindow}}, wrong); !errors.Is(err, service.ErrWrongPassword) {
 					t.Fatal(err)
 				}
 			}
-			checkThrottled(t, th, []limit{{"c", 5}, {"b", 5}})
+			checkThrottled(t, th, []limit{{"c", 5, throttleWindow}, {"b", 5, throttleWindow}})
 			if took := time.Since(start); took > 5*time.Second {
 				t.Errorf("took %v", took)
 			}
@@ -102,7 +102,7 @@ func TestThrottleAtOnce(t *testing.T) {
 			release := make(chan struct{})
 			for range 30 {
 				wg.Go(func() {
-					_ = th.try(t.Context(), []limit{{"a", 5}}, func() error {
+					_ = th.try(t.Context(), []limit{{"a", 5, throttleWindow}}, func() error {
 						made.Add(1)
 						<-release
 						return service.ErrWrongPassword
@@ -119,11 +119,11 @@ func TestThrottleAtOnce(t *testing.T) {
 				t.Errorf("%d attempts were made", n)
 			}
 			for range 5 - made.Load() {
-				if err := th.try(t.Context(), []limit{{"a", 5}}, wrong); !errors.Is(err, service.ErrWrongPassword) {
+				if err := th.try(t.Context(), []limit{{"a", 5, throttleWindow}}, wrong); !errors.Is(err, service.ErrWrongPassword) {
 					t.Errorf("an attempt that was refused has counted: %v", err)
 				}
 			}
-			checkThrottled(t, th, []limit{{"a", 5}})
+			checkThrottled(t, th, []limit{{"a", 5, throttleWindow}})
 		})
 	}
 }
@@ -131,7 +131,7 @@ func TestThrottleAtOnce(t *testing.T) {
 // Whoever hangs up before the answer has used an attempt all the same.
 func TestThrottleCountsAbandonedAttempts(t *testing.T) {
 	th := testThrottle(testRedis(t))
-	limits := []limit{{"a", 1}}
+	limits := []limit{{"a", 1, throttleWindow}}
 	ctx, cancel := context.WithCancel(t.Context())
 	err := th.try(ctx, limits, func() error {
 		cancel()
@@ -145,7 +145,7 @@ func TestThrottleCountsAbandonedAttempts(t *testing.T) {
 
 func TestThrottleSurvivesARestart(t *testing.T) {
 	first := testThrottle(testRedis(t))
-	limits := []limit{{"a", 1}}
+	limits := []limit{{"a", 1, throttleWindow}}
 	_ = first.try(t.Context(), limits, wrong)
 	second := testThrottle(first.redis)
 	second.prefix = first.prefix
@@ -166,7 +166,7 @@ func TestThrottleReportsAnOutageOnce(t *testing.T) {
 	var log bytes.Buffer
 	th := newThrottle(redisAt(t, "redis://127.0.0.1:1"), slog.New(slog.NewTextHandler(&log, nil)))
 	for range 20 {
-		_ = th.try(t.Context(), []limit{{"a", 100}}, wrong)
+		_ = th.try(t.Context(), []limit{{"a", 100, throttleWindow}}, wrong)
 	}
 	if n := strings.Count(log.String(), "redis is down"); n != 1 {
 		t.Errorf("logged %d times:\n%s", n, log.String())
@@ -176,7 +176,7 @@ func TestThrottleReportsAnOutageOnce(t *testing.T) {
 func TestCountersExpire(t *testing.T) {
 	var c counters
 	now := time.Now()
-	limits := []limit{{"a", 0}}
+	limits := []limit{{"a", 0, throttleWindow}}
 	c.add(limits, now)
 	if got := c.add(limits, now.Add(throttleWindow-time.Second))[0]; got.n != 2 || got.left != time.Second {
 		t.Errorf("got %+v: the window must not move", got)
@@ -190,11 +190,44 @@ func TestCountersExpire(t *testing.T) {
 	}
 }
 
+// Limits with different windows count together but end apart.
+func TestWindows(t *testing.T) {
+	for name, client := range map[string]*redis.Client{"with Redis": testRedis(t), "without": nil} {
+		t.Run(name, func(t *testing.T) {
+			th := testThrottle(client)
+			limits := []limit{{"short", 9, throttleWindow}, {"long", 1, codeWindow}}
+			if err := th.try(t.Context(), limits, func() error { return service.ErrWrongCode }); !errors.Is(err, service.ErrWrongCode) {
+				t.Fatal(err)
+			}
+			err := th.try(t.Context(), limits, right)
+			var throttled *throttledError
+			if !errors.As(err, &throttled) || throttled.retryAfter <= codeWindow-time.Minute || throttled.retryAfter > codeWindow {
+				t.Errorf("got %v", err)
+			}
+			if client == nil {
+				return
+			}
+			for _, l := range limits {
+				if left := client.PTTL(t.Context(), th.prefix+l.key).Val(); left <= l.window-time.Minute || left > l.window {
+					t.Errorf("%s lasts %v in Redis", l.key, left)
+				}
+			}
+		})
+	}
+	var c counters
+	now := time.Now()
+	limits := []limit{{"short", 0, throttleWindow}, {"long", 0, codeWindow}}
+	c.add(limits, now)
+	if got := c.add(limits, now.Add(time.Hour)); got[0].n != 1 || got[1].n != 2 || got[1].left != codeWindow-time.Hour {
+		t.Errorf("got %+v", got)
+	}
+}
+
 func TestCountersAreBounded(t *testing.T) {
 	var c counters
 	now := time.Now()
 	for i := range 2 * maxCounters {
-		c.add([]limit{{fmt.Sprint(i), 0}}, now)
+		c.add([]limit{{fmt.Sprint(i), 0, throttleWindow}}, now)
 	}
 	if n := len(c.entries); n > maxCounters {
 		t.Errorf("%d counters", n)

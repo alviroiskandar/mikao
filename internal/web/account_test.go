@@ -648,6 +648,7 @@ func TestErrorAnswers(t *testing.T) {
 		{fmt.Errorf("hash: %w", context.DeadlineExceeded), `503 {"error":{"code":"busy","message":"mikao is busy. Please try again in a moment."}}`},
 		{&throttledError{61 * time.Second}, `429 {"error":{"code":"throttled","message":"Too many failed attempts. Please try again in 2 minutes."}}`},
 		{&throttledError{time.Second}, `429 {"error":{"code":"throttled","message":"Too many failed attempts. Please try again in a minute."}}`},
+		{&throttledError{23*time.Hour + time.Second}, `429 {"error":{"code":"throttled","message":"Too many failed attempts. Please try again in 24 hours."}}`},
 		{errors.New("secret detail"), `500 {"error":{"code":"internal","message":"Something went wrong. Please try again in a moment."}}`},
 	} {
 		w := httptest.NewRecorder()

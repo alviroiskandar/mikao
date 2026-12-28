@@ -111,7 +111,7 @@ func Handler(o Options) (http.Handler, error) {
 		}
 		return page{data: pagedata.Front{}, canonical: "/"}, nil
 	})
-	account := &account{auth, newThrottle(o.Redis, o.Log)}
+	account := &account{auth, newThrottle(o.Redis, o.Log), o.Origin}
 	account.register(r, p, api)
 	(&settings{o.Service}).register(r, p, api)
 	(&admin{auth}).register(r, p, api)

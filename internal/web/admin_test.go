@@ -49,12 +49,13 @@ func TestAdministrationRefusals(t *testing.T) {
 		{"POST", "/enable", ""},
 		{"POST", "/disable", ""},
 		{"POST", "/reset-password", ""},
+		{"POST", "/disable-totp", ""},
 		{"DELETE", "", ""},
 	}
 	for role, want := range map[authz.Role][]row{
-		authz.User:       {onlySelf, nobody, nobody, nobody, nobody, nobody, nobody},
-		authz.Admin:      {{ok, ok, hidden, hidden, hidden, hidden}, users, {denied, denied, hidden, hidden, hidden, hidden}, users, users, users, users},
-		authz.Superadmin: {anybody, anybody, anybody, anybody, anybody, allOthers, anybody},
+		authz.User:       {onlySelf, nobody, nobody, nobody, nobody, nobody, nobody, nobody},
+		authz.Admin:      {{ok, ok, hidden, hidden, hidden, hidden}, users, {denied, denied, hidden, hidden, hidden, hidden}, users, users, users, users, users},
+		authz.Superadmin: {anybody, anybody, anybody, anybody, anybody, allOthers, allOthers, anybody},
 	} {
 		t.Run(string(role), func(t *testing.T) {
 			t.Parallel()

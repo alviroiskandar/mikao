@@ -24,17 +24,22 @@ const (
 	// throttleWindow is how long failed attempts count. It begins with
 	// the first and never gets longer, so waiting always helps.
 	throttleWindow = 15 * time.Minute
+	// codeWindow is that of a second limit for codes from an app. They are
+	// so short that somebody who knows the password would find one within a
+	// year or two with the other limit alone.
+	codeWindow = 24 * time.Hour
 	// throttleTimeout limits what asking Redis may add to an attempt.
 	throttleTimeout = 500 * time.Millisecond
 	// maxCounters limits the memory for counters, to about 10 MB.
 	maxCounters = 50_000
 )
 
-// limit says how many wrong passwords one source or for one target may
-// be tried within throttleWindow.
+// limit says how many wrong passwords or codes one source or for one target
+// may be tried within the window.
 type limit struct {
-	key string
-	max int
+	key    string
+	max    int
+	window time.Duration
 }
 
 // loginLimits returns the limits for an attempt to log in.
@@ -48,13 +53,13 @@ type limit struct {
 // name. Unknown ones are counted like others and thus do not show.
 func loginLimits(name string, address netip.Addr, browser config.Secret, known bool) []limit {
 	if known {
-		return []limit{{"browser:" + digest(browser.Reveal()), 10}}
+		return []limit{{"browser:" + digest(browser.Reveal()), 10, throttleWindow}}
 	}
 	return []limit{
-		{"address:" + addressGroup(address), 20},
+		{"address:" + addressGroup(address), 20, throttleWindow},
 		// Several times the limit above: one address alone cannot use
 		// it up.
-		{"name:" + digest(strings.ToLower(name)), 100},
+		{"name:" + digest(strings.ToLower(name)), 100, throttleWindow},
 	}
 }
 
@@ -63,8 +68,35 @@ func loginLimits(name string, address netip.Addr, browser config.Secret, known b
 // so that strangers cannot use them up.
 func passwordLimits(user uuid.UUID, address netip.Addr) []limit {
 	return []limit{
-		{"password:" + user.String(), 10},
-		{"password-address:" + addressGroup(address), 20},
+		{"password:" + user.String(), 10, throttleWindow},
+		{"password-address:" + addressGroup(address), 20, throttleWindow},
+	}
+}
+
+// codeLimits returns the limits for an attempt at the second step of a login
+// by somebody who has given the right password. Those who only know the name
+// never get to them, so they cannot use them up.
+//
+// As with passwords, a browser that the user has logged in with has limits
+// of its own. Whoever knows the password cannot keep the user out of it.
+func codeLimits(user uuid.UUID, browser config.Secret, known bool) []limit {
+	if known {
+		return codeLimitsOf("browser:" + digest(browser.Reveal()))
+	}
+	return codeLimitsOf("user:" + user.String())
+}
+
+// sessionCodeLimits returns the limits for an attempt at a code in a session.
+// They belong to the session, so that somebody who has got hold of one does
+// not keep the user from changing the password in another for a whole day.
+func sessionCodeLimits(session uuid.UUID) []limit {
+	return codeLimitsOf("session:" + session.String())
+}
+
+func codeLimitsOf(source string) []limit {
+	return []limit{
+		{"code:" + source, 10, throttleWindow},
+		{"code-day:" + source, 30, codeWindow},
 	}
 }
 
@@ -90,7 +122,7 @@ func (e *throttledError) Error() string {
 	return fmt.Sprintf("too many failed attempts, wait %v", e.retryAfter)
 }
 
-// throttle limits guesses at passwords. It counts in Redis, and also in
+// throttle limits guesses at passwords and codes. It counts in Redis, and also in
 // its own memory: if Redis is lost, nothing is forgotten.
 type throttle struct {
 	redis   *redis.Client // nil if there is none
@@ -104,8 +136,8 @@ func newThrottle(client *redis.Client, log *slog.Logger) *throttle {
 	return &throttle{redis: client, prefix: "mikao:throttle:", log: log}
 }
 
-// try runs attempt, which returns service.ErrWrongPassword if the guess
-// was wrong, unless one of the limits is reached.
+// try runs attempt, which returns service.ErrWrongPassword or ErrWrongCode if
+// the guess was wrong, unless one of the limits is reached.
 //
 // It counts the attempt before it runs and takes it back unless the
 // guess was wrong. Counting afterwards would let any number of guesses
@@ -125,7 +157,8 @@ func (t *throttle) try(ctx context.Context, limits []limit, attempt func() error
 	err := attempt()
 	// Of an attempt that was given up nobody knows how it would have
 	// ended, but it has made work.
-	if !errors.Is(err, service.ErrWrongPassword) && ctx.Err() == nil {
+	wrong := errors.Is(err, service.ErrWrongPassword) || errors.Is(err, service.ErrWrongCode)
+	if !wrong && ctx.Err() == nil {
 		t.takeBack(ctx, limits)
 	}
 	return err
@@ -146,7 +179,7 @@ func (t *throttle) add(ctx context.Context, limits []limit) []count {
 	answered := t.ask(ctx, func(ctx context.Context, pipe redis.Pipeliner) {
 		for i, l := range limits {
 			increments[i] = pipe.Incr(ctx, t.prefix+l.key)
-			pipe.ExpireNX(ctx, t.prefix+l.key, throttleWindow)
+			pipe.ExpireNX(ctx, t.prefix+l.key, l.window)
 			lefts[i] = pipe.PTTL(ctx, t.prefix+l.key)
 		}
 	})
@@ -166,7 +199,7 @@ func (t *throttle) takeBack(ctx context.Context, limits []limit) {
 		for _, l := range limits {
 			pipe.Decr(ctx, t.prefix+l.key)
 			// If the counter has just expired, this made a new one.
-			pipe.ExpireNX(ctx, t.prefix+l.key, throttleWindow)
+			pipe.ExpireNX(ctx, t.prefix+l.key, l.window)
 		}
 	})
 }
@@ -219,7 +252,7 @@ func (c *counters) add(limits []limit, now time.Time) []count {
 		entry := c.entries[l.key]
 		if !now.Before(entry.end) {
 			c.makeRoom(now)
-			entry = counter{end: now.Add(throttleWindow)}
+			entry = counter{end: now.Add(l.window)}
 		}
 		entry.n++
 		c.entries[l.key] = entry
