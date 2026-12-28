@@ -16,8 +16,9 @@ import (
 )
 
 // Fake is a server that answers like Misskey what connecting an account
-// needs, what mikao caches, and what reads notes. Its errors repeat the key it was sent, which no real server
-// does, so that a test notices if they are passed on.
+// needs, what mikao caches, and what reads notes and notifications. Its
+// errors repeat the key it was sent, which no real server does, so that a
+// test notices if they are passed on.
 type Fake struct {
 	// URL is what the server calls itself.
 	URL  string
@@ -34,6 +35,7 @@ type Fake struct {
 	calls    []string
 	emojis   map[string]string
 	fakeNotes
+	fakeNotifications
 }
 
 // FakeKey is a key of the server, and the account it belongs to.
@@ -45,6 +47,8 @@ type FakeKey struct {
 	Permissions []string
 	// Follows has the ids of users.
 	Follows []string
+	// FollowRequests is whether somebody asks to follow the account.
+	FollowRequests bool
 }
 
 // NewFake starts a server that runs until the test ends.
@@ -250,7 +254,11 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(http.StatusForbidden, "PERMISSION_DENIED")
 			return
 		}
-		answer(map[string]string{"id": key.ID, "username": key.Username, "name": key.Name, "avatarUrl": key.AvatarURL})
+		answer(map[string]any{
+			"id": key.ID, "username": key.Username, "name": key.Name, "avatarUrl": key.AvatarURL,
+			"unreadNotificationsCount":        f.unread(key.Username),
+			"hasPendingReceivedFollowRequest": key.FollowRequests,
+		})
 	case endpoint == "users/show":
 		// The user tells who asks, by the name and the relation.
 		var params struct{ UserID, Username string }
@@ -267,6 +275,20 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"description": key.Name,
 			"isFollowing": slices.Contains(key.Follows, params.UserID),
 		})
+	case notificationEndpoints[endpoint] != "":
+		if !slices.Contains(key.Permissions, notificationEndpoints[endpoint]) {
+			fail(http.StatusForbidden, "PERMISSION_DENIED")
+			return
+		}
+		notifications, ok := f.answerNotifications(endpoint, body, key)
+		switch {
+		case !ok:
+			fail(http.StatusBadRequest, "INVALID_PARAM")
+		case notifications == nil:
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			answer(notifications)
+		}
 	case strings.HasPrefix(endpoint, "notes/") && probed[endpoint] == "":
 		notes, code, known := f.answerNotes(endpoint, body, key)
 		switch {
