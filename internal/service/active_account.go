@@ -155,6 +155,15 @@ func (a *activeAccount) emojiURLs(ctx context.Context, names []string) map[strin
 	return found
 }
 
+// lacksEmoji reports whether the account's server is known not to have a
+// custom emoji.
+func (a *activeAccount) lacksEmoji(ctx context.Context, name string) bool {
+	ctx, cancel := context.WithTimeout(ctx, emojiWait)
+	defer cancel()
+	all, err := a.service.emojis.Get(ctx, a.connection.OwnerID, a.origin)
+	return err == nil && all[name] == "" && emojiSize(all) < maxEmojis
+}
+
 func (s *Service) loadMeta(ctx context.Context, server netguard.Origin) (misskey.Meta, error) {
 	meta, err := misskey.New(s.guard, server, misskey.Key{}).Meta(ctx)
 	if err != nil {

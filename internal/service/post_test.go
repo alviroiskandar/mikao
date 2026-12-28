@@ -351,10 +351,15 @@ func TestWritingNeedsTheOwner(t *testing.T) {
 		ctx, key, errs := t.Context(), service.NewSubmissionKey, map[string]error{}
 		_, errs["post"] = f.Post(ctx, actor, c.ID, key(), public("x"))
 		_, errs["renote"] = f.Renote(ctx, actor, c.ID, key(), note, "")
+		_, errs["react"] = f.React(ctx, actor, c.ID, note, "👍")
+		_, errs["unreact"] = f.Unreact(ctx, actor, c.ID, note)
+		_, errs["vote"] = f.Vote(ctx, actor, c.ID, note, 0)
 		_, errs["upload"] = f.UploadFile(ctx, actor, c.ID, service.NewFile{Size: 1, Content: strings.NewReader("a")})
 		_, errs["describe"] = f.DescribeFile(ctx, actor, c.ID, "f1", "", true)
 		_, errs["composer"] = f.ReadComposer(ctx, actor, c.ID, "", "")
 		_, errs["recipient"] = f.FindRecipient(ctx, actor, c.ID, "@uma")
+		errs["delete"] = f.DeleteNote(ctx, actor, c.ID, note)
+		errs["take back"] = f.TakeBackRenote(ctx, actor, c.ID, note)
 		return errs
 	}
 	for name, err := range attempts(service.AsUser(admin.ID)) {
