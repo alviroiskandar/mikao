@@ -145,7 +145,7 @@ func mediaURL(text string) string {
 	if err != nil || len(text) > maxBytes || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 		return ""
 	}
-	return storable(u.String())
+	return strings.ToValidUTF8(u.String(), "")
 }
 
 // origin returns the server of a connection. The rules may be other ones
