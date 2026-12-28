@@ -15,6 +15,8 @@ possible on the command line too.
 
 ## Documentation
 
+- [docs/setup.md](docs/setup.md): installing mikao, upgrades, backups
+  and troubleshooting.
 - [docs/design.md](docs/design.md): the design, its decisions and
   their reasons.
 - [docs/TODO.md](docs/TODO.md): the open work, one item per file
@@ -32,6 +34,9 @@ Development happens on the `dev` branch. With Docker, make and git:
     make test-misskey   run the tests that need them
     make test-misskey-web
                         the same for those in a browser
+
+    make test-production
+                        install the production stack and use it
 
 `docker compose ps` shows the ports the stack got on 127.0.0.1.
 The command line runs inside it:
