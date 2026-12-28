@@ -177,6 +177,34 @@ func TestRefusedDeletionKeepsTheKeys(t *testing.T) {
 	must(t, f.use(service.AsUser(root.ID), connection))
 }
 
+// Their order by id is not that by account, in which an index could give
+// them to one operation and not to the other.
+func TestNoDeadlockWithRotation(t *testing.T) {
+	t.Parallel()
+	f := newConnected(t)
+	const connections = 200
+	for range 5 {
+		alice := f.add("alice", authz.User)
+		f.exec(`INSERT INTO connections (id, owner_id, origin, remote_id, username, display_name, avatar_url,
+				encrypted_key, encryption_key_id, permissions_granted, permissions_missing, permissions_unknown)
+			SELECT ('0198c5a0-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid, $1, 'https://postgres', $2 - n, 'a' || n, '', '',
+				'', 'lost', '{}', '{}', '{}'
+			FROM generate_series(1, $2::int) AS n ORDER BY n DESC`, alice.ID, connections)
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			if _, err := f.RotateEncryptionKeys(t.Context(), commandLine); err != nil {
+				t.Error(err)
+			}
+		})
+		wg.Go(func() {
+			if _, err := f.DeleteUser(t.Context(), commandLine, alice.ID); err != nil {
+				t.Error(err)
+			}
+		})
+		wg.Wait()
+	}
+}
+
 // Operations on a user and on their connections, all at once, must not
 // block each other: PostgreSQL would end one with an error.
 func TestNoDeadlocks(t *testing.T) {
@@ -193,6 +221,7 @@ func TestNoDeadlocks(t *testing.T) {
 			func(ctx context.Context) error { _, err := f.DisableConnection(ctx, root, connection.ID); return err },
 			func(ctx context.Context) error { _, err := f.RenameUser(ctx, root, alice.ID, "alicia"); return err },
 			func(ctx context.Context) error { _, err := f.DeleteUser(ctx, root, alice.ID); return err },
+			func(ctx context.Context) error { _, err := f.RotateEncryptionKeys(ctx, commandLine); return err },
 		} {
 			wg.Go(func() {
 				err := run(t.Context())
