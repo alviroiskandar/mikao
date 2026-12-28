@@ -67,7 +67,8 @@ func withService(run func(cmd *cobra.Command, s session, args []string) error) f
 func newService(cfg config.Config, pool *pgxpool.Pool, guard *netguard.Guard, client *redis.Client, log *slog.Logger) *service.Service {
 	return service.New(pool, password.Default(),
 		service.WithMisskey(guard, secret.NewKeyring(cfg.KeyFile)),
-		service.WithCache(client, log))
+		service.WithCache(client, log),
+		service.WithRedis(client, log))
 }
 
 // newGuard returns the guard for connections to Misskey.

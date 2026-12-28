@@ -55,6 +55,7 @@ func (s *Service) RemoveConnection(ctx context.Context, actor Actor, id uuid.UUI
 		if err := op.DeleteConnection(deleting, id); err != nil {
 			return connectionWriteError(err)
 		}
+		op.endsAccess(c.OwnerID)
 		details := c.details()
 		details["revoked"] = "yes"
 		if result.Err != nil || c.KeyGeneration != before.KeyGeneration {

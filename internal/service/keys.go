@@ -177,6 +177,7 @@ func (s *Service) AbandonEncryptionKey(ctx context.Context, actor Actor, id stri
 		if connections == 0 {
 			return nil
 		}
+		op.endsAccess(everybody)
 		return op.record(ctx, ActionKeyAbandon, nil, id, Details{"connections": fmt.Sprint(connections)})
 	})
 	return connections, err

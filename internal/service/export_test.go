@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"uuid"
 
 	"mikao/internal/misskey"
 )
@@ -21,6 +22,9 @@ const (
 	CountsPerUser      = countsPerUser
 	CountWait          = countWait
 )
+
+// WatchAccess is access.watch.
+func (s *Service) WatchAccess(user uuid.UUID) (<-chan struct{}, func()) { return s.access.watch(user) }
 
 func (a *activeAccount) Profile(ctx context.Context, id string) (misskey.UserDetail, error) {
 	return a.profile(ctx, id)
