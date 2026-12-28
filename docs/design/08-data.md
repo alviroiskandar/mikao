@@ -74,8 +74,10 @@ Whoever can read Redis sees the profiles that users have looked at in
 the last minute, with the relation between the two, such as following,
 blocking and muting. The names of the entries have the id of the
 connection, which the database connects to a user. So Redis tells who
-has just used mikao and whom they looked at. It never has access tokens,
-session tokens, notes or notifications. The login counters show the
+has just used mikao and whom they looked at. It has how many
+notifications an account has not read and whether there are follow
+requests, but never the notifications, notes,
+access tokens or session tokens. The login counters show the
 network addresses from which wrong passwords came. Whoever can write to
 it can also change what users see in profiles. It must be reachable by
 mikao only.
