@@ -3,3 +3,7 @@
 !internal
 !go.mod
 !go.sum
+!web
+web/node_modules
+web/dist
+web/dist-renderer

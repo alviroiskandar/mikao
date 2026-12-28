@@ -33,8 +33,9 @@ RUN_WEB := $(RUN) --workdir /src/web --env npm_config_cache=/cache/npm
 .PHONY: build test vet lint fmt fmt-check tidy tidy-check check-todo image ci up down
 .PHONY: web-types web-build web-check web-lint web-fmt web-test
 
-build: | $(CACHE)
-	$(RUN) --env CGO_ENABLED=0 $(GO_IMAGE) go build -trimpath -ldflags '$(LDFLAGS)' -o bin/mikao ./cmd/mikao
+# The tag webassets embeds the browser's files; web/embed.go.
+build: web-build | $(CACHE)
+	$(RUN) --env CGO_ENABLED=0 $(GO_IMAGE) go build -tags webassets -trimpath -ldflags '$(LDFLAGS)' -o bin/mikao ./cmd/mikao
 
 test: | $(CACHE)
 	$(RUN) $(GO_IMAGE) go test -race ./...

@@ -5,26 +5,92 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+
+	"mikao/internal/web/pagedata"
 )
 
 // shutdownTimeout is how long running requests may take to finish once
 // the server was told to stop.
 const shutdownTimeout = 10 * time.Second
 
+// contentSecurityPolicy allows scripts from mikao's own files only. No
+// script is written into a document, so none needs a nonce or a hash:
+// the browser never runs the page data, whose type is JSON.
+const contentSecurityPolicy = "default-src 'none'; " +
+	"script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; " +
+	"base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+
+// Options is what Handler needs.
+type Options struct {
+	// Origin is the public scheme and host, for canonical URLs. They are
+	// left out if it is empty.
+	Origin string
+	// RendererURL is where the renderer listens. If it is empty, browsers
+	// render every page.
+	RendererURL string
+	// Assets holds the files built for the browser, or is nil.
+	Assets fs.FS
+	Log    *slog.Logger
+}
+
 // Handler returns the handler of all of mikao's URLs.
-func Handler() http.Handler {
+func Handler(o Options) (http.Handler, error) {
+	built, err := loadAssets(o.Assets)
+	if err != nil {
+		return nil, err
+	}
+	if o.Assets == nil {
+		o.Log.Warn("built without the files for the browser, pages have no script or style")
+	}
+	p := &pages{origin: o.Origin, assets: built, log: o.Log}
+	if o.RendererURL != "" {
+		p.renderer = newRenderer(o.RendererURL, o.Log)
+	}
+
 	r := chi.NewRouter()
+	r.Use(middleware.GetHead, securityHeaders)
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("ok\n"))
 	})
-	return r
+	for _, path := range built.paths {
+		r.Get(path, built.serve)
+	}
+	// An older page may ask for a file that is gone; a script needs no
+	// document for an answer.
+	r.Get("/assets/*", missing)
+	r.Get("/api/*", missing)
+
+	p.handle(r, "/", func(*http.Request) (page, error) {
+		return page{data: pagedata.Front{}, canonical: "/"}, nil
+	})
+	p.handle(r, "/*", func(*http.Request) (page, error) {
+		return page{}, errNotFound
+	})
+	return r, nil
+}
+
+func missing(w http.ResponseWriter, r *http.Request) {
+	private(w)
+	http.NotFound(w, r)
+}
+
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", contentSecurityPolicy)
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "same-origin")
+		next.ServeHTTP(w, r)
+	})
 }
 
 // Serve answers requests on ln until ctx is done, then lets the running
