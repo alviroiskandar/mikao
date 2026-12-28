@@ -128,6 +128,22 @@ func notNull[T any](list []T) []T {
 	return list
 }
 
+// EncryptionKey is a key that encrypts stored access tokens, by its id.
+type EncryptionKey struct {
+	ID string `json:"id"`
+	// Current is the key for new values.
+	Current bool `json:"current"`
+	// InFile is false for a key that the key file lacks.
+	InFile bool `json:"inFile"`
+	// Connections counts those whose access token is encrypted with it,
+	// and Usable those of them that the server has not refused.
+	Connections int64 `json:"connections"`
+	Usable      int64 `json:"usable"`
+}
+
+// NewEncryptionKey presents a key.
+func NewEncryptionKey(key service.EncryptionKey) EncryptionKey { return EncryptionKey(key) }
+
 // AuditEntry says who did what to whom, with the names as they were then.
 type AuditEntry struct {
 	ID      string            `json:"id"`

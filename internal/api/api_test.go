@@ -60,6 +60,10 @@ func TestJSON(t *testing.T) {
 				`"permissions":{"granted":["read:account"],"missing":[],"unknown":[]},` +
 				`"createdAt":"2026-12-28T12:30:00Z","checkedAt":"2026-12-28T12:30:00Z"}`,
 		},
+		"encryption key": {
+			api.NewEncryptionKey(service.EncryptionKey{ID: "k", Current: true, InFile: true, Connections: 2, Usable: 1}),
+			`{"id":"k","current":true,"inFile":true,"connections":2,"usable":1}`,
+		},
 		"page": {
 			api.NewPage(service.Page[service.User]{Items: []service.User{user}, Next: "alice"}, api.NewUser),
 			`{"items":[` + userJSON + `],"next":"alice"}`,

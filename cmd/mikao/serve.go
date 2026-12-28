@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -11,6 +12,7 @@ import (
 	"mikao/internal/config"
 	"mikao/internal/db"
 	"mikao/internal/netguard"
+	"mikao/internal/service"
 	"mikao/internal/web"
 	webassets "mikao/web"
 )
@@ -27,9 +29,8 @@ func serveCommand() *cobra.Command {
 			}
 			log := slog.New(slog.NewJSONHandler(cmd.ErrOrStderr(),
 				&slog.HandlerOptions{Level: cfg.LogLevel}))
-			// The server does not connect to Misskey yet. This finds a mistake
-			// in the setting at the start.
-			if _, err := misskeyGuard(cfg, log); err != nil {
+			guard, err := misskeyGuard(cfg, log)
+			if err != nil {
 				return err
 			}
 
@@ -39,6 +40,15 @@ func serveCommand() *cobra.Command {
 			}
 			defer pool.Close()
 			if err := db.CheckSchema(cmd.Context(), pool); err != nil {
+				return err
+			}
+
+			// A wrong key file is noticed now and not by the users.
+			if err := newService(cfg, pool, guard).CheckEncryptionKeys(cmd.Context()); err != nil {
+				var missing *service.MissingKeyError
+				if errors.As(err, &missing) {
+					err = fmt.Errorf(`%w; put them back, or give up what is lost with "mikao key abandon"`, err)
+				}
 				return err
 			}
 

@@ -1,4 +1,6 @@
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 
 /** A process that logs JSON, "listening" among it. */
@@ -46,14 +48,16 @@ export const startRenderer = () =>
 const database = {
   MIKAO_DATABASE_URL: process.env.MIKAO_TEST_DATABASE_URL ?? "",
   MIKAO_DATABASE_PASSWORD: process.env.MIKAO_TEST_DATABASE_PASSWORD ?? "",
+  MIKAO_KEY_FILE: join(tmpdir(), "mikao-e2e.key"),
 };
 
-/** Creates the schema, once for all of a run's servers. */
+/** Creates the schema and the key file, once for all of a run's servers. */
 export function migrate() {
-  execFileSync("../bin/mikao", ["migrate"], {
-    env: { ...process.env, ...database },
-    stdio: "inherit",
-  });
+  for (const args of [["migrate"], ["key", "create", "--if-missing"]])
+    execFileSync("../bin/mikao", args, {
+      env: { ...process.env, ...database },
+      stdio: "inherit",
+    });
 }
 
 export const startMikao = (rendererPort: number) =>

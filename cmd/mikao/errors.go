@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"io/fs"
 
 	"mikao/internal/service"
 )
@@ -50,6 +51,8 @@ var explanations = []struct {
 	{service.ErrDisabled, exitRefused, "; enable it first"},
 	{service.ErrDisabledByAdministrator, exitRefused, "; enable it first"},
 	{service.ErrKeyInvalid, exitRefused, `; "mikao account set-key" takes one`},
+	{service.ErrKeyInFile, exitRefused, ""},
+	{fs.ErrExist, exitRefused, ""},
 	{errDeclined, exitRefused, ""},
 }
 
