@@ -2,6 +2,7 @@
 /bin/
 /web/dist/
 /web/dist-renderer/
+/web/test-results/
 node_modules/
 
 # Caches used by the dockerized toolchains.
