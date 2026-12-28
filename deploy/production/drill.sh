@@ -19,7 +19,10 @@ umask 077
 # These go before what .env says.
 MIKAO_DIR=$(mktemp -d "$PWD/drill-XXXXXX")
 COMPOSE_PROJECT_NAME=mikao-$(basename "$MIKAO_DIR" | tr '[:upper:]' '[:lower:]')
-export MIKAO_DIR COMPOSE_PROJECT_NAME
+# Always a volume of its own. If .env names a directory, that is the one
+# of the running PostgreSQL.
+MIKAO_POSTGRES_DATA=postgres
+export MIKAO_DIR COMPOSE_PROJECT_NAME MIKAO_POSTGRES_DATA
 cleanup() {
 	status=$?
 	trap - EXIT

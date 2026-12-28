@@ -63,6 +63,10 @@ that, see the system settings, or `mikao settings list`.
 | `secrets/database-password` | the password mikao uses for PostgreSQL  |
 | `secrets/key/mikao.key`     | the key that encrypts access tokens     |
 
+To keep the database in a directory instead of a volume, create it empty,
+give it to the user 999, and set `MIKAO_POSTGRES_DATA` in `.env` to its
+absolute path before the first start.
+
 The database is in the Docker volume `mikao_postgres`, and Caddy's
 certificates are in `mikao_caddy`. **`docker compose down --volumes`
 deletes both.** `docker compose down` alone deletes no data.
