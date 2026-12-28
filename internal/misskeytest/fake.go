@@ -38,6 +38,7 @@ type Fake struct {
 	fakeUsers
 	fakeNotifications
 	fakeWrites
+	fakeStreams
 }
 
 // FakeKey is a key of the server, and the account it belongs to.
@@ -60,7 +61,11 @@ func NewFake(t testing.TB) *Fake {
 	server := httptest.NewUnstartedServer(f)
 	f.init(server.Listener.Addr().String(), t.Errorf)
 	server.Start()
-	t.Cleanup(server.Close)
+	t.Cleanup(func() {
+		f.SetStreaming(false)
+		f.waitForStreams()
+		server.Close()
+	})
 	return f
 }
 
@@ -188,6 +193,10 @@ var probed = map[string]string{
 
 // ServeHTTP implements http.Handler.
 func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == streamPath {
+		f.serveStream(w, r)
+		return
+	}
 	endpoint := strings.TrimPrefix(r.URL.Path, "/api/")
 	body, err := io.ReadAll(r.Body)
 	if err != nil {

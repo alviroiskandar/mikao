@@ -55,6 +55,7 @@ func run(log *slog.Logger) error {
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", fake)
+	mux.Handle("/streaming", fake)
 	mux.HandleFunc("GET /miauth/{session}", func(w http.ResponseWriter, r *http.Request) {
 		_ = approval.Execute(w, r.URL.Query())
 	})
@@ -153,6 +154,17 @@ func run(log *slog.Logger) error {
 	})
 	mux.HandleFunc("POST /test/down", func(_ http.ResponseWriter, r *http.Request) {
 		fake.SetDown(r.FormValue("down") == "true")
+	})
+
+	mux.HandleFunc("POST /test/streaming", func(_ http.ResponseWriter, r *http.Request) {
+		fake.SetStreaming(r.FormValue("on") == "true")
+	})
+	mux.HandleFunc("POST /test/end-streams", func(_ http.ResponseWriter, _ *http.Request) {
+		fake.EndStreams(0)
+	})
+	mux.HandleFunc("POST /test/streams", func(w http.ResponseWriter, _ *http.Request) {
+		open, opened := fake.Streams()
+		_ = json.NewEncoder(w).Encode(map[string]int{"open": open, "opened": opened})
 	})
 
 	log.Info("listening", "port", port)

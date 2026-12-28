@@ -69,6 +69,7 @@ func (f *Fake) addNote(n FakeNote) string {
 	}
 	f.notes = append(f.notes, n)
 	slices.SortFunc(f.notes, func(a, b FakeNote) int { return strings.Compare(a.ID, b.ID) })
+	f.streamNote(n)
 	return n.ID
 }
 
@@ -76,7 +77,17 @@ func (f *Fake) addNote(n FakeNote) string {
 func (f *Fake) DeleteNote(id string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.deleteNote(id)
+}
+
+func (f *Fake) deleteNote(id string) {
 	f.notes = slices.DeleteFunc(f.notes, func(n FakeNote) bool { return n.ID == id })
+	f.streamChange(id, "deleted", nil)
+}
+
+// inTimeline reports whether a timeline has a note, as an account sees it.
+func inTimeline(n FakeNote, endpoint string, key *FakeKey) bool {
+	return n.ReplyID == "" && (n.OnlyFor == "" || n.OnlyFor == key.Username && endpoint == "notes/timeline")
 }
 
 // Fail makes an endpoint fail, or work again after a zero failure.
@@ -147,9 +158,7 @@ func (f *Fake) answerNotes(endpoint string, body []byte, key *FakeKey) (answer a
 		if f.noSince && params.SinceID != "" {
 			return []any{}, "", true
 		}
-		return list(func(n FakeNote) bool {
-			return n.ReplyID == "" && (n.OnlyFor == "" || n.OnlyFor == key.Username && endpoint == "notes/timeline")
-		}), "", true
+		return list(func(n FakeNote) bool { return inTimeline(n, endpoint, key) }), "", true
 	case endpoint == "users/notes":
 		return list(func(n FakeNote) bool {
 			// Misskey leaves out replies to others in the newest part only.
