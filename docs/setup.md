@@ -207,6 +207,20 @@ database and brought up to date; only then does that replace the old one.
 If something fails before, the database is as it was and mikao goes on
 running. Do not restore while a backup is being made.
 
+The database that was replaced is kept, under the name `mikao_replaced`,
+until the next restore. If you chose the wrong backup, write it into a
+file and restore that:
+
+    cd /srv/mikao
+    docker compose exec -T --user postgres postgres \
+        pg_dump --username=postgres --format=custom mikao_replaced >before.dump
+    ~/mikao/deploy/production/restore.sh /srv/mikao before.dump
+
+If all is well, delete it, as it takes space and has all the old data:
+
+    docker compose exec -T --user postgres postgres \
+        dropdb --username=postgres mikao_replaced
+
 On a fresh host, put the key file in place before you make the
 installation, then restore instead of starting it:
 

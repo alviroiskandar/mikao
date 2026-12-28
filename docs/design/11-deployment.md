@@ -82,8 +82,9 @@ and if it fails, the old one goes on running.
 - `backup.sh` writes one file and reads it completely once.
 - `restore.sh` loads it into a new database, updates that, and checks that
   the key file has every key it needs. Only then do the two databases
-  change their names. It ends all sessions, since some of them had been
-  ended after the backup, and empties Redis.
+  change their names. The old one is kept until the next restore, since
+  the backup may be the wrong one. It ends all sessions, since some of
+  them had been ended after the backup, and empties Redis.
 - `drill.sh` does the same in a project of its own that has only
   PostgreSQL, and replaces the encryption key there, which takes
   decrypting everything. No server runs in it, because one would act on

@@ -3,7 +3,8 @@
 #
 # Replaces the database with a backup, and builds and starts the mikao of
 # these sources. Until the backup has been read completely and brought up
-# to date, everything stays as it is.
+# to date, everything stays as it is. The database it replaces is kept
+# under another name until the next restore, in case this was a mistake.
 #
 # --yes does not ask first. --abandon-keys is for a key file that is lost:
 # the accounts that need it have to be connected again.
@@ -74,15 +75,18 @@ sql mikao_restore --command="DELETE FROM sessions"
 # From here on it takes a moment only.
 stopped=$(docker compose ps --quiet --status running mikao)
 docker compose stop mikao
-# Left over if this was interrupted before.
+# From the restore before this one.
 sql postgres --command="DROP DATABASE IF EXISTS mikao_replaced" 2>/dev/null
 # Fails while somebody else uses the database, such as a backup.
 sql postgres --single-transaction \
 	--command="ALTER DATABASE mikao RENAME TO mikao_replaced" \
 	--command="ALTER DATABASE mikao_restore RENAME TO mikao"
 swapped=yes
-sql postgres --command="DROP DATABASE mikao_replaced"
 # What is cached belongs to the other database.
 docker compose rm --stop --force redis
 docker compose up --detach --wait --force-recreate
-echo "restore: done; everybody has to log in again"
+cat <<-END
+	restore: done; everybody has to log in again
+	restore: The database from before is kept as mikao_replaced until the next
+	restore: restore. docs/setup.md says how to go back to it or delete it.
+END

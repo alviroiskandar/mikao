@@ -479,6 +479,21 @@ def check_backup(client):
     shown = json.loads(mikao("account", "show", "bob@misskey.example:3000", "--json"))
     check(shown["state"] == "invalid", "without its key the connection is", shown["state"])
     key.write_bytes(original)
+
+    # That was a mistake: the database from before is still there.
+    before = work / "before.dump"
+    with before.open("wb") as file:
+        subprocess.run(["docker", "compose", "exec", "-T", "--user", "postgres", "postgres",
+                        "pg_dump", "--username=postgres", "--format=custom", "mikao_replaced"],
+                       cwd=installation, env=environment, stdin=subprocess.DEVNULL, stdout=file,
+                       check=True, timeout=60)
+    keep_logs()
+    script("restore.sh", "--yes", installation, before, timeout=600)
+    client.https = port("caddy", "443")
+    shown = json.loads(mikao("account", "show", "bob@misskey.example:3000", "--json"))
+    check(shown["state"] == "active", "going back, the connection is", shown["state"])
+    compose("exec", "-T", "--user", "postgres", "postgres",
+            "dropdb", "--username=postgres", "mikao_replaced")
     return backup
 
 
