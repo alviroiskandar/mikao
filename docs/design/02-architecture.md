@@ -28,6 +28,7 @@ TLS is ended by a reverse proxy in front of `mikao serve`
     internal/api        the data as JSON, for programs
     internal/authz      roles and what they may do
     internal/password   hashing passwords
+    internal/totp       codes of authenticator apps
     internal/db         queries (sqlc), transactions, migrating
     internal/dbtest     a database of its own for each test
     internal/misskey    client for the Misskey API and streaming
@@ -36,7 +37,7 @@ TLS is ended by a reverse proxy in front of `mikao serve`
     internal/redisconn  the client for Redis
     internal/redistest  the Redis of the tests, and ways for it to fail
     internal/netguard   outgoing connections to user-supplied hosts
-    internal/secret     encryption of stored keys
+    internal/secret     encryption of stored keys and secrets
     internal/web        HTTP handlers, sessions, rendering
     migrations          schema (goose)
     web                 React application and renderer (TypeScript)
@@ -76,7 +77,7 @@ replaced since: each connection counts its keys.
 Changes of settings run one at a time as well, under a lock on their
 table.
 
-`internal/web` limits how often passwords are tried, since only there
+`internal/web` limits how often passwords and codes are tried, since only there
 strangers can. Finding the user of a session and removing expired ones
 have no actor: the first finds out who that is, and nobody can see the
 second.

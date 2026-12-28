@@ -11,13 +11,14 @@ decides who has it. It asks for no login.
     mikao healthcheck               ask the web server whether it answers
     mikao user ...                  manage users: list, show, create,
                                     rename, disable, enable, delete,
-                                    set-role, reset-password
+                                    set-role, reset-password,
+                                    disable-totp
     mikao account ...               manage Misskey connections: list, show,
                                     add, check, set-key, enable, disable,
                                     remove
     mikao key ...                   manage the keys that encrypt access
-                                    tokens: create, add, rotate, list,
-                                    abandon
+                                    tokens and the secrets of apps:
+                                    create, add, rotate, list, abandon
     mikao settings ...              system settings: list, get, set, reset
     mikao audit list                read the audit log
     mikao timeline <name>           show the home, local, social or global
@@ -79,6 +80,11 @@ characters and a name at most 32, so one is never taken for the other.
 `mikao account` takes the connection as its argument, as `<user>@<host>`
 or by id, and `--owner` as above. If several users have connected the
 account and none is named, that is an error.
+
+`mikao user disable-totp` turns the second login step of a user off, for
+somebody who has lost their app and the recovery codes. For the last
+superadmin it is the only way. `user list` and `user show` say who has a
+second step, and `key list` how many of them need each key.
 
 `mikao settings set` takes a list of servers as several arguments and
 replaces the whole list. An empty value is refused, as it may come from a

@@ -13,7 +13,7 @@
 | `/a/<user>@<host>/users/<acct>`  | a profile with the user's notes; `.../with-replies`, `.../followers` and `.../following` |
 | `/a/<user>@<host>/follow-requests` | who asks to follow the account      |
 | `/a/<user>@<host>/scheduled`     | scheduled posts; `.../<id>` for changing one |
-| `/settings/account`              | one's password and sessions           |
+| `/settings/account`              | one's password, second login step and sessions |
 | `/settings/connections`          | one's connections; `.../miauth` is where servers send the browser back |
 | `/settings/...`                  | one's own user and connections        |
 | `/admin/users`, `.../new`, `.../<id>` | users                            |
@@ -453,6 +453,22 @@ sent a login form by itself would put the password into the URL. Forms
 thus need the script, but not the renderer. After a login or logout the
 browser loads a document, so that nothing private stays in memory.
 
+### Logins and secrets
+
+If `POST /api/v1/login` answers 403 with `code_required`, the password was
+right, and the same request is sent again with a `code`: from the app or a
+recovery code, with spaces and hyphens or without. It answers 204, or 200
+with `recoveryCodesLeft` if it took a recovery code.
+
+What is shown only once, such as a password that mikao made up, the secret
+for an app or recovery codes, is in the answer of an operation and never in
+the data of a page. The component keeps it with `useSecret`, which forgets
+it when the reader leaves.
+
+`QrCode` draws a QR code as SVG in the page. The package `qr` makes it in
+the browser, so no other service sees the text, and the content security
+policy needs no exception, as it would for a picture in a `data:` URL.
+
 ### Administration
 
 Pages offer only what their reader may do. The loader asks the service,
@@ -476,8 +492,8 @@ The operations decide again when they are called.
   the browser loads the front page. The page doesn't say in advance that
   somebody is the last superadmin; the dialog shows the refusal.
 - A password made up by mikao is only in the answer to the request and
-  in the state of the component that shows it, never in a view, which
-  the renderer would see, or in a URL.
+  in the state of the component that shows it (`useSecret`), never in a
+  view, which the renderer would see, or in a URL.
 
 ### System settings
 

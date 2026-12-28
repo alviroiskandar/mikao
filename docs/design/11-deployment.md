@@ -93,7 +93,7 @@ and if it fails, the old one goes on running.
   after mikao has stopped, which may be sending some until then.
 - `drill.sh` does the same in a project of its own that has only
   PostgreSQL, and replaces the encryption key there, which takes
-  decrypting everything. No server runs in it, because one would act on
+  decrypting everything, the secrets of authenticator apps included. No server runs in it, because one would act on
   what is in the backup.
 
 ## Test
@@ -104,7 +104,8 @@ authority of Caddy's own. It changes nothing else about the stack. It
 logs in over HTTPS from the host and from another container, lets the
 renderer hang and a migration fail, loses the installation and restores
 it, and looks for secrets in the logs. Scheduled posts are sent, changed
-and cancelled between a backup and its restore. The variant for another
+and cancelled between a backup and its restore. One user has a second login
+step, which has to survive all of that, also without the key file. The variant for another
 proxy runs behind the nginx example. Both proxies have to pass on a file
 of some megabytes, and the stream of an open page. The test needs Python
 on the host, and takes some minutes, so it is not part of `make ci`.

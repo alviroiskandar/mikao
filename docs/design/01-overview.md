@@ -17,6 +17,8 @@ using several Misskey accounts at once without mixing them up.
   unfollow, and answer follow requests.
 - Administration of users, connected accounts and system settings.
 - A command line tool covering the same functions.
+- A code from an authenticator app as a second login step, for those who
+  want one.
 
 ## Later
 
@@ -26,7 +28,6 @@ using several Misskey accounts at once without mixing them up.
   control of bot accounts.
 - Misskey forks such as Sharkey. Only mainline Misskey is supported at
   first, from release 2026.9.0 on.
-- TOTP as a second login step.
 
 The design leaves room for automation in one way only: every action on
 a Misskey account goes through one service (section 2) that takes the

@@ -5,6 +5,10 @@
 Everything that must survive: users, sessions, known browsers,
 connections, scheduled posts, system settings and the audit log. Rows are identified by UUIDv7.
 
+Whether a user has a second login step is a column of `users`. The secret
+of the app and the recovery codes are in tables of their own, and a lost
+secret does not turn the step off ([section 3](03-identity.md)).
+
 The keys of posted notes are there for a week
 ([section 5](05-misskey-access.md)), with hashes of what was posted.
 
@@ -25,7 +29,7 @@ refused. So the URL may appear in errors and logs, and the password is
 kept in a type that prints as `[hidden]`.
 
 `MIKAO_KEY_FILE` names the file with the keys that encrypt access tokens
-(section 4). It is never in the database.
+and the secrets of authenticator apps (section 4). It is never in the database.
 
 Migrations are SQL files run by goose through `mikao migrate`. They are
 numbered in sequence, so two branches that add one collide visibly and
