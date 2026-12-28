@@ -21,7 +21,8 @@ using several Misskey accounts at once without mixing them up.
   want one.
 
 It works with Misskey from release 2026.9.0 on, with Sharkey from
-2025.4.7 on, and with the variant that misskey.io runs ([decision](decisions/2026-12-29-supported-forks.md)).
+2025.4.7 on, with yojo-art from 1.12.0 on, and with the variant that
+misskey.io runs ([decision](decisions/2026-12-29-supported-forks.md)).
 
 ## Later
 

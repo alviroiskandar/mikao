@@ -151,7 +151,7 @@ var apiErrors = []struct {
 	{service.ErrDisabledByAdministrator, http.StatusForbidden, "disabled_by_administrator", "An administrator has disabled this connection. Only an administrator can enable it again."},
 	{service.ErrDisabled, http.StatusConflict, "connection_disabled", "This connection is disabled. Enable it first."},
 	{service.ErrKeyInvalid, http.StatusConflict, "key_refused", "The server no longer accepts the access token of this connection. It needs a new one."},
-	{service.ErrServerLacks, http.StatusUnprocessableEntity, "server_lacks", "This server lacks functions that mikao needs. It works with Misskey from 2026.9.0 on and with Sharkey from 2025.4.7 on."},
+	{service.ErrServerLacks, http.StatusUnprocessableEntity, "server_lacks", "This server lacks functions that mikao needs. It works with Misskey from 2026.9.0 on, Sharkey from 2025.4.7 on and yojo-art from 1.12.0 on."},
 	{service.ErrTimelineOff, http.StatusForbidden, "timeline_off", "The server, or a role that this account has there, turns this timeline off."},
 	{service.ErrUserUnresolved, http.StatusNotFound, "user_unresolved", "The server of this account does not know this user and could not find them on their own server."},
 	{service.ErrListHidden, http.StatusForbidden, "list_hidden", "This user does not let the account see this list."},

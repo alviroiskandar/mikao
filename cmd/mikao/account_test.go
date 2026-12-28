@@ -214,7 +214,7 @@ func TestKeysThatStay(t *testing.T) {
 
 	c.server.SetLacking("emojis")
 	_, errOut = c.run(exitRefused, c.server.AddKey("ben")+"\n", "account", "add", c.server.URL, "--owner", "alice")
-	if !strings.Contains(errOut, "works with Misskey from 2026.9.0 on and with Sharkey from 2025.4.7 on (missing: emojis)") {
+	if !strings.Contains(errOut, "works with Misskey from 2026.9.0 on, Sharkey from 2025.4.7 on and yojo-art from 1.12.0 on (missing: emojis)") {
 		t.Errorf("without what is needed: got %q", errOut)
 	}
 }
