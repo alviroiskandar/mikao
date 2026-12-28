@@ -30,6 +30,9 @@ type FakeNote struct {
 	Reactions map[string]int `json:"reactions"`
 	// More has further fields, as Misskey calls them.
 	More map[string]any `json:"more"`
+
+	// posted means that By has posted it with a key.
+	posted bool
 }
 
 // FakeFailure is how an endpoint fails.
@@ -148,7 +151,13 @@ func (f *Fake) answerNotes(endpoint string, body []byte, key *FakeKey) (answer a
 			return []any{}, "", true
 		}
 		return list(func(n FakeNote) bool {
-			return n.ReplyID == "" && (n.OnlyFor == "" || n.OnlyFor == key.Username && endpoint == "notes/timeline")
+			home := endpoint == "notes/timeline"
+			// Nobody follows anybody. The notes of a test's account would
+			// show up in the other tests that share the server.
+			if home && n.posted && n.By != key.Username {
+				return false
+			}
+			return n.ReplyID == "" && (n.OnlyFor == "" || n.OnlyFor == key.Username && home)
 		}), "", true
 	case endpoint == "users/notes":
 		return list(func(n FakeNote) bool {

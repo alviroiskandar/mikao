@@ -283,7 +283,7 @@ func (f *Fake) create(post FakePost, key *FakeKey) (answer any, status int, code
 		}
 		more["poll"], more["hasPoll"] = poll, true
 	}
-	note := FakeNote{By: key.Username, Text: post.Text, CW: post.CW, ReplyID: post.ReplyID, RenoteID: post.RenoteID, More: more}
+	note := FakeNote{By: key.Username, Text: post.Text, CW: post.CW, ReplyID: post.ReplyID, RenoteID: post.RenoteID, More: more, posted: true}
 	note.ID = f.addNote(note)
 	post.ID, post.By = note.ID, key.Username
 	f.posts = append(f.posts, post)

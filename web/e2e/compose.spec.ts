@@ -318,7 +318,12 @@ test("renoting, taking it back, and deleting", async ({
   problems,
 }) => {
   const [account] = (await start(page, server)) as [Account];
-  const [id = ""] = await server.addNotes({ by: "uma", text: "To pass on" });
+  const [id = ""] = await server.addNotes({
+    by: "uma",
+    text: "To pass on",
+    onlyFor: account.username,
+    more: { visibility: "public" },
+  });
   await page.goto(`${account.base}/notes/${id}`);
   await page.getByRole("button", { name: "Renote" }).click();
   const dialog = page.getByRole("alertdialog");
