@@ -13,9 +13,12 @@ export function useAccountPages() {
   const base = useContext(AccountPath);
   return {
     note: (id: string) => `${base}/notes/${encode(id)}`,
-    /** Without a host, the user is one of the account's server. */
+    /**
+     * Without a host, the user is one of the account's server. That is the
+     * spelling Go uses; any other costs a redirect.
+     */
     user: (username: string, host: string) =>
-      `${base}/users/${encode(acct(username, host))}`,
+      `${base}/users/${encode(acct(username, hostIn(base, host)))}`,
     /** On the account's own server, as mikao has no search. */
     tag: (tag: string) =>
       webUrl(
@@ -29,6 +32,16 @@ export type AccountPages = ReturnType<typeof useAccountPages>;
 export const acct = (username: string, host: string) =>
   host === "" ? username : `${username}@${host}`;
 
+/** Writes a host like Go does, and that of the account as none. */
+function hostIn(base: string, host: string): string {
+  if (host === "") return "";
+  const written = URL.parse(`https://${host}`)?.host ?? host;
+  return written === base.slice(base.lastIndexOf("@") + 1) ? "" : written;
+}
+
 // encodeURIComponent throws on half a surrogate pair.
 const encode = (part: string) =>
-  encodeURIComponent(part.toWellFormed()).replaceAll("%40", "@");
+  encodeURIComponent(part.toWellFormed()).replace(
+    /%40|%3A/g,
+    decodeURIComponent,
+  );

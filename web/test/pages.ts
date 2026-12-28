@@ -3,8 +3,11 @@ import type {
   Account,
   Connection,
   ManagedConnection,
+  MisskeyUser,
   Page,
+  Profile,
   Reader,
+  Relation,
   User,
 } from "../src/pagedata.gen";
 
@@ -70,6 +73,53 @@ export const managed: ManagedConnection = {
   createdAt: "2026-12-01T08:00:00.123Z",
   checkedAt: "2026-12-28T08:00:00Z",
 };
+
+export const relation: Relation = {
+  following: false,
+  requested: false,
+  followed: false,
+  requests: false,
+  blocking: false,
+  blocked: false,
+  muted: false,
+};
+
+export const bobOf = (host = "", id = "u2"): MisskeyUser => ({
+  id,
+  username: "bob",
+  host,
+  name: "Bob :cat:",
+  avatarUrl: "https://media.example/bob.png",
+  isBot: false,
+  emojis: { cat: "https://media.example/cat.png" },
+});
+
+/** Makes a profile from what differs from an ordinary one. */
+export const profileWith = (changes: Partial<Profile> = {}): Profile => ({
+  user: bobOf(),
+  acct: "bob",
+  self: false,
+  relation,
+  description: "",
+  fields: [],
+  location: "",
+  birthday: "",
+  bannerUrl: "",
+  url: "https://misskey.example/@bob",
+  createdAt: "2026-12-01T08:00:00.123Z",
+  locked: false,
+  suspended: false,
+  moved: false,
+  movedTo: null,
+  notesCount: 2,
+  followersCount: 3,
+  followingCount: 4,
+  followRequests: false,
+  settingsUrl: "",
+  ...changes,
+});
+
+const noNotes = { items: [], next: null, newer: null };
 
 /** At least one example of every page; the tests render each of them. */
 const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
@@ -309,6 +359,92 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
             next: "n9",
           },
         },
+        first: false,
+      },
+    ],
+    "user-profile": [
+      {
+        profile: profileWith(),
+        notes: { items: [noteWith({ text: "Hi" })], next: "n1", newer: "n1" },
+        withReplies: false,
+        first: true,
+      },
+      {
+        profile: profileWith({
+          user: { ...bobOf("remote.example"), isBot: true },
+          acct: "bob@remote.example",
+          relation: Object.fromEntries(
+            Object.keys(relation).map((name) => [name, true]),
+          ) as unknown as Relation,
+          description: "**Hello** :cat: https://bob.example $[spin a]",
+          fields: Array.from({ length: 18 }, (_, i) => ({
+            name: `field ${i} :cat:`,
+            value: "[site](https://bob.example)\n".repeat(20),
+          })),
+          location: "Here <b>",
+          birthday: "2000-02-29",
+          bannerUrl: "https://media.example/banner.png",
+          locked: true,
+          suspended: true,
+          moved: true,
+          movedTo: bobOf("new.example", "u3"),
+          followersCount: null,
+          followingCount: null,
+        }),
+        notes: noNotes,
+        withReplies: true,
+        first: false,
+      },
+      {
+        profile: profileWith({
+          self: true,
+          relation: null,
+          moved: true,
+          createdAt: null,
+          followRequests: true,
+          settingsUrl: "https://misskey.example/settings/profile",
+        }),
+        notes: noNotes,
+        withReplies: false,
+        first: true,
+      },
+    ],
+    "user-list": [
+      {
+        profile: profileWith(),
+        list: "followers",
+        users: {
+          items: [
+            { user: bobOf("", "u4"), relation: null },
+            {
+              user: { ...bobOf("remote.example", "u5"), isBot: true },
+              relation: { ...relation, following: true, followed: true },
+            },
+          ],
+          next: "f1",
+        },
+        hidden: false,
+        first: false,
+      },
+      {
+        profile: profileWith({ followingCount: null }),
+        list: "following",
+        users: { items: [], next: null },
+        hidden: true,
+        first: true,
+      },
+      {
+        profile: profileWith(),
+        list: "following",
+        users: { items: [], next: null },
+        hidden: false,
+        first: true,
+      },
+    ],
+    "follow-requests": [
+      { requests: { items: [], next: null }, first: true },
+      {
+        requests: { items: [{ user: bobOf() }], next: "r1" },
         first: false,
       },
     ],

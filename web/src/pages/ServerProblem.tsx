@@ -5,6 +5,7 @@ import { Time } from "../Time";
 
 const titles: Record<string, string> = {
   not_found_on_server: "Not found",
+  user_unresolved: "Not found",
   timeline_off: "This timeline is turned off",
   permission_missing: "Not allowed",
   rate_limited: "Too many requests",
@@ -22,7 +23,9 @@ export function ServerProblem({ data }: { data: Data }) {
       <h1>{titleOf(data)}</h1>
       <p>{message}</p>
       {code === "not_found_on_server" && (
-        <p>It may have been deleted, or this account may not see it.</p>
+        <p>
+          It may have been deleted or suspended, or this account may not see it.
+        </p>
       )}
       {code === "permission_missing" && (
         <p>

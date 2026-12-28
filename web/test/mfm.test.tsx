@@ -220,3 +220,11 @@ test("any mixture of markup renders, and soon", () => {
   // Usually below 50 ms of computing.
   expect(slowest).toBeLessThan(400);
 });
+
+test("links to users have the one spelling that Go uses", () => {
+  const at = (mention: string) => /href="([^"]*)"/.exec(html(mention))?.[1];
+  expect(at("@bob@MISSKEY.example")).toBe("/a/me@misskey.example/users/bob");
+  expect(at("@bob@Remote.example")).toBe(
+    "/a/me@misskey.example/users/bob@remote.example",
+  );
+});

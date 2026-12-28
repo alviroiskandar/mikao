@@ -180,7 +180,8 @@ function Header({ note, label }: { note: NoteData; label: string }) {
   );
 }
 
-function Name({ user }: { user: MisskeyUser }) {
+/** The name of a user, which leads to their profile. */
+export function Name({ user }: { user: MisskeyUser }) {
   const pages = useAccountPages();
   return (
     <Link className="name" href={pages.user(user.username, user.host)}>

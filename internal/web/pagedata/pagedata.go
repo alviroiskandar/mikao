@@ -35,6 +35,9 @@ var Pages = []Data{
 	AdminConnections{},
 	Timeline{},
 	NoteThread{},
+	UserProfile{},
+	UserList{},
+	FollowRequests{},
 	AccountUnusable{},
 	ServerProblem{},
 	NotFound{},
@@ -42,7 +45,9 @@ var Pages = []Data{
 }
 
 // Parts lists types that components use but no page's data contains.
-var Parts = []any{}
+var Parts = []any{
+	api.FollowChange{},
+}
 
 // Data is what one kind of page shows.
 type Data interface {
@@ -199,6 +204,35 @@ type NoteThread struct {
 	First bool `json:"first"`
 }
 
+// UserProfile is the page of a user of Misskey, with a part of their notes.
+type UserProfile struct {
+	Profile api.Profile  `json:"profile"`
+	Notes   api.NotePage `json:"notes"`
+	// WithReplies is whether the notes include replies to others.
+	WithReplies bool `json:"withReplies"`
+	// First is whether the notes begin with this part.
+	First bool `json:"first"`
+}
+
+// UserList is a part of the followers of a user, or of those the user
+// follows.
+type UserList struct {
+	Profile api.Profile              `json:"profile"`
+	List    service.FollowList       `json:"list"`
+	Users   api.Page[api.ListedUser] `json:"users"`
+	// Hidden means that the user does not let the account see the list.
+	Hidden bool `json:"hidden"`
+	// First is whether the list begins with this part.
+	First bool `json:"first"`
+}
+
+// FollowRequests is a part of the requests to follow the account.
+type FollowRequests struct {
+	Requests api.Page[api.FollowRequest] `json:"requests"`
+	// First is whether the list begins with this part.
+	First bool `json:"first"`
+}
+
 // AccountUnusable is shown in place of every page of an account whose
 // connection is disabled or has no valid key.
 type AccountUnusable struct {
@@ -265,6 +299,15 @@ func (Timeline) PageName() string { return "timeline" }
 
 // PageName implements Data.
 func (NoteThread) PageName() string { return "note" }
+
+// PageName implements Data.
+func (UserProfile) PageName() string { return "user-profile" }
+
+// PageName implements Data.
+func (UserList) PageName() string { return "user-list" }
+
+// PageName implements Data.
+func (FollowRequests) PageName() string { return "follow-requests" }
 
 // PageName implements Data.
 func (AccountUnusable) PageName() string { return "account-unusable" }

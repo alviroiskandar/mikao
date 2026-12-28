@@ -1,0 +1,103 @@
+import { accountApi, useAccounts } from "../accounts";
+import { ApiError, send } from "../api";
+import { ActionButton, ConfirmButton } from "../Form";
+import { useNavigate } from "../Link";
+import type { FollowChange, Profile } from "../pagedata.gen";
+
+interface FollowProps {
+  profile: Profile;
+  /** Gets the profile as it is after a change. */
+  changed: (profile: Profile) => void;
+}
+
+/** Follows a user, or stops to. The page shows what it led to. */
+export function FollowButton({ profile, changed }: FollowProps) {
+  const { current } = useAccounts();
+  const { reload } = useNavigate();
+  const { user, acct, relation, locked } = profile;
+  if (current === null || relation === null) return null;
+
+  const change = async (method: "POST" | "DELETE", what: string) => {
+    const path = `/users/${encodeURIComponent(user.id)}/${what}`;
+    try {
+      const after = await send<FollowChange>(
+        method,
+        accountApi(current) + path,
+      );
+      // It was changed, but how it is now has to be asked for again.
+      if (after.profile === null) reload();
+      else changed(after.profile);
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "outcome_unknown") {
+        reload();
+      }
+      throw error;
+    }
+  };
+
+  // The keys keep the message of one button from showing at another.
+  if (relation.following) {
+    return (
+      <ConfirmButton
+        key="unfollow"
+        label="Unfollow"
+        question={`Unfollow @${acct}?`}
+        action={() => change("DELETE", "follow")}
+      >
+        <p>
+          {current.address} no longer gets their notes in its home timeline.
+          {locked && " To follow them again, it has to ask them."}
+        </p>
+      </ConfirmButton>
+    );
+  }
+  if (relation.requested) {
+    return (
+      <ActionButton
+        key="cancel"
+        action={() => change("DELETE", "follow-request")}
+      >
+        Cancel request
+      </ActionButton>
+    );
+  }
+  if (relation.blocking || relation.blocked) return null;
+  return (
+    <ActionButton key="follow" action={() => change("POST", "follow")}>
+      {locked ? "Ask to follow" : "Follow"}
+    </ActionButton>
+  );
+}
+
+export type Answer = "accept" | "reject";
+
+interface AnswerProps {
+  userId: string;
+  acct: string;
+  answered: (answer: Answer) => void;
+}
+
+/** Answers a user who asks to follow the account. */
+export function AnswerButtons({ userId, acct, answered }: AnswerProps) {
+  const { current } = useAccounts();
+  async function answer(how: Answer) {
+    if (current === null) return;
+    const path = `/follow-requests/${encodeURIComponent(userId)}/${how}`;
+    await send("POST", accountApi(current) + path);
+    answered(how);
+  }
+  return (
+    <span className="actions">
+      <ActionButton action={() => answer("accept")} title={`Accept @${acct}`}>
+        Accept
+      </ActionButton>
+      <ConfirmButton
+        label="Reject"
+        question={`Reject the request of @${acct}?`}
+        action={() => answer("reject")}
+      >
+        <p>They can ask again.</p>
+      </ConfirmButton>
+    </span>
+  );
+}

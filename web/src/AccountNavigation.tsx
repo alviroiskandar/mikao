@@ -1,7 +1,7 @@
 import { useContext } from "react";
 
 import { Link } from "./Link";
-import { AccountPath } from "./notes/account";
+import { AccountPath, useAccountPages } from "./notes/account";
 import type { Page, TimelineName } from "./pagedata.gen";
 
 interface Section {
@@ -35,6 +35,8 @@ const sections: Section[] = [
 /** Leads to the parts of the account whose page is shown. */
 export function AccountNavigation({ page }: { page: Page }) {
   const base = useContext(AccountPath);
+  const pages = useAccountPages();
+  const username = base.slice("/a/".length, base.lastIndexOf("@"));
   return (
     <nav className="sections" aria-label="This account">
       {sections.map(({ path, label, isShown }) => (
@@ -46,6 +48,16 @@ export function AccountNavigation({ page }: { page: Page }) {
           {label}
         </Link>
       ))}
+      <Link
+        href={pages.user(username, "")}
+        aria-current={
+          page.name === "user-profile" && page.data.profile.self
+            ? "page"
+            : undefined
+        }
+      >
+        Profile
+      </Link>
     </nav>
   );
 }
