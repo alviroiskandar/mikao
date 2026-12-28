@@ -15,6 +15,12 @@ The keys of posted notes are there for a week
 MiAuth requests that are not completed are there too, for half an hour:
 Redis may lose them, and the user would have to begin again.
 
+The tables whose names begin with `oauth_` are for Mastodon servers
+([section 4](04-misskey-accounts.md)): the applications that mikao has
+registered there, with their encrypted secrets; approvals that are not
+completed; and reservations, which last for seconds. A connection says what
+its server runs and which application got its token.
+
 Misskey content is not stored. The exceptions are the user name, display
 name and avatar URL of connected accounts, and scheduled posts until they
 are posted or cancelled, with the names and descriptions of their files and
@@ -29,7 +35,7 @@ refused. So the URL may appear in errors and logs, and the password is
 kept in a type that prints as `[hidden]`.
 
 `MIKAO_KEY_FILE` names the file with the keys that encrypt access tokens
-and the secrets of authenticator apps (section 4). It is never in the database.
+and the secrets of authenticator apps and of applications at Mastodon servers (section 4). It is never in the database.
 
 Migrations are SQL files run by goose through `mikao migrate`. They are
 numbered in sequence, so two branches that add one collide visibly and

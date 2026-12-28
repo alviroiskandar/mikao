@@ -86,6 +86,13 @@ and if it fails, the old one goes on running.
   change their names. The old one is kept until the next restore, since
   the backup may be the wrong one. It ends all sessions, since some of
   them had been ended after the backup, and empties Redis.
+- Of what is stored for Mastodon servers, the applications stay good, as
+  servers never forget them, and a connection whose token was replaced or
+  revoked since becomes invalid with its next use, as with Misskey.
+  `restore.sh` deletes approvals that were not completed: each is good for one
+  use, which may have been made since. An application that was registered
+  after the backup is lost. mikao registers another one, and its tokens can
+  only be revoked in the settings of the server.
 - Scheduled posts of the backup may have been sent, changed or cancelled
   since. `restore.sh` makes them unknown, so that their owners decide,
   unless the database that it replaces has them just like that
@@ -93,7 +100,8 @@ and if it fails, the old one goes on running.
   after mikao has stopped, which may be sending some until then.
 - `drill.sh` does the same in a project of its own that has only
   PostgreSQL, and replaces the encryption key there, which takes
-  decrypting everything, the secrets of authenticator apps included. No server runs in it, because one would act on
+  decrypting everything, the secrets of authenticator apps and of applications at Mastodon
+  servers included. No server runs in it, because one would act on
   what is in the backup.
 
 ## Test
