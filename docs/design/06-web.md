@@ -142,9 +142,16 @@ else's account.
   components.
 
 The navigation of an account is in `web/src/AccountNavigation.tsx`; a
-line there adds a part. It always has all timelines. If one is turned
-off, its page says so, since knowing that before would cost a call for
-every page.
+line there adds a part. It has all timelines that servers of this kind
+have. If one is turned off, its page says so, since knowing that before
+would cost a call for every page.
+
+`Account.can` in the view says what mikao can do with the account
+(`Abilities`, section 5). Components go by it, and leave out what is not
+possible: parts of the navigation, buttons, the stream, the numbers of unread
+notifications. If somebody opens the address of such a page, the page says that
+it is not possible yet. `useWords` in `web/src/words.ts` has the words of the
+account's server, such as post and boost for note and renote.
 
 ### Problems of a server
 
@@ -201,7 +208,9 @@ Mentions lead to profiles in mikao. Hashtags lead to their page on the
 account's server, since mikao has no search.
 
 `make web-samples` shows samples of notes in a browser. They are the
-ones the tests use, and not part of the build.
+ones the tests use, and not part of the build. Those of posts of Mastodon
+servers begin with hostile HTML in `internal/richtext/samples_test.go`, and
+`make web-types` writes the trees for them.
 
 ### Writing notes
 
@@ -532,6 +541,16 @@ Everything from Misskey is written by strangers.
 - Whatever markup moves or enlarges is clipped to the box of its text.
   Animations need the reader not to prefer reduced motion, and are never
   fast enough to flash.
+- Texts of Mastodon servers are HTML. Go parses it and keeps a tree of known
+  elements (`internal/richtext`), which `Content` in `web/src/notes` renders.
+  Of other elements only the text stays, and of scripts and the like nothing.
+  No attribute gets through but the address of a link. Mentions and hashtags
+  are what the server lists as such, never what a class says. At most 50 kB
+  are read, into 1500 nodes and 16 levels; a longer text says that it goes on.
+  The tree nests as HTML allows, or a browser would read the document in
+  another way than React.
+- Names, content warnings and choices of polls of these servers are plain
+  text with custom emoji. Misskey's markup means nothing there.
 - Links open only for `http` and `https`. A link with a label also shows
   its host, whatever the label is, and an address shows as the browser
   understands it, with look-alike letters as `xn--`. Inside effects that

@@ -13,7 +13,7 @@ decides who has it. It asks for no login.
                                     rename, disable, enable, delete,
                                     set-role, reset-password,
                                     disable-totp
-    mikao account ...               manage Misskey connections: list, show,
+    mikao account ...               manage connected accounts: list, show,
                                     add, check, set-key, enable, disable,
                                     remove
     mikao key ...                   manage the keys that encrypt access
@@ -46,7 +46,7 @@ decides who has it. It asks for no login.
     mikao schedule ...              see to scheduled posts: list, show,
                                     edit, cancel, retry, resolve
 
-- Commands that use a Misskey account name it with
+- Commands that use an account name it with
   `--account <user>@<host>`, and with `--owner <name>` if several mikao
   users have connected it. There is no default account.
 - Unlike administrators in the web interface, the command line can read
@@ -72,7 +72,14 @@ decides who has it. It asks for no login.
   log has one entry for all of it. Meanwhile, others can see the account as
   online (section 5).
 
-In the commands that use an account, `<user>` is a user of Misskey: a
+With an account on a Mastodon server, commands only read so far. Others end
+with the exit code 4 and ask the server nothing. Texts are printed without
+their markup, with the address of each link. What a filter of the account
+covers shows with `note show`, and of what it hides there is a line in the
+thread. Hints on standard error say that a server is still putting a timeline
+together, or that a home timeline goes back no further.
+
+In the commands that use an account, `<user>` is a user of its server: a
 name, or `<name>@<host>` for one of another server than the account's.
 
 Elsewhere, a user is one of mikao, given by name or id. An id has 36
@@ -178,8 +185,8 @@ help to remember and prove nothing.
 | 1    | Failure, such as a database that cannot be reached. |
 | 2    | The command line, or a value in it or in the input, is not valid. |
 | 3    | What the command names does not exist. |
-| 4    | Refused: not allowed, a name that is taken, the last superadmin, a limit or a missing permission on a Misskey server, or a question not answered with yes. Nothing was changed. |
-| 5    | A Misskey server gave no clear answer. It may have been done or not; look before trying again, as a note could be posted twice. |
+| 4    | Refused: not allowed, a name that is taken, the last superadmin, a limit or a missing permission on a server, something that is not possible yet with the account, or a question not answered with yes. Nothing was changed. |
+| 5    | A server gave no clear answer. It may have been done or not; look before trying again, as a note could be posted twice. |
 | 130  | Interrupted by a signal. A change may have been made if that came at its very end. |
 
 `cmd/mikao/errors.go` holds the codes and what is said about each error

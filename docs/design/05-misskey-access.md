@@ -53,8 +53,8 @@
 can do. `activeAccount` holds one, and the operations reach the server in no
 other way, nor do they ask what software it runs
 ([decision](decisions/2026-12-29-mastodon-structure.md)). `misskeyServer` is
-the only one so far: the client of `internal/misskey`, with three methods of
-its own.
+the client of `internal/misskey` with some methods of its own, and
+`mastodonServer` is the one for Mastodon ([below](#mastodon-servers)).
 
 - `Thread` and `Replies` read a thread. How many calls that takes, and how
   much of the thread they return, depends on the server.
@@ -64,24 +64,34 @@ its own.
   server that allows less needs a check in `newNote`, where the length of
   the text is checked.
 
+- The timelines and `UserNotes` answer what follows a note with the same notes
+  that the newest part of the list has. How they do that is up to them.
+- `SendsEmojis` says whether notes and users come with the URLs of all their
+  emoji.
+
 What comes from a `remoteServer` still has to go through `complete` or a
 `completion`.
 
-For an account on a Mastodon server there is only the part of the interface
-that is about its key, `keyClient`, which `mastodonKey` answers.
+What mikao can do with an account is in `Abilities`
+(`internal/service/abilities.go`), which pages and commands go by. `beginUse`,
+which every use of a connection passes, refuses what is not possible with
+`ErrNotSupported`, before anything is recorded or asked. An action that is not
+listed there as one that reads, follows or is about notifications counts as
+writing. Operations that prepare writing but are recorded as reading, and
+those that open a stream, look at `Abilities` themselves.
 
 Only accounts that exist are reached like this. What a new server is and has
 (`new_server.go`), MiAuth, and the server details and emoji that are kept for
 all accounts still speak with Misskey directly.
 
-The words of the interface are Misskey's. A client for Mastodon has to answer
-in them:
+The words of the interface are Misskey's. The client for Mastodon answers in
+them, or will:
 
 | Misskey's                       | From Mastodon                          |
 |---------------------------------|----------------------------------------|
 | `public`, `home`, `followers`, `specified` | `public`, `unlisted`, `private`, `direct`. Who gets a direct note is in its text there |
 | a reaction, and `likeOnly`      | a favourite is a heart, and all notes accept only that |
-| a reply without the note it replies to | is not deleted; Mastodon never sends that note, so this needs a field |
+| a reply without the note it replies to | is not deleted; Mastodon never sends that note. `NoteExtra.LeftOut` says so |
 | `Paging.SinceID`                | `min_id`, but the order must be turned round, as Misskey begins with the oldest |
 | `misskey.Error` with its kind   | the same kinds, with the client's own error in the chain. `ErrTokenRefused` is `ErrKeyRefused`, or connections would not become invalid. `ErrNotMastodon` is `ErrNotMisskey` |
 | codes such as `ALREADY_FOLLOWING`, which mean that nothing had to change | no error, as Mastodon repeats such calls without one |
@@ -240,6 +250,53 @@ call for each account.
   `loggedInDates` of the account. A tab of mikao that shows thus does
   so for all accounts of the user.
 
+## Mastodon servers
+
+`internal/service/mastodon_server.go` asks them, and `mastodon_notes.go` turns
+what they say into mikao's types. What only they have is in `NoteExtra` and
+`UserExtra` of `internal/misskey`, and in fields of JSON that are left out for
+other servers. These types read nothing from JSON, since a Misskey server
+could send anything under their names.
+
+- **Texts** are HTML. `internal/richtext` makes a tree of them (section 6).
+  `text` has the same as plain text, with the addresses of the links.
+- **Visibilities** keep Misskey's names in JSON. Pages and commands call them as
+  Mastodon does. One that mikao does not know counts as direct.
+- **Quotes** show only if the server calls them `accepted`. Otherwise
+  `quoteState` says why there is none, and nothing of the quoted post leaves
+  the service, though some servers send it.
+- **Filters** of the account are applied to each place
+  ([decision](decisions/2026-12-29-mastodon-filters.md)).
+- **Files**: Mastodon tells whether something is a picture, a video or sound,
+  but not its type or size. One of which the account's server has no copy is
+  only a link, so that nothing loads from a third server by itself.
+- **Replies**: the posts that they reply to take another call
+  ([decision](decisions/2026-12-29-mastodon-replies.md)).
+- **Threads** come as a whole. mikao sorts them by ids and shows as much at once
+  as of other threads; more replies take the same call again. A reply to a post
+  that the account cannot see stands below the first post. If a thread has more
+  than 8 MiB, there is only the post, and the page says so.
+- **Names** of users are those in `acct`, with the host as mikao writes hosts. A
+  post whose author has no proper name is left out. A host that is that of the
+  account's server means one of its own users.
+- **Lists of followers** page by cursors that are no ids. A list that the user
+  hides looks empty, so mikao looks at the user if it is.
+
+Normal, and explained where one meets it:
+
+- A server can turn its public timelines off, for all or for some roles. It then
+  answers with nothing. If the first part is empty, mikao looks into the details
+  of the server to tell.
+- A home timeline has a few hundred posts at most. For an account that was not
+  used for long, the server makes it anew, and says with the status 206 that it
+  is not finished.
+- There is no social timeline.
+
+A token has 300 calls in 5 minutes, and an account 300 in 15 minutes that name
+a place in a list, with all its programs together. A limit is waited for as with
+Misskey, if it is a matter of two seconds; otherwise the reader is told when to
+come back. No page asks by itself.
+
 ## What a look costs
 
 | What                                  | Calls to the server           |
@@ -266,6 +323,19 @@ call for each account.
 | other reactions to a note, or votes   | 1, at most once in 10 seconds for a note |
 
 The list of emoji comes on top, once in 15 minutes for each server.
+
+For an account on a Mastodon server:
+
+| What                                  | Calls to the server           |
+|---------------------------------------|-------------------------------|
+| a page of a timeline or of posts of a user, older or newer ones | 1, and 1 if there are replies |
+| a thread                              | 2                             |
+| more replies                          | 1                             |
+| a profile                             | 2, or 0 if it is cached; 1 more for a user of another server whom the server does not know yet |
+| followers, or followed users          | 2, or 3 if there are none     |
+
+The details of the server come on top, once in 15 minutes at most.
+
 Misskey itself does not limit these endpoints, but for the list of
 notifications; a proxy in front of it may limit any. The list has 30 calls
 in 30 seconds for an account, across all its clients. That is ten looks at
@@ -374,7 +444,7 @@ has two parts, for what depends on who asks and for what does not
 |----------------|------------|--------|---------------------------------|
 | profiles       | 1 minute   | Redis  | going back and forth between pages; what the user does in other programs shows soon |
 | number of unread notifications, and whether there are follow requests | 50 seconds | Redis | a call for each account; a browser asks once a minute |
-| server details | 15 minutes | memory | only an administrator changes them |
+| server details, of Mastodon servers too | 15 minutes | memory | only an administrator changes them |
 | emoji          | 15 minutes | memory | the same, and big servers have thousands |
 
 Everything else is asked for each time. Timelines, threads and

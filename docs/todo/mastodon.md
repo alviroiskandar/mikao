@@ -8,19 +8,15 @@ Many people have accounts on both, and want them side by side.
 
 ## Scope
 
-Each step is merged on its own. Accounts can be connected already, but only by
-tests ([section 4](../design/04-misskey-accounts.md)). `internal/mastodon` has
-the calls for the first step, tested with the instances of `make
-mastodon-up`. `remoteServer` in `internal/service` is the interface that they
-have to meet; [section 5](../design/05-misskey-access.md) says how.
+Each step is merged on its own. Accounts can be connected, and mikao reads with
+them ([section 5](../design/05-misskey-access.md#mastodon-servers)). What a step
+makes possible goes into `Abilities` in `internal/service`, and takes the place
+of a method of `onlyReads`.
 
-1. Reading: timelines, threads, profiles, content as HTML, media, polls,
-   emoji and the filters of the account. From here on users can connect:
-   what `WithMastodon` in `internal/service` allows is then normal.
-2. Notifications, following and follow requests.
-3. Writing: posts, replies, direct posts, boosts, favourites, votes, deleting,
+1. Notifications, following and follow requests.
+2. Writing: posts, replies, direct posts, boosts, favourites, votes, deleting,
    files and quotes, now or at a later time.
-4. Live updates.
+3. Live updates.
 
 Each step that needs more scopes adds them to `mastodonScopes` and
 `mastodonPermissions`. mikao then registers another application, and
@@ -68,8 +64,8 @@ source:
   can be on another host than the pages.
 - An account may use 300 calls in 5 minutes for each token, and 300 that page
   through lists in 15 minutes with all its programs together.
-- The account's address can have another domain than the server's pages. mikao
-  names it by the pages, and should show the other one too.
+- The composer has to count and to offer what Mastodon does, and use its words
+  (`web/src/words.ts`), as do the sentences about notifications.
 
 ## Depends on
 
