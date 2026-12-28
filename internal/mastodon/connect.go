@@ -199,6 +199,9 @@ func (c *Client) ApprovalURL(a Approval) string {
 		"state":                 {a.State.Reveal()},
 		"code_challenge":        {base64.RawURLEncoding.EncodeToString(challenge[:])},
 		"code_challenge_method": {"S256"},
+		// Otherwise Mastodon asks nothing if the user has approved the same
+		// before, and nobody sees which account it is that gets connected.
+		"force_login": {"true"},
 	}.Encode()
 }
 
@@ -236,6 +239,25 @@ func (c *Client) Redeem(ctx context.Context, a Approval, code Secret) (Grant, er
 		},
 	})
 	return grant, err
+}
+
+// KnowsApp reports whether the server still has an application. Its
+// administrators can delete one, or begin anew with an empty database.
+func (c *Client) KnowsApp(ctx context.Context, app App) (bool, error) {
+	// A server refuses an unknown application before it looks at the token.
+	// This token is nobody's, so nothing changes.
+	err := c.do(ctx, request{
+		method: http.MethodPost, path: "/oauth/revoke", anonymous: true,
+		form: url.Values{
+			"token": {"none"}, "client_id": {app.ClientID}, "client_secret": {app.Secret.Reveal()},
+		},
+		secrets: []Secret{app.Secret},
+	})
+	var e *Error
+	if errors.As(err, &e) && errors.Is(e.Kind, ErrRefused) && e.Code != "" {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // RevokeToken makes the client's token invalid, which only the application
