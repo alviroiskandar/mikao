@@ -101,7 +101,7 @@ type SettingKind string
 
 // Values implements enum.
 func (SettingKind) Values() []string {
-	return []string{string(service.SettingSwitch), string(service.SettingServers)}
+	return []string{string(service.SettingSwitch), string(service.SettingServers), string(service.SettingNumber)}
 }
 
 // AdminUsers is a part of the list of users.
@@ -142,8 +142,11 @@ type ConnectionSettings struct {
 	Connections []api.Connection `json:"connections"`
 	// Next asks for the part of the list after this one, or is nil.
 	Next *string `json:"next"`
-	// Open is whether further accounts may be connected.
+	// Open is whether further accounts may be connected at all.
 	Open bool `json:"open"`
+	// LimitReached is how many accounts the reader may connect, or nil if
+	// they have fewer.
+	LimitReached *int `json:"limitReached"`
 }
 
 // MiAuthReturn is the page to which a Misskey server sends the browser

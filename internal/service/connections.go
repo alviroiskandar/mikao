@@ -337,7 +337,7 @@ func (s *Service) Connect(ctx context.Context, actor Actor, ownerID uuid.UUID, s
 		if _, err := op.owner(ctx, ownerID, op.GetUser); err != nil {
 			return err
 		}
-		return op.checkNewConnection(ctx, origin)
+		return op.checkNewConnection(ctx, ownerID, origin)
 	})
 	if err != nil {
 		return Connection{}, err
@@ -365,8 +365,12 @@ func (s *Service) createConnection(ctx context.Context, actor Actor, ownerID uui
 		if err != nil {
 			return err
 		}
+		// Another one that is made at the same time has to count.
+		if err := op.LockNewConnections(ctx, ownerID); err != nil {
+			return fmt.Errorf("lock the user's new connections: %w", err)
+		}
 		// The settings may have changed while the server was asked.
-		if err := op.checkNewConnection(ctx, origin); err != nil {
+		if err := op.checkNewConnection(ctx, ownerID, origin); err != nil {
 			return err
 		}
 		c.Connection, err = op.CreateConnection(ctx, db.CreateConnectionParams{

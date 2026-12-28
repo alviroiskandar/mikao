@@ -14,9 +14,10 @@ func TestSettings(t *testing.T) {
 	c := newCLI(t)
 	t.Setenv("MIKAO_DEV_MISSKEY_HOSTS", "misskey.localhost:4101")
 	out, _ := c.run(exitOK, "", "settings", "list")
-	want := "NAME             VALUE  DEFAULT\n" +
-		"new-connections  true   true\n" +
-		"allowed-servers  any    any\n"
+	want := "NAME                  VALUE  DEFAULT\n" +
+		"new-connections       true   true\n" +
+		"allowed-servers       any    any\n" +
+		"connections-per-user  20     20\n"
 	if out != want {
 		t.Errorf("got\n%s", out)
 	}
@@ -42,7 +43,7 @@ func TestSettings(t *testing.T) {
 	c.run(exitOK, "", "settings", "reset", "allowed-servers")
 	out, _ = c.run(exitOK, "", "settings", "list", "--json")
 	list := decode[api.Settings](t, out).Items
-	if len(list) != 2 || !reflect.DeepEqual(list[1].Value, []any{}) {
+	if len(list) != 3 || !reflect.DeepEqual(list[1].Value, []any{}) || list[2].Value != 20.0 {
 		t.Errorf("got %s", out)
 	}
 	page, err := c.service.ListAudit(t.Context(), service.AsCommandLine("test"), service.PageRequest{})
@@ -66,6 +67,7 @@ func TestSettingsFailures(t *testing.T) {
 		// Only exempt hosts may do without HTTPS.
 		{exitUsage, "not a public host name", []string{"settings", "set", "allowed-servers", "http://misskey.localhost:4101"}},
 		{exitUsage, "true or false", []string{"settings", "set", "new-connections", "no"}},
+		{exitUsage, "from 1 to 1000", []string{"settings", "set", "connections-per-user", "0"}},
 		{exitNotFound, `setting "hosts": not found`, []string{"settings", "get", "hosts"}},
 		{exitNotFound, `setting "hosts": not found`, []string{"settings", "set", "hosts", "x"}},
 		{exitNotFound, `setting "hosts": not found`, []string{"settings", "reset", "hosts"}},

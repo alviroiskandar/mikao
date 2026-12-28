@@ -42,7 +42,7 @@ func (s *Service) BeginMiAuth(ctx context.Context, actor Actor, server, callback
 		if _, err := op.owner(ctx, actor.userID, op.GetUser); err != nil {
 			return err
 		}
-		return op.checkNewConnection(ctx, origin)
+		return op.checkNewConnection(ctx, actor.userID, origin)
 	})
 	if err != nil {
 		return "", err

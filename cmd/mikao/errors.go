@@ -55,6 +55,7 @@ var explanations = []struct {
 	{fs.ErrExist, exitRefused, ""},
 	{service.ErrConnectionsClosed, exitRefused, `; "mikao settings set new-connections true" allows it`},
 	{service.ErrServerNotAllowed, exitRefused, `; "mikao settings get allowed-servers" shows which may be used`},
+	{service.ErrTooManyConnections, exitRefused, `; "mikao settings set connections-per-user" changes how many`},
 	{service.ErrSettingUnreadable, exitFailure, `; "mikao settings reset" gives it its default`},
 	{errDeclined, exitRefused, ""},
 }

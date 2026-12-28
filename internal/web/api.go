@@ -120,6 +120,7 @@ var apiErrors = []struct {
 	{service.ErrSettingChanged, http.StatusConflict, "setting_changed", "The setting has been changed in the meantime."},
 	{service.ErrConnectionsClosed, http.StatusForbidden, "connections_closed", "No further accounts may be connected at the moment."},
 	{service.ErrServerNotAllowed, http.StatusForbidden, "server_not_allowed", "Accounts on this server may not be connected here."},
+	{service.ErrTooManyConnections, http.StatusConflict, "too_many_connections", "You have connected as many accounts as you may. Remove one to connect another."},
 	{service.ErrAlreadyConnected, http.StatusConflict, "already_connected", "You have connected this account already."},
 	{service.ErrOtherAccount, http.StatusConflict, "other_account", "The access token belongs to another account than this connection."},
 	{service.ErrDisabledByAdministrator, http.StatusForbidden, "disabled_by_administrator", "An administrator has disabled this connection. Only an administrator can enable it again."},

@@ -99,6 +99,23 @@ const kinds: Record<SettingKind, Kind> = {
       </label>
     ),
   },
+  number: {
+    fromForm: (values) => String(values.get("value")),
+    toText: (value) => value,
+    Input: ({ setting }) => (
+      <label className="field">
+        <span>{setting.description}</span>
+        <input
+          type="number"
+          name="value"
+          min={1}
+          required
+          defaultValue={setting.value}
+          autoComplete="off"
+        />
+      </label>
+    ),
+  },
   servers: {
     fromForm: (values) => String(values.get("value")).trim() || ANY,
     toText: (value) =>

@@ -50,7 +50,7 @@ export interface AccountSettings {
   sessions: Array<Session>;
 }
 
-export type SettingKind = "switch" | "servers";
+export type SettingKind = "switch" | "servers" | "number";
 
 export interface Setting {
   name: string;
@@ -164,6 +164,7 @@ export interface ConnectionSettings {
   connections: Array<Connection>;
   next: string | null;
   open: boolean;
+  limitReached: number | null;
 }
 
 export interface MiAuthReturn {

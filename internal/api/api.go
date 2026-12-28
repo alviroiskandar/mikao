@@ -9,6 +9,7 @@
 package api
 
 import (
+	"encoding/json"
 	"strings"
 	"time"
 	"uuid"
@@ -229,8 +230,9 @@ func NewAuditEntry(entry service.AuditEntry) AuditEntry {
 type Setting struct {
 	Name string              `json:"name"`
 	Kind service.SettingKind `json:"kind"`
-	// Value is a boolean for the kind "switch". For "servers" it is a
-	// list of URLs, which is empty if any server is meant.
+	// Value is a boolean for the kind "switch" and a number for "number".
+	// For "servers" it is a list of URLs, which is empty if any server is
+	// meant.
 	Value       any    `json:"value"`
 	Default     any    `json:"default"`
 	Description string `json:"description"`
@@ -281,6 +283,8 @@ func settingValue(kind service.SettingKind, text string) any {
 	switch {
 	case kind == service.SettingSwitch:
 		return text == "true"
+	case kind == service.SettingNumber:
+		return json.Number(text)
 	case text == service.AnyServer:
 		return []string{}
 	}

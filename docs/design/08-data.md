@@ -82,8 +82,9 @@ mikao only.
 
 A connection has at most 64 entries of each kind of answer, of 32 KiB
 each, so that a server that answers with nonsense cannot fill Redis. The
-number of connections is not limited. A full Redis drops login counters
-too, but those in memory remain.
+setting `connections-per-user` thus also limits what a user can have
+there. A full Redis drops login counters too, but those in memory
+remain.
 
 If Redis is down, mikao works without the cached profiles. Login
 failures are always counted in memory too, and the higher count is used,

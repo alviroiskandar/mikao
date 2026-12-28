@@ -25,7 +25,7 @@ const viewOf = (page: Page, user = true): View => ({
 const settings = (...connections: Connection[]) =>
   viewOf({
     name: "connection-settings",
-    data: { connections, next: null, open: true },
+    data: { connections, next: null, open: true, limitReached: null },
   });
 const returned = (user: string) =>
   viewOf({ name: "miauth-return", data: { user } }, user !== "");
@@ -99,6 +99,27 @@ test.each([
     expect(replace).toBe(change.disabledBy !== "administrator");
   },
 );
+
+test.each([
+  [true, null, "Connect an account"],
+  [true, 1, "Each user may connect 1 account here. Remove one"],
+  [true, 3, "Each user may connect 3 accounts here. Remove one"],
+  // Removing one would not help.
+  [false, 3, "No further accounts may be connected"],
+])("open: %o, limit: %o says %s", async (open, limitReached, says) => {
+  await show(
+    viewOf({
+      name: "connection-settings",
+      data: { connections: [connection], next: null, open, limitReached },
+    }),
+  );
+  expect(text()).toContain(says);
+  // Nobody is sent to a server in vain.
+  expect(text()?.includes("Continue on the server")).toBe(
+    open && limitReached === null,
+  );
+  expect(text()?.includes("Remove one")).toBe(open && limitReached !== null);
+});
 
 test("removing asks first, and tells of a key that is left", async () => {
   await show(settings(connection));

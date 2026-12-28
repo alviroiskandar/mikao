@@ -12,7 +12,7 @@ import (
 	"mikao/internal/service"
 )
 
-const servers, connections = "allowed-servers", "new-connections"
+const servers, connections, perUser = "allowed-servers", "new-connections", "connections-per-user"
 
 // newSettingsFixture has a guard that lets one development server use
 // plain HTTP.
@@ -82,7 +82,7 @@ func TestSettingDefaults(t *testing.T) {
 	t.Parallel()
 	f, _ := newSettingsFixture(t)
 	list, err := f.ListSettings(t.Context(), commandLine)
-	if err != nil || len(list) != 2 {
+	if err != nil || len(list) != 3 {
 		t.Fatalf("got %v, %v", list, err)
 	}
 	for _, setting := range list {
@@ -110,6 +110,8 @@ func TestSettingValues(t *testing.T) {
 		{servers, "b\uff0eexample.com:8443", "https://b.example.com:8443"},
 		{servers, "http://misskey.localhost:4101", "http://misskey.localhost:4101"},
 		{servers, " any ", "any"},
+		{perUser, " 007\n", "7"},
+		{perUser, "1000", "1000"},
 	} {
 		change, err := f.ChangeSetting(t.Context(), commandLine, test.name, test.typed, nil)
 		if err != nil || change.Value != test.want || f.setting(test.name) != test.want {
@@ -122,6 +124,12 @@ func TestSettingValues(t *testing.T) {
 	for _, test := range []struct{ name, typed, problem string }{
 		{connections, "", "true or false"},
 		{connections, "yes", "true or false"},
+		{perUser, "", "from 1 to 1000"},
+		{perUser, "0", "from 1 to 1000"},
+		{perUser, "-1", "from 1 to 1000"},
+		{perUser, "1001", "from 1 to 1000"},
+		{perUser, "1.5", "from 1 to 1000"},
+		{perUser, "many", "from 1 to 1000"},
 		// Such as from a variable that is not set.
 		{servers, "", "is empty"},
 		{servers, " , ", "is empty"},
@@ -277,7 +285,7 @@ func TestUnknownSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	list, err := f.ListSettings(t.Context(), commandLine)
-	if err != nil || len(list) != 2 {
+	if err != nil || len(list) != 3 {
 		t.Errorf("got %v, %v", list, err)
 	}
 	if err := f.CheckNewConnection(t.Context(), commandLine, origin); err != nil {
@@ -301,7 +309,7 @@ func TestUnreadableSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, stored := range map[string]string{servers: "", connections: "perhaps"} {
+	for name, stored := range map[string]string{servers: "", connections: "perhaps", perUser: "0"} {
 		f.exec("INSERT INTO settings (name, value) VALUES ($1, $2)", name, stored)
 		_, listErr := f.ListSettings(t.Context(), commandLine)
 		_, getErr := f.GetSetting(t.Context(), commandLine, name)
