@@ -28,6 +28,8 @@ const home = `${api}/timelines/home`;
 let sockets: Socket[];
 
 class Socket {
+  static readonly OPEN = 1;
+  readyState = Socket.OPEN;
   onopen: (() => void) | null = null;
   onmessage: ((event: { data: string }) => void) | null = null;
   onclose: ((event: { code: number }) => void) | null = null;
@@ -37,6 +39,7 @@ class Socket {
     sockets.push(this);
   }
   send(text: string) {
+    if (this.readyState !== Socket.OPEN) throw new Error("it is closing");
     this.sent.push(JSON.parse(text));
   }
   close() {
@@ -503,6 +506,21 @@ test("drafts survive a change of the password, but not the logout", async () => 
   expect(localStorage.getItem(draft)).toBe(null);
   await wait(times.retryMax);
   expect(sockets).toHaveLength(3);
+});
+
+test("nothing is asked of a socket that is closing", async () => {
+  answers[`${home}?since=n5`] = [pageOf([])];
+  await show(timeline(["n5"]));
+  await begin();
+  const socket = last();
+  await arrive("n6");
+  await wait(times.request);
+  const { length } = socket.sent;
+  expect(socket.sent.at(-1)?.watch).toEqual(["n6"]);
+  socket.readyState = 2;
+  await arrive("n7");
+  await wait(times.request);
+  expect(socket.sent).toHaveLength(length);
 });
 
 const counts = "/api/v1/me/unread-notifications";

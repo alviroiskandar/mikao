@@ -252,6 +252,8 @@ export class Stream {
   private send() {
     const { asked, socket, timeline, notes } = this;
     if (asked === null || socket === null) return;
+    // mikao may have begun to close it, of which onclose tells later.
+    if (socket.readyState !== WebSocket.OPEN) return;
     const watch = [...notes.keys()].filter((id) => !asked.notes.has(id));
     const unwatch = [...asked.notes].filter((id) => !notes.has(id));
     if (timeline === asked.timeline && watch.length + unwatch.length === 0) {
