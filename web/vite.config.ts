@@ -2,25 +2,40 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 // "vite build" makes the browser's files, "vite build --ssr <entry>" the
-// renderer's single file.
-export default defineConfig(({ isSsrBuild }) => ({
+// renderer's single file. "--mode samples" builds the pages for looking at
+// notes during development instead, which are in samples/.
+export default defineConfig(({ isSsrBuild, mode }) => ({
   plugins: [react()],
-  build: isSsrBuild
-    ? {
-        outDir: "dist-renderer",
-        copyPublicDir: false,
-        rollupOptions: { output: { entryFileNames: "renderer.js" } },
-        // Readable stack traces are all the renderer logs about errors.
-        minify: false,
-      }
-    : {
-        outDir: "dist",
-        // Go finds the hashed names in dist/.vite/manifest.json.
-        manifest: true,
-        rollupOptions: { input: "src/browser.tsx" },
-        // The content security policy has no data: URLs.
-        assetsInlineLimit: 0,
-      },
+  build:
+    mode === "samples"
+      ? {
+          outDir: isSsrBuild ? "dist-samples/server" : "dist-samples/browser",
+          copyPublicDir: false,
+          assetsInlineLimit: 0,
+          rollupOptions: {
+            ...(!isSsrBuild && { input: "samples/browser.tsx" }),
+            output: {
+              entryFileNames: "samples.js",
+              assetFileNames: "samples[extname]",
+            },
+          },
+        }
+      : isSsrBuild
+        ? {
+            outDir: "dist-renderer",
+            copyPublicDir: false,
+            rollupOptions: { output: { entryFileNames: "renderer.js" } },
+            // Readable stack traces are all the renderer logs about errors.
+            minify: false,
+          }
+        : {
+            outDir: "dist",
+            // Go finds the hashed names in dist/.vite/manifest.json.
+            manifest: true,
+            rollupOptions: { input: "src/browser.tsx" },
+            // The content security policy has no data: URLs.
+            assetsInlineLimit: 0,
+          },
   // The renderer's image has no node_modules.
   ...(isSsrBuild && {
     ssr: { noExternal: true as const },

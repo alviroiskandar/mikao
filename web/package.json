@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "vite build && vite build --ssr src/renderer/main.ts",
+    "build-samples": "vite build --mode samples && vite build --mode samples --ssr samples/server.ts",
     "check": "tsc",
     "lint": "biome ci",
     "format": "biome check --write",
