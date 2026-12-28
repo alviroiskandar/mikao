@@ -1,0 +1,221 @@
+import { type BrowserContext, expect, type Page } from "@playwright/test";
+
+import { addUser, connect, type Misskey, mikao } from "./servers";
+import { test } from "./test";
+
+const password = "correct horse battery staple";
+
+/** Chromium also reports every answer with an error status. */
+const serious = (problems: string[]) =>
+  problems.filter((text) => !text.startsWith("Failed to load resource"));
+
+interface Account {
+  username: string;
+  server: Misskey;
+  /** What the command line calls it. */
+  address: string;
+  /** The path of its pages. */
+  base: string;
+}
+
+let accounts = 0;
+
+/** Logs in a new user with an account on each of the servers. */
+async function start(page: Page, ...servers: Misskey[]): Promise<Account[]> {
+  const user = addUser(password);
+  const username = `live${++accounts}`;
+  const permissions = [
+    "read:account",
+    "read:notifications",
+    "write:notifications",
+    "write:reactions",
+  ];
+  const made = servers.map(async (server) => {
+    connect(user, server.url, await server.addKey(username, ...permissions));
+    await server.forgetNotes();
+    await server.setStreaming(true);
+    const address = `${username}@${server.host}`;
+    return { username, server, address, base: `/a/${address}` };
+  });
+  await page.goto("/login");
+  await page.getByLabel("Name").fill(user);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("main").getByRole("button", { name: "Log in" }).click();
+  await page.waitForURL("/");
+  return Promise.all(made);
+}
+
+const addNotes = ({ server, username }: Account, ...texts: string[]) =>
+  server.addNotes(
+    ...texts.map((text) => ({ by: "uma", onlyFor: username, text })),
+  );
+const numbered = (name: string, length: number) =>
+  Array.from({ length }, (_, i) => `${name} ${i + 1}.`);
+
+const note = (page: Page, text: string) =>
+  page.locator("[data-anchor]").filter({ hasText: text }).first();
+const texts = (page: Page) => page.locator(".notes > li .mfm");
+const isLive = (page: Page) =>
+  expect(page.getByRole("main")).toContainText("appear by themselves");
+const top = (page: Page, text: string) =>
+  note(page, text).evaluate((element) =>
+    Math.round(element.getBoundingClientRect().top),
+  );
+
+async function openTab(context: BrowserContext, path: string) {
+  const page = await context.newPage();
+  await page.goto(path);
+  await isLive(page);
+  return page;
+}
+
+test.afterEach(async ({ misskeys }) => {
+  // Other tests see how it is without.
+  for (const server of misskeys) await server.setStreaming(false);
+});
+
+test("two accounts in two tabs, and two tabs with one stream", async ({
+  page,
+  context,
+  misskeys,
+  problems,
+}) => {
+  const [alice, bob] = (await start(page, ...misskeys)) as [Account, Account];
+  await addNotes(alice, "first for alice");
+  await addNotes(bob, "first for bob");
+  const before = await alice.server.streams();
+  await page.goto(`${alice.base}/home`);
+  await isLive(page);
+  const second = await openTab(context, `${alice.base}/home`);
+  const other = await openTab(context, `${bob.base}/home`);
+  expect((await alice.server.streams()).opened - before.opened).toBe(1);
+
+  await addNotes(alice, "news for alice");
+  await addNotes(bob, "news for bob");
+  for (const tab of [page, second]) {
+    await expect(texts(tab)).toHaveText(["news for alice", "first for alice"]);
+  }
+  await expect(texts(other)).toHaveText(["news for bob", "first for bob"]);
+
+  await alice.server.notify({ for: alice.username, type: "test" });
+  const sections = (tab: Page) =>
+    tab.getByRole("navigation", { name: "This account" });
+  for (const tab of [page, second]) {
+    await expect(sections(tab)).toContainText("Notifications 1 unread");
+  }
+  await expect(sections(other)).not.toContainText("unread");
+
+  // The next page of the same account goes on with it.
+  await sections(page).getByRole("link", { name: "Local" }).click();
+  await isLive(page);
+  await expect(page.locator("h1")).toHaveText("Local");
+  expect((await alice.server.streams()).opened - before.opened).toBe(1);
+  expect(serious(problems)).toEqual([]);
+});
+
+test("new notes do not move what one reads", async ({
+  page,
+  misskeys: [server],
+  problems,
+}) => {
+  const [account] = (await start(page, server)) as [Account];
+  await addNotes(account, ...numbered("old", 30));
+  await page.goto(`${account.base}/home`);
+  await isLive(page);
+  await page.evaluate(() => scrollBy(0, 700));
+  const reading = await note(page, "old 2").evaluate(
+    () =>
+      [...document.querySelectorAll("[data-anchor]")].find(
+        (element) => element.getBoundingClientRect().bottom > 0,
+      )?.textContent ?? "",
+  );
+  const text = /old \d+\./.exec(reading)?.[0] ?? "";
+  const before = await top(page, text);
+  await addNotes(account, ...numbered("new", 7));
+  const button = page.getByRole("button", { name: "7 new notes above" });
+  await expect(button).toBeVisible();
+  expect(Math.abs((await top(page, text)) - before)).toBeLessThan(3);
+  await button.click();
+  await expect(note(page, "new 7.")).toBeInViewport();
+  await expect(button).toHaveCount(0);
+  expect(serious(problems)).toEqual([]);
+});
+
+test("a gap is caught up", async ({ page, misskeys: [server] }) => {
+  const [account] = (await start(page, server)) as [Account];
+  await addNotes(account, "old");
+  await page.goto(`${account.base}/home`);
+  await isLive(page);
+  await server.setStreaming(false);
+  await server.endStreams();
+  await expect(page.getByRole("main")).not.toContainText(
+    "appear by themselves",
+  );
+  await addNotes(account, "missed 1", "missed 2");
+  await server.setStreaming(true);
+  await isLive(page);
+  await addNotes(account, "next");
+  await expect(texts(page)).toHaveText(["next", "missed 2", "missed 1", "old"]);
+});
+
+test("changes of a note show in every tab", async ({
+  page,
+  context,
+  misskeys: [server],
+}) => {
+  const [account] = (await start(page, server)) as [Account];
+  await addNotes(account, "a note");
+  await page.goto(`${account.base}/home`);
+  await isLive(page);
+  const second = await openTab(context, `${account.base}/home`);
+  await note(page, "a note").getByRole("button", { name: "React" }).click();
+  await page.getByLabel("Search").fill("tada");
+  await page.getByRole("button", { name: /tada/ }).first().click();
+  for (const tab of [page, second]) {
+    await expect(note(tab, "a note").locator(".reactions li")).toHaveText(
+      /1 \(one is yours\)/,
+    );
+  }
+});
+
+test("new notifications are marked once they were seen", async ({
+  page,
+  misskeys: [server],
+}) => {
+  const [account] = (await start(page, server)) as [Account];
+  await page.goto(`${account.base}/notifications`);
+  await isLive(page);
+  await server.notify({ for: account.username, type: "follow", by: "uma" });
+  await expect(page.locator(".notes > li")).toHaveCount(1);
+  await expect.poll(() => server.unread(account.username)).toBe(0);
+});
+
+test("a stream ends with the connection and with the session", async ({
+  page,
+  context,
+  misskeys: [server],
+}) => {
+  const [account] = (await start(page, server)) as [Account];
+  await addNotes(account, "old");
+  await page.goto(`${account.base}/home`);
+  await isLive(page);
+  mikao("account", "disable", account.address);
+  await expect.poll(async () => (await server.streams()).open).toBe(0);
+  await expect(page.getByRole("main")).not.toContainText(
+    "appear by themselves",
+  );
+  mikao("account", "enable", account.address);
+  await page.reload();
+  await isLive(page);
+  const other = await context.newPage();
+  await other.goto("/");
+  await other.getByRole("button", { name: "Log out" }).click();
+  await expect(other.getByRole("link", { name: "Log in" })).toBeVisible();
+  // mikao keeps it a little longer than its readers.
+  await expect
+    .poll(async () => (await server.streams()).open, { timeout: 30_000 })
+    .toBe(0);
+  await addNotes(account, "not for a stranger");
+  await page.waitForTimeout(500);
+  await expect(texts(page)).toHaveText(["old"]);
+});

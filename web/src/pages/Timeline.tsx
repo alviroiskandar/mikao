@@ -12,6 +12,7 @@ export function Timeline({ data: { name, notes, first } }: { data: Data }) {
         path={`/${name}`}
         source={`/timelines/${name}`}
         empty="There are no notes yet."
+        timeline={name}
       />
     </>
   );

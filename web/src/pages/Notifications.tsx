@@ -5,19 +5,31 @@ import { ApiError, send } from "../api";
 import { ActionButton, LoadLink } from "../Form";
 import { useKept } from "../kept";
 import { Link, useNavigate } from "../Link";
+import { NewAbove, useAbove } from "../live/NewAbove";
+import { useNewest } from "../live/useNewest";
 import { AccountPath } from "../notes/account";
-import { listOf, withNewer, withOlder } from "../notifications/list";
+import {
+  listOf,
+  type NotificationList,
+  withArrived,
+  withNewer,
+  withOlder,
+} from "../notifications/list";
 import { NotificationItem } from "../notifications/NotificationItem";
 import { whenSeen } from "../notifications/seen";
 import type {
   Notifications as Data,
+  Notification,
   NotificationPage,
   ReadMark,
 } from "../pagedata.gen";
 import { useUnread } from "../unread";
 import { useStill } from "../useStill";
 
-/** Beyond this, older ones are on a page of their own. */
+/**
+ * Beyond this, older ones are on a page of their own, and new ones are not
+ * added any more.
+ */
 const maxItems = 200;
 
 /**
@@ -45,6 +57,50 @@ export function Notifications({ data }: { data: Data }) {
   const holdStill = useStill();
   const newest = useRef<HTMLDivElement>(null);
 
+  // The list with all changes, also those that do not show yet.
+  const latest = useRef(list);
+  useEffect(() => {
+    latest.current = list;
+  });
+  const { above, addAbove } = useAbove(newest);
+  /** Adds what came by itself, unless there is no room. */
+  function addNew(edit: (list: NotificationList) => NotificationList) {
+    const last = latest.current;
+    if (last.data !== data) return true; // That page is gone.
+    const next = edit(last);
+    if (next.newest === last.newest) return true;
+    if (next.items.length > maxItems) return false;
+    holdStill();
+    latest.current = next;
+    setKept(next);
+    addAbove(Math.max(next.items.length - last.items.length, 0));
+    return true;
+  }
+  const live = useNewest<Notification>({
+    on: data.first && cameBackTo !== data,
+    timeline: null,
+    data,
+    pick: ({ notification }) => notification,
+    idOf: ({ id }) => id,
+    async loadNewer() {
+      const asked = latest.current.newest;
+      if (current === null) return "all";
+      const query = asked === null ? "" : `?since=${encodeURIComponent(asked)}`;
+      const found = await send<NotificationPage>(
+        "GET",
+        `${accountApi(current)}/notifications${query}`,
+      );
+      const fits = addNew((last) => ({
+        ...withNewer(last, found, asked),
+        unread: true,
+      }));
+      if (!fits) return "no room";
+      return asked === null ? "all" : found.items.map(({ id }) => id);
+    },
+    add: (arrived) => addNew((last) => withArrived(last, arrived)),
+    beforeChange: holdStill,
+  });
+
   const { first } = data;
   const { items, older, unread } = list;
   const marksItself =
@@ -64,10 +120,11 @@ export function Notifications({ data }: { data: Data }) {
   /** Marks them, unless there are newer ones, which are shown then. */
   async function mark() {
     if (current === null) return;
+    const seen = list.newest;
     const { marked, newer, unchecked } = await send<ReadMark>(
       "POST",
       `${accountApi(current)}/notifications/read`,
-      { seen: list.newest ?? "" },
+      { seen: seen ?? "" },
     );
     const arrived = newer.items.length;
     if (marked) report(current.id, { unread: 0 });
@@ -83,8 +140,10 @@ export function Notifications({ data }: { data: Data }) {
             : "",
     });
     setKept((last) => {
-      const now = last.data === data ? last : list;
-      return { ...withNewer(now, newer), unread: !marked || arrived > 0 };
+      const now = withNewer(last.data === data ? last : list, newer, seen);
+      // Others may have arrived since the answer was made.
+      const others = now.newest !== (newer.newest ?? seen);
+      return { ...now, unread: !marked || arrived > 0 || others };
     });
   }
   const markNow = useRef(mark);
@@ -134,7 +193,17 @@ export function Notifications({ data }: { data: Data }) {
         <span role="status" className="muted">
           {news}
         </span>
+        {live.state === "live" && (
+          <span className="muted">New ones appear by themselves.</span>
+        )}
       </div>
+      {live.state === "behind" && (
+        <p className="notice">
+          There are more new notifications than mikao adds by itself, so none
+          are added now.
+        </p>
+      )}
+      <NewAbove above={above} what="new notification" />
       {failure && (
         <p className="problem" role="alert">
           Marking these as read: {failure}

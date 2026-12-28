@@ -56,6 +56,7 @@ func (f *Fake) AddFollowRequest(from, to string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.relate(&f.requests, "id"+from, "id"+to)
+	f.streamAccount("id" + to)
 }
 
 func (f *Fake) relate(list *[]fakeRelation, from, to string) {
@@ -173,6 +174,7 @@ func (f *Fake) answerUsers(endpoint string, body []byte, key *FakeKey) (answer a
 		if user.Locked || user.Host != "" {
 			unrelate(&f.requests, key.ID, id)
 			f.relate(&f.requests, key.ID, id)
+			f.streamAccount(id)
 		} else {
 			f.relate(&f.follows, key.ID, id)
 		}
@@ -191,9 +193,11 @@ func (f *Fake) answerUsers(endpoint string, body []byte, key *FakeKey) (answer a
 		if !unrelate(&f.requests, id, key.ID) {
 			return nil, "NO_FOLLOW_REQUEST"
 		}
+		f.streamAccount(key.ID)
 		f.relate(&f.follows, id, key.ID)
 	case "following/requests/reject":
 		unrelate(&f.requests, id, key.ID) // Misskey does not say if there was none.
+		// Nor does it tell the streams.
 	}
 	return nil, ""
 }

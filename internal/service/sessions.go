@@ -119,6 +119,8 @@ func (op *operation) startSession(ctx context.Context, user db.User, client Clie
 	if err != nil {
 		return config.Secret{}, fmt.Errorf("remove old sessions: %w", err)
 	}
+	// Also after a change of the password, which ends the others.
+	op.endsAccess(user.ID)
 	token := newToken()
 	err = op.CreateSession(ctx, db.CreateSessionParams{
 		ID:         uuid.NewV7(),
@@ -221,6 +223,7 @@ func (s *Service) EndSession(ctx context.Context, actor Actor, id uuid.UUID) err
 		if deleted == 0 {
 			return ErrNotFound
 		}
+		op.endsAccess(actor.userID)
 		return nil
 	})
 }
@@ -235,6 +238,7 @@ func (s *Service) EndOtherSessions(ctx context.Context, actor Actor, kept uuid.U
 		if err != nil {
 			return fmt.Errorf("end the other sessions: %w", err)
 		}
+		op.endsAccess(actor.userID)
 		return nil
 	})
 }

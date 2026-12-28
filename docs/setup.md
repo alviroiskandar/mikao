@@ -101,7 +101,7 @@ in `.env` sets another port. Your proxy must:
 - append the client's address to `X-Forwarded-For`, or replace the header
   with it. Otherwise all users count as one client, and a stranger's
   failed logins keep everybody out;
-- let WebSockets through;
+- let WebSockets through, or new notes appear only when a page is loaded;
 - allow bodies of 1 GiB, or no larger files can be attached to notes than
   it allows;
 - wait some minutes for an answer, as a Misskey server can take long to

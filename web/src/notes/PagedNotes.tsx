@@ -1,14 +1,22 @@
-import { useContext, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 
 import { accountApi, useAccounts } from "../accounts";
 import { send } from "../api";
 import { LoadLink } from "../Form";
 import { useKept } from "../kept";
 import { Link, useNavigate } from "../Link";
-import type { NotePage } from "../pagedata.gen";
+import { isNeeded, NewAbove, useAbove } from "../live/NewAbove";
+import { useNewest } from "../live/useNewest";
+import type { Note, NotePage, TimelineName } from "../pagedata.gen";
 import { useStill } from "../useStill";
 import { AccountPath } from "./account";
-import { listOf, withNewer, withOlder } from "./list";
+import {
+  listOf,
+  type NoteList,
+  withArrived,
+  withNewer,
+  withOlder,
+} from "./list";
 import { NoteItem } from "./NoteItem";
 import { count } from "./Poll";
 
@@ -22,13 +30,22 @@ interface Props {
   source: string;
   /** Says that there are no notes at all. */
   empty: string;
+  /** The timeline that this is, if new notes shall appear by themselves. */
+  timeline?: TimelineName;
 }
 
 /**
  * Any list of notes that goes on in both directions. The script adds the
  * notes in place; without it, the links lead to the other parts.
  */
-export function PagedNotes({ page, first, path, source, empty }: Props) {
+export function PagedNotes({
+  page,
+  first,
+  path,
+  source,
+  empty,
+  timeline,
+}: Props) {
   const { current } = useAccounts();
   const { reload } = useNavigate();
   const href = useContext(AccountPath) + path;
@@ -38,20 +55,78 @@ export function PagedNotes({ page, first, path, source, empty }: Props) {
   const [news, setNews] = useState("");
   const holdStill = useStill();
 
+  // The list with all changes, also those that do not show yet.
+  const latest = useRef({ page, list });
+  useEffect(() => {
+    latest.current = { page, list };
+  });
+  /** Changes the list that belongs to the page, unless edit returns null. */
+  function change(edit: (list: NoteList) => NoteList | null): boolean {
+    if (latest.current.page !== page) return true; // That one is gone.
+    const next = edit(latest.current.list);
+    if (next === null) return false;
+    if (next !== latest.current.list) {
+      holdStill();
+      latest.current = { page, list: next };
+      setKept(latest.current);
+    }
+    return true;
+  }
+
+  async function ask(query: string): Promise<NotePage> {
+    if (current === null) return { items: [], next: null, newer: null };
+    return send<NotePage>("GET", accountApi(current) + source + query);
+  }
+
+  // What one comes back to stays as one left it, until one asks for more.
+  const [shown, setShown] = useKept<NotePage | null>("shown before", null);
+  const [cameBackTo] = useState(shown);
+  useEffect(() => setShown(page), [page, setShown]);
+  const [wantsMore, setWantsMore] = useState(false);
+  const top = useRef<HTMLDivElement>(null);
+  const { above, addAbove } = useAbove(top);
+  const newest = useNewest<Note>({
+    on: timeline !== undefined && first && (cameBackTo !== page || wantsMore),
+    timeline: timeline ?? null,
+    data: page,
+    pick: (message) =>
+      message.type === "note" && message.timeline === timeline
+        ? message.note
+        : null,
+    idOf: ({ id }) => id,
+    async loadNewer() {
+      const asked = latest.current.list.newer;
+      const found = await ask(
+        asked === null ? "" : `?since=${encodeURIComponent(asked)}`,
+      );
+      const fits = addNew((last) => {
+        const next = withNewer(last, found, asked);
+        const left = new Set(next.notes.map(({ id }) => id));
+        const isLost = ({ id }: Note) => !left.has(id) && isNeeded(id);
+        return last.notes.some(isLost) ? null : next;
+      });
+      if (!fits) return "no room";
+      return asked === null ? "all" : found.items.map(({ id }) => id);
+    },
+    add: (arrived, caughtUp) =>
+      addNew((last) => withArrived(last, arrived, isNeeded, caughtUp)),
+    beforeChange: holdStill,
+  });
+  /** Is change for what comes by itself. */
+  function addNew(edit: (list: NoteList) => NoteList | null): boolean {
+    const known = new Set(latest.current.list.notes.map(({ id }) => id));
+    const done = change(edit);
+    addAbove(
+      latest.current.list.notes.filter(({ id }) => !known.has(id)).length,
+    );
+    return done;
+  }
+
   /** Loads a part and adds it; end is the end of the list it goes to. */
   async function load(end: "since" | "until", asked: string) {
-    if (current === null) return;
-    const query = `?${end}=${encodeURIComponent(asked)}`;
-    const found = await send<NotePage>(
-      "GET",
-      accountApi(current) + source + query,
-    );
+    const found = await ask(`?${end}=${encodeURIComponent(asked)}`);
     const add = end === "since" ? withNewer : withOlder;
-    holdStill();
-    setKept((last) => ({
-      page,
-      list: add(last.page === page ? last.list : list, found, asked),
-    }));
+    change((last) => add(last, found, asked));
     if (end === "until") return;
     const added = found.items.length;
     setNews(
@@ -59,6 +134,8 @@ export function PagedNotes({ page, first, path, source, empty }: Props) {
         ? "There is nothing newer."
         : `${count(added, "newer note")} above.`,
     );
+    setWantsMore(true);
+    if (newest.state === "behind") newest.resume();
   }
 
   const { newer, older } = list;
@@ -78,10 +155,26 @@ export function PagedNotes({ page, first, path, source, empty }: Props) {
           </Link>
         )}
         {!first && <Link href={href}>Go to the newest</Link>}
+        {newest.state === "behind" && (
+          <Link href={href} follow={reload}>
+            Go to the newest
+          </Link>
+        )}
         <span role="status" className="muted">
           {news}
         </span>
+        {newest.state === "live" && (
+          <span className="muted">New notes appear by themselves.</span>
+        )}
       </div>
+      {newest.state === "behind" && (
+        <p className="notice">
+          There are more new notes than mikao adds by itself, so none are added
+          now.
+        </p>
+      )}
+      <NewAbove above={above} what="new note" />
+      <div ref={top} />
       {list.notes.length === 0 ? (
         <p>
           {first && older === null ? empty : "There are no notes in this part."}

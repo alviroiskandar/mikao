@@ -58,7 +58,7 @@ func serveCommand() *cobra.Command {
 			}
 
 			// A wrong key file is noticed now and not by the users.
-			svc := newService(cfg, pool, guard, redis, log)
+			svc := newService(cfg, pool, guard, redis, log, log)
 			if err := svc.CheckEncryptionKeys(cmd.Context()); err != nil {
 				var missing *service.MissingKeyError
 				if errors.As(err, &missing) {
@@ -68,6 +68,11 @@ func serveCommand() *cobra.Command {
 			}
 
 			defer cleanUp(cmd.Context(), svc, log)()
+
+			// The web server does not wait for WebSockets when it ends, but
+			// they use the database.
+			defer svc.CloseStreams()
+			defer context.AfterFunc(cmd.Context(), svc.CloseStreams)()
 
 			handler, err := web.Handler(web.Options{
 				Origin:          cfg.Origin,

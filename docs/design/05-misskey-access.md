@@ -175,6 +175,11 @@ call for each account.
 - Marking as read drops the number.
 - The same answer says whether somebody waits for an answer to a follow
   request. It is returned and kept with the number, at no further cost.
+- While a page has a stream, that tells the numbers of its account, which
+  are not asked for then: each WebSocket calls `i` when it opens and counts
+  along. It asks again every 5 minutes, and when mikao has answered a follow
+  request, since Misskey does not tell of everything.
+  The other accounts of the user are asked as above.
 - Misskey takes a call of `i` for a visit: it adds the day to the
   `loggedInDates` of the account. A tab of mikao that shows thus does
   so for all accounts of the user.
@@ -199,6 +204,10 @@ call for each account.
 | rejecting a request                   | 2                             |
 | the first page of notifications       | 1 for the list, and 1 to `i`; 2 more for the list and 1 to mark, if any are unread |
 | older notifications                   | 1                             |
+| an open page, for all tabs of an account together | 1 WebSocket, and 1 to `i` when it opens and every 5 minutes |
+| each time the stream becomes live     | 1 for each tab that shows a timeline or notifications, and up to 2 more after a gap |
+| a new note that replies to another one | 1                            |
+| other reactions to a note, or votes   | 1, at most once in 10 seconds for a note |
 
 The list of emoji comes on top, once in 15 minutes for each server.
 Misskey itself does not limit these endpoints, but for the list of
@@ -349,16 +358,116 @@ call. It goes on if whoever asked first gives up.
 ## Streaming
 
 `mikao serve` keeps one WebSocket to Misskey for each connection that
-some browser tab is watching, and passes its events to all of those
-tabs. It closes the socket shortly after the last tab goes. When it
-reconnects after a failure it waits increasingly long, and tells the
-tabs to fetch what they missed.
-
-Misskey answers 401 to a WebSocket whose key is wrong or lacks
-`read:account`. It does not always end an open one when its key is
-revoked: 2026.12.1 closes it with code 1008, 2026.9.0 keeps sending. So
-mikao closes the socket itself when a connection is disabled or removed.
+some page is watching, and tells all of those pages what happens. The
+code is in `internal/misskey/stream.go`, which speaks with Misskey, and
+`internal/service/streams.go` and `hub.go`, which share a WebSocket among
+its readers. The part between mikao and browsers is in
+[section 6](06-web.md).
 
 Browsers receive events over a WebSocket rather than server-sent
 events: over HTTP/1.1 a browser opens at most six connections to a
 site, which several tabs of several accounts would exhaust.
+
+### What Misskey sends
+
+Both supported releases accept the key in the `Authorization` header, so
+it never stands in the URL. `read:account` is enough for all that mikao
+asks for:
+
+| Asked for            | What comes                                       |
+|----------------------|--------------------------------------------------|
+| the channel `main`   | new notifications; that all are read; changes of the account, with the number of unread ones and whether there are follow requests |
+| the channel of a timeline | its new notes                               |
+| changes of a note    | that it has other reactions or votes, or was deleted |
+
+- `main` carries more, such as logins with their addresses. mikao reads
+  only the types above.
+- Misskey confirms a channel if asked to. Only then is a timeline *live*:
+  whatever came before has to be asked for with `since`. Changes of a
+  note are not confirmed.
+- It does not tell that a follow request was rejected. It counts some
+  notifications as unread that it neither sends nor shows.
+- It tells nothing of new replies to a note, nor of what happened while
+  nobody was connected.
+- A note from another server gets its id from the time when it was
+  written. It can arrive after others that are newer, and `since` does
+  not find it then.
+- 2026.12.1 watches at most 1536 notes for a WebSocket and allows 32
+  channels. 2026.9.0 has no limit on notes.
+- 2026.9.0 sends the note that a new one replies to even if the account
+  may not read that. So mikao reads every note again that comes with one
+  it replies to. If that fails, or if more arrive than there is time for, it
+  hides the inner one.
+
+### Who may have a stream
+
+A stream belongs to one session, one user and one connection with one of
+its keys. Two connections never share a WebSocket, not even two to the same
+account. The stream ends when any of these does:
+
+- Every operation that can end one of them says so after it is committed,
+  in this process and through Redis ([section 8](08-data.md)). That
+  usually takes milliseconds, also after a command.
+- Whether it may go on is also asked of the database every 30 seconds. So
+  30 seconds is the limit if Redis is down, if a message was lost, or if a
+  session expires.
+- If the database cannot tell, it is asked twice more, and then the stream
+  ends.
+
+Misskey answers 401 to a WebSocket whose key is wrong or lacks
+`read:account`. It does not always end an open one when its key is
+revoked: 2026.12.1 closes it with code 1008, 2026.9.0 keeps sending. So
+mikao closes the WebSocket itself. After a 401, a 403 or the code 1008 it
+calls `i`, as only Misskey's own error says that the key is to blame.
+
+What a stream sends goes through `complete` or a `completion`, and then
+through `api.NewNote` or `api.NewNotification`, like everything else. A
+server that repeats the key loses the WebSocket.
+
+### Notes that change
+
+Misskey tells that somebody has reacted or voted, but not what the note is
+like now. mikao reads the note again
+([decision](decisions/2026-12-28-changed-notes.md)): 2.5 seconds after the
+first change, at most one note a second for each connection, and the same
+one every 10 seconds. A note that was deleted needs no call.
+
+### Limits
+
+- A user has at most 20 open streams, and a process 2000. There are never
+  more WebSockets to servers than that.
+- The WebSocket goes through `internal/netguard`. A message may have
+  1 MiB. A server that sends more than about 100 messages or 1 MiB in a
+  second, after a burst, is read more slowly.
+- What waits to be processed is limited to 256 messages and 4 MiB; beyond
+  that the WebSocket is closed.
+- What a reader has not taken yet is limited to 256 events and 2 MiB.
+  Beyond that the reader is dropped, and nobody else waits. They come back
+  and catch up.
+- A stream watches 700 notes at most, and a connection 1500. Changes of
+  further ones do not show.
+
+### Breaking off
+
+- The WebSocket closes 15 seconds after its last reader has left, who may
+  just be going to the next page.
+- Every 30 seconds mikao pings the server, which has 15 seconds to answer.
+- After a failure it waits between one and two seconds, and twice as long
+  each time, up to 5 minutes. The time is random, so that not all come back
+  at once when a server has restarted. It begins anew once a WebSocket has
+  lasted for a minute. The log has the first failure in a row, and that it
+  is back.
+- Readers are told when it breaks off and when it is live again.
+
+`FollowTimeline` and `FollowNotifications` are for the command line. They
+catch up by themselves: up to 1000 entries, then they say that some are
+missing and go on with the newest 100.
+
+### What others see
+
+Misskey shows an account as online for ten minutes after a WebSocket was
+opened, and as long as it is open. Calls do not have this effect. So an
+account looks online to others while its owner has one of its pages on the
+screen, and while `--follow` runs, as with Misskey's own client. It does
+not if the account hides its online status in the settings of Misskey. The
+page of connections tells so.

@@ -57,6 +57,8 @@ var Parts = []any{
 	api.Posted{},
 	api.ChangedNote{},
 	api.EmojiList{},
+	api.StreamMessage{},
+	api.StreamRequest{},
 }
 
 // Data is what one kind of page shows.

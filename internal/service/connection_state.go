@@ -12,9 +12,9 @@ import (
 )
 
 // A connection stops being usable in DisableConnection, RemoveConnection,
-// DeleteUser and markRefused, and its key changes in replaceKey. After
-// each of them commits is the place to tell a running server, which may
-// hold a connection to Misskey open with the key.
+// DeleteUser, AbandonEncryptionKey and markRefused, and its key changes in
+// replaceKey. Each of them calls endsAccess or mayHaveEnded, since a running
+// server may hold a stream of Misskey open with the key.
 
 // DisableConnection keeps a connection from being used, until whoever did
 // it enables it. The owner acts as the owner, anybody else as an
@@ -58,6 +58,7 @@ func (op *operation) setDisabled(ctx context.Context, c ownedConnection, byOwner
 		return ownedConnection{}, connectionWriteError(err)
 	}
 	c.Connection = changed
+	op.endsAccess(c.OwnerID)
 	return c, op.record(ctx, action, &c.ID, c.address(), c.details())
 }
 
@@ -167,6 +168,7 @@ func (s *Service) markRefused(ctx context.Context, c db.Connection) error {
 	if err != nil {
 		return connectionWriteError(err)
 	}
+	s.access.mayHaveEnded(ctx, c.OwnerID)
 	return nil
 }
 
@@ -284,6 +286,7 @@ func (s *Service) replaceKey(ctx context.Context, actor Actor, id uuid.UUID, key
 		if err != nil {
 			return ownedConnection{}, connectionWriteError(err)
 		}
+		op.endsAccess(c.OwnerID)
 		details := c.details()
 		details["by"] = by
 		return c, op.record(ctx, ActionConnectionReplaceKey, &c.ID, c.address(), details)

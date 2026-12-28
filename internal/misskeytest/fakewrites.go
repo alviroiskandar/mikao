@@ -190,7 +190,7 @@ func (f *Fake) write(endpoint string, r *http.Request, body []byte, key *FakeKey
 	case "notes/delete":
 		// Misskey lets moderators delete the notes of others, which the
 		// fake does for everybody: mikao must not rely on a refusal.
-		f.notes = slices.DeleteFunc(f.notes, func(n FakeNote) bool { return n.ID == note.ID })
+		f.deleteNote(note.ID)
 		return done()
 	case "notes/reactions/create":
 		if params.Reaction == "" {
@@ -215,12 +215,14 @@ func (f *Fake) write(endpoint string, r *http.Request, body []byte, key *FakeKey
 			f.reactions[note.ID] = map[string]string{}
 		}
 		f.reactions[note.ID][key.Username] = reaction
+		f.streamChange(note.ID, "reacted", key)
 		return done()
 	case "notes/reactions/delete":
 		if f.reactions[note.ID][key.Username] == "" {
 			return refuse("NOT_REACTED")
 		}
 		delete(f.reactions[note.ID], key.Username)
+		f.streamChange(note.ID, "unreacted", key)
 		return done()
 	default: // notes/polls/vote
 		return f.vote(note, params.Choice, key)
@@ -246,6 +248,7 @@ func (f *Fake) vote(note FakeNote, choice *int, key *FakeKey) (answer any, statu
 		f.votes[note.ID] = map[string][]int{}
 	}
 	f.votes[note.ID][key.Username] = append(f.votes[note.ID][key.Username], *choice)
+	f.streamChange(note.ID, "pollVoted", key)
 	return nil, http.StatusNoContent, ""
 }
 

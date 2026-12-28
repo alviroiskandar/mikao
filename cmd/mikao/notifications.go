@@ -12,12 +12,15 @@ import (
 )
 
 func notificationsCommand() *cobra.Command {
-	var request service.NotificationsRequest
+	var (
+		request service.NotificationsRequest
+		follow  bool
+	)
 	cmd := &cobra.Command{
 		Use:   "notifications --account <account>",
 		Short: "Show notifications, the newest first",
 		Long: "Show the notifications of an account, the newest first. They stay unread;\n" +
-			"\"mikao notifications mark-read\" marks them.",
+			"\"mikao notifications mark-read\" marks them.\n\n" + followHelp("notifications"),
 		Args: cobra.NoArgs,
 	}
 	flags := addAccountFlags(cmd)
@@ -26,6 +29,9 @@ func notificationsCommand() *cobra.Command {
 		c, err := flags.find(cmd.Context(), s)
 		if err != nil {
 			return err
+		}
+		if follow {
+			return followNotifications(cmd, s, c.ID)
 		}
 		found, err := s.ReadNotifications(cmd.Context(), s.actor, c.ID, request)
 		var input *service.InputError
@@ -50,6 +56,7 @@ func notificationsCommand() *cobra.Command {
 	cmd.Flags().StringVar(&request.Until, "after", "", "continue where the page before ended, with older ones")
 	cmd.Flags().IntVar(&request.Limit, "limit", service.DefaultNotifications,
 		fmt.Sprintf("how many to print, up to %d; similar ones are joined", service.MaxNotifications))
+	addFollowFlag(cmd, &follow)
 	cmd.AddCommand(markReadCommand(flags))
 	return cmd
 }

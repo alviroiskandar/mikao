@@ -31,6 +31,12 @@ export function ConnectionSettings({ data }: { data: Data }) {
       {data.connections.map((connection) => (
         <Item key={connection.id} connection={connection} tell={tell} />
       ))}
+      {data.connections.length > 0 && (
+        <p className="muted">
+          While you look at a page of an account, others can see it as online,
+          unless you hide that in the settings of its server.
+        </p>
+      )}
       {data.next !== null && (
         <p>
           <Link href={`/settings/connections?after=${data.next}`}>

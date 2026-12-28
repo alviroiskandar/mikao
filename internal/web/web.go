@@ -2,6 +2,7 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -62,6 +63,9 @@ type Options struct {
 	// Assets holds the files built for the browser, or is nil.
 	Assets fs.FS
 	Log    *slog.Logger
+	// StreamPing is how often it is checked whether the browser at the
+	// other end of a stream is there. It has a default.
+	StreamPing time.Duration
 }
 
 // Handler returns the handler of all of mikao's URLs.
@@ -117,6 +121,7 @@ func Handler(o Options) (http.Handler, error) {
 	(&notifications{o.Service}).register(r, api, accounts)
 	(&noteWrites{o.Service}).register(r, accounts)
 	(&scheduled{o.Service}).register(r, accounts)
+	(&streams{auth, accounts, o.Log, cmp.Or(o.StreamPing, streamPing)}).register(r)
 	(&connections{o.Service, o.Origin, o.Log}).register(r, p, api, accounts)
 	(&adminConnections{o.Service, o.Log}).register(r, p, api)
 	p.handlePublic(r, "/*", func(*http.Request, *service.Login) (page, error) {

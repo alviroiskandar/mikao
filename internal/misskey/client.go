@@ -34,6 +34,7 @@ type Client struct {
 	api    *http.Client
 	list   *http.Client
 	upload *http.Client
+	stream *http.Client
 	turn   func(context.Context) (leave func(), err error)
 }
 
@@ -45,6 +46,7 @@ func New(g *netguard.Guard, origin netguard.Origin, key Key) *Client {
 		api:    g.Client(netguard.API),
 		list:   g.Client(netguard.List),
 		upload: g.Client(uploadLimits),
+		stream: g.Client(netguard.Streaming),
 	}
 }
 

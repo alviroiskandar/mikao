@@ -62,6 +62,8 @@ const name = `e2e_${process.env.TEST_WORKER_INDEX}`;
 const database = {
   ...server,
   MIKAO_DATABASE_URL: server.MIKAO_DATABASE_URL.replace(/[^/]*$/, name),
+  // Commands tell the server through it what they have changed.
+  MIKAO_REDIS_URL: `${process.env.MIKAO_TEST_REDIS_URL}/${Number(process.env.TEST_WORKER_INDEX) % 16}`,
   MIKAO_KEY_FILE: join(mkdtempSync(join(tmpdir(), "mikao-e2e-")), "key"),
 };
 
@@ -178,6 +180,8 @@ export async function startMisskey() {
     /** Makes notes, as internal/misskeytest/fakenotes.go has them. */
     addNotes: async (...notes: FakeNote[]): Promise<string[]> =>
       JSON.parse(await post("notes", { notes: JSON.stringify(notes) })),
+    /** Removes the notes of other tests, which everybody could see. */
+    forgetNotes: () => post("forget-notes", {}),
     /** Makes users, as internal/misskeytest/fakeusers.go has them. */
     addUsers: (...users: FakeUser[]) =>
       post("users", { users: JSON.stringify(users) }),
@@ -213,6 +217,13 @@ export async function startMisskey() {
       post("emojis", { emojis: JSON.stringify(emojis) }),
     setLimits: (text: number, file: number) =>
       post("limits", { text: String(text), file: String(file) }),
+    /** Lets it open streams, or refuse them, as it does by default. */
+    setStreaming: (on: boolean) => post("streaming", { on: String(on) }),
+    /** Breaks all streams off. */
+    endStreams: () => post("end-streams", {}),
+    /** How many streams are open, and how many have been so far. */
+    streams: async (): Promise<{ open: number; opened: number }> =>
+      JSON.parse(await post("streams", {})),
     setDown: (down: boolean) => post("down", { down: String(down) }),
     stop: () => server.stop(),
   };

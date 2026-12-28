@@ -45,6 +45,9 @@ type Service struct {
 	answers *cache.Connections
 	metas   *cache.Servers[misskey.Meta]
 	emojis  *cache.Servers[emojiList]
+
+	access  *access
+	streams *streams
 }
 
 // Option is something New can do without.
@@ -67,6 +70,13 @@ func WithCache(client *redis.Client, log *slog.Logger) Option {
 	}
 }
 
+// WithRedis has a Service tell other processes through Redis when somebody
+// loses access to what a stream may show, and hear of it from them. client
+// may be nil.
+func WithRedis(client *redis.Client, log *slog.Logger) Option {
+	return func(s *Service) { s.access = newAccess(client, log) }
+}
+
 // New returns a Service on a migrated database. Without WithMisskey, it
 // refuses what needs an access token.
 func New(pool *pgxpool.Pool, passwords *password.Hasher, options ...Option) *Service {
@@ -76,6 +86,8 @@ func New(pool *pgxpool.Pool, passwords *password.Hasher, options ...Option) *Ser
 		uploads: limiter.NewPerUser(uploadsPerUser),
 	}
 	WithCache(nil, slog.New(slog.DiscardHandler))(s)
+	WithRedis(nil, slog.New(slog.DiscardHandler))(s)
+	WithStreams(slog.New(slog.DiscardHandler), DefaultStreamTimes)(s)
 	for _, option := range options {
 		option(s)
 	}
@@ -116,8 +128,9 @@ func (a Actor) isUser(id uuid.UUID) bool { return a.kind == KindUser && a.userID
 type operation struct {
 	*db.Queries
 	actor Actor
-	name  string     // of the actor
-	role  authz.Role // of the actor, as of this transaction
+	name  string      // of the actor
+	role  authz.Role  // of the actor, as of this transaction
+	ended []uuid.UUID // see endsAccess
 }
 
 func (op *operation) allowed(action authz.Action, subject authz.Role) bool {
@@ -134,8 +147,10 @@ func (s *Service) read(ctx context.Context, actor Actor, run func(*operation) er
 // change runs an operation that changes something other than users. The
 // acting user is not disabled, demoted or deleted before it ends.
 func (s *Service) change(ctx context.Context, actor Actor, run func(*operation) error) error {
-	return s.transaction(ctx, pgx.ReadWrite, func(q *db.Queries) error {
-		return identified(ctx, q, actor, q.GetUserForShare, run)
+	return s.telling(ctx, run, func(run func(*operation) error) error {
+		return s.transaction(ctx, pgx.ReadWrite, func(q *db.Queries) error {
+			return identified(ctx, q, actor, q.GetUserForShare, run)
+		})
 	})
 }
 
@@ -144,12 +159,29 @@ func (s *Service) change(ctx context.Context, actor Actor, run func(*operation) 
 // superadmins cannot remove each other, and what one operation has read
 // is still true when it writes.
 func (s *Service) changeUsers(ctx context.Context, actor Actor, run func(*operation) error) error {
-	return s.transaction(ctx, pgx.ReadWrite, func(q *db.Queries) error {
-		if err := q.LockUsers(ctx); err != nil {
-			return fmt.Errorf("lock the users: %w", err)
-		}
-		return identified(ctx, q, actor, q.GetUser, run)
+	return s.telling(ctx, run, func(run func(*operation) error) error {
+		return s.transaction(ctx, pgx.ReadWrite, func(q *db.Queries) error {
+			if err := q.LockUsers(ctx); err != nil {
+				return fmt.Errorf("lock the users: %w", err)
+			}
+			return identified(ctx, q, actor, q.GetUser, run)
+		})
 	})
+}
+
+// telling has transact run an operation and commit it. Then it tells the
+// streams of those whose access the operation can have ended.
+func (s *Service) telling(ctx context.Context, run func(*operation) error, transact func(func(*operation) error) error) error {
+	var ended []uuid.UUID
+	err := transact(func(op *operation) error {
+		err := run(op)
+		ended = op.ended
+		return err
+	})
+	if err == nil {
+		s.access.mayHaveEnded(ctx, ended...)
+	}
+	return err
 }
 
 func (s *Service) transaction(ctx context.Context, mode pgx.TxAccessMode, run func(*db.Queries) error) error {

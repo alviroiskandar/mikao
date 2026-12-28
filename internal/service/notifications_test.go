@@ -515,3 +515,31 @@ func TestCountUnreadKeepsFailures(t *testing.T) {
 		t.Errorf("a server that is down was asked %v", calls)
 	}
 }
+
+func TestNotificationsSince(t *testing.T) {
+	t.Parallel()
+	f := newConnected(t)
+	alice := f.add("alice", authz.User)
+	c, _ := f.connect(alice, f.server, "ali")
+	of := func(kind string) misskeytest.FakeNotification {
+		return misskeytest.FakeNotification{For: "ali", Type: kind}
+	}
+	ids := f.server.Notify(of("test"), of("test"), of("login"))
+	read := func(since string) (service.NotificationPage, error) {
+		return f.ReadNotifications(t.Context(), service.AsUser(alice.ID), c.ID, service.NotificationsRequest{Since: since, Limit: 1})
+	}
+	page, err := read(ids[0])
+	must(t, err)
+	if len(page.Groups) != 2 || page.Groups[0].Members[0].ID != ids[2] || page.Newest != ids[2] || page.Older != "" || page.Unread != nil {
+		t.Errorf("got %+v", page)
+	}
+	page, err = read(ids[2])
+	must(t, err)
+	if len(page.Groups) != 0 || page.Newest != "" {
+		t.Errorf("after the last: got %+v", page)
+	}
+	_, err = read("?")
+	wantInputError(t, "a wrong id", err, "since", "is not the id")
+	_, err = f.ReadNotifications(t.Context(), service.AsUser(alice.ID), c.ID, service.NotificationsRequest{Since: ids[0], Until: ids[2]})
+	wantInputError(t, "both", err, "since", "cannot be combined")
+}

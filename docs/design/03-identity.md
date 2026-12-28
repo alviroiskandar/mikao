@@ -71,6 +71,11 @@ look the same as Latin ones, and a user could pass for another.
   case, which is what NIST SP 800-63B-4 recommends for one factor. Its
   last use is written every 5 minutes at most. A user has at most 50; a
   further login ends the one unused for longest.
+- An open page of an account has a stream (section 5), which counts as use
+  of the session, as the request for unread notifications does. The browser
+  closes it after a minute in the background. So a session does not end for
+  lack of use while a tab shows. When a session ends in any way, its streams
+  do too, at once or after 30 seconds at the latest.
 - Users see their sessions, with the browser and address of the last
   use, and can end one or all others.
 - Changing a password or role, or disabling or deleting a user, ends

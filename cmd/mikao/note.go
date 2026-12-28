@@ -37,12 +37,15 @@ func (f *accountFlags) find(ctx context.Context, s session) (service.Connection,
 }
 
 func timelineCommand() *cobra.Command {
-	var request service.NotesRequest
+	var (
+		request service.NotesRequest
+		follow  bool
+	)
 	cmd := &cobra.Command{
 		Use:   "timeline <name> --account <account>",
 		Short: "Show a timeline, the newest notes first",
 		Long: "Show a timeline of an account, the newest notes first: home, local, social or\n" +
-			"global. What is behind a content warning is left out.",
+			"global. What is behind a content warning is left out.\n\n" + followHelp("notes"),
 		Args:      cobra.ExactArgs(1),
 		ValidArgs: service.TimelineName("").Values(),
 	}
@@ -52,6 +55,9 @@ func timelineCommand() *cobra.Command {
 		if err != nil {
 			return err
 		}
+		if follow {
+			return followTimeline(cmd, s, c.ID, service.TimelineName(args[0]), request.Since)
+		}
 		found, err := s.ReadTimeline(cmd.Context(), s.actor, c.ID, service.TimelineName(args[0]), request)
 		if err != nil {
 			return notesInputError(err)
@@ -60,6 +66,7 @@ func timelineCommand() *cobra.Command {
 	})
 	addNotesFlags(cmd, &request)
 	addJSONFlag(cmd)
+	addFollowFlag(cmd, &follow)
 	return cmd
 }
 

@@ -142,6 +142,8 @@ func (s *Service) answerFollowRequest(ctx context.Context, actor Actor, id uuid.
 		}
 		err = answer(a, ctx, userID)
 		a.changed(ctx)
+		// Misskey does not tell of a rejection.
+		s.streams.recount(id)
 		return explainUserError(err)
 	})
 }

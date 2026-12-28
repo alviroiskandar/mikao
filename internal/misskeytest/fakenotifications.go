@@ -40,7 +40,11 @@ func (f *Fake) Notify(notifications ...FakeNotification) []string {
 	var ids []string
 	for _, n := range notifications {
 		f.notifications = append(f.notifications, n)
-		ids = append(ids, notificationID(len(f.notifications)-1))
+		index := len(f.notifications) - 1
+		ids = append(ids, notificationID(index))
+		if !n.Hidden {
+			f.ofUser(n.For, func(s *fakeStream) { s.toMain("notification", f.notification(index, n, s.key)) })
+		}
 	}
 	return ids
 }
@@ -68,6 +72,7 @@ func (f *Fake) markRead(username string) {
 		f.read = map[string]int{}
 	}
 	f.read[username] = len(f.notifications)
+	f.ofUser(username, func(s *fakeStream) { s.toMain("readAllNotifications", nil) })
 }
 
 // notificationEndpoints has the permission that each of them needs.

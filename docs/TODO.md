@@ -29,7 +29,6 @@ and each decision it makes is a new file under
 
 ## Using an account
 
-- [`live-updates`](todo/live-updates.md): Stream new notes, note changes and notifications to open pages and to `--follow`.
 
 ## Finishing
 

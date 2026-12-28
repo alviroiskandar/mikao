@@ -13,6 +13,7 @@ import { send } from "./api";
 import { ActionButton } from "./Form";
 import { KeptContext } from "./kept";
 import { Link, NavigationProvider, ReaderContext } from "./Link";
+import { StreamContext, useDocumentStream } from "./live/context";
 import { useNavigation } from "./navigation";
 import { AccountPath } from "./notes/account";
 import { NoteChanges } from "./notes/changes";
@@ -28,18 +29,22 @@ interface Props {
   leave?: (href: string) => void;
   /** Whether to ask for unread notifications, as in a browser. */
   counts?: boolean;
+  /** Whether to have mikao tell what happens, as in a browser. */
+  live?: boolean;
 }
 
 export function App({
   view: initial,
   leave = loadDocument,
   counts = false,
+  live = false,
 }: Props) {
   const { view, visit, kept, loading, navigate, reload } = useNavigation(
     initial,
     leave,
   );
-  const unread = useUnreadCounts(view, counts);
+  const stream = useDocumentStream(view, live);
+  const unread = useUnreadCounts(view, counts, stream);
   const main = useRef<HTMLElement>(null);
 
   // Before the effects of the page, which may read what is kept.
@@ -56,30 +61,32 @@ export function App({
   return (
     <NavigationProvider value={{ navigate, reload, leave }}>
       <AccountsContext value={{ current: view.account, all: view.accounts }}>
-        <UnreadContext value={unread}>
-          <header>
-            <Link className="brand" href="/">
-              mikao
-            </Link>
-            <AccountSwitcher />
-            <Account user={view.user} leave={leave} />
-            <ThemePicker initial={initial.theme} />
-          </header>
-          <AccountPath value={view.account ? accountPath(view.account) : ""}>
-            {view.account?.state === "active" && (
-              <AccountNavigation page={view.page} />
-            )}
-            <main ref={main} tabIndex={-1} aria-busy={loading}>
-              <ReaderContext value={view.user}>
-                <KeptContext value={kept}>
-                  <NoteChanges key={visit} page={view.page}>
-                    <PageContent page={view.page} />
-                  </NoteChanges>
-                </KeptContext>
-              </ReaderContext>
-            </main>
-          </AccountPath>
-        </UnreadContext>
+        <StreamContext value={stream}>
+          <UnreadContext value={unread}>
+            <header>
+              <Link className="brand" href="/">
+                mikao
+              </Link>
+              <AccountSwitcher />
+              <Account user={view.user} leave={leave} />
+              <ThemePicker initial={initial.theme} />
+            </header>
+            <AccountPath value={view.account ? accountPath(view.account) : ""}>
+              {view.account?.state === "active" && (
+                <AccountNavigation page={view.page} />
+              )}
+              <main ref={main} tabIndex={-1} aria-busy={loading}>
+                <ReaderContext value={view.user}>
+                  <KeptContext value={kept}>
+                    <NoteChanges key={visit} page={view.page}>
+                      <PageContent page={view.page} />
+                    </NoteChanges>
+                  </KeptContext>
+                </ReaderContext>
+              </main>
+            </AccountPath>
+          </UnreadContext>
+        </StreamContext>
       </AccountsContext>
     </NavigationProvider>
   );

@@ -200,6 +200,7 @@ func (s *Service) DisableUser(ctx context.Context, actor Actor, id uuid.UUID) (U
 		if err != nil {
 			return db.User{}, writeError(err)
 		}
+		op.endsAccess(id)
 		return disabled, op.record(ctx, ActionUserDisable, &id, user.Name, nil)
 	})
 }
@@ -248,6 +249,7 @@ func (s *Service) DeleteUser(ctx context.Context, actor Actor, id uuid.UUID) ([]
 		if err := op.DeleteUser(ctx, id); err != nil {
 			return db.User{}, writeError(err)
 		}
+		op.endsAccess(id)
 		details := Details{"role": string(user.Role)}
 		if len(deleted) > 0 {
 			details["connections"] = strconv.Itoa(len(deleted))
@@ -279,6 +281,7 @@ func (s *Service) ChangeRole(ctx context.Context, actor Actor, id uuid.UUID, rol
 		if err != nil {
 			return db.User{}, writeError(err)
 		}
+		op.endsAccess(id)
 		return changed, op.record(ctx, ActionUserChangeRole, &id, user.Name,
 			Details{"from": string(user.Role), "to": string(role)})
 	})
@@ -308,6 +311,7 @@ func (s *Service) ResetPassword(ctx context.Context, actor Actor, id uuid.UUID, 
 		if err != nil {
 			return db.User{}, writeError(err)
 		}
+		op.endsAccess(id)
 		return changed, op.record(ctx, ActionUserResetPassword, &id, user.Name, nil)
 	})
 }

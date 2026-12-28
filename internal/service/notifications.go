@@ -26,6 +26,9 @@ const (
 type NotificationsRequest struct {
 	// Until asks for those before the one with this id.
 	Until string
+	// Since asks for those that directly follow the one with this id, up to
+	// MaxNotifications, whatever Limit is.
+	Since string
 	// Limit is how many to read at most; 0 means DefaultNotifications.
 	Limit int
 }
@@ -72,13 +75,22 @@ func (s *Service) ReadNotifications(ctx context.Context, actor Actor, id uuid.UU
 	if paging.Limit < 0 || paging.Limit > MaxNotifications {
 		return NotificationPage{}, &InputError{"limit", fmt.Sprintf("must be between 1 and %d", MaxNotifications)}
 	}
-	if r.Until != "" {
-		if err := checkNotificationID("until", r.Until); err != nil {
-			return NotificationPage{}, err
+	if r.Until != "" && r.Since != "" {
+		return NotificationPage{}, &InputError{"since", "cannot be combined with older notifications"}
+	}
+	for field, id := range map[string]string{"until": r.Until, "since": r.Since} {
+		if id != "" {
+			if err := checkNotificationID(field, id); err != nil {
+				return NotificationPage{}, err
+			}
 		}
 	}
 	var page NotificationPage
-	err := s.useConnection(ctx, actor, id, ActionConnectionReadNotifications, func(ctx context.Context, a *activeAccount) error {
+	err := s.useConnection(ctx, actor, id, ActionConnectionReadNotifications, func(ctx context.Context, a *activeAccount) (err error) {
+		if r.Since != "" {
+			page, err = a.notificationsAfter(ctx, r.Since)
+			return err
+		}
 		var (
 			reading   sync.WaitGroup
 			waiting   waiting

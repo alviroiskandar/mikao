@@ -41,6 +41,7 @@ type site struct {
 	alice   service.User
 	stop    func() // Closes the connections to the database.
 	log     *logged
+	exec    func(sql string)
 }
 
 // logged is a log that a test can read.
@@ -77,7 +78,12 @@ func newSite(t *testing.T, client *redis.Client, options ...service.Option) *sit
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &site{h, t, svc, service.User{}, pool.Close, log}
+	s := &site{h, t, svc, service.User{}, pool.Close, log, func(sql string) {
+		t.Helper()
+		if _, err := pool.Exec(t.Context(), sql); err != nil {
+			t.Fatal(err)
+		}
+	}}
 	s.alice = s.add("alice", authz.User)
 	return s
 }
