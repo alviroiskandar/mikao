@@ -1,0 +1,35 @@
+{
+	# Changes take a restart, and nothing can reconfigure it meanwhile.
+	admin off
+	persist_config off
+
+	# Everything Caddy logs, requests as well as errors about them. While
+	# somebody connects an account, the query of a URL has a secret that
+	# is as good as an access token, and other headers may repeat URLs.
+	# Cookies are left out by default.
+	log {
+		output stdout
+		format filter {
+			request>uri regexp \?.* ""
+			request>headers>Referer delete
+			resp_headers>Location delete
+		}
+	}
+
+	{$CADDY_OPTIONS}
+}
+
+{$MIKAO_DOMAIN} {
+	log
+	encode
+	header Strict-Transport-Security max-age=31536000
+	# Replaces X-Forwarded-For with the address of the client, and leaves
+	# the bodies of errors as they are.
+	reverse_proxy mikao:8080
+}
+
+# For the health check.
+http://:8081 {
+	bind 127.0.0.1
+	respond ok
+}

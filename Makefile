@@ -12,9 +12,12 @@ PLAYWRIGHT_IMAGE := mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc55
 LINT_IMAGE := golangci/golangci-lint:v2.16.0@sha256:8e228091f8898f4c47250baee41ec2a45efe3a4e8d34872a3d041b05ce86ff93
 SQLC_IMAGE := sqlc/sqlc:1.32.0@sha256:49581261b60f244c19f4f60396036fa3f488b6c859ef3a1c07015fe4f1b08ca0
 
-# compose.yaml uses the same images; change both together.
+# compose.yaml and deploy/production/compose.yaml use the same images;
+# change all together.
 POSTGRES_IMAGE := postgres:18.7-trixie@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
 REDIS_IMAGE := redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+# Only for "make test-production".
+NGINX_IMAGE := nginx:1.31.11-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
 
 VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X mikao/internal/version.Version=$(VERSION)
@@ -37,7 +40,7 @@ RUN := docker run --rm --init \
 
 RUN_WEB := $(RUN) --workdir /src/web --env npm_config_cache=/cache/npm
 
-.PHONY: build test vet lint fmt fmt-check tidy tidy-check generate check-generated check-todo image ci up down
+.PHONY: build test vet lint fmt fmt-check tidy tidy-check generate check-generated check-todo test-production image ci up down
 .PHONY: web-types web-build web-check web-lint web-fmt web-test web-samples web-e2e
 
 # The tag webassets embeds the browser's files; web/embed.go.
@@ -122,6 +125,14 @@ web-e2e: build
 	$(RUN) --env CGO_ENABLED=0 $(GO_IMAGE) go build -o bin/createdb ./internal/dbtest/createdb
 	POSTGRES_IMAGE=$(POSTGRES_IMAGE) REDIS_IMAGE=$(REDIS_IMAGE) \
 		scripts/with-test-servers.sh $(RUN_WEB) -- $(PLAYWRIGHT_IMAGE) npx playwright test
+
+# Installs the production stack as docs/setup.md says and uses it, with
+# certificates of its own authority and on ports that Docker picks. Takes
+# about three minutes, more on a busy host, so it is not part of "ci".
+test-production: | $(CACHE)
+	$(RUN) --env CGO_ENABLED=0 $(GO_IMAGE) go build -o bin/ ./internal/misskeytest/fakeserver
+	FAKESERVER=$(CURDIR)/bin/fakeserver NGINX_IMAGE=$(NGINX_IMAGE) \
+		WORK=$(CACHE) GOMAXPROCS=$(TOOL_CPUS) deploy/production/test/test.py
 
 check-todo:
 	scripts/check-todo.py

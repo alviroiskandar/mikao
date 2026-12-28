@@ -5,6 +5,7 @@ package main
 
 import (
 	"encoding/json"
+	"flag"
 	"fmt"
 	"html/template"
 	"log/slog"
@@ -39,13 +40,16 @@ func main() {
 }
 
 func run(log *slog.Logger) error {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	listen := flag.String("listen", "127.0.0.1:0", "address to listen on")
+	// Another site than mikao, which the browser tests open at 127.0.0.1.
+	name := flag.String("name", "localhost", "host name the server calls itself")
+	flag.Parse()
+	ln, err := net.Listen("tcp", *listen)
 	if err != nil {
 		return err
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
-	// Another site than mikao, which the tests open at 127.0.0.1.
-	fake := misskeytest.NewFakeAt(fmt.Sprintf("localhost:%d", port), func(format string, args ...any) {
+	fake := misskeytest.NewFakeAt(fmt.Sprintf("%s:%d", *name, port), func(format string, args ...any) {
 		log.Error("problem: " + fmt.Sprintf(format, args...))
 	})
 

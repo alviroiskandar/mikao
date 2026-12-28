@@ -1,12 +1,14 @@
 import type { AddressInfo } from "node:net";
 
 import { createRenderServer, type Log } from "./server";
+import { startWatchdog } from "./watchdog";
 
 const log: Log = (level, msg, fields) => {
   const time = new Date().toISOString();
   console.log(JSON.stringify({ time, level, msg, ...fields }));
 };
 
+startWatchdog();
 const server = createRenderServer(log);
 server.listen(
   Number(process.env.RENDERER_PORT ?? 3000),

@@ -36,10 +36,7 @@ type Config struct {
 
 // Load reads the configuration through getenv, normally os.Getenv.
 func Load(getenv func(string) string) (Config, error) {
-	cfg := Config{Listen: "127.0.0.1:8080"}
-	if v := getenv("MIKAO_LISTEN"); v != "" {
-		cfg.Listen = v
-	}
+	cfg := Config{Listen: Listen(getenv)}
 	if v := getenv("MIKAO_LOG_LEVEL"); v != "" {
 		if err := cfg.LogLevel.UnmarshalText([]byte(v)); err != nil {
 			return Config{}, fmt.Errorf("MIKAO_LOG_LEVEL: %w", err)
@@ -64,6 +61,15 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 	return cfg, nil
+}
+
+// Listen returns Config.Listen alone, for commands that work without the
+// rest.
+func Listen(getenv func(string) string) string {
+	if v := getenv("MIKAO_LISTEN"); v != "" {
+		return v
+	}
+	return "127.0.0.1:8080"
 }
 
 // KeyFile returns Config.KeyFile alone, for commands that work without

@@ -17,7 +17,8 @@
 - The `mikao` command is the same binary. It uses the service layer
   directly, not the HTTP API, so it works while the web server is down.
 
-TLS is ended by a reverse proxy in front of `mikao serve`.
+TLS is ended by a reverse proxy in front of `mikao serve`
+([section 11](11-deployment.md)).
 
 ## Packages
 
@@ -97,3 +98,8 @@ outage of the renderer therefore costs speed, not function. While it is
 down, only one request every few seconds tries it, so that the others
 don't wait for the time limit. An error for a single page doesn't count
 as an outage.
+
+A page that never finishes rendering would block the renderer's only
+thread for good. A second thread notices when the first has done nothing
+for about ten seconds and ends the process, which Docker then starts
+again ([decision](decisions/2026-12-28-renderer-watchdog.md)).

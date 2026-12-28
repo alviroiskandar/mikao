@@ -67,7 +67,7 @@ func rootCommand() *cobra.Command {
 		SilenceUsage:  true,
 	}
 	root.AddCommand(
-		bootstrapCommand(), migrateCommand(), serveCommand(), versionCommand(),
+		bootstrapCommand(), migrateCommand(), serveCommand(), healthcheckCommand(), versionCommand(),
 		userCommand(), accountCommand(), keyCommand(), auditCommand(), settingsCommand(),
 		timelineCommand(), noteCommand(),
 	)

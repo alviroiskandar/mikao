@@ -14,6 +14,8 @@ RUN go mod download
 COPY . .
 COPY --from=web /src/web/dist web/dist
 ARG VERSION=dev
+# How many CPUs the compiler uses, all if it is not given.
+ARG GOMAXPROCS
 RUN --mount=type=cache,target=/root/.cache/go-build \
     go build -tags webassets -trimpath \
         -ldflags "-s -w -X mikao/internal/version.Version=${VERSION}" \

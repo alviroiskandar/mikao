@@ -1,0 +1,9 @@
+# Added to the production stack by its test, for the variant with Caddy:
+# certificates from an authority of Caddy's own.
+
+services:
+  caddy:
+    environment:
+      CADDY_OPTIONS: |
+        local_certs
+        skip_install_trust

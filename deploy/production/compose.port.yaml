@@ -1,0 +1,19 @@
+# Added to compose.yaml: a port on 127.0.0.1 for a reverse proxy that runs
+# on the host already. docs/setup.md says what that proxy must do, and
+# nginx.conf.example is one.
+
+services:
+  mikao:
+    environment:
+      # Docker passes the host's own connections on under the address that
+      # the host has in the network.
+      MIKAO_TRUSTED_PROXIES: ${MIKAO_TRUSTED_PROXIES:-${MIKAO_NET}.1}
+    ports:
+      - "127.0.0.1:${MIKAO_PORT:-8080}:8080"
+
+networks:
+  outside:
+    ipam:
+      config:
+        - subnet: ${MIKAO_NET:?run init.sh first}.0/29
+          gateway: ${MIKAO_NET}.1

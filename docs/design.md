@@ -14,6 +14,7 @@ sections it touches in the same series of commits.
 8. [Data](design/08-data.md): what PostgreSQL and Redis hold
 9. [Command line](design/09-cli.md): the `mikao` tool
 10. [Development](design/10-development.md): toolchain, tests, local Misskey
+11. [Deployment](design/11-deployment.md): the production stack, secrets, upgrades, backups
 
 Decisions between alternatives are recorded one per file under
 [design/decisions/](design/decisions/), named by date and subject, with
