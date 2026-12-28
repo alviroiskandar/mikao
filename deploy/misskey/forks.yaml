@@ -102,6 +102,44 @@ services:
     volumes:
       - misskeyio-postgres:/var/lib/postgresql
 
+  # A fork of CherryPick, whose names are still in its image.
+  yojoart:
+    image: ghcr.io/yojo-art/cherrypick:1.12.0@sha256:3f77b17f424f1b50ee1e0d19b273a4c6725191371d7bc0f0c6d01028c4c6dd10
+    depends_on:
+      yojoart-postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    security_opt: [no-new-privileges:true]
+    ports:
+      - "127.0.0.1:${YOJOART_PORT:-4105}:${YOJOART_PORT:-4105}"
+    networks:
+      data:
+      forks:
+        aliases: [yojoart.localhost]
+    configs:
+      - source: yojoart
+        target: /cherrypick/.config/default.yml
+    volumes:
+      - yojoart-files:/cherrypick/files
+    post_start:
+      - command: [chown, "misskey:misskey", /cherrypick/files]
+        user: root
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, "http://127.0.0.1:${YOJOART_PORT:-4105}/healthz"]
+      start_period: 10m
+      start_interval: 2s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    mem_limit: 1g
+    cpus: 1.5
+
+  yojoart-postgres:
+    <<: *postgres
+    volumes:
+      - yojoart-postgres:/var/lib/postgresql
+
   # One for all forks; each has a database and a prefix of its own.
   redis:
     image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
@@ -140,6 +178,17 @@ configs:
       db: {host: misskeyio-postgres, port: 5432, db: misskey, user: misskey, pass: ""}
       redis: {host: redis, port: 6379, db: 1, prefix: misskeyio}
       fulltextSearch: {provider: sqlLike}
+  yojoart:
+    content: |
+      url: http://yojoart.localhost:${YOJOART_PORT:-4105}/
+      port: ${YOJOART_PORT:-4105}
+      id: aidx
+      clusterLimit: 1
+      db: {host: yojoart-postgres, port: 5432, db: misskey, user: misskey, pass: ""}
+      redis: {host: redis, port: 6379, db: 2, prefix: yojoart}
+      fulltextSearch: {provider: sqlLike}
+      # It fetches the image of a new emoji from its own address.
+      allowedPrivateNetworks: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
 
 networks:
   forks:
@@ -152,4 +201,6 @@ volumes:
   sharkey-postgres:
   misskeyio-files:
   misskeyio-postgres:
+  yojoart-files:
+  yojoart-postgres:
   redis:

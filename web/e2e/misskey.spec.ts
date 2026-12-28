@@ -30,13 +30,16 @@ const addresses = await Promise.all(
     return `MAP ${hostname} ${address}`;
   }),
 );
+// The pages of some servers load styles, pictures and scripts from elsewhere.
+// A test asks nobody outside of this host.
+const rules = [...addresses, "MAP * ~NOTFOUND", "EXCLUDE 127.0.0.1"];
 
 test.use({
   origin: "",
   misskeyHosts: instances.map(({ url }) => new URL(url).host),
-  launchOptions: { args: [`--host-resolver-rules=${addresses.join()}`] },
+  launchOptions: { args: [`--host-resolver-rules=${rules.join()}`] },
 });
-test.setTimeout(120_000);
+test.setTimeout(60_000 * Math.max(2, instances.length));
 
 /** A picture of one pixel. */
 const dot =
@@ -65,6 +68,34 @@ async function revokesKeys(at: Instance): Promise<boolean> {
     body: "{}",
   });
   return !(await response.text()).includes("ACCESS_DENIED");
+}
+
+/** Whether a note can stay on the server. */
+async function keepsNotes(at: Instance): Promise<boolean> {
+  const { params } = await call(at, at.admin.nativeToken, "endpoint", {
+    endpoint: "notes/create",
+  });
+  return params.some(({ name }: { name: string }) => name === "localOnly");
+}
+
+/**
+ * Answers for everybody outside of this host. A page that imports a script
+ * from there does not start without one; what it does is of no use here.
+ */
+async function standInForOthers(context: BrowserContext) {
+  const isLocal = ({ hostname }: URL) =>
+    hostname === "127.0.0.1" || hostname.endsWith("localhost");
+  await context.route(
+    (url) => url.protocol.startsWith("http") && !isLocal(url),
+    (route) =>
+      route.request().resourceType() === "script"
+        ? route.fulfill({
+            contentType: "text/javascript",
+            headers: { "Access-Control-Allow-Origin": "*" },
+            body: 'export const detect = () => "";',
+          })
+        : route.abort(),
+  );
 }
 
 interface Account {
@@ -104,6 +135,7 @@ test("approval on real servers, reading and writing with an account of each", as
   problems,
 }) => {
   expect(instances.length).toBeGreaterThan(0);
+  await standInForOthers(context);
   await page.goto("/login?next=/settings/connections");
   await page.getByLabel("Name").fill(addUser(password));
   await page.getByLabel("Password").fill(password);
@@ -143,6 +175,7 @@ test("approval on real servers, reading and writing with an account of each", as
     // One for each. If there is only one server, the second tab shows that
     // nothing appears where nobody asked for it.
     const tabs = [page, await context.newPage()];
+    while (tabs.length < made.length) tabs.push(await context.newPage());
     const addresses = made.map(
       ([at, { username }]) => `${username}@${new URL(at.url).host}`,
     );
@@ -204,6 +237,9 @@ test("approval on real servers, reading and writing with an account of each", as
       await tab.getByRole("link", { name: "Write" }).click();
       const text = `Written with mikao on ${at.name}.`;
       await tab.getByLabel("Text", { exact: true }).fill(text);
+      await expect(tab.getByLabel("Only on this server")).toHaveCount(
+        (await keepsNotes(at)) ? 1 : 0,
+      );
       await tab.getByLabel("Attach files").setInputFiles({
         name: "dot.png",
         mimeType: "image/png",
@@ -285,7 +321,7 @@ test("approval on real servers, reading and writing with an account of each", as
       await call(at, token, "notes/delete", { noteId: createdNote.id });
       await expect(first).toContainText("It was deleted.");
       await expect(
-        (tabs[1 - i] as Page).getByText(`Live on ${at.name}.`),
+        (tabs[(i + 1) % tabs.length] as Page).getByText(`Live on ${at.name}.`),
       ).toHaveCount(0);
     }
     expect(problems).toEqual([]);
