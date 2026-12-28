@@ -43,7 +43,7 @@ type Service struct {
 	// What Misskey answered; see activeAccount.
 	answers *cache.Connections
 	metas   *cache.Servers[misskey.Meta]
-	emojis  *cache.Servers[map[string]string]
+	emojis  *cache.Servers[emojiList]
 }
 
 // Option is something New can do without.

@@ -42,6 +42,7 @@ const (
 	ActionConnectionReadNote     Action = "connection.read_note"
 
 	ActionConnectionReadProfile Action = "connection.read_profile"
+	ActionConnectionReadEmojis  Action = "connection.read_emojis"
 	ActionConnectionPost        Action = "connection.post"
 	ActionConnectionRenote      Action = "connection.renote"
 	ActionConnectionDeleteNote  Action = "connection.delete_note"
