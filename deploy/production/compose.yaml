@@ -138,7 +138,8 @@ services:
       POSTGRES_PASSWORD_FILE: /run/secrets/database-password
     secrets: [database-password]
     volumes:
-      - postgres:/var/lib/postgresql
+      # A volume, or a directory of the host that belongs to the user 999.
+      - ${MIKAO_POSTGRES_DATA:-postgres}:/var/lib/postgresql
       - ./postgres-init.sql:/docker-entrypoint-initdb.d/mikao.sql:ro
     tmpfs:
       - /run/postgresql:uid=999,gid=999,mode=0775,size=1m
