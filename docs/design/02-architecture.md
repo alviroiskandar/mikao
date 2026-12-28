@@ -17,7 +17,8 @@
 - The `mikao` command is the same binary. It uses the service layer
   directly, not the HTTP API, so it works while the web server is down.
 
-TLS is ended by a reverse proxy in front of `mikao serve`.
+TLS is ended by a reverse proxy in front of `mikao serve`
+([section 11](11-deployment.md)).
 
 ## Packages
 

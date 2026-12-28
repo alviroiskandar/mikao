@@ -1,0 +1,202 @@
+# The production stack without its entrance. compose.caddy.yaml adds a
+# reverse proxy, compose.port.yaml a port for one that is there already;
+# docs/setup.md. init.sh writes the .env that joins the two files and has
+# the values used here.
+#
+# The Makefile and compose.yaml in the top directory use the same images of
+# PostgreSQL and Redis; change all together.
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: local
+    options: {max-size: 10m, max-file: "5"}
+
+x-mikao: &mikao
+  <<: *hardening
+  image: ${MIKAO_IMAGE:-mikao}
+  build:
+    context: ../..
+    args:
+      VERSION: ${MIKAO_VERSION:-unknown}
+      GOMAXPROCS: # From the environment, if it is there.
+  # Whoever owns the key file, which nobody else may read.
+  user: ${MIKAO_USER:?run init.sh first}
+  pids_limit: 256
+
+x-database: &database
+  MIKAO_DATABASE_URL: postgres://mikao@postgres/mikao
+  MIKAO_DATABASE_PASSWORD_FILE: /run/secrets/database-password
+
+services:
+  mikao:
+    <<: *mikao
+    command: [serve]
+    environment:
+      <<: *database
+      MIKAO_LISTEN: ":8080"
+      MIKAO_LOG_LEVEL: ${MIKAO_LOG_LEVEL:-info}
+      MIKAO_ORIGIN: https://${MIKAO_DOMAIN:?run init.sh first}
+      MIKAO_REDIS_URL: redis://redis:6379
+      MIKAO_RENDERER_URL: http://renderer:3000
+      MIKAO_KEY_FILE: /keys/mikao.key
+    secrets: [database-password]
+    volumes:
+      - type: bind
+        source: ${MIKAO_DIR:?run init.sh first}/secrets/key
+        target: /keys
+        read_only: true
+        bind: {create_host_path: false}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      # mikao works without these two.
+      redis:
+        condition: service_started
+      renderer:
+        condition: service_started
+    networks: [outside, database, cache, renderer]
+    healthcheck:
+      test: [CMD, mikao, healthcheck]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+    restart: unless-stopped
+    # Requests get 10 seconds to finish.
+    stop_grace_period: 20s
+    mem_limit: 512m
+
+  # Runs once per start and ends; mikao waits for it.
+  migrate:
+    <<: *mikao
+    command: [migrate]
+    environment: *database
+    secrets: [database-password]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [database]
+    mem_limit: 256m
+
+  # Commands that need the database or change the key file, but neither
+  # Misskey nor Redis: "docker compose run --rm tool key add".
+  tool:
+    <<: *mikao
+    profiles: [tool]
+    environment:
+      <<: *database
+      MIKAO_KEY_FILE: /keys/mikao.key
+    secrets: [database-password]
+    volumes:
+      # The directory, since the file is replaced as a whole.
+      - type: bind
+        source: ${MIKAO_DIR:?run init.sh first}/secrets/key
+        target: /keys
+        bind: {create_host_path: false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [database]
+    mem_limit: 256m
+
+  renderer:
+    <<: *hardening
+    image: ${MIKAO_IMAGE:-mikao}-renderer
+    build:
+      context: ../..
+      target: renderer
+    environment:
+      NODE_OPTIONS: --max-old-space-size=160
+    networks: [renderer]
+    # It ends by itself when it is stuck.
+    restart: unless-stopped
+    healthcheck:
+      # Renders a page.
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+    init: true
+    pids_limit: 64
+    mem_limit: 256m
+    cpus: 1
+
+  postgres:
+    <<: *hardening
+    image: postgres:18.7-trixie@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+    user: postgres
+    environment:
+      # Only until postgres-init.sql has run, which takes the password
+      # from this user and makes the one that mikao uses.
+      POSTGRES_PASSWORD_FILE: /run/secrets/database-password
+    secrets: [database-password]
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/mikao.sql:ro
+    tmpfs:
+      - /run/postgresql:uid=999,gid=999,mode=0775,size=1m
+      - /tmp:size=64m
+    networks: [database]
+    healthcheck:
+      # Over TCP: during its first start the server listens only on its
+      # socket, before the database is ready.
+      test: [CMD, pg_isready, --host=127.0.0.1, --username=mikao]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 2m
+      start_interval: 1s
+    restart: unless-stopped
+    # Time to write everything out.
+    stop_grace_period: 1m
+    shm_size: 128m
+    pids_limit: 256
+    mem_limit: 1g
+
+  redis:
+    <<: *hardening
+    image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+    user: redis
+    # A cache only: nothing is written to disk.
+    command: [redis-server, --save, "", --appendonly, "no", --maxmemory, 128mb, --maxmemory-policy, allkeys-lru]
+    tmpfs: ["/data:size=1m"]
+    networks: [cache]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+    restart: unless-stopped
+    pids_limit: 64
+    mem_limit: 256m
+
+networks:
+  # The way to the Misskey servers, for mikao alone. IPv6 is for servers
+  # that have nothing else.
+  outside:
+    enable_ipv6: true
+  # One network for each service that mikao uses. None leads outside, and
+  # those on one cannot reach the others.
+  database:
+    internal: true
+  cache:
+    internal: true
+  renderer:
+    internal: true
+
+volumes:
+  postgres:
+
+secrets:
+  # Mounted as it is on the host. Compose ignores an owner or mode given
+  # here, so init.sh sets them.
+  database-password:
+    file: ${MIKAO_DIR:?run init.sh first}/secrets/database-password
