@@ -14,12 +14,19 @@ Everything but the front page is behind the login.
 
 ## Design notes
 
-- design.md section 3. Unknown user names must take as long as wrong
-  passwords.
+- design.md section 3. `VerifyLogin` in `internal/service` checks a
+  name and password and takes as long for an unknown name.
+- A session stores the `SessionGeneration` of the user that
+  `VerifyLogin` returned, and is valid only while `users` has a row with
+  that id and `session_generation` that is not disabled. Open WebSockets
+  check it again from time to time. After `ChangeOwnPassword` the
+  browser gets a new session from the user it returns.
+- The operation that creates the session records the login in the audit
+  log, in the same transaction.
+- Throttle attempts at the current password in `ChangeOwnPassword` too.
 
 ## Depends on
 
-- `users-roles`
 - `frontend-skeleton`
 
 ## Done when
