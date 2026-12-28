@@ -117,14 +117,25 @@ function useCurrent(waiting: ScheduledPost[]) {
     if (left > longest) return;
     const due = Date.now() + left;
     const look = () => {
-      if (!document.hidden && Date.now() >= due) reload();
+      if (!document.hidden) reload();
     };
-    const timer = setInterval(look, left > 0 ? left : pause);
+    // Each look cancels the one before, so the time until the first says
+    // nothing about the time between them: it can be a millisecond.
+    let timer = setTimeout(
+      function again() {
+        look();
+        timer = setTimeout(again, pause);
+      },
+      left > 0 ? left : pause,
+    );
     // Nothing was loaded while nobody was looking.
-    document.addEventListener("visibilitychange", look);
+    const back = () => {
+      if (Date.now() >= due) look();
+    };
+    document.addEventListener("visibilitychange", back);
     return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", look);
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", back);
     };
   }, [waiting]);
 }

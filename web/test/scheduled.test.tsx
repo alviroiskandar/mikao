@@ -253,7 +253,13 @@ test("an unknown post waits for the reader", async () => {
 test("the page looks again when a post is due", async () => {
   vi.useFakeTimers({
     now: new Date("2026-12-31T10:59Z"),
-    toFake: ["Date", "setInterval", "clearInterval"],
+    toFake: [
+      "Date",
+      "setTimeout",
+      "clearTimeout",
+      "setInterval",
+      "clearInterval",
+    ],
   });
   const page = (...waiting: ScheduledPost[]): Page => ({
     name: "scheduled",
@@ -277,6 +283,32 @@ test("the page looks again when a post is due", async () => {
   await back();
   expect(sent(shown)).toHaveLength(1);
   hidden.mockRestore();
+});
+
+test("the page looks again calmly, however close the time is", async () => {
+  // 7 seconds after the time of the post, but for some milliseconds.
+  vi.useFakeTimers({
+    now: new Date("2026-12-31T11:00:06.995Z"),
+    toFake: [
+      "Date",
+      "setTimeout",
+      "clearTimeout",
+      "setInterval",
+      "clearInterval",
+    ],
+  });
+  await open({
+    name: "scheduled",
+    data: { posts: { waiting: [scheduledWith()], posted: [] } },
+  });
+  const shown = `GET /api/v1/pages${location.pathname}`;
+  answers.set(shown, () => new Promise<Response>(() => {}));
+  await act(async () => vi.advanceTimersByTime(4));
+  expect(sent(shown)).toHaveLength(0);
+  await act(async () => vi.advanceTimersByTime(10_000));
+  expect(sent(shown)).toHaveLength(1);
+  await act(async () => vi.advanceTimersByTime(10_000));
+  expect(sent(shown)).toHaveLength(2);
 });
 
 test("what was not posted as planned shows on every page", async () => {
