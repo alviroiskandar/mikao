@@ -51,19 +51,35 @@ They are a compose project of their own, `mikao-misskey` in
 
 ### Forks
 
-`make forks-up` starts Sharkey in the same way, as the compose project
-`mikao-forks` with a file of credentials of its own, at
-`http://sharkey.localhost:4103`. `make test-forks` and `make
-test-forks-web` run the tests above against it, and `make forks-down` and
-`make forks-reset` stop and remove it.
+    make forks-up        start the forks; make missing accounts and notes
+    make test-forks      run the tests above against them
+    make test-forks-web  the same in a browser
+    make forks-down      stop them, keep their data
+    make forks-reset     remove them with their data
+
+They are the compose project `mikao-forks` with a file of credentials of
+its own. All together take 1 to 1.5 GB of memory, and `make test-forks`
+about a minute and a half.
+
+| Name        | What it is                       | Address                           |
+|-------------|----------------------------------|-----------------------------------|
+| `sharkey`   | Sharkey                          | `http://sharkey.localhost:4103`   |
+| `misskeyio` | the variant that misskey.io runs | `http://misskeyio.localhost:4104` |
+
+`FORKS` names those that a target is for, all by default:
+
+    make forks-up test-forks FORKS=misskeyio
 
 - Sharkey limits every endpoint. The accounts of most tests have a role
   without limits. `TestMisskeyShortLimits` and the test in the browser use
   accounts with them.
+- Some servers take a note or a file that is sent again within a minute
+  for a repetition, so tests give each a text or content of its own.
 - Tests ask an instance what it can do, with the methods of
   `misskeytest.Instance`, and never look at its name or version.
 - A new fork gets a service with a database of its own in
-  `deploy/misskey/forks.yaml`, a port, and a line in `forks-seed`.
+  `deploy/misskey/forks.yaml`, and a port, a URL and its name in `FORKS` in
+  `forks.mk`.
 
 ## Local Mastodon
 

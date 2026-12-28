@@ -20,10 +20,13 @@ func TestMisskeyScheduled(t *testing.T) {
 		must(t, err)
 		p := &planned{m.connected, m.owner, m.actor, c, m.account.Token}
 		target := m.mustPost(c, public("a question")).ID
+		width := 0
 		upload := func() misskey.DriveFile {
 			t.Helper()
+			// Some servers take the same picture for the same file.
+			width++
 			var picture bytes.Buffer
-			must(t, png.Encode(&picture, image.NewGray(image.Rect(0, 0, 3, 2))))
+			must(t, png.Encode(&picture, image.NewGray(image.Rect(0, 0, width, 2))))
 			file, err := m.UploadFile(t.Context(), m.actor, c.ID, service.NewFile{Name: "a.png", Size: int64(picture.Len()), Content: &picture})
 			must(t, err)
 			return file

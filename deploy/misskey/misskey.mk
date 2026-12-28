@@ -15,7 +15,8 @@ MISSKEY_COMPOSE := docker compose --file deploy/misskey/compose.yaml
 MISSKEY_NETWORK := mikao-misskey
 MISSKEY_RUN = $(RUN) \
 	--volume $(dir $(MIKAO_MISSKEY_CREDENTIALS)):/credentials \
-	--env MIKAO_MISSKEY_CREDENTIALS=/credentials/$(notdir $(MIKAO_MISSKEY_CREDENTIALS))
+	--env MIKAO_MISSKEY_CREDENTIALS=/credentials/$(notdir $(MIKAO_MISSKEY_CREDENTIALS)) \
+	--env MIKAO_MISSKEY_INSTANCES="$(MIKAO_MISSKEY_INSTANCES)"
 
 .PHONY: misskey-up misskey-down misskey-reset test-misskey test-misskey-web
 

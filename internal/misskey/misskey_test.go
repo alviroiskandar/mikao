@@ -10,6 +10,7 @@ import (
 	"image/png"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -213,7 +214,7 @@ func TestMisskeyPaging(t *testing.T) {
 		a := newAccount(t, in)
 		var n [4]string
 		for i := range n {
-			n[i] = a.post(t, NewNote{Text: "note"}).ID
+			n[i] = a.post(t, NewNote{Text: "note " + strconv.Itoa(i)}).ID
 		}
 		reply := a.post(t, NewNote{Text: "reply", ReplyID: must(newAccount(t, in).CreateNote(ctx, NewNote{Text: "x", Visibility: VisibilityHome}))(t).ID})
 		eventually(t, "the notes of the user", func() bool {
@@ -439,6 +440,11 @@ func TestMisskeyUsers(t *testing.T) {
 		wantCode(t, a.Unfollow(ctx, b.ID), ErrRefused, "NOT_FOLLOWING")
 		_, err := a.UserByName(ctx, "nobody_at_all", "")
 		wantCode(t, err, ErrNotFound, "NO_SUCH_USER")
+
+		suspended := newAccount(t, in)
+		check(t, in.Call(ctx, in.Admin.NativeToken, "admin/suspend-user", map[string]string{"userId": suspended.ID}, nil))
+		_, err = a.UserByID(ctx, suspended.ID)
+		checkError(t, err, ErrNotFound)
 
 		check(t, in.Call(ctx, b.NativeToken, "i/update", map[string]string{"followersVisibility": "private"}, nil))
 		_, err = a.Followers(ctx, b.ID, Paging{})

@@ -273,9 +273,10 @@ func (c *Client) refusal(r request, resp *http.Response, data []byte, mayHaveAct
 	e.Code, e.Message = explanation(data, c.key)
 	e.Kind = kindOf(status, e.Code, r.file != nil)
 	switch {
-	case mayHaveActed && (status >= 500 || status == http.StatusRequestTimeout):
+	case mayHaveActed && (status >= 500 || status == http.StatusRequestTimeout || e.Code == internalError):
 		// Misskey's own errors count as well: notes/create can fail
-		// after it has made the note.
+		// after it has made the note. An internal error says that something
+		// went wrong, not when, whatever the status.
 		e.Kind = ErrOutcomeUnknown
 	case errors.Is(e.Kind, ErrRateLimited):
 		e.RetryAfter = retryAfter(resp.Header.Get("Retry-After"))

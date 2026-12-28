@@ -167,7 +167,8 @@ func TestMisskeyTokenRevokesItself(t *testing.T) {
 	})
 }
 
-func TestMisskeyAllowsOneScheduledNote(t *testing.T) {
+// Misskey allows one, other servers a few.
+func TestMisskeyAllowsFewScheduledNotes(t *testing.T) {
 	Each(t, func(t *testing.T, in *Instance) {
 		if !in.Has(t, "notes/drafts/create") {
 			t.Skip("the server has no scheduled notes of this kind")
@@ -184,8 +185,12 @@ func TestMisskeyAllowsOneScheduledNote(t *testing.T) {
 		if err := schedule(); err != nil {
 			t.Fatal(err)
 		}
-		if err := schedule(); ErrorCode(err) != "TOO_MANY_SCHEDULED_NOTES" {
-			t.Errorf("got %v, want TOO_MANY_SCHEDULED_NOTES", err)
+		var err error
+		for n := 1; err == nil && n <= 20; n++ {
+			err = schedule()
+		}
+		if code := ErrorCode(err); code != "TOO_MANY_SCHEDULED_NOTES" && code != "TOO_MANY_DRAFTS" {
+			t.Errorf("got %v, want TOO_MANY_SCHEDULED_NOTES or TOO_MANY_DRAFTS", err)
 		}
 	})
 }

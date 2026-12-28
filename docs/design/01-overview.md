@@ -20,8 +20,8 @@ using several Misskey accounts at once without mixing them up.
 - A code from an authenticator app as a second login step, for those who
   want one.
 
-It works with Misskey from release 2026.9.0 on and with Sharkey from
-2025.4.7 on ([decision](decisions/2026-12-29-supported-forks.md)).
+It works with Misskey from release 2026.9.0 on, with Sharkey from
+2025.4.7 on, and with the variant that misskey.io runs ([decision](decisions/2026-12-29-supported-forks.md)).
 
 ## Later
 
@@ -29,7 +29,7 @@ It works with Misskey from release 2026.9.0 on and with Sharkey from
   mute and block.
 - Automation: actions run by rules and conditions, and convenient
   control of bot accounts.
-- Forks of Misskey other than Sharkey.
+- Further forks of Misskey.
 
 The design leaves room for automation in one way only: every action on
 a Misskey account goes through one service (section 2) that takes the

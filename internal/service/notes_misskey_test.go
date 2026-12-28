@@ -4,6 +4,7 @@ package service_test
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -46,8 +47,8 @@ func TestMisskeyReadTimeline(t *testing.T) {
 			return page
 		}
 		var id []string
-		for range 5 {
-			id = append(id, m.post(map[string]any{"text": "note"}))
+		for i := range 5 {
+			id = append(id, m.post(map[string]any{"text": fmt.Sprint("note ", i)}))
 		}
 		// Nobody else's notes are in this one.
 		home := service.TimelineHome

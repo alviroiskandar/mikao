@@ -278,11 +278,11 @@ A restore brings back what was true at the time of the backup:
   could be used once more, but only until it expires, after a minute or so.
 - Connections that were removed since are back. If the server let mikao
   revoke their access tokens, they become invalid when they are used.
-  Misskey allows that since 2026.9.0; Sharkey does not. There, and wherever
-  revoking failed, a removed connection works again. The same goes for
-  access tokens that were replaced. Tell your users to look through their
-  connections, and to delete the tokens they do not want in the settings of
-  the server.
+  Misskey allows that since 2026.9.0; Sharkey and misskey.io do not. There,
+  and wherever revoking failed, a removed connection works again. The same
+  goes for access tokens that were replaced. Tell your users to look through
+  their connections, and to delete the tokens they do not want in the
+  settings of the server.
 - Connections made since are gone, while their access tokens stay valid
   until their owners revoke them on the server.
 - Scheduled posts may have been sent, changed or cancelled since. mikao

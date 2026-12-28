@@ -3,6 +3,8 @@ package misskeytest
 import (
 	"context"
 	"crypto/rand"
+	"errors"
+	"net/http"
 	"os"
 	"slices"
 	"strings"
@@ -10,8 +12,12 @@ import (
 	"time"
 )
 
-// Instances returns the running instances. It fails the test if they
-// were never seeded.
+// InstancesEnv names the environment variable that has the names of the
+// instances to test, separated by spaces. Without it, all are tested.
+const InstancesEnv = "MIKAO_MISSKEY_INSTANCES"
+
+// Instances returns the instances to test. It fails the test if they were
+// never seeded.
 func Instances(t testing.TB) []*Instance {
 	t.Helper()
 	path := os.Getenv(CredentialsEnv)
@@ -25,7 +31,19 @@ func Instances(t testing.TB) []*Instance {
 	if len(c.Instances) == 0 {
 		t.Fatalf("no Misskey instances in %s; run \"make misskey-up\"", path)
 	}
-	return c.Instances
+	names := strings.Fields(os.Getenv(InstancesEnv))
+	if len(names) == 0 {
+		return c.Instances
+	}
+	var chosen []*Instance
+	for _, name := range names {
+		i := slices.IndexFunc(c.Instances, func(in *Instance) bool { return in.Name == name })
+		if i < 0 {
+			t.Fatalf("no instance %q in %s; run \"make forks-up\"", name, path)
+		}
+		chosen = append(chosen, c.Instances[i])
+	}
+	return chosen
 }
 
 // Each runs f as a parallel subtest against every instance.
@@ -68,7 +86,12 @@ func (in *Instance) newAccount(t testing.TB, unlimited bool) Account {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		params := map[string]string{"userId": a.ID}
-		if err := in.Call(ctx, in.Admin.NativeToken, "admin/delete-account", params, nil); err != nil {
+		err := in.Call(ctx, in.Admin.NativeToken, "admin/delete-account", params, nil)
+		var e *APIError
+		if errors.As(err, &e) && e.Status == http.StatusNotFound { // Not every server has it.
+			err = in.Call(ctx, in.Admin.NativeToken, "admin/accounts/delete", params, nil)
+		}
+		if err != nil {
 			t.Errorf("deleting the test account: %v", err)
 		}
 	})

@@ -12,7 +12,7 @@
   408. Anything else is reported to the user as unknown: a lost or broken
   answer, a redirect, and every status from 500 on. That includes
   Misskey's own internal errors, since it can fail after it has made a
-  note. An upload cut short stores nothing.
+  note. The code `INTERNAL_ERROR` counts as one with any status. An upload cut short stores nothing.
 - What makes a note is asked for with a key, so that it is not posted
   twice (below).
 - Collecting the key of a MiAuth session counts as a write, as Misskey
@@ -94,7 +94,9 @@ request names a note and asks for those before it, or for those directly
 after it. Any list that Misskey pages by the ids of notes can use it.
 
 - A page can have fewer notes than asked for without being the last one.
-  A list has ended when Misskey answers nothing.
+  A list has ended when Misskey answers nothing. On misskey.io, people can
+  choose the languages of the notes that they see. The server leaves the
+  others out afterwards, so a list seems to end where a whole page has none.
 - What follows a note in a timeline is searched in its 100 newest notes.
   Misskey's own answer comes from its database, where it leaves out
   replies that the newest part shows: one's own to others in the home
@@ -300,6 +302,12 @@ has a row for it before Misskey is asked.
 - Rows are removed after a week. They have hashes of the key and of the
   content and the id of the note, but no text.
 
+misskey.io's variant recognizes a note by itself: if the same account sends
+the same content again within a minute, it answers with the first note. So
+two notes with the same text, meant as two, become one there, and mikao
+shows that one for both. If the first was deleted meanwhile, the answer is
+no clear one, and the outcome counts as unknown.
+
 Reactions need no key: the same one twice is refused, and mikao takes that
 for success. Neither do votes and deletions, which happen once at most.
 
@@ -344,6 +352,10 @@ on disk. Its size must be known in advance. It is limited to what the
 server says, and to 1 GiB. A user uploads three files at once; further
 ones wait for up to 30 seconds. Misskey accepts 120 files an hour. A file
 that is not used in the end stays in the account's drive.
+
+A server may take a file for one that it has got a moment ago, and answer
+with that. Then the file gets the description that was given last, also in
+the notes that have it already.
 
 The limits of a server for texts and files come from its details, for
 which nobody waits longer than two seconds. Without them, Misskey decides.
