@@ -180,12 +180,14 @@ var apiErrors = []struct {
 
 	// Of a Misskey server, in mikao's words: its own are untrusted. The
 	// first that matches counts. An unknown outcome goes before its cause.
-	{misskey.ErrOutcomeUnknown, http.StatusBadGateway, "outcome_unknown", "The server gave no clear answer. This may have happened or not."},
-	{netguard.ErrAddressNotAllowed, http.StatusBadGateway, "server_not_public", "This server has no public address, so mikao does not connect to it."},
-	{netguard.ErrNotFound, http.StatusBadGateway, "server_not_found", "There is no server of this name."},
-	{netguard.ErrInvalidURL, http.StatusBadGateway, "server_not_possible", "mikao cannot connect to this server any more."},
-	{netguard.ErrNotHTTPS, http.StatusBadGateway, "server_not_possible", "mikao cannot connect to this server without HTTPS."},
-	{netguard.ErrUnreachable, http.StatusBadGateway, "server_unavailable", "The server cannot be reached at the moment."},
+	// The status is not 502 or 504: Cloudflare replaces such answers with a
+	// page of its own, and nobody would learn what is wrong.
+	{misskey.ErrOutcomeUnknown, http.StatusServiceUnavailable, "outcome_unknown", "The server gave no clear answer. This may have happened or not."},
+	{netguard.ErrAddressNotAllowed, http.StatusServiceUnavailable, "server_not_public", "This server has no public address, so mikao does not connect to it."},
+	{netguard.ErrNotFound, http.StatusServiceUnavailable, "server_not_found", "There is no server of this name."},
+	{netguard.ErrInvalidURL, http.StatusServiceUnavailable, "server_not_possible", "mikao cannot connect to this server any more."},
+	{netguard.ErrNotHTTPS, http.StatusServiceUnavailable, "server_not_possible", "mikao cannot connect to this server without HTTPS."},
+	{netguard.ErrUnreachable, http.StatusServiceUnavailable, "server_unavailable", "The server cannot be reached at the moment."},
 	{misskey.ErrKeyRefused, http.StatusConflict, "key_refused", "The server no longer accepts the access token of this connection. It needs a new one."},
 	{misskey.ErrPermissionMissing, http.StatusForbidden, "permission_missing", "The access token of this connection does not allow this."},
 	{misskey.ErrAccountSuspended, http.StatusForbidden, "account_suspended", "The server has suspended this account."},
@@ -194,8 +196,8 @@ var apiErrors = []struct {
 	{misskey.ErrRateLimited, http.StatusTooManyRequests, "rate_limited", "The server does not allow this so often."},
 	{misskey.ErrNotFound, http.StatusNotFound, "not_found_on_server", "This does not exist on the server."},
 	{misskey.ErrRefused, http.StatusConflict, "server_refused", "The server refused this."},
-	{misskey.ErrNotMisskey, http.StatusBadGateway, "not_misskey", "The server does not answer like a Misskey that mikao supports."},
-	{misskey.ErrUnavailable, http.StatusBadGateway, "server_unavailable", "The server does not answer properly at the moment."},
+	{misskey.ErrNotMisskey, http.StatusServiceUnavailable, "not_misskey", "The server does not answer like a Misskey that mikao supports."},
+	{misskey.ErrUnavailable, http.StatusServiceUnavailable, "server_unavailable", "The server does not answer properly at the moment."},
 
 	{misskey.ErrBusy, http.StatusServiceUnavailable, "busy", "mikao is busy. Please try again in a moment."},
 	{cache.ErrBusy, http.StatusServiceUnavailable, "busy", "mikao is busy. Please try again in a moment."},

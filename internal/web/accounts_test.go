@@ -233,11 +233,11 @@ func TestAccountLoaderErrors(t *testing.T) {
 		{errNotFound, http.StatusNotFound, "not-found", "{}"},
 		{errors.New("broken"), http.StatusInternalServerError, "server-error", "{}"},
 		{context.DeadlineExceeded, http.StatusInternalServerError, "server-error", "{}"},
-		{remote(misskey.ErrUnavailable), http.StatusBadGateway, "server-problem", `"code":"server_unavailable","message":"The server does not answer`},
-		{remote(context.DeadlineExceeded), http.StatusBadGateway, "server-problem", `"code":"server_unavailable"`},
-		{fmt.Errorf("x: %w", netguard.ErrAddressNotAllowed), http.StatusBadGateway, "server-problem", `"code":"server_not_public"`},
+		{remote(misskey.ErrUnavailable), http.StatusServiceUnavailable, "server-problem", `"code":"server_unavailable","message":"The server does not answer`},
+		{remote(context.DeadlineExceeded), http.StatusServiceUnavailable, "server-problem", `"code":"server_unavailable"`},
+		{fmt.Errorf("x: %w", netguard.ErrAddressNotAllowed), http.StatusServiceUnavailable, "server-problem", `"code":"server_not_public"`},
 		// As from an answer that has the key.
-		{fmt.Errorf("x: %w", misskey.ErrNotMisskey), http.StatusBadGateway, "server-problem", `"code":"not_misskey"`},
+		{fmt.Errorf("x: %w", misskey.ErrNotMisskey), http.StatusServiceUnavailable, "server-problem", `"code":"not_misskey"`},
 		{remote(misskey.ErrNotFound), http.StatusNotFound, "server-problem", `"code":"not_found_on_server"`},
 		{remote(misskey.ErrPermissionMissing), http.StatusForbidden, "server-problem", `"code":"permission_missing"`},
 		// 409 would make the script load the document.

@@ -444,7 +444,8 @@ login. 429 has a `Retry-After`.
 What a Misskey server answers is untrusted, so the message is mikao's own
 for each kind of error of `internal/misskey` and `internal/netguard`. The
 error itself goes to the log. If the server failed or cannot be reached,
-the status is 502.
+the status is 503. It would be 502 by the letter, but Cloudflare replaces
+answers with 502 and 504 by a page of its own.
 
 In components, `Form` and `ActionButton` show the messages and do these
 steps. Their buttons are disabled until the script runs. A browser that

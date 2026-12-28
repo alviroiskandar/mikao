@@ -71,7 +71,7 @@ func TestConnectWithAKey(t *testing.T) {
 		}
 	}
 	s.server.SetDown(true)
-	checkError(t, "down", b.send("POST", "/api/v1/me/connections", object("server", s.server.URL, "key", key)), http.StatusBadGateway, "server_unavailable")
+	checkError(t, "down", b.send("POST", "/api/v1/me/connections", object("server", s.server.URL, "key", key)), http.StatusServiceUnavailable, "server_unavailable")
 	if strings.Contains(s.log.String(), key) {
 		t.Error("the log has the key")
 	}

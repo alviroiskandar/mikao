@@ -176,7 +176,7 @@ func TestFollowOperations(t *testing.T) {
 		t.Errorf("got %s", w.Body)
 	}
 	s.server.Fail("following/create", misskeytest.FakeFailure{Status: http.StatusBadGateway})
-	checkError(t, "broken", b.send("POST", base+"/users/iduma/follow", ""), http.StatusBadGateway, "outcome_unknown")
+	checkError(t, "broken", b.send("POST", base+"/users/iduma/follow", ""), http.StatusServiceUnavailable, "outcome_unknown")
 }
 
 func TestFollowRequestsPage(t *testing.T) {

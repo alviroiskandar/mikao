@@ -280,7 +280,7 @@ test("a server that fails", async ({ page, misskeys: [server], problems }) => {
     await expect(main.getByRole("alert")).toContainText("at the moment");
     await expect(notes(page)).toHaveCount(30);
     let response = await page.reload();
-    expect(response?.status()).toBe(502);
+    expect(response?.status()).toBe(503);
     await expect(page.locator("h1")).toHaveText("A problem with the server");
 
     await server.fail("notes/timeline", {
