@@ -21,6 +21,7 @@ const (
 	CallsPerUser       = callsPerUser
 	CountsPerUser      = countsPerUser
 	CountWait          = countWait
+	StreamsPerUser     = streamsPerUser
 )
 
 // WatchAccess is access.watch.

@@ -46,7 +46,8 @@ type Service struct {
 	metas   *cache.Servers[misskey.Meta]
 	emojis  *cache.Servers[emojiList]
 
-	access *access
+	access  *access
+	streams *streams
 }
 
 // Option is something New can do without.
@@ -86,6 +87,7 @@ func New(pool *pgxpool.Pool, passwords *password.Hasher, options ...Option) *Ser
 	}
 	WithCache(nil, slog.New(slog.DiscardHandler))(s)
 	WithRedis(nil, slog.New(slog.DiscardHandler))(s)
+	WithStreams(slog.New(slog.DiscardHandler), DefaultStreamTimes)(s)
 	for _, option := range options {
 		option(s)
 	}
