@@ -40,6 +40,9 @@ type FakeUser struct {
 	Acct string `json:"acct"`
 	// Unknown users are found only by a search that asks their server.
 	Unknown bool `json:"unknown"`
+	// ASCII is the name with the host as "xn--", for users whose host has
+	// other letters. They are found by it, too.
+	ASCII string `json:"ascii"`
 	// More has further fields of the user, and Relation of how the account
 	// that asks stands to them.
 	More     object `json:"more"`
@@ -249,7 +252,7 @@ func (f *Fake) read(w http.ResponseWriter, r *http.Request) (int, any) {
 		found := []object{}
 		for _, known := range f.knownNames() {
 			u := f.reads.users[known]
-			if strings.EqualFold(known, cmp.Or(searches, acct)) && (searches != "" || u == nil || !u.Unknown) {
+			if (strings.EqualFold(known, cmp.Or(searches, acct)) || u != nil && u.ASCII != "" && u.ASCII == cmp.Or(searches, acct)) && (searches != "" || u == nil || !u.Unknown) {
 				found = append(found, f.userObject(known))
 			}
 		}

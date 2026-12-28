@@ -6,6 +6,8 @@ import (
 	"errors"
 	"net/url"
 	"strings"
+
+	"mikao/internal/netguard"
 )
 
 // about returns the request for something with an id, whose place in the
@@ -143,7 +145,7 @@ func (c *Client) ResolveAccount(ctx context.Context, acct string) (Account, erro
 		}
 		// Others with similar names are found, too.
 		_, err := eachElement(result.Accounts, func(a Account) {
-			if found == nil && strings.EqualFold(a.Acct, acct) {
+			if found == nil && sameAcct(a.Acct, acct) {
 				found = &a
 			}
 		})
@@ -156,6 +158,22 @@ func (c *Client) ResolveAccount(ctx context.Context, acct string) (Account, erro
 		return Account{}, &Error{Call: r.call(), Kind: ErrNotFound}
 	}
 	return *found, nil
+}
+
+// sameAcct compares names of users. Mastodon writes hosts in Unicode, whatever
+// it was asked for.
+func sameAcct(a, b string) bool {
+	nameA, hostA, _ := strings.Cut(a, "@")
+	nameB, hostB, _ := strings.Cut(b, "@")
+	if !strings.EqualFold(nameA, nameB) {
+		return false
+	}
+	if hostA == "" || hostB == "" {
+		return hostA == hostB
+	}
+	normalA, errA := netguard.NormalizeHost(hostA)
+	normalB, errB := netguard.NormalizeHost(hostB)
+	return errA == nil && errB == nil && normalA == normalB
 }
 
 // Relationships says how the account and the users stand.

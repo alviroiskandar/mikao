@@ -168,4 +168,10 @@ func TestResolveAccount(t *testing.T) {
 	}
 	_, err = client.ResolveAccount(t.Context(), "alice@c.example")
 	checkError(t, err, ErrNotFound)
+
+	inUnicode := strings.Replace(accountJSON, `"acct":"alice"`, `"acct":"alice@пример.example"`, 1)
+	client, _ = fakeServer(t, answers(200, `{"accounts":[`+inUnicode+`]}`))
+	if a, err := client.ResolveAccount(t.Context(), "alice@xn--e1afmkfd.example"); err != nil || a.Username != "alice" {
+		t.Errorf("a host in Unicode: got %+v, %v", a, err)
+	}
 }

@@ -437,6 +437,7 @@ func TestMastodonProfiles(t *testing.T) {
 		mastodontest.FakeUser{Acct: "shy", EmptyLists: true, More: map[string]any{"hide_collections": true, "followers_count": 0}},
 		mastodontest.FakeUser{Acct: "alone"},
 		mastodontest.FakeUser{Acct: "new@far.example", Unknown: true},
+		mastodontest.FakeUser{Acct: "new@пример.example", ASCII: "new@xn--e1afmkfd.example", Unknown: true},
 	)
 	read := func(name string) (api.Profile, error) {
 		parsed, err := service.ParseUserName(name, f.c.Host)
@@ -466,6 +467,9 @@ func TestMastodonProfiles(t *testing.T) {
 	}
 	if far, err := read("new@far.example"); err != nil || far.Acct != "new@far.example" || far.Address != "" || far.CreatedAt != nil {
 		t.Errorf("a user whom the server did not know: got %s, %v", asText(far), err)
+	}
+	if far, err := read("new@пример.example"); err != nil || far.Acct != "new@xn--e1afmkfd.example" {
+		t.Errorf("a host in Unicode: got %s, %v", asText(far), err)
 	}
 	_, err = read("nobody@far.example")
 	wantError(t, "nobody elsewhere", err, service.ErrUserUnresolved)
