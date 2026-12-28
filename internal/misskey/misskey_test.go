@@ -496,7 +496,6 @@ func TestMisskeyNotifications(t *testing.T) {
 			t.Fatalf("no %s in %+v", typ, p.Items)
 			return Notification{}
 		}
-		// Only neighbours are grouped.
 		unread(1)
 		check(t, b.React(ctx, n.ID, "👍"))
 		check(t, c.React(ctx, n.ID, "🎉"))
@@ -508,11 +507,10 @@ func TestMisskeyNotifications(t *testing.T) {
 		if got := find(NotificationReply); got.Note == nil || got.Note.ID != reply.ID || got.User == nil || got.User.ID != b.ID {
 			t.Errorf("got %+v", got)
 		}
-		got := find(NotificationReactionGrouped)
-		if got.Note == nil || got.Note.ID != n.ID || len(got.Reactions) != 2 || got.Reactions[0].Reaction != "🎉" || got.Reactions[1].User.ID != b.ID {
+		if got := find(NotificationReaction); got.Note == nil || got.Note.ID != n.ID || got.Reaction != "🎉" || got.User.ID != c.ID {
 			t.Errorf("got %+v", got)
 		}
-		if got := find(NotificationRenoteGrouped); got.Note == nil || got.Note.RenoteID != n.ID || len(got.Users) != 2 {
+		if got := find(NotificationRenote); got.Note == nil || got.Note.RenoteID != n.ID || got.User.ID != c.ID {
 			t.Errorf("got %+v", got)
 		}
 
@@ -526,6 +524,10 @@ func TestMisskeyNotifications(t *testing.T) {
 		older := must(a.Notifications(ctx, Paging{UntilID: p.Last}))(t)
 		if len(p.Items) != 1 || len(older.Items) == 0 || older.Items[0].ID >= p.Last {
 			t.Errorf("got %+v and then %+v", p, older)
+		}
+		newer := must(a.Notifications(ctx, Paging{SinceID: older.Items[0].ID}))(t)
+		if len(newer.Items) != 1 || newer.Last != p.Last {
+			t.Errorf("got %+v, want what follows", newer)
 		}
 	})
 }

@@ -91,21 +91,24 @@ func TestUserDetailRelation(t *testing.T) {
 }
 
 func TestNotifications(t *testing.T) {
-	reactions := `[{"user":` + userJSON + `,"reaction":"👍"}]`
 	page, err := decodePage[Notification]([]byte(`[
-		{"id":"6","createdAt":"2026-12-28T00:00:00.000Z","type":"reaction:grouped","note":` + noteJSON + `,"reactions":` + reactions + `},
-		{"id":"5","createdAt":"2026-12-28T00:00:00.000Z","type":"renote:grouped","note":` + noteJSON + `,"users":[` + userJSON + `]},
+		{"id":"8","createdAt":"2026-12-28T00:00:00.000Z","type":"reaction","userId":"u1","user":` + userJSON + `,"note":` + noteJSON + `,"reaction":":a:"},
+		{"id":"7","createdAt":"2026-12-28T00:00:00.000Z","type":"roleAssigned","role":{"id":"r","name":"Helper"}},
+		{"id":"6","createdAt":"2026-12-28T00:00:00.000Z","type":"chatRoomInvitationReceived","user":` + userJSON + `,"invitation":{"id":"i","room":{"id":"c","name":"Tea"}}},
+		{"id":"5","createdAt":"2026-12-28T00:00:00.000Z","type":"followRequestAccepted","user":` + userJSON + `,"message":null},
 		{"id":"4","createdAt":"2026-12-28T00:00:00.000Z","type":"app","body":"b","header":null,"icon":null},
-		{"id":"3","createdAt":"2026-12-28T00:00:00.000Z","type":"inventedTomorrow","thing":[1,2]},
-		{"id":"2","createdAt":"2026-12-28T00:00:00.000Z","type":"login"}]`))
+		{"id":"3","createdAt":"2026-12-28T00:00:00.000Z","type":"inventedTomorrow","user":7,"message":["x"]},
+		{"id":"2","createdAt":"2026-12-28T00:00:00.000Z","type":"login"},
+		{"id":"1","createdAt":"2026-12-28T00:00:00.000Z","type":"reply","user":7}]`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	n := page.Items
-	if len(n) != 5 || page.Dropped != 0 || page.Last != "2" {
+	if len(n) != 7 || page.Dropped != 1 || page.Last != "1" {
 		t.Fatalf("got %+v", page)
 	}
-	if n[0].Reactions[0].Reaction != "👍" || n[1].Users[0].ID != "u1" || n[2].Body != "b" || n[3].Type != "inventedTomorrow" {
+	if n[0].Reaction != ":a:" || n[0].User.ID != "u1" || n[1].Role.Name != "Helper" || n[2].Invitation.Room.Name != "Tea" ||
+		n[4].Body != "b" || n[5].Type != "inventedTomorrow" || n[5].CreatedAt.IsZero() {
 		t.Errorf("got %+v", n)
 	}
 }

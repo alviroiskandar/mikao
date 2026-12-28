@@ -1,6 +1,10 @@
 package misskey
 
-import "time"
+import (
+	"encoding/json"
+	"slices"
+	"time"
+)
 
 // Misskey sends null for most absent values and leaves out others. Both
 // give the zero value here. Pointers mark the fields where being absent
@@ -249,46 +253,86 @@ func (r FollowRequest) valid() bool { return r.ID != "" && r.Follower.valid() }
 // over time, so there can be others than those below.
 type NotificationType string
 
-// The types with fields of their own or a meaning for mikao.
+// The types that mikao knows, with the fields of Notification that they
+// have besides ID, CreatedAt and Type.
 const (
-	NotificationNote                  NotificationType = "note"
-	NotificationFollow                NotificationType = "follow"
-	NotificationMention               NotificationType = "mention"
-	NotificationReply                 NotificationType = "reply"
-	NotificationRenote                NotificationType = "renote"
-	NotificationRenoteGrouped         NotificationType = "renote:grouped" // Users
-	NotificationQuote                 NotificationType = "quote"
-	NotificationReaction              NotificationType = "reaction"         // Reaction
-	NotificationReactionGrouped       NotificationType = "reaction:grouped" // Reactions
-	NotificationPollEnded             NotificationType = "pollEnded"
-	NotificationReceiveFollowRequest  NotificationType = "receiveFollowRequest"
-	NotificationFollowRequestAccepted NotificationType = "followRequestAccepted" // Message
-	NotificationApp                   NotificationType = "app"                   // Header, Body
+	NotificationNote                  NotificationType = "note"                       // User, Note
+	NotificationFollow                NotificationType = "follow"                     // User
+	NotificationMention               NotificationType = "mention"                    // User, Note
+	NotificationReply                 NotificationType = "reply"                      // User, Note
+	NotificationRenote                NotificationType = "renote"                     // User, Note
+	NotificationQuote                 NotificationType = "quote"                      // User, Note
+	NotificationReaction              NotificationType = "reaction"                   // User, Note, Reaction
+	NotificationPollEnded             NotificationType = "pollEnded"                  // Note
+	NotificationScheduledNotePosted   NotificationType = "scheduledNotePosted"        // Note
+	NotificationScheduledNoteFailed   NotificationType = "scheduledNotePostFailed"    //
+	NotificationReceiveFollowRequest  NotificationType = "receiveFollowRequest"       // User
+	NotificationFollowRequestAccepted NotificationType = "followRequestAccepted"      // User, Message
+	NotificationRoleAssigned          NotificationType = "roleAssigned"               // Role
+	NotificationChatInvitation        NotificationType = "chatRoomInvitationReceived" // User, Invitation
+	NotificationAchievementEarned     NotificationType = "achievementEarned"          // Achievement
+	NotificationExportCompleted       NotificationType = "exportCompleted"            // ExportedEntity
+	NotificationLogin                 NotificationType = "login"                      //
+	NotificationCreateToken           NotificationType = "createToken"                //
+	NotificationApp                   NotificationType = "app"                        // Header, Body
+	NotificationTest                  NotificationType = "test"                       //
 )
 
-// Notification is a notification or a group of similar ones. Which fields
-// are set depends on the type.
+// NotificationTypes are all that mikao knows.
+var NotificationTypes = []NotificationType{
+	NotificationNote, NotificationFollow, NotificationMention, NotificationReply, NotificationRenote,
+	NotificationQuote, NotificationReaction, NotificationPollEnded, NotificationScheduledNotePosted,
+	NotificationScheduledNoteFailed, NotificationReceiveFollowRequest, NotificationFollowRequestAccepted,
+	NotificationRoleAssigned, NotificationChatInvitation, NotificationAchievementEarned,
+	NotificationExportCompleted, NotificationLogin, NotificationCreateToken, NotificationApp, NotificationTest,
+}
+
+// Notification is a notification. Which fields are set depends on the
+// type. One of a type that mikao does not know has only the first three.
 type Notification struct {
-	ID        string           `json:"id"` // in a group, that of its last one in the list's order
+	ID        string           `json:"id"`
 	CreatedAt time.Time        `json:"createdAt"`
 	Type      NotificationType `json:"type"`
 	User      *User            `json:"user"`
 	Note      *Note            `json:"note"` // for a renote, the renote itself
-	Reaction  string           `json:"reaction"`
-	Reactions []UserReaction   `json:"reactions"`
-	Users     []User           `json:"users"`
-	Message   string           `json:"message"`
-	Header    string           `json:"header"`
-	Body      string           `json:"body"`
+	// Reaction is an emoji, or a custom one as ":name:" for one of this
+	// server and ":name@host:" for others.
+	Reaction string `json:"reaction"`
+	Message  string `json:"message"`
+	Role     struct {
+		Name string `json:"name"`
+	} `json:"role"`
+	Invitation struct {
+		Room struct {
+			Name string `json:"name"`
+		} `json:"room"`
+	} `json:"invitation"`
+	Achievement    string `json:"achievement"`    // such as "notes100"
+	ExportedEntity string `json:"exportedEntity"` // such as "note"
+	Header         string `json:"header"`
+	Body           string `json:"body"`
+}
+
+// UnmarshalJSON reads nothing but what all have from a type that mikao does
+// not know: its fields may have other forms, and it should not be lost.
+func (n *Notification) UnmarshalJSON(data []byte) error {
+	var common struct {
+		ID        string           `json:"id"`
+		CreatedAt time.Time        `json:"createdAt"`
+		Type      NotificationType `json:"type"`
+	}
+	if err := json.Unmarshal(data, &common); err != nil {
+		return err
+	}
+	if !slices.Contains(NotificationTypes, common.Type) {
+		*n = Notification{ID: common.ID, CreatedAt: common.CreatedAt, Type: common.Type}
+		return nil
+	}
+	type fields Notification // without this method
+	return json.Unmarshal(data, (*fields)(n))
 }
 
 func (n Notification) valid() bool {
 	return n.ID != "" && n.Type != "" &&
 		(n.User == nil || n.User.valid()) && (n.Note == nil || n.Note.valid())
-}
-
-// UserReaction is a reaction and who made it.
-type UserReaction struct {
-	User     User   `json:"user"`
-	Reaction string `json:"reaction"`
 }

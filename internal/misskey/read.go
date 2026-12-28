@@ -157,11 +157,15 @@ func (c *Client) FollowRequests(ctx context.Context, p Paging) (Page[FollowReque
 	return readPage[FollowRequest](ctx, c, "following/requests/list", p)
 }
 
-// Notifications returns the account's notifications, with reactions to
-// and renotes of the same note grouped. They stay unread; see
-// MarkNotificationsRead.
+// Notifications returns the account's notifications. They stay unread; see
+// MarkNotificationsRead. An answer can be empty although there are more:
+// Misskey leaves out some after it has counted them, such as follow requests
+// that were answered. It allows 30 calls in 30 seconds.
+//
+// i/notifications-grouped joins similar ones, but gives a group the id of
+// its oldest member, so one could not tell what is newer than an answer.
 func (c *Client) Notifications(ctx context.Context, p Paging) (Page[Notification], error) {
-	return readPage[Notification](ctx, c, "i/notifications-grouped", struct {
+	return readPage[Notification](ctx, c, "i/notifications", struct {
 		Paging
 		MarkAsRead bool `json:"markAsRead"` // Misskey's default is true
 	}{Paging: p})
