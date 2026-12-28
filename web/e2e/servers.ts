@@ -48,17 +48,34 @@ export const startSamples = () =>
   Server.start(["node", "dist-samples/server/samples.js"], {});
 
 // scripts/with-test-servers.sh sets the variables.
-const database = {
+const server = {
   MIKAO_DATABASE_URL: process.env.MIKAO_TEST_DATABASE_URL ?? "",
   MIKAO_DATABASE_PASSWORD: process.env.MIKAO_TEST_DATABASE_PASSWORD ?? "",
 };
 
-/** Creates the schema, once for all of a run's servers. */
-export function migrate() {
-  execFileSync("../bin/mikao", ["migrate"], {
+// Each worker has a database, since settings apply to all of a mikao.
+// Playwright gives every worker process a number of its own.
+const name = `e2e_${process.env.TEST_WORKER_INDEX}`;
+const database = {
+  ...server,
+  MIKAO_DATABASE_URL: server.MIKAO_DATABASE_URL.replace(/[^/]*$/, name),
+};
+
+/** Runs a command line of mikao, beside the server that is running. */
+export function mikao(...args: string[]) {
+  execFileSync("../bin/mikao", args, {
     env: { ...process.env, ...database },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+}
+
+/** Creates the worker's database, once. */
+export function createDatabase() {
+  execFileSync("../bin/createdb", [name], {
+    env: { ...process.env, ...server },
     stdio: "inherit",
   });
+  mikao("migrate");
 }
 
 /** Creates a user, whose name nobody else has, with this password. */

@@ -1,6 +1,6 @@
 import { test as base } from "@playwright/test";
 
-import { startMikao, startRenderer } from "./servers";
+import { createDatabase, startMikao, startRenderer } from "./servers";
 
 export interface Options {
   /** Whether the renderer runs; playwright.config.ts sets it. */
@@ -17,6 +17,7 @@ export const test = base.extend<
   rendered: [true, { option: true, scope: "worker" }],
   mikao: [
     async ({ rendered }, use, { workerIndex }) => {
+      createDatabase();
       const renderer = await startRenderer();
       const mikao = await startMikao(renderer.port, workerIndex);
       if (!rendered) await renderer.stop();
