@@ -21,10 +21,6 @@ and each decision it makes is a new file under
 - `scripts/check-todo.py` checks rows, files and dependencies against
   each other.
 
-## Foundation
-
-- [`frontend-skeleton`](todo/frontend-skeleton.md): Set up the React application, its Vite builds and the Node renderer, and serve pages from Go with a client-rendered fallback.
-
 ## Identity
 
 - [`users-roles`](todo/users-roles.md): Add users, roles and permission checks to the service layer, with password hashing and the audit log.

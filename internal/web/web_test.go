@@ -67,9 +67,13 @@ func TestHealth(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	h, err := Handler(Options{Log: slog.New(slog.DiscardHandler)})
+	if err != nil {
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithCancel(t.Context())
 	served := make(chan error, 1)
-	go func() { served <- Serve(ctx, ln, Handler(), slog.New(slog.DiscardHandler)) }()
+	go func() { served <- Serve(ctx, ln, h, slog.New(slog.DiscardHandler)) }()
 
 	client := http.Client{Timeout: 5 * time.Second}
 	res, err := client.Get("http://" + ln.Addr().String() + "/healthz")

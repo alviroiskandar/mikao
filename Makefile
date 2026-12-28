@@ -5,6 +5,10 @@ CACHE ?= $(CURDIR)/.cache
 
 # The Dockerfile uses the same Go image; change both together.
 GO_IMAGE := golang:1.27.4-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28
+# The Dockerfile uses the same Node image; change both together.
+NODE_IMAGE := node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
+# Its version is that of @playwright/test in web/package.json.
+PLAYWRIGHT_IMAGE := mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
 LINT_IMAGE := golangci/golangci-lint:v2.16.0@sha256:8e228091f8898f4c47250baee41ec2a45efe3a4e8d34872a3d041b05ce86ff93
 SQLC_IMAGE := sqlc/sqlc:1.32.0@sha256:49581261b60f244c19f4f60396036fa3f488b6c859ef3a1c07015fe4f1b08ca0
 
@@ -31,10 +35,14 @@ RUN := docker run --rm --init \
 	--env GOMAXPROCS=$(TOOL_CPUS) \
 	--env GOTOOLCHAIN=local
 
-.PHONY: build test vet lint fmt fmt-check tidy tidy-check generate check-generated check-todo image ci up down
+RUN_WEB := $(RUN) --workdir /src/web --env npm_config_cache=/cache/npm
 
-build: | $(CACHE)
-	$(RUN) --env CGO_ENABLED=0 $(GO_IMAGE) go build -trimpath -ldflags '$(LDFLAGS)' -o bin/mikao ./cmd/mikao
+.PHONY: build test vet lint fmt fmt-check tidy tidy-check generate check-generated check-todo image ci up down
+.PHONY: web-types web-build web-check web-lint web-fmt web-test web-e2e
+
+# The tag webassets embeds the browser's files; web/embed.go.
+build: web-build | $(CACHE)
+	$(RUN) --env CGO_ENABLED=0 $(GO_IMAGE) go build -tags webassets -trimpath -ldflags '$(LDFLAGS)' -o bin/mikao ./cmd/mikao
 
 # The tests have no internet access, so download the modules first.
 test: | $(CACHE)
@@ -73,14 +81,46 @@ check-generated: | $(CACHE)
 			{ echo "$$file: has no query file; run \"make generate\"" >&2; exit 1; }; \
 	done
 
+# Writes the TypeScript definitions of internal/web/pagedata.
+web-types: | $(CACHE)
+	$(RUN) $(GO_IMAGE) go test ./internal/web/pagedata -run TypeScriptIsCurrent -update
+
+# Packages may not run scripts while they are installed. npm rewrites
+# the target; touch makes it newer than the lock file in any case.
+NODE_MODULES := web/node_modules/.package-lock.json
+$(NODE_MODULES): web/package.json web/package-lock.json | $(CACHE)
+	$(RUN_WEB) $(NODE_IMAGE) npm ci --ignore-scripts --no-audit --no-fund
+	touch $@
+
+web-build: $(NODE_MODULES)
+	$(RUN_WEB) $(NODE_IMAGE) npm run build
+
+web-check: $(NODE_MODULES)
+	$(RUN_WEB) $(NODE_IMAGE) npm run check
+
+web-lint: $(NODE_MODULES)
+	$(RUN_WEB) $(NODE_IMAGE) npm run lint
+
+web-fmt: $(NODE_MODULES)
+	$(RUN_WEB) $(NODE_IMAGE) npm run format
+
+web-test: $(NODE_MODULES)
+	$(RUN_WEB) $(NODE_IMAGE) npm test
+
+# Runs what "build" made, in a browser, inside one container.
+web-e2e: build
+	POSTGRES_IMAGE=$(POSTGRES_IMAGE) REDIS_IMAGE=$(REDIS_IMAGE) \
+		scripts/with-test-servers.sh $(RUN_WEB) -- $(PLAYWRIGHT_IMAGE) npx playwright test
+
 check-todo:
 	scripts/check-todo.py
 
 image:
 	docker build --build-arg VERSION=$(VERSION) --tag mikao:dev .
+	docker build --target renderer --tag mikao-renderer:dev .
 
 # The checks don't depend on each other: "make -j4 ci" is faster.
-ci: check-todo fmt-check tidy-check check-generated vet lint test build
+ci: check-todo fmt-check tidy-check check-generated vet lint test build web-check web-lint web-test web-build web-e2e
 
 # Starts the development stack; the first run writes .env.
 up: .env

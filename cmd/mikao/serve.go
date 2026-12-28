@@ -12,6 +12,7 @@ import (
 	"mikao/internal/db"
 	"mikao/internal/netguard"
 	"mikao/internal/web"
+	webassets "mikao/web"
 )
 
 func serveCommand() *cobra.Command {
@@ -41,12 +42,22 @@ func serveCommand() *cobra.Command {
 				return err
 			}
 
+			handler, err := web.Handler(web.Options{
+				Origin:      cfg.Origin,
+				RendererURL: cfg.RendererURL,
+				Assets:      webassets.Assets(),
+				Log:         log,
+			})
+			if err != nil {
+				return err
+			}
+
 			var lc net.ListenConfig
 			ln, err := lc.Listen(cmd.Context(), "tcp", cfg.Listen)
 			if err != nil {
 				return fmt.Errorf("listen: %w", err)
 			}
-			return web.Serve(cmd.Context(), ln, web.Handler(), log)
+			return web.Serve(cmd.Context(), ln, handler, log)
 		},
 	}
 }

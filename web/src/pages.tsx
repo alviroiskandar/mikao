@@ -1,0 +1,56 @@
+import type { ComponentType } from "react";
+
+import type { Page } from "./pagedata.gen";
+import { Front } from "./pages/Front";
+import { NotFound } from "./pages/NotFound";
+import { ServerError } from "./pages/ServerError";
+
+export interface Head {
+  title: string;
+  /** Only pages open to search engines need one. */
+  description?: string;
+}
+
+interface Definition<D> {
+  Component: ComponentType<{ data: D }>;
+  head(data: D): Head;
+}
+
+type DataOf<N extends Page["name"]> = Extract<Page, { name: N }>["data"];
+
+/** How to show each page that Go can send; docs/design/06-web.md. */
+const definitions: { [N in Page["name"]]: Definition<DataOf<N>> } = {
+  front: {
+    Component: Front,
+    head: () => ({
+      title: "mikao - a web client for several Misskey accounts",
+      description:
+        "mikao is a self-hosted web client for Misskey. Connect several accounts, on one server or many, and use them side by side.",
+    }),
+  },
+  "not-found": {
+    Component: NotFound,
+    head: () => ({ title: "Page not found - mikao" }),
+  },
+  "server-error": {
+    Component: ServerError,
+    head: () => ({ title: "Something went wrong - mikao" }),
+  },
+};
+
+function definitionOf<N extends Page["name"]>(name: N): Definition<DataOf<N>> {
+  return definitions[name];
+}
+
+export function isKnown(page: Page): boolean {
+  return Object.hasOwn(definitions, page.name);
+}
+
+export function headOf(page: Page): Head {
+  return definitionOf(page.name).head(page.data);
+}
+
+export function PageContent({ page }: { page: Page }) {
+  const { Component } = definitionOf(page.name);
+  return <Component data={page.data} />;
+}

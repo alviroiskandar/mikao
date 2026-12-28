@@ -7,8 +7,8 @@ does everything the web interface does.
 
 ## State
 
-mikao is being built and not usable yet: the server only answers a
-health check.
+mikao is being built and not usable yet: the server only shows a front
+page.
 
 ## Documentation
 

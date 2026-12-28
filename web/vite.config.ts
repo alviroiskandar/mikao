@@ -1,0 +1,30 @@
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vitest/config";
+
+// "vite build" makes the browser's files, "vite build --ssr <entry>" the
+// renderer's single file.
+export default defineConfig(({ isSsrBuild }) => ({
+  plugins: [react()],
+  build: isSsrBuild
+    ? {
+        outDir: "dist-renderer",
+        copyPublicDir: false,
+        rollupOptions: { output: { entryFileNames: "renderer.js" } },
+        // Readable stack traces are all the renderer logs about errors.
+        minify: false,
+      }
+    : {
+        outDir: "dist",
+        // Go finds the hashed names in dist/.vite/manifest.json.
+        manifest: true,
+        rollupOptions: { input: "src/browser.tsx" },
+        // The content security policy has no data: URLs.
+        assetsInlineLimit: 0,
+      },
+  // The renderer's image has no node_modules.
+  ...(isSsrBuild && {
+    ssr: { noExternal: true as const },
+    define: { "process.env.NODE_ENV": '"production"' },
+  }),
+  test: { include: ["test/**/*.test.{ts,tsx}"] },
+}));

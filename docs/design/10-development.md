@@ -57,4 +57,9 @@ They are a compose project of their own, `mikao-misskey` in
 - Misskey tests run against the local instances and confirm what the
   design assumes about its API.
 - Browser tests cover rendering with and without the renderer, and two
-  accounts in two tabs.
+  accounts in two tabs. They fail on anything the browser complains
+  about, such as blocked content or differing renderings.
+
+`make ci` includes the browser tests; `make web-e2e` runs them alone. Go
+is tested and linted without the browser's files, which only `make
+build` and the image embed.

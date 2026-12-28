@@ -2,6 +2,9 @@ module mikao
 
 go 1.27.0
 
+// Packages from npm may contain Go files.
+ignore ./web/node_modules
+
 require (
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/jackc/pgx/v5 v5.14.1

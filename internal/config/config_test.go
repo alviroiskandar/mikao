@@ -31,14 +31,18 @@ func TestLoad(t *testing.T) {
 		"MIKAO_LOG_LEVEL":         "debug",
 		"MIKAO_DATABASE_URL":      "postgres://mikao@db/mikao",
 		"MIKAO_DATABASE_PASSWORD": "hunter2",
+		"MIKAO_ORIGIN":            "https://mikao.example/",
+		"MIKAO_RENDERER_URL":      "http://renderer:3000",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := Config{
-		Listen:   ":9000",
-		LogLevel: slog.LevelDebug,
-		Database: Database{URL: "postgres://mikao@db/mikao", Password: NewSecret("hunter2")},
+		Listen:      ":9000",
+		LogLevel:    slog.LevelDebug,
+		Database:    Database{URL: "postgres://mikao@db/mikao", Password: NewSecret("hunter2")},
+		Origin:      "https://mikao.example",
+		RendererURL: "http://renderer:3000",
 	}
 	if cfg != want {
 		t.Errorf("got %+v, want %+v", cfg, want)
@@ -59,5 +63,18 @@ func TestLoadDevMisskeyHosts(t *testing.T) {
 	}))
 	if err != nil || cfg.DevMisskeyHosts != "a:1,b:2" {
 		t.Errorf("got %q, %v", cfg.DevMisskeyHosts, err)
+	}
+}
+
+func TestOriginIsOnlySchemeAndHost(t *testing.T) {
+	for _, v := range []string{
+		"mikao.example", "ftp://mikao.example", "https://", "https://:443",
+		"https://mikao.example/path", "https://mikao.example?q", "https://mikao.example/#f",
+		"https://user@mikao.example", "https://mikao.example:port",
+	} {
+		_, err := Load(env(map[string]string{"MIKAO_ORIGIN": v}))
+		if err == nil || !strings.Contains(err.Error(), "MIKAO_ORIGIN") {
+			t.Errorf("%s: got error %v, want one naming MIKAO_ORIGIN", v, err)
+		}
 	}
 }
