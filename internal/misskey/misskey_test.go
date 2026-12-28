@@ -246,11 +246,11 @@ func TestMisskeyThread(t *testing.T) {
 		if first.CW == nil || *first.CW != "careful" || first.Visibility != VisibilityPublic || first.CreatedAt.IsZero() {
 			t.Errorf("got %+v", first)
 		}
-		second := a.post(t, NewNote{Text: "second", ReplyID: first.ID, LocalOnly: true})
+		second := a.post(t, NewNote{Text: "second", ReplyID: first.ID, LocalOnly: in.TakesWithNotes(t, "localOnly")})
 		third := a.post(t, NewNote{Text: "third", ReplyID: second.ID})
 		quote := a.post(t, NewNote{Text: "quote", RenoteID: first.ID})
 		renote := a.post(t, NewNote{RenoteID: first.ID})
-		if !renote.IsPureRenote() || quote.IsPureRenote() || renote.Renote == nil || renote.Renote.ID != first.ID || !second.LocalOnly {
+		if !renote.IsPureRenote() || quote.IsPureRenote() || renote.Renote == nil || renote.Renote.ID != first.ID || second.LocalOnly != in.TakesWithNotes(t, "localOnly") {
 			t.Errorf("got renote %+v, quote %+v, reply %+v", renote, quote, second)
 		}
 		if n := must(a.Note(ctx, third.ID))(t); n.Reply == nil || n.Reply.ID != second.ID {

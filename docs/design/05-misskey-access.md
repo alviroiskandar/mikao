@@ -53,7 +53,7 @@
 can do. `activeAccount` holds one, and the operations reach the server in no
 other way, nor do they ask what software it runs
 ([decision](decisions/2026-12-29-mastodon-structure.md)). `misskeyServer` is
-the only one so far: the client of `internal/misskey`, with three methods of
+the only one so far: the client of `internal/misskey`, with five methods of
 its own.
 
 - `Thread` and `Replies` read a thread. How many calls that takes, and how
@@ -64,6 +64,10 @@ its own.
   server that allows less needs a check in `newNote`, where the length of
   the text is checked.
 
+- `LocalNotes` says whether the server can keep a note to itself.
+- `Searchability` says who finds the next note by searching, for servers that
+  want to know.
+
 What comes from a `remoteServer` still has to go through `complete` or a
 `completion`.
 
@@ -71,8 +75,8 @@ For an account on a Mastodon server there is only the part of the interface
 that is about its key, `keyClient`, which `mastodonKey` answers.
 
 Only accounts that exist are reached like this. What a new server is and has
-(`new_server.go`), MiAuth, and the server details and emoji that are kept for
-all accounts still speak with Misskey directly.
+(`new_server.go`), MiAuth, and what is kept of a server for all accounts
+still speak with Misskey directly.
 
 The words of the interface are Misskey's. A client for Mastodon has to answer
 in them:
@@ -88,6 +92,8 @@ in them:
 | codes with a meaning of their own, such as `LTL_DISABLED` or `NO_FOLLOW_REQUEST` | the client sets the code where it can tell, by the details of the server or the status |
 | permissions                     | those that the scopes stand for, so that pages can explain what is missing. The server names the scopes only once, with the token, so `CheckPermissions` answers from what is stored |
 | `Emojis` of a note or user of the account's server, which `completion` fills in | come with each post and account; `completion` must not replace them |
+| `localOnly`                     | does not exist, so `LocalNotes` answers `LocalNotesLeave` |
+| `searchableBy`                  | does not exist, so `Searchability` answers nothing |
 | `StreamConnected`               | Mastodon confirms nothing; the client makes it up after a moment without an error |
 | `StreamRefused`                 | an error of the endpoint `streaming` with the status 401 |
 
@@ -324,10 +330,29 @@ pages, commands and whatever comes later.
 - A reply, quote or renote is never visible to more people than the other
   note. Misskey has the same rule, but changes the visibility without a
   word.
-- A reply in a channel must be public. Misskey publishes it even if it was
-  asked for a direct one.
+- A reply in a channel must be public, and stays on the server. Misskey
+  publishes it even if it was asked for a direct one. On a server where notes
+  cannot stay, those in channels do not either, and a reply to one is not in
+  the channel. It follows the visibility of the note there, like any reply. A
+  note in a channel that itself stays on its server always has the first rule.
 - Direct notes cannot be quoted or renoted, and those for followers only
   by their author. What stays on its server does so with its replies.
+- A note that is to stay on its server is sent only if the server says that
+  it takes `localOnly` ([decision](decisions/2026-12-29-notes-that-stay.md)).
+  Otherwise it is refused before anything is sent, and so is one that has to
+  stay because the other note does. The composer offers the option where it
+  exists. If mikao could not find out in time, it offers it too, and says that
+  the note is only sent if the server confirms it. A draft that has the option
+  keeps it on any server, so that its author decides.
+- Once a note is made, what the server says of its visibility, and of whether
+  it stays there, is compared with what was asked for. If it differs, the
+  author is told at once, on every server: Misskey itself shows notes of
+  silenced users, or with certain words, only in home timelines. This is no
+  error, as the note is made and must not be made again. The answer has it as
+  `warning`, and a scheduled post as the problem `other_audience`.
+- Some servers want to know who finds a note by searching. mikao sends what
+  the account's setting says, and otherwise that nobody but the author does
+  ([decision](decisions/2026-12-29-searchability.md)).
 - Misskey sends a direct reply to the author of the other note only, and to
   whom the text mentions. `ReadComposer` returns the others who take part,
   up to 20, so that they can be named and included.
@@ -375,6 +400,7 @@ has two parts, for what depends on who asks and for what does not
 | profiles       | 1 minute   | Redis  | going back and forth between pages; what the user does in other programs shows soon |
 | number of unread notifications, and whether there are follow requests | 50 seconds | Redis | a call for each account; a browser asks once a minute |
 | server details | 15 minutes | memory | only an administrator changes them |
+| what the server takes with a new note: whether it can stay there, and who finds it | 15 minutes | memory | it changes only with the software; before a note is sent that is to stay, the server is asked again |
 | emoji          | 15 minutes | memory | the same, and big servers have thousands |
 
 Everything else is asked for each time. Timelines, threads and

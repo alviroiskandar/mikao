@@ -121,6 +121,12 @@ func (s *Servers[T]) Get(ctx context.Context, user uuid.UUID, server netguard.Or
 	})
 }
 
+// Set keeps an answer that a user has got from a server in another way.
+func (s *Servers[T]) Set(user uuid.UUID, server netguard.Origin, value T) {
+	now := time.Now()
+	s.put(server, &serverEntry[T]{value: value, user: user, size: overhead + s.size(value), end: now.Add(s.limits.Lifetime), used: now})
+}
+
 func (s *Servers[T]) call(ctx context.Context, user uuid.UUID, server netguard.Origin) (T, error) {
 	select {
 	case s.calls.all <- struct{}{}:

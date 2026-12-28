@@ -13,11 +13,14 @@ type Posted struct {
 	// Note is null if the server did not describe it. It exists all the
 	// same.
 	Note *Note `json:"note"`
+	// Warning says for people what the server has changed about who can see
+	// the note, or is empty.
+	Warning string `json:"warning"`
 }
 
 // NewPosted presents a note that was posted with a connection.
 func NewPosted(c service.Connection, p service.Posted) Posted {
-	return Posted{Account: c.Address(), ID: p.ID, Note: optionalNote(p.Note)}
+	return Posted{Account: c.Address(), ID: p.ID, Note: optionalNote(p.Note), Warning: p.Warning}
 }
 
 // ChangedNote is a note after a reaction or a vote.
@@ -58,6 +61,8 @@ type Composer struct {
 	// many characters each.
 	MaxChoices  int `json:"maxChoices"`
 	ChoiceLimit int `json:"choiceLimit"`
+	// LocalNotes says whether the server can keep a note to itself.
+	LocalNotes service.LocalNotes `json:"localNotes"`
 	// Target is the note to reply to or to quote, or null.
 	Target *Target `json:"target"`
 }
@@ -68,7 +73,8 @@ type Target struct {
 	Quote bool `json:"quote"`
 	// Visibilities are the possible ones, the widest first.
 	Visibilities []misskey.Visibility `json:"visibilities"`
-	// LocalOnly means that it does not leave the server in any case.
+	// LocalOnly means that it does not leave the server in any case. A reply
+	// to a note in a channel is in the channel then, and only then.
 	LocalOnly bool `json:"localOnly"`
 	// Recipients are those who get a reply that is a direct note.
 	Recipients []MisskeyUser `json:"recipients"`
@@ -80,7 +86,7 @@ type Target struct {
 func NewComposer(c service.Composer) Composer {
 	result := Composer{
 		TextLimit: c.TextLimit, CWLimit: c.CWLimit, FileLimit: c.FileLimit, MaxFiles: c.MaxFiles,
-		DescriptionLimit: c.DescriptionLimit, MaxChoices: c.MaxChoices, ChoiceLimit: c.ChoiceLimit,
+		DescriptionLimit: c.DescriptionLimit, MaxChoices: c.MaxChoices, ChoiceLimit: c.ChoiceLimit, LocalNotes: c.LocalNotes,
 	}
 	if t := c.Target; t != nil {
 		result.Target = &Target{

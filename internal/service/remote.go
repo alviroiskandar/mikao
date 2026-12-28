@@ -179,6 +179,12 @@ func (s *Service) server(c db.Connection) (remoteServer, error) {
 	return misskeyServer{
 		s.waitingOut(s.clientFor(c.OwnerID, origin, key), c.ID),
 		func(ctx context.Context) (misskey.Meta, error) { return s.metas.Get(ctx, c.OwnerID, origin) },
+		func(ctx context.Context, latest bool) (misskey.NoteParameters, error) {
+			if latest {
+				return s.latestParameters(ctx, c.OwnerID, origin)
+			}
+			return s.parameters.Get(ctx, c.OwnerID, origin)
+		},
 	}, nil
 }
 

@@ -47,6 +47,8 @@ type Service struct {
 	answers *cache.Connections
 	metas   *cache.Servers[misskey.Meta]
 	emojis  *cache.Servers[emojiList]
+	// parameters are what servers take with a new note.
+	parameters *cache.Servers[misskey.NoteParameters]
 
 	mastodon bool // see WithMastodon
 
@@ -73,6 +75,7 @@ func WithCache(client *redis.Client, log *slog.Logger) Option {
 		calls := cache.NewCalls(serverCallsPerUser, serverCalls)
 		s.metas = cache.NewServers("meta", metaLimits, calls, log, s.loadMeta, metaSize)
 		s.emojis = cache.NewServers("emojis", emojiLimits, calls, log, s.loadEmojis, emojiSize)
+		s.parameters = cache.NewServers("parameters", metaLimits, calls, log, s.loadParameters, func(misskey.NoteParameters) int { return 0 })
 	}
 }
 

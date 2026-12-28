@@ -58,13 +58,14 @@ They are a compose project of their own, `mikao-misskey` in
     make forks-reset     remove them with their data
 
 They are the compose project `mikao-forks` with a file of credentials of
-its own. All together take 1 to 1.5 GB of memory, and `make test-forks`
+its own. All together take about 2 GB of memory, and `make test-forks`
 about a minute and a half.
 
 | Name        | What it is                       | Address                           |
 |-------------|----------------------------------|-----------------------------------|
 | `sharkey`   | Sharkey                          | `http://sharkey.localhost:4103`   |
 | `misskeyio` | the variant that misskey.io runs | `http://misskeyio.localhost:4104` |
+| `yojoart`   | yojo-art, a fork of CherryPick   | `http://yojoart.localhost:4105`   |
 
 `FORKS` names those that a target is for, all by default:
 
@@ -75,6 +76,9 @@ about a minute and a half.
   accounts with them.
 - Some servers take a note or a file that is sent again within a minute
   for a repetition, so tests give each a text or content of its own.
+- The pages of yojo-art load a script, styles and pictures from other hosts.
+  The test in the browser reaches none, and gives the page a script that does
+  nothing.
 - Tests ask an instance what it can do, with the methods of
   `misskeytest.Instance`, and never look at its name or version.
 - A new fork gets a service with a database of its own in

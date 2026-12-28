@@ -29,6 +29,12 @@ export function Compose({ data: { composer } }: { data: Data }) {
           <p className="notice">
             Posted as {posted.account}.{" "}
             <Link href={pages.note(posted.id)}>Show it</Link>
+            {posted.warning && (
+              <>
+                {" "}
+                <strong className="problem">{posted.warning}</strong>
+              </>
+            )}
           </p>
         )}
         {scheduled && (

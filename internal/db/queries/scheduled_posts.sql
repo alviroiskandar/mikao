@@ -13,11 +13,13 @@ WHERE connections.owner_id = $1 AND scheduled_posts.content IS NOT NULL;
 SELECT count(*) FROM scheduled_posts WHERE connection_id = $1 AND content IS NOT NULL;
 
 -- name: CountScheduledProblems :many
--- Counts those that wait for a decision of the owner.
+-- Counts those that wait for a decision of the owner, and those that were
+-- posted with a problem that the owner has not confirmed to know.
 SELECT scheduled_posts.connection_id, count(*) AS problems FROM scheduled_posts
 JOIN connections ON connections.id = scheduled_posts.connection_id
 WHERE connections.owner_id = @owner_id
     AND (scheduled_posts.state IN ('failed', 'unknown')
+        OR scheduled_posts.state = 'posted' AND scheduled_posts.problem <> ''
         OR scheduled_posts.state = 'sending' AND scheduled_posts.claimed_at < now() - @sending::interval)
 GROUP BY scheduled_posts.connection_id;
 
@@ -52,9 +54,11 @@ WHERE connection_id = @connection_id AND content IS NOT NULL
 ORDER BY due_at, id;
 
 -- name: ListPostedLately :many
+-- First those with a problem that the owner has not confirmed to know, as
+-- they are counted until then.
 SELECT * FROM scheduled_posts
 WHERE connection_id = @connection_id AND state = 'posted'
-ORDER BY changed_at DESC, id DESC
+ORDER BY problem <> '' DESC, changed_at DESC, id DESC
 LIMIT @max_rows;
 
 -- name: ChangeScheduledPost :one
@@ -62,7 +66,9 @@ LIMIT @max_rows;
 UPDATE scheduled_posts
 SET state = @state, content = @content, due_at = @due_at, next_try_at = @due_at,
     attempts = 0, version = version + 1, claim = NULL,
-    problem = '', problem_detail = '', changed_at = now()
+    problem = '', problem_detail = '',
+    -- That of a posted one is the time of posting.
+    changed_at = CASE WHEN scheduled_posts.state = 'posted' THEN changed_at ELSE now() END
 WHERE id = @id
 RETURNING *;
 

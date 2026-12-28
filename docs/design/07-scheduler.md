@@ -13,7 +13,7 @@ A post is in one of these states:
 |-------------|---------------------------------------------|-----------------------|
 | `pending`   | waits for its time                          | change, cancel        |
 | `sending`   | the server is being asked                   | wait                  |
-| `posted`    | with the id of the note                     |                       |
+| `posted`    | with the id of the note                     | confirm to know of a problem |
 | `failed`    | it was not posted, and will not be by itself | change, send now, discard |
 | `unknown`   | it may have been posted or not              | say which, discard    |
 | `cancelled` |                                             |                       |
@@ -35,8 +35,9 @@ them may run, and each may end at any moment.
 
 1. It reserves a post, for two minutes. The post stays `pending`, and its
    owner notices nothing.
-2. It reads what it takes to send it: the limits of the server, and the
-   note that it replies to or quotes.
+2. It reads what it takes to send it: the limits of the server, whether it
+   can keep a note to itself if this one is to stay there, and the note that
+   it replies to or quotes.
 3. One transaction locks the owner, the connection and the post. It looks
    whether the owner is enabled, the connection can be used and still has
    the same key, and the reservation stands. Then it writes `sending`.
@@ -85,7 +86,9 @@ A post is sent up to an hour after its time, and never later by itself
 ([decision](decisions/2026-12-28-late-posts.md)).
 
 Every page shows how many posts of each account have failed or are
-unknown. The page of the scheduled posts is there in every state of the
+unknown. It counts those too that were posted, but by the server's answer for
+others than their author chose ([section 5](05-misskey-access.md)), until the
+owner confirms to know that. The page of the scheduled posts is there in every state of the
 connection, and so are the operations that need no server.
 
 An unknown post goes back to its own time if the owner says that it was

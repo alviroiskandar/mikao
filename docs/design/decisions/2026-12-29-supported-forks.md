@@ -1,4 +1,4 @@
-# 2026-12-29: Sharkey and misskey.io are supported, other forks not yet
+# 2026-12-29: Sharkey, misskey.io and yojo-art are supported
 
 - **Sharkey** from 2025.4.7 on. All tests of real servers pass with that
   release and with 2025.4.8, which `make test-forks` runs. Of the forks that
@@ -10,17 +10,22 @@
   nothing for older ones. The tests run against a local instance with the
   default settings, and never against misskey.io itself.
 
-Next would be **yojo-art**, which is based on Misskey 2026.10.0 and is
-maintained. A trial with 1.12.0 passed most tests. It is not supported, as it
-needs a decision about who sees a note
-(`docs/todo/misskey-forks.md`):
+- **yojo-art** from 1.12.0 on, which the tests run. It is a fork of
+  CherryPick, based on Misskey 2026.10.0, and is maintained. It treats who
+  sees a note differently:
+  - It has no notes that stay on their server, so mikao offers and sends none
+    there ([decision](2026-12-29-notes-that-stay.md)).
+  - Notes in its channels can go to other servers, and a reply to one is not
+    in the channel. mikao offers for it what it offers for any reply.
+  - A note says who finds it by searching. mikao follows the setting of the
+    account ([decision](2026-12-29-searchability.md)).
 
-- It has no notes that stay on their server. It ignores the wish for one,
-  and sends the note to other servers.
-- Its channels are not only for its own server either, and replies in them
-  need not be public.
-- A note has a setting for searching, `searchableBy`. mikao does not send it,
-  and would have to offer it or decide on a value.
+  mikao does not show what only yojo-art has: the title and the time of an
+  event that a note announces, and when a note is going to be deleted by
+  itself.
+
+mikao keeps to the limits of Misskey where a fork allows more, such as the
+longer content warnings of Sharkey. Nobody has missed that yet.
 
 Not planned, as of this date:
 

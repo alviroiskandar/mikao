@@ -6,13 +6,15 @@
 # run "make forks-reset" before changing them.
 SHARKEY_PORT ?= 4103
 MISSKEYIO_PORT ?= 4104
-export SHARKEY_PORT MISSKEYIO_PORT
+YOJOART_PORT ?= 4105
+export SHARKEY_PORT MISSKEYIO_PORT YOJOART_PORT
 
 # The forks to start, seed and test, by the names of their services. For one
 # alone: "make forks-up test-forks FORKS=sharkey".
-FORKS ?= sharkey misskeyio
+FORKS ?= sharkey misskeyio yojoart
 sharkey_URL = http://sharkey.localhost:$(SHARKEY_PORT)
 misskeyio_URL = http://misskeyio.localhost:$(MISSKEYIO_PORT)
+yojoart_URL = http://yojoart.localhost:$(YOJOART_PORT)
 
 FORKS_COMPOSE := docker compose --file deploy/misskey/forks.yaml
 # A file of their own keeps the forks out of the tests of the pair.

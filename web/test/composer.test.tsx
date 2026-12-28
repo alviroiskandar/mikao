@@ -43,8 +43,12 @@ const compose = (changes: Partial<Composer> = {}): Page => ({
     },
   },
 });
-const about = (changes: Partial<Target>): Page =>
+const about = (
+  changes: Partial<Target>,
+  server: Partial<Composer> = {},
+): Page =>
   compose({
+    ...server,
     target: {
       note: noteWith({ id: "n1", text: "other" }),
       quote: false,
@@ -59,6 +63,7 @@ const posted: Posted = {
   account: "alice@misskey.example",
   id: "p1",
   note: null,
+  warning: "",
 };
 const post = `POST ${api}/notes`;
 const button = "Post as alice@misskey.example";
@@ -320,6 +325,14 @@ test("a direct reply names those who get it", async () => {
   });
 });
 
+test("a reply to a channel can be outside of it", async () => {
+  const note = noteWith({ id: "n1", channel: "Cooking" });
+  await open(about({ note }, { localNotes: "leave" }));
+  expect(text()).toContain("Cooking, but this reply will not be in the ch");
+  expect(text()).not.toContain("Only on this server");
+  expect(field("Who can see it").querySelectorAll("option")).toHaveLength(3);
+});
+
 test("a reply in a channel says that everybody can read it", async () => {
   await open(
     about({
@@ -333,6 +346,50 @@ test("a reply in a channel says that everybody can read it", async () => {
     checked: true,
     disabled: true,
   });
+});
+
+const localOnly = "Only on this server";
+const leaves = "This server sends every note to other servers too.";
+
+test("a server that keeps no note to itself does not offer to", async () => {
+  await open(compose({ localNotes: "leave" }));
+  expect(text()).not.toContain(localOnly);
+  await open(compose({ localNotes: "unsure" }));
+  expect(text()).not.toContain("mikao does not know yet");
+  await act(async () => field(localOnly).click());
+  expect(text()).toContain("mikao does not know yet");
+});
+
+test("a draft that is to stay on the server says that it cannot", async () => {
+  await open(compose());
+  await type("Text", "hello");
+  await act(async () => field(localOnly).click());
+  await open(compose({ localNotes: "leave" }));
+  expect(text()).toContain(leaves);
+  answers.set(post, refusal("local_notes_leave", 422));
+  await click(button);
+  expect(sent()[0]?.post.localOnly).toBe(true);
+  // Only its author can change that.
+  await act(async () => field(localOnly).click());
+  expect(text()).not.toContain(localOnly);
+  answers.set(post, json(posted, 201));
+  await click(button);
+  expect(sent()[1]?.post.localOnly).toBe(false);
+});
+
+test("a reply that has to stay on such a server cannot be sent", async () => {
+  await open(about({ localOnly: true }, { localNotes: "leave" }));
+  expect(text()).toContain("so this one cannot be posted");
+  expect(field(localOnly)).toHaveProperty("disabled", true);
+});
+
+test("a server that shows the note to others is named at once", async () => {
+  await open(compose());
+  await type("Text", "hello");
+  answers.set(post, json({ ...posted, warning: "It does not stay." }, 201));
+  await click(button);
+  expect(text()).toContain("Show it It does not stay.");
+  expect(field("Text").value).toBe("");
 });
 
 test("a poll and a content warning", async () => {

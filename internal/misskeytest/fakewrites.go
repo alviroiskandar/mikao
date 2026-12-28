@@ -27,6 +27,7 @@ type FakePost struct {
 	// VisibleUserIDs are the recipients of a direct note.
 	VisibleUserIDs []string  `json:"visibleUserIds"`
 	LocalOnly      bool      `json:"localOnly"`
+	SearchableBy   string    `json:"searchableBy,omitempty"`
 	ReplyID        string    `json:"replyId"`
 	RenoteID       string    `json:"renoteId"`
 	FileIDs        []string  `json:"fileIds"`
@@ -260,7 +261,7 @@ func (f *Fake) create(post FakePost, key *FakeKey) (answer any, status int, code
 			return nil, http.StatusBadRequest, map[bool]string{true: "NO_SUCH_REPLY_TARGET", false: "NO_SUCH_RENOTE_TARGET"}[id == post.ReplyID]
 		}
 	}
-	more := map[string]any{"visibility": post.Visibility, "localOnly": post.LocalOnly}
+	more := map[string]any{"visibility": post.Visibility, "localOnly": post.LocalOnly && !slices.Contains(f.ignoring, "localOnly")}
 	if post.Visibility == "specified" {
 		more["visibleUserIds"] = post.VisibleUserIDs
 	}
@@ -286,6 +287,7 @@ func (f *Fake) create(post FakePost, key *FakeKey) (answer any, status int, code
 		}
 		more["poll"], more["hasPoll"] = poll, true
 	}
+	maps.Copy(more, f.making)
 	note := FakeNote{By: key.Username, Text: post.Text, CW: post.CW, ReplyID: post.ReplyID, RenoteID: post.RenoteID, More: more, posted: true}
 	note.ID = f.addNote(note)
 	post.ID, post.By = note.ID, key.Username

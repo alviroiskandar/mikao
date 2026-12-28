@@ -21,10 +21,12 @@ type NewNote struct {
 	Visibility     Visibility `json:"visibility"`
 	VisibleUserIDs []string   `json:"visibleUserIds,omitempty"`
 	LocalOnly      bool       `json:"localOnly"`
-	ReplyID        string     `json:"replyId,omitempty"`
-	RenoteID       string     `json:"renoteId,omitempty"`
-	FileIDs        []string   `json:"fileIds,omitempty"`
-	Poll           *NewPoll   `json:"poll,omitempty"`
+	// SearchableBy is for servers that have it. Their default is public.
+	SearchableBy Searchability `json:"searchableBy,omitempty"`
+	ReplyID      string        `json:"replyId,omitempty"`
+	RenoteID     string        `json:"renoteId,omitempty"`
+	FileIDs      []string      `json:"fileIds,omitempty"`
+	Poll         *NewPoll      `json:"poll,omitempty"`
 }
 
 // NewPoll is a poll to post.

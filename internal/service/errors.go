@@ -97,6 +97,12 @@ var (
 	// ErrNotToPassOn means that a note is not for everybody, so that others
 	// than its author can neither renote nor quote it.
 	ErrNotToPassOn = errors.New("the author does not let the note be renoted or quoted")
+	// ErrLocalNotesLeave means that a note is to stay on the server, by the
+	// wish of its author or as it is about one that does, but that the
+	// server would send it to others. ErrLocalNotesUnsure means that the
+	// server does not say whether it would.
+	ErrLocalNotesLeave  = errors.New("the note was not sent: it is to stay on the server, but this server sends every note to other servers too")
+	ErrLocalNotesUnsure = errors.New("the note was not sent: it is to stay on the server, but the server does not say whether it would keep it to itself")
 	// ErrNotOwnNote means that somebody else has written a note.
 	ErrNotOwnNote = errors.New("the note is by somebody else")
 	// ErrNotApproved means that a MiAuth request was not approved, or
@@ -118,7 +124,7 @@ var (
 	ErrServerNotAllowed = errors.New("accounts on this server may not be connected")
 	// ErrServerLacks means that a server does not have all that mikao
 	// needs, by its own list. The text is for users.
-	ErrServerLacks = errors.New("this server lacks functions that mikao needs; it works with Misskey from 2026.9.0 on and with Sharkey from 2025.4.7 on")
+	ErrServerLacks = errors.New("this server lacks functions that mikao needs; it works with Misskey from 2026.9.0 on, Sharkey from 2025.4.7 on and yojo-art from 1.12.0 on")
 	// ErrTooManyConnections means that the owner has as many connections
 	// as the settings allow.
 	ErrTooManyConnections = errors.New("the user has as many connections as allowed")

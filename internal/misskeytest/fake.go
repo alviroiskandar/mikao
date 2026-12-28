@@ -37,6 +37,10 @@ type Fake struct {
 	emojis   map[string]string
 	keysStay bool
 	lacking  []string
+	ignoring []string
+	untold   bool
+	taking   []string
+	making   map[string]any
 	fakeNotes
 	fakeUsers
 	fakeNotifications
@@ -53,6 +57,8 @@ type FakeKey struct {
 	Permissions []string
 	// Follows has the ids of users.
 	Follows []string
+	// SearchableBy is a setting that only some servers have.
+	SearchableBy string
 	// FollowRequests is whether somebody asks to follow the account.
 	FollowRequests bool
 }
@@ -180,10 +186,58 @@ func (f *Fake) SetLacking(endpoints ...string) {
 	f.lacking = endpoints
 }
 
+// SetIgnoring makes a server that does not know these parameters of
+// notes/create, and ignores them. Posts has them all the same.
+func (f *Fake) SetIgnoring(parameters ...string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ignoring = parameters
+}
+
+// SetTaking makes a server that knows further parameters of notes/create.
+func (f *Fake) SetTaking(parameters ...string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.taking = parameters
+}
+
+// SetUntold has the server not say which parameters it knows, or say it.
+func (f *Fake) SetUntold(untold bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.untold = untold
+}
+
+// SetMaking has the server give new notes these fields, as Misskey calls
+// them, whatever it is asked for.
+func (f *Fake) SetMaking(fields map[string]any) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.making = fields
+}
+
+// parameters answers what an endpoint takes, of which it knows only one.
+func (f *Fake) parameters(body []byte) any {
+	var params struct{ Endpoint string }
+	if f.untold || json.Unmarshal(body, &params) != nil || params.Endpoint != "notes/create" {
+		return nil
+	}
+	list := []map[string]string{}
+	for _, name := range []string{"visibility", "visibleUserIds", "cw", "localOnly", "replyId", "renoteId", "text", "fileIds", "poll"} {
+		if !slices.Contains(f.ignoring, name) {
+			list = append(list, map[string]string{"name": name, "type": "String"})
+		}
+	}
+	for _, name := range f.taking {
+		list = append(list, map[string]string{"name": name, "type": "String"})
+	}
+	return map[string]any{"params": list}
+}
+
 // endpoints is the server's list of what it has.
 func (f *Fake) endpoints() []string {
 	list := []string{
-		"endpoints", "meta", "emojis", "i", "i/revoke-token", "users/notes", "notes/timeline", "notes/local-timeline", "notes/hybrid-timeline",
+		"endpoint", "endpoints", "meta", "emojis", "i", "i/revoke-token", "users/notes", "notes/timeline", "notes/local-timeline", "notes/hybrid-timeline",
 		"notes/global-timeline", "notes/show", "notes/children", "notes/conversation",
 	}
 	for _, more := range []map[string]string{probed, userEndpoints, notificationEndpoints, writePermissions} {
@@ -264,13 +318,15 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusServiceUnavailable)
 	case fails && !failure.After:
 		fail(failure.Status, failure.Code)
-	case (endpoint == "meta" || endpoint == "emojis") && token != "":
+	case (endpoint == "meta" || endpoint == "emojis" || endpoint == "endpoint") && token != "":
 		f.problem("%s was called with a key", endpoint)
 		fail(http.StatusForbidden, "PERMISSION_DENIED")
 	case endpoint == "emojis":
 		answer(map[string]any{"emojis": f.emojiList()})
 	case endpoint == "meta":
 		answer(f.meta())
+	case endpoint == "endpoint":
+		answer(f.parameters(body))
 	case endpoint == "endpoints":
 		answer(f.endpoints())
 	case endpoint == "i/revoke-token" && (token == "" || f.keysStay):
@@ -306,6 +362,7 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		answer(map[string]any{
 			"id": key.ID, "username": key.Username, "name": key.Name, "avatarUrl": key.AvatarURL,
+			"searchableBy":                    key.SearchableBy,
 			"unreadNotificationsCount":        f.unread(key.Username),
 			"hasPendingReceivedFollowRequest": key.FollowRequests || f.isAsked(key.ID),
 		})

@@ -17,10 +17,16 @@ connections, read the audit log and change the system settings. All of
 this is possible on the command line too.
 
 It works with Misskey from release 2026.9.0 on, with Sharkey from
-2025.4.7 on, and with the variant that misskey.io runs. Other forks may
-work, but are not tested. Sharkey and misskey.io do not let mikao revoke
-access tokens: one that mikao no longer needs stays valid until you
-delete it in the settings of your server.
+2025.4.7 on, with yojo-art from 1.12.0 on, and with the variant that
+misskey.io runs. Other forks may work, but are not tested.
+
+- Sharkey and misskey.io do not let mikao revoke access tokens: one that
+  mikao no longer needs stays valid until you delete it in the settings
+  of your server.
+- yojo-art sends every note to other servers, so mikao does not offer to
+  keep one on the server there. Searches find your notes as the settings
+  of your account there say. If you have chosen nothing, only you find
+  them.
 
 ## Documentation
 

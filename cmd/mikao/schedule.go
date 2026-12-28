@@ -292,7 +292,9 @@ func scheduleResolveCommand(account *accountFlags) *cobra.Command {
 		Short: "Say whether a scheduled post was posted that is unknown",
 		Long: `Say whether a scheduled post was posted, if mikao does not know. Look for the note
 first. "posted" deletes the text here. With "not-posted" it is sent at its time,
-or now if that is over: if the note was there after all, it is there twice.`,
+or now if that is over: if the note was there after all, it is there twice.
+
+"posted" also confirms that you know about a problem of a post that was posted.`,
 		Args: cobra.MatchAll(cobra.ExactArgs(2), func(_ *cobra.Command, args []string) error {
 			if args[1] != "posted" && args[1] != "not-posted" {
 				return usageError(`say "posted" or "not-posted"`)

@@ -22,8 +22,8 @@ type ScheduledPost struct {
 	Post       *service.Post                `json:"post"`
 	Files      []service.ScheduledFile      `json:"files"`
 	Recipients []service.ScheduledRecipient `json:"recipients"`
-	// Problem is why it failed or is unknown, or why it was not sent at its
-	// time but waits for another try. It is null if there is none.
+	// Problem is why it failed or is unknown, why it was not sent at its time
+	// but waits for another try, or what is wrong with the posted note. It is null if there is none.
 	Problem *ScheduleProblem `json:"problem"`
 	// RetryAt is the time of that, or null.
 	RetryAt *time.Time `json:"retryAt"`
@@ -70,7 +70,8 @@ type ScheduledPosts struct {
 	// Waiting has those that were neither posted nor cancelled, by their
 	// time. Failed and unknown ones are among them.
 	Waiting []ScheduledPost `json:"waiting"`
-	// Posted has those that were posted lately, the last first.
+	// Posted has those that were posted lately, the last first, but before
+	// them those with a problem.
 	Posted []ScheduledPost `json:"posted"`
 }
 

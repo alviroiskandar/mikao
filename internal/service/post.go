@@ -133,9 +133,10 @@ func (s *Service) Post(ctx context.Context, actor Actor, id uuid.UUID, key strin
 	if err := p.Check(); err != nil {
 		return Posted{}, err
 	}
+	wish := misskey.NewNote{Visibility: p.Visibility, LocalOnly: p.LocalOnly}
 	var posted Posted
 	err := s.useConnection(ctx, actor, id, ActionConnectionPost, func(ctx context.Context, a *activeAccount) (err error) {
-		posted, err = a.submit(ctx, key, p, func(ctx context.Context) (misskey.NewNote, error) { return a.newNote(ctx, p) })
+		posted, err = a.submit(ctx, key, p, wish, func(ctx context.Context) (misskey.NewNote, error) { return a.newNote(ctx, p) })
 		return err
 	})
 	return posted, explainRefusal(err)
@@ -165,7 +166,7 @@ func (a *activeAccount) newNote(ctx context.Context, p Post) (misskey.NewNote, e
 		if err != nil {
 			return misskey.NewNote{}, err
 		}
-		allowed, err := a.audienceFor(to, target.quote)
+		allowed, err := a.audienceFor(ctx, to, target.quote)
 		if err != nil {
 			return misskey.NewNote{}, err
 		}
@@ -180,6 +181,15 @@ func (a *activeAccount) newNote(ctx context.Context, p Post) (misskey.NewNote, e
 			note.Poll.ExpiresAt = time.Now().Add(time.Duration(p.Poll.OpenFor) * time.Second)
 		}
 	}
+	return a.ready(ctx, note)
+}
+
+// ready checks and completes a note that is sent next.
+func (a *activeAccount) ready(ctx context.Context, note misskey.NewNote) (misskey.NewNote, error) {
+	if err := a.checkLocal(ctx, note); err != nil {
+		return misskey.NewNote{}, err
+	}
+	note.SearchableBy = a.Searchability(ctx)
 	return note, nil
 }
 
@@ -198,12 +208,12 @@ func (s *Service) Renote(ctx context.Context, actor Actor, id uuid.UUID, key, no
 	content := map[string]string{"renote": noteID, "visibility": string(visibility)}
 	var posted Posted
 	err := s.useConnection(ctx, actor, id, ActionConnectionRenote, func(ctx context.Context, a *activeAccount) (err error) {
-		posted, err = a.submit(ctx, key, content, func(ctx context.Context) (misskey.NewNote, error) {
+		posted, err = a.submit(ctx, key, content, misskey.NewNote{Visibility: visibility}, func(ctx context.Context) (misskey.NewNote, error) {
 			original, err := a.Note(ctx, noteID)
 			if err != nil {
 				return misskey.NewNote{}, err
 			}
-			allowed, err := a.audienceFor(original, true)
+			allowed, err := a.audienceFor(ctx, original, true)
 			if err != nil {
 				return misskey.NewNote{}, err
 			}
@@ -213,7 +223,7 @@ func (s *Service) Renote(ctx context.Context, actor Actor, id uuid.UUID, key, no
 			if !slices.Contains(allowed.visibilities, visibility) {
 				return misskey.NewNote{}, &InputError{"visibility", allowed.why}
 			}
-			return misskey.NewNote{RenoteID: noteID, Visibility: visibility, LocalOnly: allowed.localOnly}, nil
+			return a.ready(ctx, misskey.NewNote{RenoteID: noteID, Visibility: visibility, LocalOnly: allowed.localOnly})
 		})
 		return err
 	})

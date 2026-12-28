@@ -55,7 +55,7 @@ func addPostFlags(cmd *cobra.Command, visibility string) *postFlags {
 	flags := cmd.Flags()
 	flags.StringVar(&f.visibility, "visibility", "", "who can see it: public, home, followers or specified ("+visibility+")")
 	flags.StringArrayVar(&f.to, "to", nil, "with --visibility specified, a user who gets it, as @<user> or @<user>@<host>; can be repeated")
-	flags.BoolVar(&f.post.LocalOnly, "local-only", false, "keep it on the account's server")
+	flags.BoolVar(&f.post.LocalOnly, "local-only", false, "keep it on the account's server; refused if the server cannot do that")
 	flags.StringVar(&f.post.CW, "cw", "", "a content warning, behind which the rest is hidden")
 	flags.StringArrayVar(&f.files, "file", nil, "a file to attach; can be repeated")
 	flags.StringArrayVar(&f.descriptions, "description", nil, "describes a file; the first is for the first --file, and so on")
@@ -176,6 +176,17 @@ func (f *postFlags) complete(cmd *cobra.Command, s session, c service.Connection
 	if err := f.check(); err != nil {
 		return err
 	}
+	if len(f.files) > 0 && f.post.LocalOnly {
+		// Otherwise the files would be uploaded for nothing. What is asked
+		// here is not the last word: Post asks again.
+		composer, err := s.ReadComposer(ctx, s.actor, c.ID, "", "")
+		if err == nil && composer.LocalNotes == service.LocalNotesLeave {
+			err = service.ErrLocalNotesLeave
+		}
+		if err != nil {
+			return fmt.Errorf("%s: %w", c.Address(), err)
+		}
+	}
 	for i, path := range f.files {
 		file, err := f.upload(cmd, s, c, i)
 		if err != nil {
@@ -287,6 +298,7 @@ func addNoteAboutRun(cmd *cobra.Command, account *accountFlags, flags *postFlags
 			return fmt.Errorf("%s: %w", c.Address(), err)
 		}
 		target := composer.Target
+		flags.post.LocalOnly = flags.post.LocalOnly || target.LocalOnly
 		if flags.post.Visibility == "" {
 			flags.post.Visibility = target.Visibilities[0]
 		}
@@ -420,6 +432,10 @@ func changeNoteCommand(account *accountFlags, use, short, done string, args int,
 }
 
 func presentPosted(cmd *cobra.Command, done string, p api.Posted) error {
+	if p.Warning != "" {
+		// Not an error: whoever tries again would post it twice.
+		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), p.Warning)
+	}
 	return presentText(cmd, p, aboutNote(done+" as "+p.Account, p.ID, p.Note))
 }
 

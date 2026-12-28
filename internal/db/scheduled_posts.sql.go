@@ -38,7 +38,9 @@ const changeScheduledPost = `-- name: ChangeScheduledPost :one
 UPDATE scheduled_posts
 SET state = $1, content = $2, due_at = $3, next_try_at = $3,
     attempts = 0, version = version + 1, claim = NULL,
-    problem = '', problem_detail = '', changed_at = now()
+    problem = '', problem_detail = '',
+    -- That of a posted one is the time of posting.
+    changed_at = CASE WHEN scheduled_posts.state = 'posted' THEN changed_at ELSE now() END
 WHERE id = $4
 RETURNING id, connection_id, key_hash, state, content, due_at, next_try_at, attempts, version, claim, claimed_at, problem, problem_detail, note_id, created_at, changed_at
 `
@@ -110,6 +112,7 @@ SELECT scheduled_posts.connection_id, count(*) AS problems FROM scheduled_posts
 JOIN connections ON connections.id = scheduled_posts.connection_id
 WHERE connections.owner_id = $1
     AND (scheduled_posts.state IN ('failed', 'unknown')
+        OR scheduled_posts.state = 'posted' AND scheduled_posts.problem <> ''
         OR scheduled_posts.state = 'sending' AND scheduled_posts.claimed_at < now() - $2::interval)
 GROUP BY scheduled_posts.connection_id
 `
@@ -124,7 +127,8 @@ type CountScheduledProblemsRow struct {
 	Problems     int64
 }
 
-// Counts those that wait for a decision of the owner.
+// Counts those that wait for a decision of the owner, and those that were
+// posted with a problem that the owner has not confirmed to know.
 func (q *Queries) CountScheduledProblems(ctx context.Context, arg CountScheduledProblemsParams) ([]CountScheduledProblemsRow, error) {
 	rows, err := q.db.Query(ctx, countScheduledProblems, arg.OwnerID, arg.Sending)
 	if err != nil {
@@ -422,7 +426,7 @@ func (q *Queries) HoldScheduledPosts(ctx context.Context, arg HoldScheduledPosts
 const listPostedLately = `-- name: ListPostedLately :many
 SELECT id, connection_id, key_hash, state, content, due_at, next_try_at, attempts, version, claim, claimed_at, problem, problem_detail, note_id, created_at, changed_at FROM scheduled_posts
 WHERE connection_id = $1 AND state = 'posted'
-ORDER BY changed_at DESC, id DESC
+ORDER BY problem <> '' DESC, changed_at DESC, id DESC
 LIMIT $2
 `
 
@@ -431,6 +435,8 @@ type ListPostedLatelyParams struct {
 	MaxRows      int32
 }
 
+// First those with a problem that the owner has not confirmed to know, as
+// they are counted until then.
 func (q *Queries) ListPostedLately(ctx context.Context, arg ListPostedLatelyParams) ([]ScheduledPost, error) {
 	rows, err := q.db.Query(ctx, listPostedLately, arg.ConnectionID, arg.MaxRows)
 	if err != nil {

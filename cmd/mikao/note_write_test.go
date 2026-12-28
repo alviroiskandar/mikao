@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"mikao/internal/api"
 	"mikao/internal/misskey"
@@ -150,5 +151,41 @@ func TestNotePostWithoutAnAnswer(t *testing.T) {
 	}
 	if n := len(c.server.Posts()); n != 1 {
 		t.Errorf("%d notes", n)
+	}
+}
+
+func TestNotesThatCannotStay(t *testing.T) {
+	c := newAccountCLI(t)
+	connection, _ := c.connect("alice", c.server, "ali")
+	id := c.server.AddNotes(misskeytest.FakeNote{By: "uma", Text: "local", More: map[string]any{"localOnly": true}})[0]
+	c.server.SetIgnoring("localOnly")
+	path := filepath.Join(t.TempDir(), "a.txt")
+	if err := os.WriteFile(path, []byte("content"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"note", "post", "x", "--local-only"},
+		{"note", "post", "x", "--local-only", "--file", path},
+		{"note", "reply", id, "x", "--file", path},
+		{"note", "renote", id},
+		{"schedule", "post", "x", "--local-only", "--at", time.Now().Add(time.Hour).Format(time.RFC3339)},
+	} {
+		_, errOut := c.run(exitRefused, "", append(args, "--account", connection.Account)...)
+		if !strings.Contains(errOut, "to other servers too") {
+			t.Errorf("%v: got %s", args, errOut)
+		}
+	}
+	if posts, files := c.server.Posts(), c.server.Files(); len(posts)+len(files) != 0 {
+		t.Errorf("sent were %+v and %+v", posts, files)
+	}
+}
+
+func TestNoteForOthersThanChosen(t *testing.T) {
+	c := newAccountCLI(t)
+	connection, _ := c.connect("alice", c.server, "ali")
+	c.server.SetMaking(map[string]any{"localOnly": false})
+	out, errOut := c.run(exitOK, "", "note", "post", "x", "--local-only", "--json", "--account", connection.Account)
+	if warning := decode[api.Posted](t, out).Warning; !strings.Contains(warning, "does not stay") || errOut != warning+"\n" {
+		t.Errorf("got %q and %q", warning, errOut)
 	}
 }

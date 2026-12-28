@@ -24,6 +24,10 @@ const (
 	// or the key invalid.
 	ProblemUnusable ScheduleProblem = "account_unusable"
 
+	// ProblemOtherAudience is that of a post that was posted, but not for
+	// those whom its author chose. The detail says all.
+	ProblemOtherAudience ScheduleProblem = "other_audience"
+
 	problemNoAnswer    ScheduleProblem = "no_answer"
 	problemInvalid     ScheduleProblem = "invalid"
 	problemRateLimited ScheduleProblem = "rate_limited"
@@ -61,6 +65,8 @@ var problems = []problem{
 	{name: "too_many_mentions", err: ErrTooManyMentions, text: "The server does not allow so many mentions."},
 	{name: "not_to_pass_on", err: ErrNotToPassOn, text: "The author of the other note does not let it be quoted."},
 	{name: "not_to_pass_on", err: ErrChannelOnly},
+	{name: "local_notes_leave", err: ErrLocalNotesLeave, text: "It is to stay on the server, but this server sends every note to other servers too."},
+	{name: "local_notes_unsure", err: ErrLocalNotesUnsure, text: "It is to stay on the server, but the server does not say whether it would keep it to itself."},
 	{name: "note_gone", err: ErrNoteHidden, text: "The note that it replies to or quotes was deleted, or cannot be read any more."},
 	{name: "note_gone", err: misskey.ErrNotFound},
 	{name: "permission_missing", err: misskey.ErrPermissionMissing, text: "The access token of the account does not allow this."},

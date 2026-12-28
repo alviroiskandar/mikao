@@ -163,14 +163,14 @@ func (s *Service) reserve(ctx context.Context, running map[uuid.UUID]reservedPos
 // finishing lets go on what has begun.
 func (s *Service) sendScheduled(stopping, finishing context.Context, p reservedPost, log *slog.Logger) {
 	log = log.With("post", p.ID, "connection", p.ConnectionID)
-	var noteID string
+	var posted Posted
 	var content ScheduledContent
 	err := json.Unmarshal(p.Content, &content)
 	if err == nil {
 		// Always through here: it finds out whether the owner may still use
 		// the connection.
 		err = s.useConnection(stopping, AsUser(p.owner), p.ConnectionID, ActionConnectionPost, func(ctx context.Context, a *activeAccount) error {
-			noteID, err = a.postScheduled(ctx, finishing, p, content.Post)
+			posted, err = a.postScheduled(ctx, finishing, p, content.Post)
 			return err
 		})
 		err = explainRefusal(err)
@@ -184,7 +184,7 @@ func (s *Service) sendScheduled(stopping, finishing context.Context, p reservedP
 	ctx, cancel := detached(finishing)
 	defer cancel()
 	for {
-		state, writeErr := s.writeOutcome(ctx, p, noteID, err, stopping.Err() != nil)
+		state, writeErr := s.writeOutcome(ctx, p, posted, err, stopping.Err() != nil)
 		if writeErr == nil {
 			log.Info("scheduler: post", "state", state, "error", err)
 			return
@@ -200,23 +200,23 @@ func (s *Service) sendScheduled(stopping, finishing context.Context, p reservedP
 
 // postScheduled posts a note once, or returns an error that says whether
 // this can have happened.
-func (a *activeAccount) postScheduled(ctx, finishing context.Context, p reservedPost, post Post) (noteID string, err error) {
+func (a *activeAccount) postScheduled(ctx, finishing context.Context, p reservedPost, post Post) (Posted, error) {
 	preparing, cancel := context.WithTimeout(ctx, prepareLimit)
 	defer cancel()
 	note, err := a.newNote(preparing, post)
 	if err != nil {
-		return "", err
+		return Posted{}, err
 	}
 	began := time.Now()
 	if err := a.beginSending(preparing, p); err != nil {
-		return "", err
+		return Posted{}, err
 	}
 	sending, cancel := context.WithTimeout(finishing, sendLimit)
 	defer cancel()
 	// Without the monotonic clock, which stands still while a computer is
 	// asleep. The post may have been given up since.
 	if time.Now().Round(0).Sub(began.Round(0)) > pauseLimit {
-		return "", errPaused
+		return Posted{}, errPaused
 	}
 	made, err := a.CreateNote(sending, note)
 	if err == nil || errors.Is(err, misskey.ErrOutcomeUnknown) {
@@ -224,7 +224,7 @@ func (a *activeAccount) postScheduled(ctx, finishing context.Context, p reserved
 		defer cancel()
 		a.changed(after)
 	}
-	return made.ID, err
+	return Posted{ID: made.ID, Warning: otherAudience(note, made)}, err
 }
 
 // beginSending writes down that a post is being sent, if it is still wanted
@@ -258,11 +258,11 @@ var errWithNewKey = errors.New("the connection has got another key")
 
 // writeOutcome writes down what became of a post, unless the claim is lost:
 // then its owner or another scheduler has decided something else.
-func (s *Service) writeOutcome(ctx context.Context, p reservedPost, noteID string, err error, stopping bool) (ScheduledState, error) {
+func (s *Service) writeOutcome(ctx context.Context, p reservedPost, posted Posted, err error, stopping bool) (ScheduledState, error) {
 	queries := db.New(s.pool)
 	finish := func(to ScheduledState, about ScheduleProblem, detail string, from ...string) (ScheduledState, error) {
 		n, err := queries.FinishScheduledPost(ctx, db.FinishScheduledPostParams{
-			ID: p.ID, Claim: &p.claim, State: string(to), NoteID: noteID,
+			ID: p.ID, Claim: &p.claim, State: string(to), NoteID: posted.ID,
 			Problem: string(about), ProblemDetail: detail, FromStates: from,
 		})
 		if err == nil && n == 0 {
@@ -272,6 +272,9 @@ func (s *Service) writeOutcome(ctx context.Context, p reservedPost, noteID strin
 	}
 	const pending, sending, unknown = string(ScheduledPending), string(ScheduledSending), string(ScheduledUnknown)
 	if err == nil {
+		if posted.Warning != "" {
+			return finish(ScheduledPosted, ProblemOtherAudience, posted.Warning, sending, unknown)
+		}
 		// Also if somebody has given it up because this was too slow.
 		return finish(ScheduledPosted, "", "", sending, unknown)
 	}

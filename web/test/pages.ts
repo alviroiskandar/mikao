@@ -56,6 +56,7 @@ export const limits = {
   descriptionLimit: 512,
   maxChoices: 10,
   choiceLimit: 50,
+  localNotes: "kept" as const,
 };
 export const noAccounts = { account: null, accounts: [] };
 const [, bob] = accounts as [Account, Account];

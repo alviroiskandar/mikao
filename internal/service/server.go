@@ -22,7 +22,7 @@ type keyClient interface {
 // software that runs. The words and the types are Misskey's;
 // docs/design/05-misskey-access.md says what they mean for other servers.
 //
-// Each method asks the server, but for Limits and Quotes. Methods without a
+// Each method asks the server, but for Limits, LocalNotes and Quotes. Methods without a
 // comment are those of misskey.Client.
 type remoteServer interface {
 	keyClient
@@ -54,6 +54,13 @@ type remoteServer interface {
 	RejectFollowRequest(ctx context.Context, id string) error
 	CancelFollowRequest(ctx context.Context, id string) error
 
+	// LocalNotes says whether the server can keep a note to itself. If latest
+	// is false, the answer can be some minutes old. An error means that the
+	// server did not answer, and LocalNotesUnsure that it does not say.
+	LocalNotes(ctx context.Context, latest bool) (LocalNotes, error)
+	// Searchability says who may find the account's next note by searching,
+	// for CreateNote. It is empty where the server does not ask for that.
+	Searchability(context.Context) misskey.Searchability
 	// Limits says what a note may have. It waits a little for the server at
 	// most; what is not known then is zero.
 	Limits(context.Context) Limits
@@ -85,6 +92,9 @@ type misskeyServer struct {
 	// details describes the server, mostly from the cache. It can take as
 	// long as the context allows, if the server or others are slow.
 	details func(context.Context) (misskey.Meta, error)
+	// parameters are what it takes with a new note, from the cache unless
+	// latest is true.
+	parameters func(ctx context.Context, latest bool) (misskey.NoteParameters, error)
 }
 
 // detailsWait limits how long somebody waits for the limits of a server. A

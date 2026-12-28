@@ -4,6 +4,7 @@ package service_test
 
 import (
 	"bytes"
+	"crypto/rand"
 	"errors"
 	"image"
 	"image/png"
@@ -59,10 +60,19 @@ func TestMisskeyPost(t *testing.T) {
 			Text: "hello", CW: "careful", Visibility: misskey.VisibilitySpecified, RecipientIDs: []string{recipient.ID}, LocalOnly: true,
 			FileIDs: []string{file.ID}, Poll: &service.PostPoll{Choices: []string{"a", "b"}, OpenFor: 3600},
 		}
+		stays := m.in.TakesWithNotes(t, "localOnly")
+		if !stays {
+			_, err := m.Post(t.Context(), m.actor, c.ID, key, post)
+			wantError(t, "a note that is to stay", err, service.ErrLocalNotesLeave)
+			post.LocalOnly = false
+		}
 		posted, err := m.Post(t.Context(), m.actor, c.ID, key, post)
 		must(t, err)
+		if posted.Warning != "" {
+			t.Errorf("the server did otherwise: %s", posted.Warning)
+		}
 		got := api.NewNote(*posted.Note)
-		if got.Text != "hello" || *got.CW != "careful" || got.Visibility != misskey.VisibilitySpecified || !got.LocalOnly ||
+		if got.Text != "hello" || *got.CW != "careful" || got.Visibility != misskey.VisibilitySpecified || got.LocalOnly != stays ||
 			len(got.Files) != 1 || got.Files[0].Description != "A sun" || got.Poll == nil || got.Poll.ExpiresAt == nil {
 			t.Errorf("got %+v", got)
 		}
@@ -86,6 +96,9 @@ func TestMisskeyPost(t *testing.T) {
 
 		composer, err := m.ReadComposer(t.Context(), m.actor, c.ID, "", "")
 		must(t, err)
+		if (composer.LocalNotes == service.LocalNotesKept) != stays || composer.LocalNotes == service.LocalNotesUnsure {
+			t.Errorf("got %s, want that notes stay: %v", composer.LocalNotes, stays)
+		}
 		if composer.TextLimit < 1000 || composer.FileLimit < 1<<20 {
 			t.Errorf("got the limits %+v", composer)
 		}
@@ -226,11 +239,24 @@ func TestMisskeyReplyInAChannel(t *testing.T) {
 			ID          string
 			CreatedNote struct{ ID string }
 		}
-		must(t, m.in.Call(t.Context(), m.account.NativeToken, "channels/create", map[string]string{"name": "Cooking"}, &channel))
+		must(t, m.in.Call(t.Context(), m.account.NativeToken, "channels/create", map[string]string{"name": "Cooking", "username": "cooking_" + strings.ToLower(rand.Text()[:10])}, &channel)) // Some servers give a channel a user name.
 		must(t, m.in.Call(t.Context(), m.account.NativeToken, "notes/create",
 			map[string]string{"text": "in a channel", "channelId": channel.ID}, &created))
 		id := created.CreatedNote.ID
 		reply := service.Post{Text: "secret", Visibility: misskey.VisibilitySpecified, ReplyID: id}
+		if !m.in.TakesWithNotes(t, "localOnly") {
+			composer, err := m.ReadComposer(t.Context(), m.actor, c.ID, id, "")
+			if err != nil || composer.Target.LocalOnly || len(composer.Target.Visibilities) != 4 {
+				t.Errorf("got %+v, %v", composer, err)
+			}
+			for _, reply.Visibility = range composer.Target.Visibilities {
+				got := m.mustPost(c, reply)
+				if got.Channel != nil || got.Visibility != reply.Visibility || got.LocalOnly || got.ReplyID != id {
+					t.Errorf("a reply that is %s: got %+v", reply.Visibility, got)
+				}
+			}
+			return
+		}
 		_, err = m.Post(t.Context(), m.actor, c.ID, service.NewSubmissionKey(), reply)
 		wantInputError(t, "direct", err, "visibility", "channel")
 		reply.Visibility = misskey.VisibilityPublic
