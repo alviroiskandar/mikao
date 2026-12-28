@@ -4,6 +4,7 @@ package config
 import (
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"net/url"
 )
 
@@ -21,6 +22,9 @@ type Config struct {
 	// Origin is the scheme and host under which browsers reach mikao,
 	// such as https://mikao.example. It may be empty.
 	Origin string
+	// TrustedProxies are the reverse proxies whose word is taken for
+	// where a request came from.
+	TrustedProxies []netip.Prefix
 	// RendererURL is the scheme and host of the renderer. If it is empty,
 	// browsers render every page.
 	RendererURL string
@@ -40,6 +44,9 @@ func Load(getenv func(string) string) (Config, error) {
 	var err error
 	if cfg.Origin, err = origin(getenv("MIKAO_ORIGIN")); err != nil {
 		return Config{}, fmt.Errorf("MIKAO_ORIGIN: %w", err)
+	}
+	if cfg.TrustedProxies, err = proxies(getenv("MIKAO_TRUSTED_PROXIES")); err != nil {
+		return Config{}, fmt.Errorf("MIKAO_TRUSTED_PROXIES: %w", err)
 	}
 	if cfg.RendererURL, err = origin(getenv("MIKAO_RENDERER_URL")); err != nil {
 		return Config{}, fmt.Errorf("MIKAO_RENDERER_URL: %w", err)

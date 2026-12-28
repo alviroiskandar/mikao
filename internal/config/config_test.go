@@ -2,6 +2,7 @@ package config
 
 import (
 	"log/slog"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -20,7 +21,7 @@ func TestLoadDefaults(t *testing.T) {
 		LogLevel: slog.LevelInfo,
 		Database: Database{URL: "postgres://db/mikao"},
 	}
-	if cfg != want {
+	if !reflect.DeepEqual(cfg, want) {
 		t.Errorf("got %+v, want %+v", cfg, want)
 	}
 }
@@ -44,7 +45,7 @@ func TestLoad(t *testing.T) {
 		Origin:      "https://mikao.example",
 		RendererURL: "http://renderer:3000",
 	}
-	if cfg != want {
+	if !reflect.DeepEqual(cfg, want) {
 		t.Errorf("got %+v, want %+v", cfg, want)
 	}
 }
