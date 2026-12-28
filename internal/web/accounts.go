@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -79,7 +80,18 @@ func (a *accounts) page(r chi.Router, pattern string, load accountLoader) {
 // state, as an operation may be what repairs it; the service refuses the
 // others. Every spelling of the account is accepted.
 func (a *accounts) operation(r chi.Router, method, pattern string, h connectionHandler) {
-	a.api.handle(r, method, accountsAPI+"{account}"+pattern, func(w http.ResponseWriter, r *http.Request, login service.Login) error {
+	a.operationWithin(r, apiTimeout, method, pattern, h)
+}
+
+// upload registers an operation that gets a file as its body, which can
+// take longer than other operations. h has to limit how long it waits for
+// the browser.
+func (a *accounts) upload(r chi.Router, pattern string, h connectionHandler) {
+	a.operationWithin(r, uploadTimeout, http.MethodPost, pattern, h)
+}
+
+func (a *accounts) operationWithin(r chi.Router, timeout time.Duration, method, pattern string, h connectionHandler) {
+	a.api.handleWithin(r, timeout, method, accountsAPI+"{account}"+pattern, func(w http.ResponseWriter, r *http.Request, login service.Login) error {
 		written, _ := accountIn(r.URL.EscapedPath(), accountsAPI)
 		c, err := a.find(r, login, written)
 		if err != nil {
