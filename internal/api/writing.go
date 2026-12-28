@@ -46,8 +46,18 @@ type Composer struct {
 	// TextLimit is how many characters the text may have, or 0 if that is
 	// not known.
 	TextLimit int `json:"textLimit"`
+	// CWLimit is how many characters the content warning may have.
+	CWLimit int `json:"cwLimit"`
 	// FileLimit is how many bytes a file may have.
 	FileLimit int64 `json:"fileLimit"`
+	// MaxFiles is how many files a note may have, and DescriptionLimit how
+	// many characters the description of each.
+	MaxFiles         int `json:"maxFiles"`
+	DescriptionLimit int `json:"descriptionLimit"`
+	// MaxChoices is how many choices a poll may have, and ChoiceLimit how
+	// many characters each.
+	MaxChoices  int `json:"maxChoices"`
+	ChoiceLimit int `json:"choiceLimit"`
 	// Target is the note to reply to or to quote, or null.
 	Target *Target `json:"target"`
 }
@@ -68,7 +78,10 @@ type Target struct {
 
 // NewComposer presents what one has to know to write a note.
 func NewComposer(c service.Composer) Composer {
-	result := Composer{TextLimit: c.TextLimit, FileLimit: c.FileLimit}
+	result := Composer{
+		TextLimit: c.TextLimit, CWLimit: c.CWLimit, FileLimit: c.FileLimit, MaxFiles: c.MaxFiles,
+		DescriptionLimit: c.DescriptionLimit, MaxChoices: c.MaxChoices, ChoiceLimit: c.ChoiceLimit,
+	}
 	if t := c.Target; t != nil {
 		result.Target = &Target{
 			Note: NewNote(t.Note), Quote: t.Quote, Visibilities: t.Visibilities, LocalOnly: t.LocalOnly,

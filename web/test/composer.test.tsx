@@ -11,7 +11,7 @@ import type {
   Target,
   Visibility,
 } from "../src/pagedata.gen";
-import { reader } from "./pages";
+import { limits, reader } from "./pages";
 import {
   alice,
   answers,
@@ -34,7 +34,13 @@ import {
 const compose = (changes: Partial<Composer> = {}): Page => ({
   name: "compose",
   data: {
-    composer: { textLimit: 20, fileLimit: 1000, target: null, ...changes },
+    composer: {
+      textLimit: 20,
+      fileLimit: 1000,
+      ...limits,
+      target: null,
+      ...changes,
+    },
   },
 });
 const about = (changes: Partial<Target>): Page =>
@@ -230,6 +236,21 @@ test("a text beyond the limit of the server cannot be sent", async () => {
   expect(find(button)).toHaveProperty("disabled", true);
   await open(compose({ textLimit: 0 }));
   expect(find(button)).toHaveProperty("disabled", false);
+});
+
+test("the limits are those of the server", async () => {
+  await open(
+    compose({ cwLimit: 7, maxFiles: 2, maxChoices: 3, choiceLimit: 9 }),
+  );
+  await act(async () => field("Content warning").click());
+  const warning = document.querySelector<HTMLInputElement>("input[required]");
+  expect(warning?.maxLength).toBe(7);
+  await act(async () => field("Poll").click());
+  expect(field("Choice 2")).toHaveProperty("maxLength", 9);
+  await click("Add a choice");
+  expect(has("Add a choice")).toBe(false);
+  await choose(...["a", "b", "c"].map((name) => new File([name], name)));
+  expect(text()).toContain("A note can have 2 files at most.");
 });
 
 test("a reply offers nothing wider than the other note", async () => {

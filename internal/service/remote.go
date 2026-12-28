@@ -173,7 +173,10 @@ func (s *Service) server(c db.Connection) (remoteServer, error) {
 	if err != nil {
 		return nil, err
 	}
-	return misskeyServer{s.waitingOut(s.clientFor(c.OwnerID, origin, key), c.ID)}, nil
+	return misskeyServer{
+		s.waitingOut(s.clientFor(c.OwnerID, origin, key), c.ID),
+		func(ctx context.Context) (misskey.Meta, error) { return s.metas.Get(ctx, c.OwnerID, origin) },
+	}, nil
 }
 
 // callsPerUser is how many calls to servers run at once for a user, apart

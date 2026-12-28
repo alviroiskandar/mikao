@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { accountStorage } from "../src/accounts";
 import type { Page, ScheduledPost } from "../src/pagedata.gen";
 import { chosen, offsetOf, scheduleOf, timesOf } from "../src/scheduled/time";
-import { accounts, reader, scheduledWith } from "./pages";
+import { accounts, limits, reader, scheduledWith } from "./pages";
 import {
   alice,
   answers,
@@ -64,7 +64,9 @@ test("times when clocks are changed", () => {
 
 const compose: Page = {
   name: "compose",
-  data: { composer: { textLimit: 0, fileLimit: 1000, target: null } },
+  data: {
+    composer: { textLimit: 0, fileLimit: 1000, ...limits, target: null },
+  },
 };
 const button = "Schedule as alice@misskey.example";
 const sent = (what: string) =>
@@ -149,7 +151,7 @@ const edit = (post: ScheduledPost): Page => ({
   name: "edit-scheduled",
   data: {
     post,
-    composer: { textLimit: 0, fileLimit: 1000, target: null },
+    composer: { textLimit: 0, fileLimit: 1000, ...limits, target: null },
     gone: false,
   },
 });

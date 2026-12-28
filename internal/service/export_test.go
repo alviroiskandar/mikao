@@ -37,7 +37,9 @@ func (a *activeAccount) ProfileByName(ctx context.Context, username, host string
 
 func (a *activeAccount) Changed(ctx context.Context) { a.changed(ctx) }
 
-func (a *activeAccount) Server(ctx context.Context) (misskey.Meta, error) { return a.server(ctx) }
+func (a *activeAccount) Server(ctx context.Context) (misskey.Meta, error) {
+	return a.remoteServer.(misskeyServer).details(ctx)
+}
 
 func (a *activeAccount) EmojiURLs(ctx context.Context, names ...string) map[string]string {
 	return a.emojiURLs(ctx, names)

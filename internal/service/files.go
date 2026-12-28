@@ -27,14 +27,6 @@ const (
 	maxFileName    = 200
 )
 
-// fileLimit returns how large a file may be.
-func fileLimit(server misskey.Meta) int64 {
-	if server.MaxFileSize > 0 {
-		return min(server.MaxFileSize, maxUpload)
-	}
-	return maxUpload
-}
-
 // NewFile is a file to upload.
 type NewFile struct {
 	Name        string
@@ -73,7 +65,7 @@ func (s *Service) UploadFile(ctx context.Context, actor Actor, id uuid.UUID, f N
 			return fmt.Errorf("other uploads are running: %w", misskey.ErrBusy)
 		}
 		defer leave()
-		if limit := fileLimit(a.limits(ctx)); f.Size > limit {
+		if limit := a.Limits(ctx).FileLimit; f.Size > limit {
 			return tooLarge(limit)
 		}
 		file, err = a.Upload(ctx, misskey.NewFile{

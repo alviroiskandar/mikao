@@ -438,7 +438,12 @@ export interface Target {
 
 export interface Composer {
   textLimit: number;
+  cwLimit: number;
   fileLimit: number;
+  maxFiles: number;
+  descriptionLimit: number;
+  maxChoices: number;
+  choiceLimit: number;
   target: Target | null;
 }
 

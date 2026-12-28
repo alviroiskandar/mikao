@@ -1,8 +1,5 @@
+import type { Composer } from "../pagedata.gen";
 import type { DraftPoll } from "./draft";
-
-/** Misskey's limits. */
-const maxChoices = 10;
-const maxLength = 50;
 
 const hour = 60 * 60;
 const day = 24 * hour;
@@ -18,11 +15,12 @@ const durations: [number, string][] = [
 
 interface Props {
   poll: DraftPoll;
+  limits: Pick<Composer, "maxChoices" | "choiceLimit">;
   change: (poll: DraftPoll) => void;
 }
 
 /** Writes a poll. Empty choices are left out. */
-export function PollFields({ poll, change }: Props) {
+export function PollFields({ poll, limits, change }: Props) {
   const { choices, multiple, openFor } = poll;
   return (
     <fieldset className="attachment">
@@ -34,7 +32,7 @@ export function PollFields({ poll, change }: Props) {
           <input
             type="text"
             value={choice}
-            maxLength={maxLength}
+            maxLength={limits.choiceLimit}
             autoComplete="off"
             required={index < 2}
             onChange={(event) =>
@@ -47,7 +45,7 @@ export function PollFields({ poll, change }: Props) {
         </label>
       ))}
       <div className="actions">
-        {choices.length < maxChoices && (
+        {choices.length < limits.maxChoices && (
           <button
             type="button"
             onClick={() => change({ ...poll, choices: [...choices, ""] })}

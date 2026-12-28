@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"time"
 
 	"mikao/internal/misskey"
 )
@@ -21,8 +22,8 @@ type keyClient interface {
 // software that runs. The words and the types are Misskey's;
 // docs/design/05-misskey-access.md says what they mean for other servers.
 //
-// Each method but Quotes asks the server. Those without a comment are of
-// misskey.Client.
+// Each method asks the server, but for Limits and Quotes. Methods without a
+// comment are those of misskey.Client.
 type remoteServer interface {
 	keyClient
 
@@ -53,6 +54,9 @@ type remoteServer interface {
 	RejectFollowRequest(ctx context.Context, id string) error
 	CancelFollowRequest(ctx context.Context, id string) error
 
+	// Limits says what a note may have. It waits a little for the server at
+	// most; what is not known then is zero.
+	Limits(context.Context) Limits
 	CreateNote(context.Context, misskey.NewNote) (misskey.Note, error)
 	DeleteNote(ctx context.Context, id string) error
 	React(ctx context.Context, id, reaction string) error
@@ -78,6 +82,33 @@ type serverStream interface {
 // misskeyServer is a remoteServer that runs Misskey.
 type misskeyServer struct {
 	*misskey.Client
+	// details describes the server, mostly from the cache. It can take as
+	// long as the context allows, if the server or others are slow.
+	details func(context.Context) (misskey.Meta, error)
+}
+
+// detailsWait limits how long somebody waits for the limits of a server. A
+// page should not wait long for details it can do without.
+const detailsWait = 2 * time.Second
+
+// Limits returns those of the server as far as it tells them, and those of
+// Misskey itself.
+func (m misskeyServer) Limits(ctx context.Context) Limits {
+	limits := Limits{
+		CWLimit: MaxCW, FileLimit: maxUpload, MaxFiles: MaxFiles, DescriptionLimit: MaxDescription,
+		MaxChoices: MaxPollChoices, ChoiceLimit: MaxPollChoice,
+	}
+	ctx, cancel := context.WithTimeout(ctx, detailsWait)
+	defer cancel()
+	meta, err := m.details(ctx)
+	if err != nil {
+		return limits // The cache has logged it.
+	}
+	limits.TextLimit = max(meta.MaxNoteTextLength, 0)
+	if meta.MaxFileSize > 0 {
+		limits.FileLimit = min(meta.MaxFileSize, maxUpload)
+	}
+	return limits
 }
 
 // OpenStream is that of the client.

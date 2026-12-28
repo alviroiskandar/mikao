@@ -26,7 +26,9 @@ func TestPostedJSON(t *testing.T) {
 
 func TestComposerJSON(t *testing.T) {
 	t.Parallel()
-	if got, want := asJSON(t, api.NewComposer(service.Composer{TextLimit: 1, FileLimit: 2})), `{"textLimit":1,"fileLimit":2,"target":null}`; got != want {
+	if got, want := asJSON(t, api.NewComposer(service.Composer{Limits: service.Limits{
+		TextLimit: 1, CWLimit: 2, FileLimit: 3, MaxFiles: 4, DescriptionLimit: 5, MaxChoices: 6, ChoiceLimit: 7,
+	}})), `{"textLimit":1,"cwLimit":2,"fileLimit":3,"maxFiles":4,"descriptionLimit":5,"maxChoices":6,"choiceLimit":7,"target":null}`; got != want {
 		t.Errorf("got %s, want %s", got, want)
 	}
 	composer := api.NewComposer(service.Composer{Target: &service.Target{

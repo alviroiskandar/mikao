@@ -116,27 +116,6 @@ const (
 	emojiWait = 2 * time.Second
 )
 
-// server describes the account's server. It can take as long as the
-// context allows, if the server or others are slow. A page should not wait
-// that long for details it can do without.
-func (a *activeAccount) server(ctx context.Context) (misskey.Meta, error) {
-	return a.service.metas.Get(ctx, a.connection.OwnerID, a.origin)
-}
-
-// detailsWait limits how long somebody waits for the limits of a server.
-const detailsWait = 2 * time.Second
-
-// limits returns the server's limits as far as it tells them soon.
-func (a *activeAccount) limits(ctx context.Context) misskey.Meta {
-	ctx, cancel := context.WithTimeout(ctx, detailsWait)
-	defer cancel()
-	meta, err := a.server(ctx)
-	if err != nil {
-		return misskey.Meta{} // The cache has logged it.
-	}
-	return meta
-}
-
 // emojiURLs returns the URLs of those of the names that are custom emoji
 // of the account's server. After the first time it only looks them up in
 // memory. A page is of use without them, so there is no error: if the
