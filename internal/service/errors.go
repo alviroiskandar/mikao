@@ -23,6 +23,9 @@ var (
 	// is wrong. For a login it also stands for an unknown name and a
 	// disabled user.
 	ErrWrongPassword = errors.New("wrong password")
+	// ErrNoSession means that a token belongs to no session, or to one
+	// that has ended.
+	ErrNoSession = errors.New("not logged in")
 )
 
 // InputError means that a value cannot be accepted.

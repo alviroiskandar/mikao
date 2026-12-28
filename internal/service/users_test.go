@@ -262,7 +262,7 @@ func TestInvalidInput(t *testing.T) {
 	} {
 		_, createErr := f.CreateUser(t.Context(), commandLine, "new", authz.User, config.NewSecret(secret))
 		_, resetErr := f.ResetPassword(t.Context(), commandLine, user.ID, config.NewSecret(secret))
-		_, changeErr := f.ChangeOwnPassword(t.Context(), service.AsUser(user.ID), goodSecret, config.NewSecret(secret))
+		_, changeErr := f.ChangeOwnPassword(t.Context(), service.AsUser(user.ID), goodSecret, config.NewSecret(secret), laptop)
 		for _, err := range []error{createErr, resetErr, changeErr} {
 			if input := new(service.InputError); !errors.As(err, &input) || input.Field != "password" {
 				t.Errorf("%s: got %v", name, err)

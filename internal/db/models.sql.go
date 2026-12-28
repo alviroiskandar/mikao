@@ -5,6 +5,7 @@
 package db
 
 import (
+	"net/netip"
 	"time"
 
 	"mikao/internal/authz"
@@ -21,6 +22,18 @@ type AuditLog struct {
 	SubjectID   *uuid.UUID
 	SubjectName string
 	Details     []byte
+}
+
+type Session struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	TokenHash  []byte
+	Generation int64
+	CreatedAt  time.Time
+	LastUsedAt time.Time
+	Address    netip.Addr
+	UserAgent  string
+	ExpiresAt  time.Time
 }
 
 type User struct {
