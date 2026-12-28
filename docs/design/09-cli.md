@@ -8,10 +8,12 @@ decides who has it. It asks for no login.
     mikao bootstrap <name>          create the first superadmin
     mikao migrate                   update the database schema
     mikao serve                     run the web server
-    mikao user ...                  manage users
+    mikao user ...                  manage users: list, show, create,
+                                    rename, disable, enable, delete,
+                                    set-role, reset-password
     mikao account ...               manage Misskey connections
     mikao settings ...              read and change system settings
-    mikao audit ...                 read the audit log
+    mikao audit list                read the audit log
     mikao timeline, note, react, follow, profile, notifications,
           schedule ...              use a Misskey account
 
@@ -21,7 +23,67 @@ decides who has it. It asks for no login.
 - Unlike administrators in the web interface, the command line can read
   and post through any connection. The audit log records each use with
   the operating system user.
-- `--json` prints the data the JSON API would return. `--follow` on
-  `timeline` and `notifications` shows new entries as they arrive.
-- Secrets are read from the terminal or standard input, never from
-  arguments, which other users of the host can see.
+- `--follow` on `timeline` and `notifications` shows new entries as they
+  arrive.
+
+A user is given by name or id. An id has 36 characters and a name at
+most 32, so one is never taken for the other.
+
+## Who acts
+
+The audit log names the operating system user the process runs as, and
+in parentheses who is behind it, if the environment says so
+([decision](decisions/2026-12-28-command-line-actor.md)):
+
+| Run                                        | Recorded          |
+|--------------------------------------------|-------------------|
+| by alice                                   | `alice`           |
+| by alice with sudo                         | `root (alice)`    |
+| with `docker exec`                         | `nonroot`         |
+| with `docker exec -e MIKAO_OPERATOR=alice` | `nonroot (alice)` |
+| under an id without a passwd entry         | `uid 1000`        |
+
+Only the part before the parentheses comes from the kernel, and in a
+container it is about the container's users, not the host's.
+`MIKAO_OPERATOR` goes before `SUDO_USER`. Anybody can set either, so they
+help to remember and prove nothing.
+
+## Secrets
+
+- A secret is typed twice on the terminal, which does not show it. If
+  standard input is no terminal, the secret is all it holds, on one
+  line. With `docker exec`, the first needs `-it` and the second `-i`.
+- It is never taken from arguments or the environment, which others may
+  see.
+- `--generate-password` makes a password and prints it once, after the
+  change was made.
+
+## Output
+
+- Results go to standard output; questions, hints and errors to standard
+  error. People get aligned columns, with times in the system's time
+  zone.
+- `--json` prints the data the JSON API returns, from the types in
+  `internal/api`. Fields may be added there, but not renamed or removed.
+- A list is printed one page at a time (`--limit`, `--after`). If there
+  is more, a hint tells how to continue; in JSON, `next` is the value for
+  `--after`, or null.
+- Control characters and invisible ones, such as those that change the
+  direction of text, are printed as `\u001b` or the like. Otherwise a
+  name could take control of the terminal. In JSON this is part of the
+  format, so programs read the original text.
+- `delete` asks for confirmation. Without a terminal it needs `--yes`.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0    | Done. |
+| 1    | Failure, such as a database that cannot be reached. |
+| 2    | The command line, or a value in it or in the input, is not valid. |
+| 3    | What the command names does not exist. |
+| 4    | Refused: not allowed, a name that is taken, the last superadmin, or a question not answered with yes. Nothing was changed. |
+| 130  | Interrupted by a signal. A change may have been made if that came at its very end. |
+
+`cmd/mikao/errors.go` holds the codes and what is said about each error
+of the service.
