@@ -94,6 +94,7 @@ var (
 	errUploadType      = errors.New("the body is not sent as a file")
 	errNoLength        = errors.New("the size of the file is missing")
 	errUploadBroken    = errors.New("the upload broke off")
+	errNoUpgrade       = errors.New("the request does not open a WebSocket")
 )
 
 // errorAnswer is the body of every answer of the API with an error
@@ -130,6 +131,7 @@ var apiErrors = []struct {
 	{errUploadType, http.StatusUnsupportedMediaType, "media_type", "A file must be sent with the type application/octet-stream."},
 	{errNoLength, http.StatusLengthRequired, "length_required", "The size of the file must be sent with it."},
 	{errUploadBroken, http.StatusBadRequest, "upload_broken", "The upload broke off. Please try again."},
+	{errNoUpgrade, http.StatusUpgradeRequired, "upgrade_required", "This has to be opened as a WebSocket."},
 	{errNotFound, http.StatusNotFound, "not_found", "This does not exist."},
 	{service.ErrNotFound, http.StatusNotFound, "not_found", "This does not exist."},
 	{service.ErrNotAllowed, http.StatusForbidden, "not_allowed", "You are not allowed to do this."},

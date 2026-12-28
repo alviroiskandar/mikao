@@ -69,6 +69,11 @@ func serveCommand() *cobra.Command {
 
 			defer cleanUp(cmd.Context(), svc, log)()
 
+			// The web server does not wait for WebSockets when it ends, but
+			// they use the database.
+			defer svc.CloseStreams()
+			defer context.AfterFunc(cmd.Context(), svc.CloseStreams)()
+
 			handler, err := web.Handler(web.Options{
 				Origin:          cfg.Origin,
 				Service:         svc,

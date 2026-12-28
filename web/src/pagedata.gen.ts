@@ -533,3 +533,21 @@ export interface Emoji {
 export interface EmojiList {
   items: Array<Emoji>;
 }
+
+export type StreamMessageType = "live" | "down" | "note" | "changed" | "notification" | "unread" | "alive";
+
+export interface StreamMessage {
+  type: StreamMessageType;
+  timeline: TimelineName | null;
+  noteId: string | null;
+  note: Note | null;
+  notification: Notification | null;
+  unread: number | null;
+  followRequests: boolean | null;
+}
+
+export interface StreamRequest {
+  timeline: TimelineName | null;
+  watch: Array<string>;
+  unwatch: Array<string>;
+}

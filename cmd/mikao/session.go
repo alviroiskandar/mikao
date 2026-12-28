@@ -68,7 +68,8 @@ func newService(cfg config.Config, pool *pgxpool.Pool, guard *netguard.Guard, cl
 	return service.New(pool, password.Default(),
 		service.WithMisskey(guard, secret.NewKeyring(cfg.KeyFile)),
 		service.WithCache(client, log),
-		service.WithRedis(client, log))
+		service.WithRedis(client, log),
+		service.WithStreams(log, service.DefaultStreamTimes))
 }
 
 // newGuard returns the guard for connections to Misskey.
