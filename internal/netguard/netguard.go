@@ -15,9 +15,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -133,6 +135,9 @@ func New(exempt string) (*Guard, error) {
 	}
 	return g, nil
 }
+
+// Exempt returns the hosts given to New, as host:port in canonical form.
+func (g *Guard) Exempt() []string { return slices.Sorted(maps.Keys(g.exempt)) }
 
 func hasPort(hostport string) bool {
 	_, port, err := net.SplitHostPort(hostport)

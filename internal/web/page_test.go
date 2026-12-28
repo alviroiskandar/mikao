@@ -17,6 +17,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"mikao/internal/netguard"
 	"mikao/internal/service"
 )
 
@@ -94,7 +95,7 @@ func TestFrontPage(t *testing.T) {
 	}
 	for name, want := range map[string]string{
 		"Content-Type":            "text/html; charset=utf-8",
-		"Content-Security-Policy": contentSecurityPolicy,
+		"Content-Security-Policy": contentSecurityPolicy(nil),
 		"X-Content-Type-Options":  "nosniff",
 		"Cache-Control":           "private, no-cache",
 		"X-Robots-Tag":            "",
@@ -278,5 +279,27 @@ func TestDocumentHasNoInlineScript(t *testing.T) {
 		if !strings.Contains(tag, " src=") && !strings.Contains(tag, `type="application/json"`) {
 			t.Errorf("inline script: %s", tag)
 		}
+	}
+}
+
+func TestPlainMediaIsForDevelopment(t *testing.T) {
+	want := "img-src 'self' https:; media-src https:;"
+	if got := contentSecurityPolicy(nil); !strings.Contains(got, want) || strings.Contains(got, "http:") {
+		t.Errorf("got %s", got)
+	}
+	guard, err := netguard.New(" Misskey.localhost:4101,localhost:80")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := Handler(Options{PlainMediaHosts: guard.Exempt(), Log: slog.New(slog.DiscardHandler)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/healthz", nil))
+	const hosts = " http://localhost:80 http://misskey.localhost:4101;"
+	want = "script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https:" + hosts + " media-src https:" + hosts
+	if got := w.Header().Get("Content-Security-Policy"); !strings.Contains(got, want) {
+		t.Errorf("got %s", got)
 	}
 }

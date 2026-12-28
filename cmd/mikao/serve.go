@@ -70,13 +70,14 @@ func serveCommand() *cobra.Command {
 			defer cleanUp(cmd.Context(), svc, log)()
 
 			handler, err := web.Handler(web.Options{
-				Origin:         cfg.Origin,
-				Service:        svc,
-				Redis:          redis,
-				TrustedProxies: cfg.TrustedProxies,
-				RendererURL:    cfg.RendererURL,
-				Assets:         webassets.Assets(),
-				Log:            log,
+				Origin:          cfg.Origin,
+				Service:         svc,
+				Redis:           redis,
+				TrustedProxies:  cfg.TrustedProxies,
+				RendererURL:     cfg.RendererURL,
+				PlainMediaHosts: guard.Exempt(),
+				Assets:          webassets.Assets(),
+				Log:             log,
 			})
 			if err != nil {
 				return err

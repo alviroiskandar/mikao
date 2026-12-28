@@ -25,7 +25,10 @@ const sample = (page: Page, title: string) =>
 
 test("the samples have mikao's policy", async ({ request, samples }) => {
   const policyOf = async (url: string) =>
-    (await request.get(url)).headers()["content-security-policy"];
+    // Without the servers for development, which only mikao has.
+    (await request.get(url))
+      .headers()
+      ["content-security-policy"]?.replace(/ http:\/\/[^ ;]+/g, "");
   expect(await policyOf(samples)).toBe(await policyOf("/"));
 });
 
