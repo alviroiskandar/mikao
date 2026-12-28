@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 
+import { AccountNavigation } from "./AccountNavigation";
 import { AccountSwitcher } from "./AccountSwitcher";
 import { AccountsContext, accountPath } from "./accounts";
 import { send } from "./api";
@@ -8,6 +9,7 @@ import { KeptContext } from "./kept";
 import { Link, NavigationProvider, ReaderContext } from "./Link";
 import { useNavigation } from "./navigation";
 import { AccountPath } from "./notes/account";
+import { NoteChanges } from "./notes/changes";
 import type { Reader, View } from "./pagedata.gen";
 import { type Head, headOf, PageContent } from "./pages";
 import { ThemePicker } from "./ThemePicker";
@@ -46,10 +48,15 @@ export function App({ view: initial, leave = loadDocument }: Props) {
           <ThemePicker initial={initial.theme} />
         </header>
         <AccountPath value={view.account ? accountPath(view.account) : ""}>
+          {view.account?.state === "active" && (
+            <AccountNavigation page={view.page} />
+          )}
           <main ref={main} tabIndex={-1} aria-busy={loading}>
             <ReaderContext value={view.user}>
               <KeptContext value={kept}>
-                <PageContent key={visit} page={view.page} />
+                <NoteChanges key={visit} page={view.page}>
+                  <PageContent page={view.page} />
+                </NoteChanges>
               </KeptContext>
             </ReaderContext>
           </main>

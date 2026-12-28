@@ -1,7 +1,8 @@
 import type { ComponentType } from "react";
 
+import { timelineLabels } from "./AccountNavigation";
+import { acct } from "./notes/account";
 import type { Page, View } from "./pagedata.gen";
-import { AccountHome } from "./pages/AccountHome";
 import { AccountSettings } from "./pages/AccountSettings";
 import { AccountUnusable } from "./pages/AccountUnusable";
 import { AdminAudit } from "./pages/AdminAudit";
@@ -13,11 +14,13 @@ import { ConnectionSettings } from "./pages/ConnectionSettings";
 import { Front } from "./pages/Front";
 import { Login } from "./pages/Login";
 import { MiAuthReturn } from "./pages/MiAuthReturn";
+import { NoteThread } from "./pages/NoteThread";
 import { NotFound } from "./pages/NotFound";
 import { ServerError } from "./pages/ServerError";
 import { ServerProblem, titleOf } from "./pages/ServerProblem";
 import { Start } from "./pages/Start";
 import { SystemSettings } from "./pages/SystemSettings";
+import { Timeline } from "./pages/Timeline";
 
 export interface Head {
   title: string;
@@ -86,9 +89,15 @@ const definitions: { [N in Page["name"]]: Definition<DataOf<N>> } = {
     Component: AdminConnections,
     head: () => ({ title: "Connections of users - mikao" }),
   },
-  "account-home": {
-    Component: AccountHome,
-    head: () => ({ title: "Home - mikao" }),
+  timeline: {
+    Component: Timeline,
+    head: ({ name }) => ({ title: `${timelineLabels[name]} - mikao` }),
+  },
+  note: {
+    Component: NoteThread,
+    head: ({ thread: { note } }) => ({
+      title: `Note by @${acct(note.author.username, note.author.host)} - mikao`,
+    }),
   },
   "account-unusable": {
     Component: AccountUnusable,

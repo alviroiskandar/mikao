@@ -21,7 +21,8 @@ export type Page =
   | { name: "connection-settings"; data: ConnectionSettings }
   | { name: "miauth-return"; data: MiAuthReturn }
   | { name: "admin-connections"; data: AdminConnections }
-  | { name: "account-home"; data: AccountHome }
+  | { name: "timeline"; data: Timeline }
+  | { name: "note"; data: NoteThread }
   | { name: "account-unusable"; data: AccountUnusable }
   | { name: "server-problem"; data: ServerProblem }
   | { name: "not-found"; data: NotFound }
@@ -188,44 +189,7 @@ export interface AdminConnections {
   next: string | null;
 }
 
-export interface Account {
-  id: string;
-  address: string;
-  displayName: string;
-  avatarUrl: string;
-  state: ConnectionState;
-}
-
-export interface AccountHome {
-  account: Account;
-}
-
-export interface AccountUnusable {
-  account: Account;
-  disabledBy: Party | null;
-}
-
-export interface ServerProblem {
-  code: string;
-  message: string;
-  retryAt: string | null;
-}
-
-export type NotFound = Record<string, never>;
-
-export type ServerError = Record<string, never>;
-
-export type Theme = "system" | "light" | "dark";
-
-export interface AdminSection {
-  path: string;
-  label: string;
-}
-
-export interface Reader {
-  name: string;
-  administration: Array<AdminSection>;
-}
+export type TimelineName = "home" | "local" | "social" | "global";
 
 export interface MisskeyUser {
   id: string;
@@ -297,4 +261,72 @@ export interface Note {
   repliesCount: number;
   renotesCount: number;
   reactions: Array<Reaction>;
+}
+
+export interface NotePage {
+  items: Array<Note>;
+  next: string | null;
+  newer: string | null;
+}
+
+export interface Timeline {
+  name: TimelineName;
+  notes: NotePage;
+  first: boolean;
+}
+
+export interface Reply {
+  note: Note;
+  replies: Replies | null;
+}
+
+export interface Replies {
+  items: Array<Reply>;
+  next: string | null;
+}
+
+export interface Thread {
+  note: Note;
+  ancestors: Array<Note>;
+  replies: Replies;
+}
+
+export interface NoteThread {
+  thread: Thread;
+  first: boolean;
+}
+
+export interface Account {
+  id: string;
+  address: string;
+  displayName: string;
+  avatarUrl: string;
+  state: ConnectionState;
+}
+
+export interface AccountUnusable {
+  account: Account;
+  disabledBy: Party | null;
+}
+
+export interface ServerProblem {
+  code: string;
+  message: string;
+  retryAt: string | null;
+}
+
+export type NotFound = Record<string, never>;
+
+export type ServerError = Record<string, never>;
+
+export type Theme = "system" | "light" | "dark";
+
+export interface AdminSection {
+  path: string;
+  label: string;
+}
+
+export interface Reader {
+  name: string;
+  administration: Array<AdminSection>;
 }

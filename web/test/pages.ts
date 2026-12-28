@@ -1,3 +1,4 @@
+import { noteWith } from "../samples/notes";
 import type {
   Account,
   Connection,
@@ -40,7 +41,7 @@ export const accounts: Account[] = [
   },
 ];
 export const noAccounts = { account: null, accounts: [] };
-const [alice, bob] = accounts as [Account, Account];
+const [, bob] = accounts as [Account, Account];
 
 export const connection: Connection = {
   id: "1",
@@ -243,7 +244,65 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
         next: "3",
       },
     ],
-    "account-home": [{ account: alice }],
+    timeline: [
+      {
+        name: "home",
+        notes: { items: [], next: null, newer: null },
+        first: true,
+      },
+      {
+        name: "global",
+        notes: {
+          items: [noteWith({ text: "Hello" }), noteWith({ id: "n2", cw: "" })],
+          next: "n2",
+          newer: "n1",
+        },
+        first: false,
+      },
+      {
+        name: "local",
+        notes: { items: [], next: "n2", newer: "n1" },
+        first: false,
+      },
+    ],
+    note: [
+      {
+        thread: {
+          note: noteWith({ text: "Alone" }),
+          ancestors: [],
+          replies: { items: [], next: null },
+        },
+        first: true,
+      },
+      {
+        thread: {
+          note: noteWith({ id: "n5", text: "In the middle" }),
+          ancestors: ["n0", "n1", "n2", "n3", "n4"].map((id) =>
+            noteWith({ id, text: "Before" }),
+          ),
+          replies: {
+            items: [
+              {
+                note: noteWith({ id: "n6", repliesCount: 2 }),
+                replies: {
+                  items: [
+                    { note: noteWith({ id: "n7" }), replies: null },
+                    {
+                      note: noteWith({ id: "n8", repliesCount: 1 }),
+                      replies: null,
+                    },
+                  ],
+                  next: "n8",
+                },
+              },
+              { note: noteWith({ id: "n9" }), replies: null },
+            ],
+            next: "n9",
+          },
+        },
+        first: false,
+      },
+    ],
     "account-unusable": [
       { account: bob, disabledBy: null },
       { account: { ...bob, state: "disabled" }, disabledBy: "owner" },

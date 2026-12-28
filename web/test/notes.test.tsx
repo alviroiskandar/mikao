@@ -7,7 +7,13 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { noteWith, refTo, samples } from "../samples/notes";
 import { AccountPath } from "../src/notes/account";
 import { Note } from "../src/notes/Note";
-import type { Note as NoteData, NoteFile } from "../src/pagedata.gen";
+import type {
+  Note as NoteData,
+  NoteFile,
+  Replies,
+  Thread,
+} from "../src/pagedata.gen";
+import { NoteThread } from "../src/pages/NoteThread";
 
 const all = samples("https://media.example");
 
@@ -292,6 +298,27 @@ test("a text is never cut inside a character", async () => {
   );
 });
 
+/** As many notes as a thread can have; internal/service/thread.go. */
+function longest(notes: NoteData[]): Thread {
+  let used = 0;
+  const next = () => {
+    const note = notes[used++ % notes.length] ?? noteWith({});
+    return { ...note, id: `t${used}`, repliesCount: 9 };
+  };
+  const replies = (length: number, nested: number): Replies => ({
+    items: Array.from({ length }, (_, i) => ({
+      note: next(),
+      replies: i < nested ? replies(3, 0) : null,
+    })),
+    next: "x",
+  });
+  return {
+    note: next(),
+    ancestors: Array.from({ length: 10 }, next),
+    replies: replies(20, 5),
+  };
+}
+
 test("a page full of hostile notes stays within the renderer's limits", () => {
   const texts = [
     ">".repeat(8192),
@@ -347,11 +374,15 @@ test("a page full of hostile notes stays within the renderer's limits", () => {
   // Go waits 500 ms. React's development build, used here, takes about
   // twice as long as the renderer's. Measured is what this process
   // computed, as the host may be busy.
-  for (const notes of [hostile, emojiOnly]) {
+  const pages = [hostile, emojiOnly].flatMap((notes) => [
+    list(notes),
+    <NoteThread key="thread" data={{ thread: longest(notes), first: true }} />,
+  ]);
+  for (const page of pages) {
     let best = Number.POSITIVE_INFINITY;
     for (let run = 0; run < 5 && best > 800; run++) {
       const start = process.cpuUsage();
-      const html = renderToString(list(notes));
+      const html = renderToString(page);
       best = Math.min(best, process.cpuUsage(start).user / 1000);
       // Go accepts 8 MiB.
       expect(Buffer.byteLength(html)).toBeLessThan(8 << 20);

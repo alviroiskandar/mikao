@@ -89,7 +89,7 @@ func TestAccountPage(t *testing.T) {
 	for _, c := range []service.Connection{first, second} {
 		view := b.view("/a/"+c.Address()+"/home", http.StatusOK)
 		if view.Account == nil || view.Account.ID != c.ID.String() || view.Account.Address != c.Address() ||
-			view.Page.Name != "account-home" || len(view.Accounts) != 2 {
+			view.Page.Name != "timeline" || len(view.Accounts) != 2 {
 			t.Errorf("got %+v", view)
 		}
 	}

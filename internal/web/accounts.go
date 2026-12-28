@@ -139,12 +139,6 @@ func newAccount(c service.Connection) pagedata.Account {
 	}
 }
 
-func (a *accounts) register(r chi.Router) {
-	a.page(r, "/home", func(_ *http.Request, _ service.Login, c service.Connection) (page, error) {
-		return page{data: pagedata.AccountHome{Account: newAccount(c)}}, nil
-	})
-}
-
 // accountsOf returns the accounts of a user for the header, or the oldest
 // of very many.
 func accountsOf(r *http.Request, svc *service.Service, login service.Login) ([]pagedata.Account, error) {

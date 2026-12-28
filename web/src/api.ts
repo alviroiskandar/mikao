@@ -9,11 +9,11 @@ export class ApiError extends Error {
 }
 
 /**
- * Asks the JSON API to change something. Throws an ApiError, whose
- * message is meant for the reader. T is what the operation answers.
+ * Asks the JSON API for something, or to change it. Throws an ApiError,
+ * whose message is meant for the reader. T is what the operation answers.
  */
 export async function send<T = void>(
-  method: "POST" | "PUT" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "DELETE",
   path: string,
   body?: object,
 ): Promise<T> {

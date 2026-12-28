@@ -33,15 +33,16 @@ var Pages = []Data{
 	ConnectionSettings{},
 	MiAuthReturn{},
 	AdminConnections{},
-	AccountHome{},
+	Timeline{},
+	NoteThread{},
 	AccountUnusable{},
 	ServerProblem{},
 	NotFound{},
 	ServerError{},
 }
 
-// Parts lists types that components use but no page's data contains yet.
-var Parts = []any{api.Note{}}
+// Parts lists types that components use but no page's data contains.
+var Parts = []any{}
 
 // Data is what one kind of page shows.
 type Data interface {
@@ -180,9 +181,19 @@ type ManagedConnection struct {
 	CheckedAt  time.Time               `json:"checkedAt"`
 }
 
-// AccountHome is the first page of a Misskey account.
-type AccountHome struct {
-	Account Account `json:"account"`
+// Timeline is a part of a timeline of an account.
+type Timeline struct {
+	Name  service.TimelineName `json:"name"`
+	Notes api.NotePage         `json:"notes"`
+	// First is whether the timeline begins with this part.
+	First bool `json:"first"`
+}
+
+// NoteThread is the page of a note, with what surrounds it.
+type NoteThread struct {
+	Thread api.Thread `json:"thread"`
+	// First is whether the replies begin with these.
+	First bool `json:"first"`
 }
 
 // AccountUnusable is shown in place of every page of an account whose
@@ -247,7 +258,10 @@ func (MiAuthReturn) PageName() string { return "miauth-return" }
 func (AdminConnections) PageName() string { return "admin-connections" }
 
 // PageName implements Data.
-func (AccountHome) PageName() string { return "account-home" }
+func (Timeline) PageName() string { return "timeline" }
+
+// PageName implements Data.
+func (NoteThread) PageName() string { return "note" }
 
 // PageName implements Data.
 func (AccountUnusable) PageName() string { return "account-unusable" }

@@ -170,8 +170,13 @@ button:disabled {
   text-decoration: none;
 }
 
+header + .sections {
+  margin: var(--space) 0 0;
+}
+
 .pager {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space);
   margin-top: var(--space);
 }

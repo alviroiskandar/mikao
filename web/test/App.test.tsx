@@ -167,7 +167,14 @@ test("the header shows the account of the page, and so does the tab", async () =
   const viewFor = (account: typeof alice): View => ({
     ...viewOf("front"),
     user: reader("alice"),
-    page: { name: "account-home", data: { account } } as Page,
+    page: {
+      name: "timeline",
+      data: {
+        name: "home",
+        notes: { items: [], next: null, newer: null },
+        first: true,
+      },
+    },
     account: account ?? null,
     accounts,
   });
@@ -176,6 +183,14 @@ test("the header shows the account of the page, and so does the tab", async () =
   const summary = () => document.querySelector("header summary")?.textContent;
   expect(summary()).toContain("alice@misskey.example");
   expect(document.title).toBe("alice@misskey.example: Home - mikao");
+
+  const parts = [...document.querySelectorAll("#root > nav a")];
+  expect(parts.map((link) => link.getAttribute("href"))).toEqual(
+    ["home", "local", "social", "global"].map(
+      (name) => `/a/alice@misskey.example/${name}`,
+    ),
+  );
+  expect(parts[0]?.getAttribute("aria-current")).toBe("page");
 
   const links = [...document.querySelectorAll("header nav a")];
   expect(links.map((link) => link.getAttribute("href"))).toEqual([
@@ -199,4 +214,6 @@ test("the header shows the account of the page, and so does the tab", async () =
   expect(summary()).toContain("bob@localhost:3000");
   expect(document.querySelector("details")?.open).toBe(false);
   expect(document.querySelector("h1")).not.toBe(heading);
+  // Nothing of an account works that cannot be used.
+  expect(document.querySelector("#root > nav")).toBeNull();
 });
