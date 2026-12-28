@@ -1,7 +1,9 @@
 # 10. Development
 
-- The host needs Docker and make. Go, Node, sqlc and the linters run in
+- The host needs Docker, make and git. Go, Node, sqlc and the linters run in
   pinned images.
+- The Go module is called `mikao`, without a hosting address, so the
+  sources build from any clone, wherever it is hosted.
 - `master` holds releases, `dev` the work in progress. Each item is
   built on its own branch and merged into `dev`.
 

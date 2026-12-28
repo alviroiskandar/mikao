@@ -7,7 +7,8 @@ does everything the web interface does.
 
 ## State
 
-mikao is being designed and built; nothing is usable yet.
+mikao is being built and not usable yet: the server only answers a
+health check.
 
 ## Documentation
 
@@ -18,4 +19,10 @@ mikao is being designed and built; nothing is usable yet.
 
 ## Contributing
 
-Development happens on the `dev` branch.
+Development happens on the `dev` branch. With Docker, make and git:
+
+    make ci     run every check; -j4 is faster
+    make up     start the development stack
+    make down   stop it
+
+`docker compose ps` shows the ports the stack got on 127.0.0.1.

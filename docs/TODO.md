@@ -23,7 +23,6 @@ and each decision it makes is a new file under
 
 ## Foundation
 
-- [`go-skeleton`](todo/go-skeleton.md): Set up the Go module, the `mikao` command, the dockerized Makefile and the development stack with PostgreSQL and Redis.
 - [`database-base`](todo/database-base.md): Add migrations with goose, typed queries with sqlc on pgx, and a test helper giving each test its own database.
 - [`frontend-skeleton`](todo/frontend-skeleton.md): Set up the React application, its Vite builds and the Node renderer, and serve pages from Go with a client-rendered fallback.
 - [`misskey-dev`](todo/misskey-dev.md): Run two local Misskey instances with scripted accounts and access tokens for development and tests.

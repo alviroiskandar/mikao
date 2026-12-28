@@ -21,7 +21,7 @@ in parallel.
 
 ## Depends on
 
-- `go-skeleton`
+Nothing.
 
 ## Done when
 
