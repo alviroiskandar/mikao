@@ -130,11 +130,11 @@ func accountAddCommand(owner *string) *cobra.Command {
 			if ownerID == nil {
 				return usageError("whose account is it? Name the user with --owner")
 			}
-			end, err := s.CheckNewServer(cmd.Context(), s.actor, *ownerID, args[0])
+			found, err := s.CheckNewServer(cmd.Context(), s.actor, *ownerID, args[0])
 			if err != nil {
 				return err
 			}
-			warnKeyEnd(cmd, end)
+			warnKeyEnd(cmd, found.KeyEnd)
 			key, err := readNewSecret(cmd, "access token for "+args[0])
 			if err != nil {
 				return err

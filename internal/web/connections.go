@@ -102,11 +102,11 @@ func (c *connections) checkServer(w http.ResponseWriter, r *http.Request, login 
 	if err := decode(w, r, &input); err != nil {
 		return err
 	}
-	end, err := c.service.CheckNewServer(r.Context(), login.Actor(), login.User.ID, input.Server)
+	found, err := c.service.CheckNewServer(r.Context(), login.Actor(), login.User.ID, input.Server)
 	if err != nil {
 		return err
 	}
-	return writeJSON(w, http.StatusOK, newServer{end})
+	return writeJSON(w, http.StatusOK, newServer{found.KeyEnd})
 }
 
 func (c *connections) connect(w http.ResponseWriter, r *http.Request, login service.Login) error {

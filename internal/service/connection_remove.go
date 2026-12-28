@@ -15,7 +15,8 @@ type Revocation struct {
 	// Connection is the one that has or had the key.
 	Connection Connection
 	// Err says why the key may still be valid on the server. The user
-	// can revoke it there. It is nil if the key does not work any more.
+	// can revoke it there. It is nil if the key does not work any more, or
+	// if another connection has the same.
 	Err error
 }
 
@@ -24,15 +25,28 @@ type Revocation struct {
 // remove one that an administrator has disabled.
 func (s *Service) RemoveConnection(ctx context.Context, actor Actor, id uuid.UUID) (Revocation, error) {
 	var before ownedConnection
-	err := s.read(ctx, actor, func(op *operation) (err error) {
-		before, err = op.connection(ctx, id)
-		if err != nil {
-			return err
-		}
-		return op.checkRemovable(before)
-	})
-	if err != nil {
+	read := func() error {
+		return s.read(ctx, actor, func(op *operation) (err error) {
+			before, err = op.connection(ctx, id)
+			if err != nil {
+				return err
+			}
+			return op.checkRemovable(before)
+		})
+	}
+	if err := read(); err != nil {
 		return Revocation{}, err
+	}
+	if Software(before.Software) == SoftwareMastodon {
+		_, release, err := s.reserveOAuth(ctx, before.OwnerID, before.Origin)
+		if err != nil {
+			return Revocation{}, err
+		}
+		defer release()
+		// It may have got another token meanwhile.
+		if err := read(); err != nil {
+			return Revocation{}, err
+		}
 	}
 
 	// If this process ends here, the connection is still there and can
@@ -43,7 +57,7 @@ func (s *Service) RemoveConnection(ctx context.Context, actor Actor, id uuid.UUI
 	deleting, cancel := detached(ctx)
 	defer cancel()
 	var c ownedConnection
-	err = s.change(deleting, actor, func(op *operation) (err error) {
+	err := s.change(deleting, actor, func(op *operation) (err error) {
 		c, err = op.lockConnection(deleting, id)
 		if err != nil {
 			return err
@@ -89,13 +103,28 @@ func (op *operation) checkRemovable(c ownedConnection) error {
 }
 
 // revoke makes the key of a connection invalid on its server, even if the
-// caller has given up. It returns nil if the key does not work any more.
+// caller has given up. It returns nil if the key does not work any more, or
+// if another connection has it too. For a Mastodon server the caller must
+// hold the reservation.
 func (s *Service) revoke(ctx context.Context, c db.Connection) error {
-	server, err := s.server(c)
+	ctx, cancel := detached(ctx)
+	defer cancel()
+	client, err := s.keyClient(ctx, c)
 	if err != nil {
 		return err
 	}
-	return revokeKey(ctx, server)
+	return s.revokeWith(ctx, c, client)
+}
+
+func (s *Service) revokeWith(ctx context.Context, c db.Connection, client keyClient) error {
+	if Software(c.Software) != SoftwareMastodon {
+		return revokeKey(ctx, client)
+	}
+	token, err := s.decryptKey(c)
+	if err != nil {
+		return err
+	}
+	return s.revokeUnused(ctx, c.OwnerID, c.Origin, token, client, c.ID)
 }
 
 func revokeKey(ctx context.Context, client keyClient) error {
@@ -108,8 +137,25 @@ func revokeKey(ctx context.Context, client keyClient) error {
 	return err
 }
 
-// revokeAll is revoke for connections that are deleted already.
-func (s *Service) revokeAll(ctx context.Context, deleted []db.Connection, ownerName string) []Revocation {
+// revokeAll is revoke for connections that are deleted already, with their
+// owner and the owner's applications. So nobody can get their tokens anew.
+func (s *Service) revokeAll(ctx context.Context, deleted []db.Connection, apps []db.OauthApp, ownerName string) []Revocation {
+	revoke := func(c db.Connection) error {
+		if Software(c.Software) != SoftwareMastodon {
+			return s.revoke(ctx, c)
+		}
+		var app *db.OauthApp
+		for i := range apps {
+			if c.AppID != nil && apps[i].ID == *c.AppID {
+				app = &apps[i]
+			}
+		}
+		client, err := s.mastodonKey(c, app)
+		if err != nil {
+			return err
+		}
+		return s.revokeWith(ctx, c, client)
+	}
 	results := make([]Revocation, len(deleted))
 	const atOnce = 16
 	slots := make(chan struct{}, atOnce)
@@ -118,7 +164,7 @@ func (s *Service) revokeAll(ctx context.Context, deleted []db.Connection, ownerN
 		wg.Go(func() {
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			results[i] = Revocation{newConnection(c, ownerName), s.revoke(ctx, c)}
+			results[i] = Revocation{newConnection(c, ownerName), revoke(c)}
 		})
 	}
 	wg.Wait()

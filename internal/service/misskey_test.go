@@ -199,14 +199,14 @@ func TestMisskeyRemove(t *testing.T) {
 
 func TestMisskeyNewServer(t *testing.T) {
 	eachMisskey(t, func(t *testing.T, m *onMisskey) {
-		end, err := m.CheckNewServer(t.Context(), m.actor, m.owner.ID, m.in.URL)
+		found, err := m.CheckNewServer(t.Context(), m.actor, m.owner.ID, m.in.URL)
 		must(t, err) // It has all that mikao needs.
 		want := service.KeyStays
 		if m.in.KeysRevokeThemselves(t) {
 			want = service.KeyRevocable
 		}
-		if end != want {
-			t.Errorf("got %q, want %q", end, want)
+		if found.KeyEnd != want {
+			t.Errorf("got %q, want %q", found.KeyEnd, want)
 		}
 	})
 }

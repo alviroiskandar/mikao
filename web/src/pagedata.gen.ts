@@ -149,6 +149,8 @@ export interface Owner {
   name: string;
 }
 
+export type Software = "misskey" | "mastodon";
+
 export type ConnectionState = "disabled" | "invalid" | "active";
 
 export type Party = "owner" | "administrator";
@@ -164,6 +166,7 @@ export interface Permissions {
 export interface Connection {
   id: string;
   owner: Owner;
+  software: Software;
   account: string;
   server: string;
   host: string;

@@ -89,11 +89,11 @@ func TestKeyEnd(t *testing.T) {
 	c, _ := f.connect(alice, f.server, "ali")
 	want := func(what string, want service.KeyEnd) {
 		t.Helper()
-		got, err := f.CheckNewServer(t.Context(), actor, alice.ID, f.server.URL)
-		if err != nil || got != want {
-			t.Errorf("%s: a new server: got %q, %v", what, got, err)
+		found, err := f.CheckNewServer(t.Context(), actor, alice.ID, f.server.URL)
+		if err != nil || found != (service.NewServer{Software: service.SoftwareMisskey, KeyEnd: want}) {
+			t.Errorf("%s: a new server: got %q, %v", what, found, err)
 		}
-		got, err = f.ConnectionKeyEnd(t.Context(), actor, c.ID)
+		got, err := f.ConnectionKeyEnd(t.Context(), actor, c.ID)
 		if err != nil || got != want {
 			t.Errorf("%s: a connection: got %q, %v", what, got, err)
 		}

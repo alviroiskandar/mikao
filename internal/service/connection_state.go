@@ -180,7 +180,7 @@ func (s *Service) CheckConnection(ctx context.Context, actor Actor, id uuid.UUID
 	if err != nil {
 		return Connection{}, err
 	}
-	server, err := s.server(c.Connection)
+	server, err := s.keyClient(ctx, c.Connection)
 	if err != nil {
 		return Connection{}, err
 	}
@@ -225,6 +225,9 @@ func (s *Service) ReplaceKey(ctx context.Context, actor Actor, id uuid.UUID, key
 	if err != nil {
 		return Revocation{}, err
 	}
+	if Software(c.Software) == SoftwareMastodon {
+		return Revocation{}, errNoTokens
+	}
 	origin, err := s.origin(c.Connection)
 	if err != nil {
 		return Revocation{}, err
@@ -233,7 +236,7 @@ func (s *Service) ReplaceKey(ctx context.Context, actor Actor, id uuid.UUID, key
 	if err != nil {
 		return Revocation{}, keyError(err)
 	}
-	return s.replaceKey(ctx, actor, id, token, account, "key")
+	return s.replaceKey(ctx, actor, id, newKey{key: token, software: SoftwareMisskey, by: "key"}, account)
 }
 
 // replaceable returns a connection whose key the actor may replace.
@@ -258,8 +261,8 @@ func (op *operation) checkReplaceable(c ownedConnection) error {
 	return nil
 }
 
-func (s *Service) replaceKey(ctx context.Context, actor Actor, id uuid.UUID, key misskey.Key, account remoteAccount, by string) (Revocation, error) {
-	encrypted, err := s.encryptKey(id, key)
+func (s *Service) replaceKey(ctx context.Context, actor Actor, id uuid.UUID, key newKey, account remoteAccount) (Revocation, error) {
+	encrypted, err := s.encryptKey(id, key.key)
 	if err != nil {
 		return Revocation{}, err
 	}
@@ -268,7 +271,7 @@ func (s *Service) replaceKey(ctx context.Context, actor Actor, id uuid.UUID, key
 		if err := op.checkReplaceable(c); err != nil {
 			return ownedConnection{}, err
 		}
-		if account.id != c.RemoteID {
+		if account.id != c.RemoteID || string(key.software) != c.Software {
 			return ownedConnection{}, ErrOtherAccount
 		}
 		before = c.Connection
@@ -276,6 +279,7 @@ func (s *Service) replaceKey(ctx context.Context, actor Actor, id uuid.UUID, key
 			ID:                 id,
 			EncryptedKey:       encrypted.Data,
 			EncryptionKeyID:    encrypted.KeyID,
+			AppID:              key.app,
 			Username:           account.username,
 			DisplayName:        account.displayName,
 			AvatarUrl:          account.avatarURL,
@@ -288,14 +292,14 @@ func (s *Service) replaceKey(ctx context.Context, actor Actor, id uuid.UUID, key
 		}
 		op.endsAccess(c.OwnerID)
 		details := c.details()
-		details["by"] = by
+		details["by"] = key.by
 		return c, op.record(ctx, ActionConnectionReplaceKey, &c.ID, c.address(), details)
 	})
 	if err != nil {
 		return Revocation{}, err
 	}
 	result := Revocation{Connection: after}
-	if old, err := s.decryptKey(before); err != nil || old.Reveal() != key.Reveal() {
+	if old, err := s.decryptKey(before); err != nil || old.Reveal() != key.key.Reveal() {
 		result.Err = s.revoke(ctx, before)
 	}
 	return result, nil

@@ -38,13 +38,16 @@ func (q *Queries) CountConnectionsOf(ctx context.Context, ownerID uuid.UUID) (in
 
 const countEncryptionKeys = `-- name: CountEncryptionKeys :many
 SELECT encryption_key_id,
-    count(*) FILTER (WHERE of_connection) AS connections,
-    count(*) FILTER (WHERE of_connection AND NOT key_refused) AS usable,
-    count(*) FILTER (WHERE NOT of_connection) AS totp_users
+    count(*) FILTER (WHERE of = 'connection') AS connections,
+    count(*) FILTER (WHERE of = 'connection' AND NOT key_refused) AS usable,
+    count(*) FILTER (WHERE of = 'user') AS totp_users,
+    count(*) FILTER (WHERE of = 'app') AS apps
 FROM (
-    SELECT encryption_key_id, true AS of_connection, key_refused FROM connections
+    SELECT encryption_key_id, 'connection' AS of, key_refused FROM connections
     UNION ALL
-    SELECT encryption_key_id, false, false FROM totp_secrets
+    SELECT encryption_key_id, 'user', false FROM totp_secrets
+    UNION ALL
+    SELECT encryption_key_id, 'app', false FROM oauth_apps
 ) AS encrypted
 GROUP BY encryption_key_id
 ORDER BY encryption_key_id
@@ -55,6 +58,7 @@ type CountEncryptionKeysRow struct {
 	Connections     int64
 	Usable          int64
 	TotpUsers       int64
+	Apps            int64
 }
 
 // A key that Misskey refused is of no use, so nobody misses it if it can
@@ -73,6 +77,7 @@ func (q *Queries) CountEncryptionKeys(ctx context.Context) ([]CountEncryptionKey
 			&i.Connections,
 			&i.Usable,
 			&i.TotpUsers,
+			&i.Apps,
 		); err != nil {
 			return nil, err
 		}
@@ -88,8 +93,9 @@ const createConnection = `-- name: CreateConnection :one
 INSERT INTO connections (
     id, owner_id, origin, remote_id, username, display_name, avatar_url,
     encrypted_key, encryption_key_id,
-    permissions_granted, permissions_missing, permissions_unknown
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+    permissions_granted, permissions_missing, permissions_unknown,
+    software, app_id
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 RETURNING id, owner_id, origin, host, remote_id, username, display_name, avatar_url, encrypted_key, encryption_key_id, key_generation, permissions_granted, permissions_missing, permissions_unknown, disabled_by_owner, disabled_by_administrator, key_refused, created_at, checked_at, software, app_id
 `
 
@@ -106,6 +112,8 @@ type CreateConnectionParams struct {
 	PermissionsGranted []string
 	PermissionsMissing []string
 	PermissionsUnknown []string
+	Software           string
+	AppID              *uuid.UUID
 }
 
 func (q *Queries) CreateConnection(ctx context.Context, arg CreateConnectionParams) (Connection, error) {
@@ -122,6 +130,8 @@ func (q *Queries) CreateConnection(ctx context.Context, arg CreateConnectionPara
 		arg.PermissionsGranted,
 		arg.PermissionsMissing,
 		arg.PermissionsUnknown,
+		arg.Software,
+		arg.AppID,
 	)
 	var i Connection
 	err := row.Scan(
@@ -580,19 +590,21 @@ func (q *Queries) MarkKeyRefused(ctx context.Context, arg MarkKeyRefusedParams) 
 const replaceConnectionKey = `-- name: ReplaceConnectionKey :one
 UPDATE connections
 SET encrypted_key = $1, encryption_key_id = $2,
+    app_id = $3,
     key_generation = key_generation + 1,
-    username = $3, display_name = $4, avatar_url = $5,
-    permissions_granted = $6,
-    permissions_missing = $7,
-    permissions_unknown = $8,
+    username = $4, display_name = $5, avatar_url = $6,
+    permissions_granted = $7,
+    permissions_missing = $8,
+    permissions_unknown = $9,
     key_refused = false, checked_at = now()
-WHERE id = $9
+WHERE id = $10
 RETURNING id, owner_id, origin, host, remote_id, username, display_name, avatar_url, encrypted_key, encryption_key_id, key_generation, permissions_granted, permissions_missing, permissions_unknown, disabled_by_owner, disabled_by_administrator, key_refused, created_at, checked_at, software, app_id
 `
 
 type ReplaceConnectionKeyParams struct {
 	EncryptedKey       []byte
 	EncryptionKeyID    string
+	AppID              *uuid.UUID
 	Username           string
 	DisplayName        string
 	AvatarUrl          string
@@ -606,6 +618,7 @@ func (q *Queries) ReplaceConnectionKey(ctx context.Context, arg ReplaceConnectio
 	row := q.db.QueryRow(ctx, replaceConnectionKey,
 		arg.EncryptedKey,
 		arg.EncryptionKeyID,
+		arg.AppID,
 		arg.Username,
 		arg.DisplayName,
 		arg.AvatarUrl,

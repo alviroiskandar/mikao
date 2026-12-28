@@ -67,6 +67,7 @@ type Connection struct {
 	DisplayName string // may be empty
 	AvatarURL   string // may be empty
 	Permissions misskey.KeyPermissions
+	Software    Software
 	State       ConnectionState
 	DisabledBy  Party // empty unless State is StateDisabled
 	CreatedAt   time.Time
@@ -97,6 +98,7 @@ func newConnection(row db.Connection, ownerName string) Connection {
 			Missing: permissions(row.PermissionsMissing),
 			Unknown: permissions(row.PermissionsUnknown),
 		},
+		Software:  Software(row.Software),
 		State:     StateActive,
 		CreatedAt: row.CreatedAt,
 		CheckedAt: row.CheckedAt,
@@ -138,7 +140,13 @@ func (c ownedConnection) address() string { return address(c.Username, c.Host) }
 
 func (c ownedConnection) present() Connection { return newConnection(c.Connection, c.owner.Name) }
 
-func (c ownedConnection) details() Details { return Details{"owner": c.owner.Name} }
+func (c ownedConnection) details() Details {
+	details := Details{"owner": c.owner.Name}
+	if c.Software != string(SoftwareMisskey) {
+		details["software"] = c.Software
+	}
+	return details
+}
 
 // mayUse reports whether the actor may do with an owner's accounts what
 // the owner may.
@@ -343,19 +351,35 @@ func (s *Service) Connect(ctx context.Context, actor Actor, ownerID uuid.UUID, s
 		return Connection{}, err
 	}
 	// Before the key is shown to it.
-	if err := s.checkNewServer(ctx, ownerID, origin); err != nil {
+	software, err := s.checkNewServer(ctx, ownerID, origin)
+	if err != nil {
 		return Connection{}, err
+	}
+	if software == SoftwareMastodon {
+		return Connection{}, errNoTokens
 	}
 	account, err := s.inspect(ctx, s.clientFor(ownerID, origin, token))
 	if err != nil {
 		return Connection{}, keyError(err)
 	}
-	return s.createConnection(ctx, actor, ownerID, origin, token, account, "key")
+	return s.createConnection(ctx, actor, ownerID, origin, newKey{key: token, software: SoftwareMisskey, by: "key"}, account)
 }
 
-func (s *Service) createConnection(ctx context.Context, actor Actor, ownerID uuid.UUID, origin netguard.Origin, key misskey.Key, account remoteAccount, by string) (Connection, error) {
+// errNoTokens is for a server where mikao could not revoke a token that
+// somebody else got, nor see what it allows.
+var errNoTokens = &InputError{"server", "runs Mastodon, where mikao cannot be given an access token; have it ask the server for one"}
+
+// newKey is a key that a connection gets, and how mikao got it.
+type newKey struct {
+	key      misskey.Key
+	software Software
+	app      *uuid.UUID // that got it, on a Mastodon server
+	by       string     // for the audit log
+}
+
+func (s *Service) createConnection(ctx context.Context, actor Actor, ownerID uuid.UUID, origin netguard.Origin, key newKey, account remoteAccount) (Connection, error) {
 	id := uuid.NewV7()
-	encrypted, err := s.encryptKey(id, key)
+	encrypted, err := s.encryptKey(id, key.key)
 	if err != nil {
 		return Connection{}, err
 	}
@@ -386,12 +410,14 @@ func (s *Service) createConnection(ctx context.Context, actor Actor, ownerID uui
 			PermissionsGranted: permissionNames(account.permissions.Granted),
 			PermissionsMissing: permissionNames(account.permissions.Missing),
 			PermissionsUnknown: permissionNames(account.permissions.Unknown),
+			Software:           string(key.software),
+			AppID:              key.app,
 		})
 		if err != nil {
 			return connectionWriteError(err)
 		}
 		details := c.details()
-		details["by"] = by
+		details["by"] = key.by
 		return op.record(ctx, ActionConnectionCreate, &c.ID, c.address(), details)
 	})
 	if err != nil {

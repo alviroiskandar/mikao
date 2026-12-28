@@ -31,10 +31,13 @@ type EncryptionKey struct {
 	// TOTPUsers counts the users whose app has a secret that is encrypted
 	// with it.
 	TOTPUsers int64
+	// Apps counts the applications at Mastodon servers whose secret is
+	// encrypted with it.
+	Apps int64
 }
 
 // Needed reports whether something would stop working without the key.
-func (k EncryptionKey) Needed() bool { return k.Usable > 0 || k.TOTPUsers > 0 }
+func (k EncryptionKey) Needed() bool { return k.Usable > 0 || k.TOTPUsers > 0 || k.Apps > 0 }
 
 // ErrKeyInFile means that a key cannot be given up, since the key file
 // has it.
@@ -53,6 +56,9 @@ func (e *MissingKeyError) Error() string {
 		text += fmt.Sprintf(" it lacks the key %s of %d connections", key.ID, key.Usable)
 		if key.TOTPUsers > 0 {
 			text += fmt.Sprintf(" and the second login step of %d users", key.TOTPUsers)
+		}
+		if key.Apps > 0 {
+			text += fmt.Sprintf(" and of %d applications at Mastodon servers", key.Apps)
 		}
 	}
 	return text
@@ -105,7 +111,8 @@ func (s *Service) encryptionKeys(ctx context.Context, queries *db.Queries) ([]En
 			i = len(keys)
 			keys = append(keys, EncryptionKey{ID: count.EncryptionKeyID})
 		}
-		keys[i].Connections, keys[i].Usable, keys[i].TOTPUsers = count.Connections, count.Usable, count.TotpUsers
+		keys[i].Connections, keys[i].Usable = count.Connections, count.Usable
+		keys[i].TOTPUsers, keys[i].Apps = count.TotpUsers, count.Apps
 	}
 	return keys, nil
 }
@@ -148,8 +155,12 @@ func (s *Service) RotateEncryptionKeys(ctx context.Context, actor Actor) (keys [
 		if err != nil {
 			return err
 		}
-		if connections > 0 || users > 0 {
-			err := op.record(ctx, ActionKeyRotate, nil, current, encryptedDetails(int64(connections), int64(users)))
+		apps, err := s.rotateOAuth(ctx, op, current)
+		if err != nil {
+			return err
+		}
+		if connections > 0 || users > 0 || apps > 0 {
+			err := op.record(ctx, ActionKeyRotate, nil, current, encryptedDetails(int64(connections), int64(users), int64(apps)))
 			if err != nil {
 				return err
 			}
@@ -185,6 +196,50 @@ func (s *Service) rotateTOTPSecrets(ctx context.Context, op *operation, current 
 	return users, nil
 }
 
+// rotateOAuth encrypts the secrets of applications and what belongs to
+// approvals that are not completed with the current key. It returns the
+// number of the former.
+func (s *Service) rotateOAuth(ctx context.Context, op *operation, current string) (apps int, err error) {
+	rows, err := op.ListOAuthAppsToEncrypt(ctx, current)
+	if err != nil {
+		return 0, fmt.Errorf("read the secrets of applications: %w", err)
+	}
+	for _, row := range rows {
+		value, ok, err := s.encryptAnew(secret.Value{KeyID: row.EncryptionKeyID, Data: row.EncryptedSecret}, oauthAppPlace(row.ID))
+		if err != nil {
+			return 0, fmt.Errorf("secret of the application %s: %w", row.ID, err)
+		}
+		if !ok {
+			continue
+		}
+		err = op.EncryptOAuthApp(ctx, db.EncryptOAuthAppParams{ID: row.ID, EncryptedSecret: value.Data, EncryptionKeyID: value.KeyID})
+		if err != nil {
+			return 0, fmt.Errorf("store the secret of an application: %w", err)
+		}
+		apps++
+	}
+	pending, err := op.ListOAuthApprovalsToEncrypt(ctx, current)
+	if err != nil {
+		return 0, fmt.Errorf("read the approvals: %w", err)
+	}
+	for _, row := range pending {
+		value, ok, err := s.encryptAnew(secret.Value{KeyID: row.EncryptionKeyID, Data: row.EncryptedVerifier}, oauthApprovalPlace(row.StateHash))
+		if err != nil {
+			return 0, fmt.Errorf("an approval: %w", err)
+		}
+		if !ok {
+			continue
+		}
+		err = op.EncryptOAuthApproval(ctx, db.EncryptOAuthApprovalParams{
+			StateHash: row.StateHash, EncryptedVerifier: value.Data, EncryptionKeyID: value.KeyID,
+		})
+		if err != nil {
+			return 0, fmt.Errorf("store an approval: %w", err)
+		}
+	}
+	return apps, nil
+}
+
 // encryptAnew encrypts a value with the current key. It reports false if
 // the key file lacks the key that the value has.
 func (s *Service) encryptAnew(value secret.Value, bound []byte) (secret.Value, bool, error) {
@@ -202,10 +257,13 @@ func (s *Service) encryptAnew(value secret.Value, bound []byte) (secret.Value, b
 
 // encryptedDetails says in the audit log how much a change of the keys was
 // about.
-func encryptedDetails(connections, totpUsers int64) Details {
+func encryptedDetails(connections, totpUsers, apps int64) Details {
 	details := Details{"connections": fmt.Sprint(connections)}
 	if totpUsers > 0 {
 		details["totp_users"] = fmt.Sprint(totpUsers)
+	}
+	if apps > 0 {
+		details["applications"] = fmt.Sprint(apps)
 	}
 	return details
 }
@@ -216,6 +274,9 @@ type Abandoned struct {
 	Connections int64
 	// TOTPUsers counts the users whose app does not work any more.
 	TOTPUsers int64
+	// Apps counts the applications at Mastodon servers that mikao has
+	// forgotten. It registers new ones when they are needed.
+	Apps int64
 }
 
 // AbandonEncryptionKey gives up a key that is lost. The connections that
@@ -224,6 +285,9 @@ type Abandoned struct {
 // Users whose second login step needs it still have one, or whoever knows
 // their password would be let in. They get in with a recovery code, or once
 // an administrator or the command line has turned the step off.
+//
+// Applications at Mastodon servers are forgotten. mikao cannot revoke the
+// tokens any more that they got.
 func (s *Service) AbandonEncryptionKey(ctx context.Context, actor Actor, id string) (lost Abandoned, err error) {
 	if actor.kind != KindCommandLine {
 		return Abandoned{}, ErrNotAllowed
@@ -246,13 +310,19 @@ func (s *Service) AbandonEncryptionKey(ctx context.Context, actor Actor, id stri
 		if lost.TOTPUsers, err = op.AbandonTOTPSecrets(ctx, id); err != nil {
 			return fmt.Errorf("give up the secrets of second steps: %w", err)
 		}
+		if err := op.AbandonOAuthApprovals(ctx, id); err != nil {
+			return fmt.Errorf("give up approvals: %w", err)
+		}
+		if lost.Apps, err = op.AbandonOAuthApps(ctx, id); err != nil {
+			return fmt.Errorf("give up applications: %w", err)
+		}
 		if lost == (Abandoned{}) {
 			return nil
 		}
 		if lost.Connections > 0 {
 			op.endsAccess(everybody)
 		}
-		return op.record(ctx, ActionKeyAbandon, nil, id, encryptedDetails(lost.Connections, lost.TOTPUsers))
+		return op.record(ctx, ActionKeyAbandon, nil, id, encryptedDetails(lost.Connections, lost.TOTPUsers, lost.Apps))
 	})
 	return lost, err
 }

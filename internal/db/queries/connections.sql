@@ -2,8 +2,9 @@
 INSERT INTO connections (
     id, owner_id, origin, remote_id, username, display_name, avatar_url,
     encrypted_key, encryption_key_id,
-    permissions_granted, permissions_missing, permissions_unknown
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+    permissions_granted, permissions_missing, permissions_unknown,
+    software, app_id
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 RETURNING *;
 
 -- name: LockNewConnections :exec
@@ -63,6 +64,7 @@ WHERE id = @id AND key_generation = @key_generation;
 -- name: ReplaceConnectionKey :one
 UPDATE connections
 SET encrypted_key = @encrypted_key, encryption_key_id = @encryption_key_id,
+    app_id = @app_id,
     key_generation = key_generation + 1,
     username = @username, display_name = @display_name, avatar_url = @avatar_url,
     permissions_granted = @permissions_granted,
@@ -93,13 +95,16 @@ RETURNING *;
 -- A key that Misskey refused is of no use, so nobody misses it if it can
 -- no longer be decrypted.
 SELECT encryption_key_id,
-    count(*) FILTER (WHERE of_connection) AS connections,
-    count(*) FILTER (WHERE of_connection AND NOT key_refused) AS usable,
-    count(*) FILTER (WHERE NOT of_connection) AS totp_users
+    count(*) FILTER (WHERE of = 'connection') AS connections,
+    count(*) FILTER (WHERE of = 'connection' AND NOT key_refused) AS usable,
+    count(*) FILTER (WHERE of = 'user') AS totp_users,
+    count(*) FILTER (WHERE of = 'app') AS apps
 FROM (
-    SELECT encryption_key_id, true AS of_connection, key_refused FROM connections
+    SELECT encryption_key_id, 'connection' AS of, key_refused FROM connections
     UNION ALL
-    SELECT encryption_key_id, false, false FROM totp_secrets
+    SELECT encryption_key_id, 'user', false FROM totp_secrets
+    UNION ALL
+    SELECT encryption_key_id, 'app', false FROM oauth_apps
 ) AS encrypted
 GROUP BY encryption_key_id
 ORDER BY encryption_key_id;

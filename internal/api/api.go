@@ -65,6 +65,8 @@ func NewUser(user service.User) User {
 type Connection struct {
 	ID    string `json:"id"`
 	Owner Owner  `json:"owner"`
+	// Software is what the server runs.
+	Software service.Software `json:"software"`
 	// Account is <username>@<host>, which names the connection among
 	// those of its owner.
 	Account  string `json:"account"`
@@ -104,6 +106,7 @@ func NewConnection(c service.Connection) Connection {
 	result := Connection{
 		ID:          c.ID.String(),
 		Owner:       Owner{ID: c.OwnerID.String(), Name: c.OwnerName},
+		Software:    c.Software,
 		Account:     c.Address(),
 		Server:      c.Origin,
 		Host:        c.Host,
@@ -129,7 +132,8 @@ func NewConnection(c service.Connection) Connection {
 // ReplacedKey is a connection that has got another key.
 type ReplacedKey struct {
 	Connection
-	// OldKeyRevoked is false if the key it had may still be valid.
+	// OldKeyRevoked is false if the key it had may still be valid, though no
+	// connection has it.
 	OldKeyRevoked bool `json:"oldKeyRevoked"`
 }
 
@@ -141,7 +145,8 @@ func NewReplacedKey(result service.Revocation) ReplacedKey {
 // RemovedConnection is a connection that is gone.
 type RemovedConnection struct {
 	Connection
-	// KeyRevoked is false if its key may still be valid.
+	// KeyRevoked is false if its key may still be valid, though no other
+	// connection has it.
 	KeyRevoked bool `json:"keyRevoked"`
 }
 
@@ -170,6 +175,8 @@ type EncryptionKey struct {
 	Usable      int64 `json:"usable"`
 	// TOTPUsers counts the users whose second login step needs it.
 	TOTPUsers int64 `json:"totpUsers"`
+	// Apps counts the applications at Mastodon servers whose secret needs it.
+	Apps int64 `json:"applications"`
 }
 
 // NewEncryptionKey presents a key.
