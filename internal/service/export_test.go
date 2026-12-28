@@ -14,6 +14,8 @@ type ActiveAccount = activeAccount
 
 const (
 	EmojiWait          = emojiWait
+	DetailsWait        = detailsWait
+	UploadsPerUser     = uploadsPerUser
 	ServerCallsPerUser = serverCallsPerUser
 	CallsPerUser       = callsPerUser
 )
