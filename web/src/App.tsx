@@ -15,7 +15,10 @@ interface Props {
 }
 
 export function App({ view: initial, leave = loadDocument }: Props) {
-  const { view, loading, navigate, reload } = useNavigation(initial, leave);
+  const { view, visit, loading, navigate, reload } = useNavigation(
+    initial,
+    leave,
+  );
   const main = useRef<HTMLElement>(null);
 
   useEffect(() => applyHead(headOf(view.page)), [view]);
@@ -37,7 +40,7 @@ export function App({ view: initial, leave = loadDocument }: Props) {
         <ThemePicker initial={initial.theme} />
       </header>
       <main ref={main} tabIndex={-1} aria-busy={loading}>
-        <PageContent page={view.page} />
+        <PageContent key={visit} page={view.page} />
       </main>
     </NavigationProvider>
   );

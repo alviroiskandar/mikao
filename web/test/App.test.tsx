@@ -114,6 +114,25 @@ test.each([
   expect(location.pathname).toBe("/missing");
 });
 
+test("what was typed on a page is gone on the next", async () => {
+  const login = {
+    ...viewOf("login"),
+    page: { name: "login", data: { next: "/" } },
+  };
+  const name = () => document.querySelector<HTMLInputElement>("[name=name]");
+  // Both have the same component.
+  for (const typed of ["alice", "bob"]) {
+    fetched.mockResolvedValueOnce(Response.json(login));
+    await act(async () =>
+      document
+        .querySelector<HTMLAnchorElement>('header a[href="/login"]')
+        ?.click(),
+    );
+    expect(name()?.value).toBe("");
+    (name() as HTMLInputElement).value = typed;
+  }
+});
+
 test("the header follows the view", async () => {
   const header = () => document.querySelector("header")?.textContent;
   expect(header()).toContain("Log in");
