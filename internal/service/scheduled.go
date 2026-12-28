@@ -168,7 +168,9 @@ func (c ScheduledContent) check() ([]byte, error) {
 	return encoded, nil
 }
 
-func checkTime(at time.Time) error {
+// CheckScheduleTime reports why nothing can be scheduled for a time, as an
+// InputError.
+func CheckScheduleTime(at time.Time) error {
 	switch ahead := time.Until(at); {
 	case ahead < -pastAllowed:
 		return &InputError{"time", "is in the past"}
@@ -221,7 +223,7 @@ func (s *Service) Schedule(ctx context.Context, actor Actor, id uuid.UUID, key s
 		if found || err != nil {
 			return err
 		}
-		if err := checkTime(at); err != nil {
+		if err := CheckScheduleTime(at); err != nil {
 			return err
 		}
 		if err := a.checkPost(ctx, content.Post); err != nil {
@@ -413,7 +415,7 @@ func (s *Service) EditScheduled(ctx context.Context, actor Actor, id, postID uui
 			return err
 		}
 		if !at.Equal(now.At) || now.State != ScheduledPending {
-			if err := checkTime(at); err != nil {
+			if err := CheckScheduleTime(at); err != nil {
 				return err
 			}
 		}

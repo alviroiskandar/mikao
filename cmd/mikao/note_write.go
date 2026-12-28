@@ -35,6 +35,19 @@ type postFlags struct {
 	choices      []string
 	multiple     bool
 	openFor      time.Duration
+
+	// names describes what the post has only ids for.
+	names service.ScheduledContent
+	// later has the note scheduled in place of posting it, or is nil.
+	later *timeFlag
+}
+
+func (f *postFlags) addRecipient(user misskey.User) {
+	if slices.Contains(f.post.RecipientIDs, user.ID) {
+		return
+	}
+	f.post.RecipientIDs = append(f.post.RecipientIDs, user.ID)
+	f.names.Recipients = append(f.names.Recipients, service.ScheduledRecipient{ID: user.ID, Username: user.Username, Host: user.Host})
 }
 
 func addPostFlags(cmd *cobra.Command, visibility string) *postFlags {
@@ -56,20 +69,27 @@ func addPostFlags(cmd *cobra.Command, visibility string) *postFlags {
 // read completes the post with the text, which args may have as its only
 // element.
 func (f *postFlags) read(cmd *cobra.Command, args []string) error {
+	if f.later != nil {
+		if err := f.later.read(cmd); err != nil {
+			return err
+		}
+	}
 	f.post.Visibility = misskey.Visibility(f.visibility)
 	if len(args) > 0 {
-		f.post.Text = args[0]
-		if f.post.Text == "-" {
-			text, err := pipedText(cmd)
-			if err != nil {
-				return err
-			}
-			f.post.Text = text
+		text, err := textOf(cmd, args[0])
+		if err != nil {
+			return err
 		}
+		f.post.Text = text
 	}
 	if strings.TrimSpace(f.post.Text) == "" && len(f.files)+len(f.choices) == 0 {
 		return usageError(`there is no text; give it as an argument, or "-" to read it from standard input`)
 	}
+	return f.readOptions()
+}
+
+// readOptions looks for options that do not fit together, and reads the poll.
+func (f *postFlags) readOptions() error {
 	if len(f.descriptions) > len(f.files) {
 		return usageError("there are more descriptions than files")
 	}
@@ -85,6 +105,14 @@ func (f *postFlags) read(cmd *cobra.Command, args []string) error {
 		return usageError("--multiple and --open-for are for polls; add --choice")
 	}
 	return nil
+}
+
+// textOf returns the text that an argument gives or, as "-", standard input.
+func textOf(cmd *cobra.Command, argument string) (string, error) {
+	if argument != "-" {
+		return argument, nil
+	}
+	return pipedText(cmd)
 }
 
 func pipedText(cmd *cobra.Command) (string, error) {
@@ -109,33 +137,54 @@ func (f *postFlags) check() error {
 	return post.Check()
 }
 
-// submit finds the recipients, uploads the files and posts the note.
+// submit finds the recipients, uploads the files and posts the note, or
+// schedules it.
 func (f *postFlags) submit(cmd *cobra.Command, s session, c service.Connection) error {
+	if err := f.complete(cmd, s, c); err != nil {
+		return err
+	}
+	if f.later != nil {
+		p, err := s.Schedule(cmd.Context(), s.actor, c.ID, service.NewSubmissionKey(), f.later.at, f.content())
+		if err != nil {
+			return fmt.Errorf("%s: %w%s", c.Address(), err, uploaded(len(f.files)))
+		}
+		return presentScheduled(cmd, "Scheduled as "+c.Address(), api.NewScheduledPost(c, p))
+	}
+	posted, err := s.Post(cmd.Context(), s.actor, c.ID, service.NewSubmissionKey(), f.post)
+	if err != nil {
+		return fmt.Errorf("%s: %w%s", c.Address(), err, uploaded(len(f.files)))
+	}
+	return presentPosted(cmd, "Posted", api.NewPosted(c, posted))
+}
+
+func (f *postFlags) content() service.ScheduledContent {
+	content := f.names
+	content.Post = f.post
+	return content
+}
+
+// complete adds the recipients and files to the post.
+func (f *postFlags) complete(cmd *cobra.Command, s session, c service.Connection) error {
 	ctx := cmd.Context()
 	for _, name := range f.to {
 		user, err := s.FindRecipient(ctx, s.actor, c.ID, name)
 		if err != nil {
 			return fmt.Errorf("%s: recipient %q: %w", c.Address(), name, err)
 		}
-		if !slices.Contains(f.post.RecipientIDs, user.ID) {
-			f.post.RecipientIDs = append(f.post.RecipientIDs, user.ID)
-		}
+		f.addRecipient(user)
 	}
 	if err := f.check(); err != nil {
 		return err
 	}
 	for i, path := range f.files {
-		id, err := f.upload(cmd, s, c, i)
+		file, err := f.upload(cmd, s, c, i)
 		if err != nil {
 			return fmt.Errorf("%s: %s: %w%s", c.Address(), path, err, uploaded(i))
 		}
-		f.post.FileIDs = append(f.post.FileIDs, id)
+		f.post.FileIDs = append(f.post.FileIDs, file.ID)
+		f.names.Files = append(f.names.Files, service.ScheduledFileOf(file))
 	}
-	posted, err := s.Post(ctx, s.actor, c.ID, service.NewSubmissionKey(), f.post)
-	if err != nil {
-		return fmt.Errorf("%s: %w%s", c.Address(), err, uploaded(len(f.files)))
-	}
-	return presentPosted(cmd, "Posted", api.NewPosted(c, posted))
+	return nil
 }
 
 // uploaded reminds of files that nobody would look for.
@@ -146,25 +195,24 @@ func uploaded(files int) string {
 	return " (" + count(files, "file was uploaded and stays", "files were uploaded and stay") + " in the drive of the account)"
 }
 
-func (f *postFlags) upload(cmd *cobra.Command, s session, c service.Connection, i int) (id string, err error) {
+func (f *postFlags) upload(cmd *cobra.Command, s session, c service.Connection, i int) (misskey.DriveFile, error) {
 	file, err := os.Open(f.files[i])
 	if err != nil {
-		return "", usageError(err.Error())
+		return misskey.DriveFile{}, usageError(err.Error())
 	}
 	defer func() { _ = file.Close() }()
 	info, err := file.Stat()
 	if err != nil {
-		return "", err
+		return misskey.DriveFile{}, err
 	}
 	if !info.Mode().IsRegular() {
-		return "", usageError("is not a regular file")
+		return misskey.DriveFile{}, usageError("is not a regular file")
 	}
 	upload := service.NewFile{Name: filepath.Base(f.files[i]), Sensitive: f.sensitive, Size: info.Size(), Content: file}
 	if i < len(f.descriptions) {
 		upload.Description = f.descriptions[i]
 	}
-	made, err := s.UploadFile(cmd.Context(), s.actor, c.ID, upload)
-	return made.ID, err
+	return s.UploadFile(cmd.Context(), s.actor, c.ID, upload)
 }
 
 func notePostCommand(account *accountFlags) *cobra.Command {
@@ -174,7 +222,12 @@ func notePostCommand(account *accountFlags) *cobra.Command {
 		Long:  "Post a note with an account." + noteWriteHelp,
 		Args:  cobra.MaximumNArgs(1),
 	}
-	flags := addPostFlags(cmd, "default public")
+	addPostRun(cmd, account, addPostFlags(cmd, "default public"))
+	return cmd
+}
+
+// addPostRun completes a command that posts a note about nothing else.
+func addPostRun(cmd *cobra.Command, account *accountFlags, flags *postFlags) {
 	cmd.RunE = withService(func(cmd *cobra.Command, s session, args []string) error {
 		c, err := account.find(cmd.Context(), s)
 		if err != nil {
@@ -188,7 +241,6 @@ func notePostCommand(account *accountFlags) *cobra.Command {
 		}
 		return flags.submit(cmd, s, c)
 	})
-	return cmd
 }
 
 func noteReplyCommand(account *accountFlags) *cobra.Command {
@@ -198,7 +250,8 @@ func noteReplyCommand(account *accountFlags) *cobra.Command {
 		Long: "Reply to a note. A reply to a direct note goes to everybody who takes part." +
 			noteWriteHelp,
 	}
-	return noteAboutCommand(cmd, account, false)
+	addNoteAboutRun(cmd, account, addPostFlags(cmd, likeOther), false)
+	return cmd
 }
 
 func noteQuoteCommand(account *accountFlags) *cobra.Command {
@@ -207,13 +260,15 @@ func noteQuoteCommand(account *accountFlags) *cobra.Command {
 		Short: "Quote a note",
 		Long:  "Quote a note, that is, renote it with a text of one's own." + noteWriteHelp,
 	}
-	return noteAboutCommand(cmd, account, true)
+	addNoteAboutRun(cmd, account, addPostFlags(cmd, likeOther), true)
+	return cmd
 }
 
-// noteAboutCommand completes a command that posts a note about another one.
-func noteAboutCommand(cmd *cobra.Command, account *accountFlags, quote bool) *cobra.Command {
+const likeOther = "default like the other note, and never wider"
+
+// addNoteAboutRun completes a command that posts a note about another one.
+func addNoteAboutRun(cmd *cobra.Command, account *accountFlags, flags *postFlags, quote bool) {
 	cmd.Args = cobra.RangeArgs(1, 2)
-	flags := addPostFlags(cmd, "default like the other note, and never wider")
 	cmd.RunE = withService(func(cmd *cobra.Command, s session, args []string) error {
 		c, err := account.find(cmd.Context(), s)
 		if err != nil {
@@ -240,7 +295,7 @@ func noteAboutCommand(cmd *cobra.Command, account *accountFlags, quote bool) *co
 		}
 		if flags.post.Visibility == misskey.VisibilitySpecified {
 			for _, user := range target.Recipients {
-				flags.post.RecipientIDs = append(flags.post.RecipientIDs, user.ID)
+				flags.addRecipient(user)
 			}
 			if target.Omitted > 0 {
 				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "%s who got the other note will not get this one; name them with --to.\n",
@@ -249,7 +304,6 @@ func noteAboutCommand(cmd *cobra.Command, account *accountFlags, quote bool) *co
 		}
 		return flags.submit(cmd, s, c)
 	})
-	return cmd
 }
 
 func noteRenoteCommand(account *accountFlags) *cobra.Command {
