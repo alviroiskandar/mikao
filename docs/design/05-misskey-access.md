@@ -4,9 +4,22 @@
 
 - Keys travel in the `Authorization` header, never in a URL. That holds
   for the WebSocket too.
-- Reads may be retried. Writes are not retried when their outcome is
-  unknown: `notes/create` has no idempotency key, so a retry after a
-  timeout could post twice. The user is told that the result is unknown.
+- A read is repeated once if the connection or a gateway failed. A write
+  is never repeated: `notes/create` has no idempotency key, so a retry
+  after a timeout could post twice.
+- The outcome of a write is known if no connection was made, if Misskey
+  confirmed it, or if it was refused with a status from 400 to 499 except
+  408. Anything else is reported to the user as unknown: a lost or broken
+  answer, a redirect, and every status from 500 on. That includes
+  Misskey's own internal errors, since it can fail after it has made a
+  note. An upload cut short stores nothing.
+- Collecting the key of a MiAuth session counts as a write, as Misskey
+  gives it out only once.
+- Only Misskey's own error codes say that a key is refused or lacks a
+  permission. A proxy in front of the server may send the same status for
+  other reasons.
+- Elements of a list that cannot be understood are left out, and paging
+  continues after them.
 - Misskey counts most limits per account and endpoint, across all of an
   account's clients. A refused call counts as well. After a 429 mikao
   waits for `Retry-After` and shows the user when the action is possible
