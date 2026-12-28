@@ -33,10 +33,16 @@ A new key is checked by reading the account it belongs to. Misskey has
 no way to ask which permissions a key has, but it checks permissions
 before parameters: a call that lacks a required parameter fails with
 `PERMISSION_DENIED` or `INVALID_PARAM`. Only endpoints that cannot act
-without that parameter, such as `notes/delete`, are used to test keys.
+without that parameter, such as `notes/delete`, or that only read are
+used to test keys.
+
 Misskey checks its limits before the permission, so these calls count
 too: `notes/delete` answers a second call within a second with 429,
-which says nothing about the permission.
+which says nothing about the permission. mikao then waits a few seconds
+at most. A permission is reported as unknown if the limit lasts longer,
+or if the account has moved: Misskey then refuses reactions and votes
+before it looks at the permission.
+
 Missing permissions are shown to the user, who may keep the connection
 with fewer functions.
 

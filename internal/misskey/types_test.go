@@ -1,0 +1,175 @@
+package misskey
+
+import (
+	"encoding/json"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+)
+
+const (
+	userJSON = `{"id":"u1","username":"alice","host":null,"name":null,"avatarUrl":"https://example.com/a","emojis":{},"new":{"a":1}}`
+	noteJSON = `{"id":"n1","createdAt":"2026-12-28T01:02:03.456Z","userId":"u1","user":` + userJSON + `,
+		"text":"hello","cw":null,"visibility":"public","replyId":null,"renoteId":null,
+		"reactions":{"👍":2,":a@.:":1},"reactionEmojis":{},"files":[],"fileIds":[],"channelId":null}`
+)
+
+// with returns the JSON object with some fields replaced or added.
+func with(t *testing.T, object, fields string) string {
+	t.Helper()
+	m := map[string]json.RawMessage{}
+	for _, s := range []string{object, fields} {
+		if err := json.Unmarshal([]byte(s), &m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	data, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func decode[T element](t *testing.T, data string) T {
+	t.Helper()
+	v, err := decodeOne[T]([]byte(data))
+	if err != nil {
+		t.Fatalf("%v in %s", err, data)
+	}
+	return v
+}
+
+func TestNote(t *testing.T) {
+	n := decode[Note](t, noteJSON)
+	if n.ID != "n1" || n.User.Username != "alice" || n.Text == nil || *n.Text != "hello" || n.CW != nil ||
+		n.Reactions["👍"] != 2 || !n.CreatedAt.Equal(time.Date(2026, 12, 28, 1, 2, 3, 456e6, time.UTC)) {
+		t.Errorf("got %+v", n)
+	}
+
+	n = decode[Note](t, with(t, noteJSON, `{
+		"visibility":"circle", "reactionAcceptance":"new", "replyId":"gone", "reply":null, "cw":"",
+		"poll":{"multiple":true,"expiresAt":null,"choices":[{"text":"a","votes":1,"isVoted":true}]},
+		"files":[{"id":"f","name":"a.svg","type":"image/svg+xml","size":3,"url":"x","thumbnailUrl":null,"properties":{"width":10.5}}]}`))
+	if n.Visibility != "circle" || n.ReactionAcceptance != "new" || n.ReplyID != "gone" || n.Reply != nil {
+		t.Errorf("got %+v", n)
+	}
+	if n.CW == nil {
+		t.Error("an empty content warning is one, too")
+	}
+	if n.Poll.ExpiresAt != nil || !n.Poll.Choices[0].IsVoted || n.Files[0].Properties.Width != 10.5 {
+		t.Errorf("got %+v, %+v", n.Poll, n.Files)
+	}
+}
+
+func TestNoteIsPureRenote(t *testing.T) {
+	for fields, want := range map[string]bool{
+		`{}`:                                    false,
+		`{"text":null}`:                         false,
+		`{"text":null,"renoteId":"a"}`:          true,
+		`{"renoteId":"a"}`:                      false,
+		`{"text":null,"renoteId":"a","cw":"x"}`: false,
+		`{"text":null,"renoteId":"a","replyId":"x"}`:   false,
+		`{"text":null,"renoteId":"a","hasPoll":true}`:  false,
+		`{"text":null,"renoteId":"a","fileIds":["x"]}`: false,
+		`{"text":null,"renoteId":"a","isHidden":true}`: false,
+	} {
+		if got := decode[Note](t, with(t, noteJSON, fields)).IsPureRenote(); got != want {
+			t.Errorf("%s: got %v", fields, got)
+		}
+	}
+}
+
+func TestUserDetailRelation(t *testing.T) {
+	if u := decode[UserDetail](t, userJSON); u.IsFollowing != nil {
+		t.Error("made up a relation")
+	}
+	if u := decode[UserDetail](t, with(t, userJSON, `{"isFollowing":false}`)); u.IsFollowing == nil || *u.IsFollowing {
+		t.Error("missed the relation")
+	}
+}
+
+func TestNotifications(t *testing.T) {
+	reactions := `[{"user":` + userJSON + `,"reaction":"👍"}]`
+	page, err := decodePage[Notification]([]byte(`[
+		{"id":"6","createdAt":"2026-12-28T00:00:00.000Z","type":"reaction:grouped","note":` + noteJSON + `,"reactions":` + reactions + `},
+		{"id":"5","createdAt":"2026-12-28T00:00:00.000Z","type":"renote:grouped","note":` + noteJSON + `,"users":[` + userJSON + `]},
+		{"id":"4","createdAt":"2026-12-28T00:00:00.000Z","type":"app","body":"b","header":null,"icon":null},
+		{"id":"3","createdAt":"2026-12-28T00:00:00.000Z","type":"inventedTomorrow","thing":[1,2]},
+		{"id":"2","createdAt":"2026-12-28T00:00:00.000Z","type":"login"}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := page.Items
+	if len(n) != 5 || page.Dropped != 0 || page.Last != "2" {
+		t.Fatalf("got %+v", page)
+	}
+	if n[0].Reactions[0].Reaction != "👍" || n[1].Users[0].ID != "u1" || n[2].Body != "b" || n[3].Type != "inventedTomorrow" {
+		t.Errorf("got %+v", n)
+	}
+}
+
+func TestPageKeepsWhatItCanRead(t *testing.T) {
+	noUser := with(t, noteJSON, `{"id":"n2","user":null}`)
+	badRenote := with(t, noteJSON, `{"id":"n3","renote":{"id":7}}`)
+	badTime := with(t, noteJSON, `{"id":"n4","createdAt":"yesterday"}`)
+	page, err := decodePage[Note]([]byte("[" + strings.Join([]string{
+		"null", "7", "{}", "[]", noUser, noteJSON, badRenote, badTime}, ",") + "]"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Items) != 1 || page.Items[0].ID != "n1" || page.Dropped != 7 {
+		t.Errorf("got %+v", page)
+	}
+	// The page after this one begins after the dropped ones.
+	if page.Last != "n4" {
+		t.Errorf("got Last %q, want n4", page.Last)
+	}
+
+	page, err = decodePage[Note]([]byte("[]"))
+	if err != nil || page.Items == nil || len(page.Items) != 0 || page.Last != "" {
+		t.Errorf("empty list: got %+v, %v", page, err)
+	}
+	for _, data := range []string{"null", "{}", "", "<html>", `[{"id":"a"}`, `"a"`} {
+		if _, err := decodePage[Note]([]byte(data)); err == nil {
+			t.Errorf("%q passed for a list", data)
+		}
+	}
+}
+
+func TestDecodeErrorDoesNotQuote(t *testing.T) {
+	for _, data := range []string{
+		with(t, noteJSON, `{"createdAt":"`+secret+`"}`),
+		with(t, noteJSON, `{"text":["`+secret+`"]}`),
+		with(t, noteJSON, `{"files":"`+secret+`"}`),
+		secret,
+	} {
+		_, err := decodeOne[Note]([]byte(data))
+		if err == nil {
+			t.Errorf("no error for %s", data)
+		} else if strings.Contains(err.Error(), secret) {
+			t.Errorf("quotes the answer: %v", err)
+		}
+	}
+}
+
+// Answers are cached as JSON.
+func TestTypesSurviveMarshalling(t *testing.T) {
+	renote := with(t, noteJSON, `{"text":null,"renoteId":"n1","renote":`+noteJSON+`}`)
+	want := decode[Note](t, renote)
+	data, err := json.Marshal(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := decode[Note](t, string(data)); !reflect.DeepEqual(got, want) || !got.IsPureRenote() {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+	me := decode[Me](t, with(t, userJSON, `{"isFollowing":false,"policies":{"ltlAvailable":true}}`))
+	data, err = json.Marshal(me)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := decode[Me](t, string(data)); !reflect.DeepEqual(got, me) || !got.Policies.LocalTimeline {
+		t.Errorf("got %+v, want %+v", got, me)
+	}
+}
