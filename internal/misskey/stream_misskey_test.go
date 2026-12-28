@@ -94,7 +94,13 @@ func TestMisskeyStream(t *testing.T) {
 		// Pongs are read along with messages.
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()
-		go func() { _, _ = s.Read(ctx) }()
+		go func() {
+			for {
+				if _, err := s.Read(ctx); err != nil {
+					return
+				}
+			}
+		}()
 		check(t, s.Ping(ctx))
 	})
 }
