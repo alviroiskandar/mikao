@@ -204,6 +204,27 @@ test("approval on real servers, reading and writing with an account of each", as
       await tab.getByRole("button", { name: /tada/ }).click();
       await expect(written.locator(".mine")).toContainText("1");
     }
+
+    // Each tab hears of its own account only, without being loaded again.
+    for (const [i, tab] of tabs.entries()) {
+      await tab.goto(`/a/${addresses[i]}/home`);
+      await expect(tab.getByRole("main")).toContainText("appear by themselves");
+    }
+    for (const [i, [at, { token }]] of made.entries()) {
+      const { createdNote } = await call(at, token, "notes/create", {
+        text: `Live on ${at.name}.`,
+      });
+      const tab = tabs[i] as Page;
+      const first = tab.locator(".notes > li").first();
+      await expect(first).toContainText(`Live on ${at.name}.`);
+      // Nothing tells when Misskey watches the note.
+      await tab.waitForTimeout(1_000);
+      await call(at, token, "notes/delete", { noteId: createdNote.id });
+      await expect(first).toContainText("It was deleted.");
+      await expect(
+        (tabs[1 - i] as Page).getByText(`Live on ${at.name}.`),
+      ).toHaveCount(0);
+    }
     expect(problems).toEqual([]);
   } finally {
     for (const [at, { id }] of made) {
