@@ -4,7 +4,7 @@
 # Proves that a backup can be restored with the key file of this
 # installation: it loads it into a PostgreSQL of its own, brings it up to
 # date and decrypts every access token and every secret of an authenticator
-# app. Then it removes all of that. The installation is not touched, and
+# app or of an application at a Mastodon server. Then it removes all of that. The installation is not touched, and
 # nothing connects to the internet.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)

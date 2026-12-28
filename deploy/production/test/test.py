@@ -103,9 +103,9 @@ def mikao(*arguments, **options):
     return compose("exec", "-T", "mikao", "mikao", *arguments, merge=False, **options)
 
 
-def sql(statement):
+def sql(statement, database="mikao"):
     return compose("exec", "-T", "postgres", "psql", "--username=postgres",
-                   "--dbname=mikao", "-qAt", f"--command={statement}").strip()
+                   f"--dbname={database}", "-qAt", f"--command={statement}").strip()
 
 
 def container(service):
@@ -566,6 +566,13 @@ def check_backup(client):
     printed = script("drill.sh", installation, backup)
     check("passed; the backup has 2 users and 1 connections" in printed, printed)
 
+    # It notices what cannot be decrypted, also of an application.
+    add_application("mikao")
+    time.sleep(1)  # The names of backups have seconds.
+    damaged = script("backup.sh", installation, backups, merge=False).strip()
+    script("drill.sh", installation, damaged, fails=True)
+    sql("DELETE FROM oauth_apps")
+
     # Without the right key file it must not pass.
     key = installation / "secrets/key/mikao.key"
     original = key.read_bytes()
@@ -623,6 +630,7 @@ def check_backup(client):
     key.write_bytes(original)
 
     # That was a mistake: the database from before is still there.
+    add_application("mikao_replaced")
     before = work / "before.dump"
     with before.open("wb") as file:
         subprocess.run(["docker", "compose", "exec", "-T", "--user", "postgres", "postgres",
@@ -634,12 +642,26 @@ def check_backup(client):
     client.https = port("caddy", "443")
     shown = json.loads(mikao("account", "show", "bob@misskey.example:3000", "--json"))
     check(shown["state"] == "active", "going back, the connection is", shown["state"])
+    check(sql("SELECT count(*) FROM oauth_apps") == "1", "the application is lost")
+    check(sql("SELECT count(*) FROM oauth_approvals") == "0", "an old approval is still good")
+    sql("DELETE FROM oauth_apps")
     check_code(204, code=app.code())
     check(scheduled() == {"untouched": ("pending", None)}, scheduled())
     check_nothing_is_sent()
     compose("exec", "-T", "--user", "postgres", "postgres",
             "dropdb", "--username=postgres", "mikao_replaced")
     return backup
+
+
+def add_application(database):
+    """Adds an application at a Mastodon server, with a damaged secret, and an approval."""
+    key = json.loads(mikao("key", "list", "--json"))["items"][0]["id"]
+    sql(f"""WITH app AS (
+        INSERT INTO oauth_apps (id, owner_id, origin, callback, scopes, client_id, encrypted_secret, encryption_key_id)
+        SELECT gen_random_uuid(), id, 'https://mastodon.example', '', '', '', '', '{key}' FROM users LIMIT 1
+        RETURNING id, owner_id)
+        INSERT INTO oauth_approvals (state_hash, owner_id, app_id, encrypted_verifier, encryption_key_id, expires_at)
+        SELECT '', owner_id, id, '', '{key}', now() + interval '1 day' FROM app""", database)
 
 
 def keep_logs():
@@ -827,7 +849,7 @@ def check_new_secrets(client):
     step("a new key and a new database password")
     keep_logs()
     listed = compose("run", "--rm", "-T", "tool", "key", "list", merge=False)
-    old = re.search(r"^(\S+) +current +1 +1$", listed, re.M)[1]
+    old = re.search(r"^(\S+) +current +1 +1 +0$", listed, re.M)[1]
     compose("run", "--rm", "-T", "tool", "key", "add")
     compose("run", "--rm", "-T", "tool", "key", "rotate")
     key = installation / "secrets/key/mikao.key"
