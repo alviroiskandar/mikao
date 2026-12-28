@@ -17,7 +17,7 @@ decides who has it. It asks for no login.
     mikao key ...                   manage the keys that encrypt access
                                     tokens: create, add, rotate, list,
                                     abandon
-    mikao settings ...              read and change system settings
+    mikao settings ...              system settings: list, get, set, reset
     mikao audit list                read the audit log
     mikao timeline, note, react, follow, profile, notifications,
           schedule ...              use a Misskey account
@@ -36,6 +36,11 @@ most 32, so one is never taken for the other. `mikao account` takes the
 connection as its argument, as `<user>@<host>` or by id, and `--owner` as
 above. If several users have connected the account and none is named, that
 is an error.
+
+`mikao settings set` takes a list of servers as several arguments and
+replaces the whole list. An empty value is refused, as it may come from a
+variable that is not set; `any` allows every server. In JSON, that is an
+empty list.
 
 ## Who acts
 

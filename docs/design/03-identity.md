@@ -9,7 +9,7 @@
 | The same for `admin` and `superadmin` users| no   | no    | yes        |
 | Change a user's role                       | no   | no    | yes        |
 | View, disable, remove others' connections  | no   | of `user` users | yes |
-| Change system settings                     | no   | no    | yes        |
+| Read and change system settings            | no   | no    | yes        |
 | Read the audit log                         | no   | no    | yes        |
 
 - An administrator never reaches accounts of the same or a higher role.
@@ -132,6 +132,7 @@ and time. Keys, passwords and note texts are never recorded.
 - Only superadmins read it
   ([decision](decisions/2026-12-28-audit-log-readers.md)).
 - Replacing the keys that encrypt access tokens is recorded as well.
+- The entry of a changed setting has the old and the new value.
 - The entry of a login has the address it came from.
 - A failed login is not recorded: strangers could fill the log, and
   people type passwords into the field for the name.

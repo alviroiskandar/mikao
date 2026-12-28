@@ -13,11 +13,13 @@
 | `/a/<user>@<host>/scheduled`     | scheduled posts                       |
 | `/settings/account`              | one's password and sessions           |
 | `/settings/...`                  | one's own user and connections        |
+| `/admin/settings`                | system settings, for superadmins      |
 | `/admin/...`                     | administration                        |
 | `/api/v1/pages/<path>`           | the view of the page at `/<path>`, as JSON |
 | `/api/v1/accounts/<user>@<host>/...` | JSON API and event stream         |
 | `/api/v1/login`, `/api/v1/logout` | begin and end a session              |
 | `/api/v1/me/...`                 | JSON API for one's own user           |
+| `/api/v1/admin/settings/<name>`  | change a system setting               |
 
 The account is always part of the URL. The session holds no "current
 account", so tabs with different accounts cannot affect each other. An
@@ -123,6 +125,13 @@ steps. Their buttons are disabled until the script runs. A browser that
 sent a login form by itself would put the password into the URL. Forms
 thus need the script, but not the renderer. After a login or logout the
 browser loads a document, so that nothing private stays in memory.
+
+### System settings
+
+The page shows whatever settings the service defines, each in a form of
+its own. A change names the value the page showed. If that is outdated,
+the answer is 409 `setting_changed`, and the form shows the current value
+beside what was typed; saving again replaces it.
 
 ## Search engines
 

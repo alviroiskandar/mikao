@@ -41,10 +41,10 @@ func TestJSON(t *testing.T) {
 		"entry without ids and details": {
 			api.NewAuditEntry(service.AuditEntry{
 				ID: parsed, At: at, ActorKind: service.KindCommandLine, ActorName: "root",
-				Action: "settings.change", SubjectName: "hosts",
+				Action: service.ActionSettingChange, SubjectName: "new-connections",
 			}),
 			`{"id":"` + id + `","at":"2026-12-28T12:30:00Z","actor":{"kind":"command_line","id":null,"name":"root"},` +
-				`"action":"settings.change","subject":{"id":null,"name":"hosts"},"details":{}}`,
+				`"action":"setting.change","subject":{"id":null,"name":"new-connections"},"details":{}}`,
 		},
 		"connection": {
 			api.NewConnection(service.Connection{
@@ -67,6 +67,29 @@ func TestJSON(t *testing.T) {
 		"page": {
 			api.NewPage(service.Page[service.User]{Items: []service.User{user}, Next: "alice"}, api.NewUser),
 			`{"items":[` + userJSON + `],"next":"alice"}`,
+		},
+		"setting that is a switch": {
+			api.NewSetting(service.Setting{
+				Name: "open", Kind: service.SettingSwitch, Title: "Open", Description: "About.", Default: "true", Value: "false",
+			}),
+			`{"name":"open","kind":"switch","value":false,"default":true,"description":"About."}`,
+		},
+		"settings": {
+			api.NewSettings([]service.Setting{{Name: "hosts", Kind: service.SettingServers, Default: "any", Value: "https://a.example https://b.example"}}),
+			`{"items":[{"name":"hosts","kind":"servers","value":["https://a.example","https://b.example"],"default":[],"description":""}]}`,
+		},
+		"change of a setting": {
+			api.NewSettingChange(service.SettingChange{
+				Setting:  service.Setting{Name: "hosts", Kind: service.SettingServers, Default: "any", Value: "https://a.example"},
+				Previous: "any",
+			}),
+			`{"name":"hosts","kind":"servers","value":["https://a.example"],"default":[],"description":"","previous":[]}`,
+		},
+		"change of a setting that was not readable": {
+			api.NewSettingChange(service.SettingChange{
+				Setting: service.Setting{Name: "open", Kind: service.SettingSwitch, Default: "true", Value: "true"},
+			}),
+			`{"name":"open","kind":"switch","value":true,"default":true,"description":"","previous":null}`,
 		},
 		"last page": {
 			api.NewPage(service.Page[service.User]{}, api.NewUser), `{"items":[],"next":null}`,

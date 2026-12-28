@@ -399,6 +399,12 @@ func TestTheLastSuperadminStays(t *testing.T) {
 // their turns in the order given.
 func (f *fixture) atOnce(operations ...func() error) []error {
 	f.t.Helper()
+	return f.atOnceOn("users", operations...)
+}
+
+// atOnceOn is atOnce for operations that change another table.
+func (f *fixture) atOnceOn(table string, operations ...func() error) []error {
+	f.t.Helper()
 	ctx, cancel := context.WithTimeout(f.t.Context(), time.Minute)
 	defer cancel()
 	tx, err := f.pool.Begin(ctx)
@@ -406,8 +412,8 @@ func (f *fixture) atOnce(operations ...func() error) []error {
 		f.t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	// Holds up every change of a user, whether it asks for a lock or not.
-	if _, err := tx.Exec(ctx, "LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE"); err != nil {
+	// Holds up every change, whether it asks for a lock or not.
+	if _, err := tx.Exec(ctx, "LOCK TABLE "+table+" IN SHARE ROW EXCLUSIVE MODE"); err != nil {
 		f.t.Fatal(err)
 	}
 	results := make([]chan error, len(operations))

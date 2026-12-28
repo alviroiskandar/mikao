@@ -7,6 +7,7 @@ import { Login } from "./pages/Login";
 import { NotFound } from "./pages/NotFound";
 import { ServerError } from "./pages/ServerError";
 import { Start } from "./pages/Start";
+import { SystemSettings } from "./pages/SystemSettings";
 
 export interface Head {
   title: string;
@@ -42,6 +43,10 @@ const definitions: { [N in Page["name"]]: Definition<DataOf<N>> } = {
   "account-settings": {
     Component: AccountSettings,
     head: () => ({ title: "Settings - mikao" }),
+  },
+  "system-settings": {
+    Component: SystemSettings,
+    head: () => ({ title: "System settings - mikao" }),
   },
   "not-found": {
     Component: NotFound,

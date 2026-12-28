@@ -110,6 +110,9 @@ var apiErrors = []struct {
 	{service.ErrWrongPassword, http.StatusForbidden, "wrong_password", "The current password is wrong."},
 	{service.ErrNameTaken, http.StatusConflict, "name_taken", "This name is taken."},
 	{service.ErrLastSuperadmin, http.StatusConflict, "last_superadmin", "This is the last enabled superadmin."},
+	{service.ErrSettingChanged, http.StatusConflict, "setting_changed", "The setting has been changed in the meantime."},
+	{service.ErrConnectionsClosed, http.StatusForbidden, "connections_closed", "No further accounts may be connected at the moment."},
+	{service.ErrServerNotAllowed, http.StatusForbidden, "server_not_allowed", "Accounts on this server may not be connected here."},
 	{context.DeadlineExceeded, http.StatusServiceUnavailable, "busy", "mikao is busy. Please try again in a moment."},
 }
 

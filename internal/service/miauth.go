@@ -39,8 +39,10 @@ func (s *Service) BeginMiAuth(ctx context.Context, actor Actor, server, callback
 		return "", err
 	}
 	err = s.read(ctx, actor, func(op *operation) error {
-		_, err := op.owner(ctx, actor.userID, op.GetUser)
-		return err
+		if _, err := op.owner(ctx, actor.userID, op.GetUser); err != nil {
+			return err
+		}
+		return op.checkNewConnection(ctx, origin)
 	})
 	if err != nil {
 		return "", err

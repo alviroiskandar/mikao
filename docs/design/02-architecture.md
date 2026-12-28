@@ -65,6 +65,9 @@ beforehand whether it is allowed, and decides again afterwards, with what
 is true then. An answer about a key says nothing if the key has been
 replaced since: each connection counts its keys.
 
+Changes of settings run one at a time as well, under a lock on their
+table.
+
 `internal/web` limits how often passwords are tried, since only there
 strangers can. Finding the user of a session and removing expired ones
 have no actor: the first finds out who that is, and nobody can see the

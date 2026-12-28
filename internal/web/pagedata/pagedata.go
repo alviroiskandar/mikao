@@ -11,7 +11,11 @@
 // null.
 package pagedata
 
-import "time"
+import (
+	"time"
+
+	"mikao/internal/service"
+)
 
 // Pages lists every page's data.
 var Pages = []Data{
@@ -19,6 +23,7 @@ var Pages = []Data{
 	Start{},
 	Login{},
 	AccountSettings{},
+	SystemSettings{},
 	NotFound{},
 	ServerError{},
 }
@@ -62,6 +67,28 @@ type Session struct {
 	LastUsedAt time.Time `json:"lastUsedAt"`
 }
 
+// SystemSettings is the page on the settings of the installation.
+type SystemSettings struct {
+	Settings []Setting `json:"settings"`
+}
+
+// Setting is one of them, as internal/service defines it.
+type Setting struct {
+	Name        string      `json:"name"`
+	Kind        SettingKind `json:"kind"`
+	Title       string      `json:"title"`
+	Description string      `json:"description"`
+	Value       string      `json:"value"`
+}
+
+// SettingKind says which input a setting needs.
+type SettingKind string
+
+// Values implements enum.
+func (SettingKind) Values() []string {
+	return []string{string(service.SettingSwitch), string(service.SettingServers)}
+}
+
 // NotFound is shown for a URL that leads to nothing the reader may see.
 type NotFound struct{}
 
@@ -79,6 +106,9 @@ func (Login) PageName() string { return "login" }
 
 // PageName implements Data.
 func (AccountSettings) PageName() string { return "account-settings" }
+
+// PageName implements Data.
+func (SystemSettings) PageName() string { return "system-settings" }
 
 // PageName implements Data.
 func (NotFound) PageName() string { return "not-found" }

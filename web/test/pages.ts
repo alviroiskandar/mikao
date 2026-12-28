@@ -29,6 +29,26 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
         ],
       },
     ],
+    "system-settings": [
+      {
+        settings: [
+          {
+            name: "new-connections",
+            kind: "switch",
+            title: "New connections",
+            description: "Whether accounts may be connected.",
+            value: "true",
+          },
+          {
+            name: "allowed-servers",
+            kind: "servers",
+            title: "Allowed servers",
+            description: "Where accounts may be.",
+            value: "https://a.example.com https://b.example.com",
+          },
+        ],
+      },
+    ],
     "not-found": [{}],
     "server-error": [{}],
   };

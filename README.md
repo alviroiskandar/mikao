@@ -10,7 +10,8 @@ does everything the web interface does.
 mikao is being built and not usable yet: users can log in, change their
 password and end their sessions, but not connect Misskey accounts. The
 command line manages users and their Misskey connections, and reads the
-audit log.
+audit log. Superadmins can change the system settings, there or in the
+browser.
 
 ## Documentation
 

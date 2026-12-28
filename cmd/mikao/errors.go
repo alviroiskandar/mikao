@@ -53,6 +53,9 @@ var explanations = []struct {
 	{service.ErrKeyInvalid, exitRefused, `; "mikao account set-key" takes one`},
 	{service.ErrKeyInFile, exitRefused, ""},
 	{fs.ErrExist, exitRefused, ""},
+	{service.ErrConnectionsClosed, exitRefused, `; "mikao settings set new-connections true" allows it`},
+	{service.ErrServerNotAllowed, exitRefused, `; "mikao settings get allowed-servers" shows which may be used`},
+	{service.ErrSettingUnreadable, exitFailure, `; "mikao settings reset" gives it its default`},
 	{errDeclined, exitRefused, ""},
 }
 

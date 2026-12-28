@@ -22,10 +22,13 @@ Users connect their accounts in the browser.
 - `BeginMiAuthAgain` does the same to replace the key of a connection.
 - Say in words of mikao why something failed. The text of errors from
   `internal/misskey` is for logs.
+- The service checks the system settings for new connections. The pages
+  show `ErrConnectionsClosed` and `ErrServerNotAllowed`, which have their
+  messages already, and don't offer to connect when that is closed.
 
 ## Depends on
 
-- `system-settings`
+Nothing.
 
 ## Done when
 
