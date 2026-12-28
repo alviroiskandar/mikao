@@ -125,7 +125,7 @@ func TestTimelineWhileTheServerFails(t *testing.T) {
 	}{
 		{misskeytest.FakeFailure{Status: http.StatusBadRequest, Code: "LTL_DISABLED"}, http.StatusForbidden, "timeline_off"},
 		{misskeytest.FakeFailure{Status: http.StatusTooManyRequests, Code: "RATE_LIMIT_EXCEEDED", RetryAfter: 60}, http.StatusTooManyRequests, "rate_limited"},
-		{misskeytest.FakeFailure{Status: http.StatusBadGateway}, http.StatusBadGateway, "server_unavailable"},
+		{misskeytest.FakeFailure{Status: http.StatusBadGateway}, http.StatusServiceUnavailable, "server_unavailable"},
 	} {
 		s.server.Fail("notes/local-timeline", test.failure)
 		data := readAs[pagedata.ServerProblem](t, b.view(page, test.status).Page.Data)

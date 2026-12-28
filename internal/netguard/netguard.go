@@ -23,6 +23,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"golang.org/x/net/proxy"
 )
 
 var (
@@ -96,7 +98,9 @@ const (
 type Guard struct {
 	exempt    map[string]bool // canonical host:port
 	guarded   net.Dialer
-	plain     net.Dialer // for exempt hosts
+	plain     net.Dialer      // for exempt hosts, and for the proxy
+	proxied   map[string]bool // canonical host:port, see UseProxy
+	proxy     proxy.ContextDialer
 	transport *http.Transport
 }
 
@@ -123,8 +127,8 @@ func New(exempt string) (*Guard, error) {
 	resolver := &net.Resolver{PreferGo: true}
 	g.plain = net.Dialer{Timeout: connectTimeout, Resolver: resolver}
 	g.guarded = net.Dialer{Timeout: connectTimeout, Resolver: resolver, Control: control}
-	// No Proxy: a proxy would resolve the name itself, out of reach of
-	// the address check. HTTP/2 stays off, as WebSockets need HTTP/1.1.
+	// No Proxy from the environment: it would resolve the name itself, out
+	// of reach of the address check. See UseProxy. HTTP/2 stays off, as WebSockets need HTTP/1.1.
 	g.transport = &http.Transport{
 		DialContext:            g.DialContext,
 		TLSClientConfig:        &tls.Config{MinVersion: tls.VersionTLS12},
@@ -175,6 +179,9 @@ func (g *Guard) DialContext(ctx context.Context, network, address string) (net.C
 		// The final dot keeps the resolver from trying the search
 		// domains of the internal network.
 		host += "."
+		if g.proxied[net.JoinHostPort(strings.TrimSuffix(host, "."), port)] {
+			return g.dialThrough(ctx, host, port)
+		}
 	}
 	conn, err := dialer.DialContext(ctx, network, net.JoinHostPort(host, port))
 	if err != nil {

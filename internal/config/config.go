@@ -18,6 +18,7 @@ type Config struct {
 	// DevMisskeyHosts lists Misskey servers for development, which may
 	// use plain HTTP and private addresses: host:port, comma-separated.
 	DevMisskeyHosts string
+	MisskeyProxy    MisskeyProxy
 	Database        Database
 	// KeyFile holds the keys that encrypt stored access tokens. It may be
 	// empty for what needs none of them.
@@ -53,6 +54,9 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, fmt.Errorf("MIKAO_RENDERER_URL: %w", err)
 	}
 	cfg.DevMisskeyHosts = getenv("MIKAO_DEV_MISSKEY_HOSTS")
+	if cfg.MisskeyProxy, err = loadMisskeyProxy(getenv); err != nil {
+		return Config{}, err
+	}
 	cfg.KeyFile = KeyFile(getenv)
 	if cfg.Database, err = loadDatabase(getenv); err != nil {
 		return Config{}, err

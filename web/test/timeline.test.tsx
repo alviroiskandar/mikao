@@ -157,7 +157,7 @@ test("notes are added in both directions, and links work without it", async () =
 test("a failure is told beside the link, and the notes stay", async () => {
   await open(timeline(pageOf(["n5"], "n5")));
   const error = { code: "server_unavailable", message: "It is down." };
-  answers[`${api}/timelines/home?until=n5`] = json({ error }, 502);
+  answers[`${api}/timelines/home?until=n5`] = json({ error }, 503);
   await click("Show older notes");
   expect(document.querySelector("[role=alert]")?.textContent).toBe(
     "It is down.",

@@ -425,12 +425,12 @@ def check_nothing_is_sent():
 
 
 def check_bad_gateway(client):
-    """What mikao says with a 502 reaches the browser."""
+    """What mikao says about a failed server reaches the browser."""
     step("errors with a body")
     fake("/test/down", down="true")
     answer = client.request("POST", "/api/v1/me/miauth", {"server": "http://misskey.example:3000"})
     fake("/test/down", down="false")
-    check(answer.status == 502, "expected 502:", answer.status, answer.data)
+    check(answer.status == 503, "expected 503:", answer.status, answer.data)
     check(b"server_unavailable" in answer.data, "the body was replaced:", answer.data)
 
 

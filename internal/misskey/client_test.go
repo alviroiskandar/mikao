@@ -88,9 +88,9 @@ func checkError(t *testing.T, err, kind error) {
 	}
 	for _, other := range []error{
 		ErrKeyRefused, ErrPermissionMissing, ErrAccountSuspended, ErrAccountDeleted, ErrAccountMoved,
-		ErrRateLimited, ErrNotFound, ErrRefused, ErrUnavailable, ErrNotMisskey, ErrOutcomeUnknown,
+		ErrRateLimited, ErrNotFound, ErrRefused, ErrUnavailable, ErrNotMisskey, ErrTurnedAway, ErrOutcomeUnknown,
 	} {
-		if other != kind && errors.Is(err, other) { //nolint:errorlint // compares the kinds themselves
+		if !errors.Is(kind, other) && errors.Is(err, other) {
 			t.Errorf("%v is also %v", err, other)
 		}
 	}
@@ -139,10 +139,10 @@ func TestErrorKinds(t *testing.T) {
 		{400, "", ErrNotMisskey, ErrNotMisskey, ErrRefused},
 		// A proxy cannot judge the key.
 		{401, html, ErrNotMisskey, ErrNotMisskey, ErrNotMisskey},
-		{403, html, ErrNotMisskey, ErrNotMisskey, ErrNotMisskey},
+		{403, html, ErrTurnedAway, ErrTurnedAway, ErrTurnedAway},
 		{404, html, ErrNotMisskey, ErrNotMisskey, ErrNotMisskey},
 		{400, `{"statusCode":400,"error":"Bad Request","message":"m"}`, ErrNotMisskey, ErrNotMisskey, ErrRefused},
-		{403, `{"error":{"code":"no code","message":"m"}}`, ErrNotMisskey, ErrNotMisskey, ErrNotMisskey},
+		{403, `{"error":{"code":"no code","message":"m"}}`, ErrTurnedAway, ErrTurnedAway, ErrTurnedAway},
 		{400, misskeyError(strings.Repeat("A", 100)), ErrNotMisskey, ErrNotMisskey, ErrRefused},
 
 		{408, html, ErrUnavailable, ErrOutcomeUnknown, ErrOutcomeUnknown},

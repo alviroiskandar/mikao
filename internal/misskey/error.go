@@ -48,6 +48,9 @@ var (
 	// ErrNotMisskey means that the answer is not what a supported release
 	// of Misskey sends.
 	ErrNotMisskey = errors.New("not an answer of Misskey")
+	// ErrTurnedAway is an ErrNotMisskey: something in front of the server
+	// answered 403, most likely as it does not want mikao's address.
+	ErrTurnedAway = fmt.Errorf("refused by something in front of the server: %w", ErrNotMisskey)
 	// ErrOutcomeUnknown means that a write may have happened or not. It
 	// must not be repeated without asking whoever wanted it.
 	ErrOutcomeUnknown = errors.New("outcome unknown")
@@ -191,6 +194,8 @@ func kindOf(status int, code string, upload bool) error {
 		// Misskey refuses a malformed upload without explaining.
 		upload && status == http.StatusBadRequest:
 		return ErrRefused
+	case status == http.StatusForbidden:
+		return ErrTurnedAway
 	default:
 		return ErrNotMisskey
 	}

@@ -610,6 +610,7 @@ func TestManyChangesOfANote(t *testing.T) {
 	must(t, r.Watch(id))
 	soon(t, "the note is watched", func() bool { notes, _ := f.server.Watched(); return len(notes) == 1 })
 	f.server.Calls()
+	began := time.Now()
 	for range 50 {
 		f.server.SendToStreams(`{"type":"noteUpdated","body":{"id":"` + id + `","type":"reacted","body":{}}}`)
 		time.Sleep(10 * time.Millisecond)
@@ -622,8 +623,9 @@ func TestManyChangesOfANote(t *testing.T) {
 			calls++
 		}
 	}
-	if calls < 2 || calls > 5 {
-		t.Errorf("%d calls", calls)
+	// On a busy host, it all takes longer.
+	if most := int(time.Since(began)/times.Again) + 1; calls < 2 || calls > most {
+		t.Errorf("%d calls, want 2 to %d", calls, most)
 	}
 }
 

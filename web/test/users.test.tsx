@@ -156,7 +156,7 @@ test("the page is loaded again if the result is not known", async () => {
 
   answers[`DELETE ${api}/users/u2/follow`] = json(
     { error: { code: "outcome_unknown", message: "Who knows." } },
-    502,
+    503,
   );
   answers[page] = json(profileView(profileWith()));
   await click("Unfollow");

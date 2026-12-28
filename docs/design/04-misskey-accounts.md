@@ -233,6 +233,15 @@ Misskey goes through `internal/netguard`:
   address is kept for the log and never shown, as it describes the
   internal network.
 
+Some servers refuse the addresses of data centres. `MIKAO_MISSKEY_PROXY`,
+or a file that `MIKAO_MISSKEY_PROXY_FILE` names, can have the URL of a
+SOCKS5 proxy, which is used for the servers in `MIKAO_MISSKEY_PROXY_HOSTS`
+and no others: whoever runs the proxy sees which servers are used, though
+not what is said, and its failure cuts them off. mikao still resolves the
+names and checks the addresses itself, as the proxy may stand in a network
+with services of its own. The browsers of the users load pictures and
+other media without the proxy.
+
 The check cannot recognize internal services on public addresses, such
 as the host's own. There, the server must present a valid certificate
 for the name before mikao sends a request.

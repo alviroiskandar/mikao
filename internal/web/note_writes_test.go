@@ -58,7 +58,7 @@ func TestPostByTheAPI(t *testing.T) {
 	s.server.Fail("notes/create", misskeytest.FakeFailure{Status: http.StatusInternalServerError, After: true})
 	key = service.NewSubmissionKey()
 	for range 2 {
-		checkError(t, "unknown", b.send("POST", path, submissionBody(c, key, helloPost)), http.StatusBadGateway, "outcome_unknown")
+		checkError(t, "unknown", b.send("POST", path, submissionBody(c, key, helloPost)), http.StatusServiceUnavailable, "outcome_unknown")
 	}
 	if n := len(s.server.Posts()); n != 2 {
 		t.Errorf("%d notes were posted, want 2", n)

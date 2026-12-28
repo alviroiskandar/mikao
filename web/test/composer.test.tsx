@@ -174,7 +174,7 @@ test.each(["outcome_unknown", "key_used"])(
   async (code) => {
     await open(compose());
     await type("Text", "hello");
-    answers.set(post, refusal(code, 502));
+    answers.set(post, refusal(code, 503));
     await click(button);
     await open(compose()); // It stays so after a reload.
     expect(text()).toContain("This may have been posted or not.");
@@ -203,7 +203,7 @@ test.each(["outcome_unknown", "key_used"])(
 test("a draft that was posted after all can be discarded", async () => {
   await open(compose());
   await type("Text", "hello");
-  answers.set(post, refusal("outcome_unknown", 502));
+  answers.set(post, refusal("outcome_unknown", 503));
   await click(button);
   await click("It was posted: discard the draft");
   expect(field("Text").value).toBe("");
@@ -529,7 +529,7 @@ test("a description without an answer says nothing about the note", async () => 
   await choose(new File(["a"], "a.png"));
   await FakeRequest.all[0]?.answer(201, stored);
   await type("Description", "A sun");
-  answers.set(`PUT ${api}/files/f1`, refusal("outcome_unknown", 502));
+  answers.set(`PUT ${api}/files/f1`, refusal("outcome_unknown", 503));
   await click(button);
   expect(sent()).toEqual([]);
   expect(text()).toContain("The note was not sent");
