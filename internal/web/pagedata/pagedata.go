@@ -7,7 +7,8 @@
 // docs/design/06-web.md describes the remaining steps.
 //
 // The data reaches the browser: it holds what the reader may see and
-// nothing else. A slice must not be nil, since it would arrive as null.
+// nothing else. A slice or map must not be nil, since it would arrive as
+// null.
 package pagedata
 
 // Pages lists every page's data.
@@ -16,6 +17,9 @@ var Pages = []Data{
 	NotFound{},
 	ServerError{},
 }
+
+// Parts lists types that components use but no page's data contains yet.
+var Parts = []any{}
 
 // Data is what one kind of page shows.
 type Data interface {
