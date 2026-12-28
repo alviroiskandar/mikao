@@ -70,7 +70,8 @@ it cannot start, and the renderer if it is stuck
 
 `upgrade.sh` builds, stops mikao, makes a backup, migrates and starts.
 mikao is stopped before the backup, so that nothing is written that a
-restore would lose. Each migration is one transaction, but if a later one
+restore would lose. It gets a minute to finish what it is sending, which
+matters for scheduled posts ([section 7](07-scheduler.md)). Each migration is one transaction, but if a later one
 fails, the earlier ones stay, and neither the old nor the new mikao runs
 on such a schema. The way back is always the backup.
 
@@ -85,6 +86,11 @@ and if it fails, the old one goes on running.
   change their names. The old one is kept until the next restore, since
   the backup may be the wrong one. It ends all sessions, since some of
   them had been ended after the backup, and empties Redis.
+- Scheduled posts of the backup may have been sent, changed or cancelled
+  since. `restore.sh` makes them unknown, so that their owners decide,
+  unless the database that it replaces has them just like that
+  ([decision](decisions/2026-12-28-restored-scheduled-posts.md)). It does so
+  after mikao has stopped, which may be sending some until then.
 - `drill.sh` does the same in a project of its own that has only
   PostgreSQL, and replaces the encryption key there, which takes
   decrypting everything. No server runs in it, because one would act on
@@ -97,7 +103,8 @@ ports that Docker picks on 127.0.0.1, with certificates from an authority
 of Caddy's own. It changes nothing else about the stack. It logs in over
 HTTPS from the host and from another container, lets the renderer hang and
 a migration fail, loses the installation and restores it, and looks for
-secrets in the logs. The variant for another proxy runs behind the nginx
+secrets in the logs. Scheduled posts are sent, changed and cancelled
+between a backup and its restore. The variant for another proxy runs behind the nginx
 example. Both proxies have to pass on a file of some megabytes. The test needs Python on the host, and takes some minutes, so it
 is not part of `make ci`.
 

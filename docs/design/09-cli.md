@@ -40,7 +40,10 @@ decides who has it. It asks for no login.
                                     list, accept, reject
     mikao notifications             show the notifications of an account;
                                     mark-read marks them as read
-    mikao schedule ...              write posts for later
+    mikao schedule post, reply <id>, quote <id>
+                                    write a note for later
+    mikao schedule ...              see to scheduled posts: list, show,
+                                    edit, cancel, retry, resolve
 
 - Commands that use a Misskey account name it with
   `--account <user>@<host>`, and with `--owner <name>` if several mikao
@@ -52,6 +55,14 @@ decides who has it. It asks for no login.
   its server. The audit log has no text of a note.
 - The text of a note is an argument, or `-` for standard input. Files are
   uploaded once nothing else is wrong.
+- `mikao schedule` takes a time with its offset, `2026-12-31T18:00+09:00`.
+  Without one, the time zone of the system counts, which in a container is
+  mostly UTC. The command then prints on standard error how it took the
+  time, and refuses one that does not exist or exists twice. "mikao serve"
+  sends the posts.
+- `schedule resolve <id> posted` and `not-posted` say what became of a post
+  of which mikao does not know it. `schedule edit` changes only what it is
+  given.
 - `--follow` on `timeline` and `notifications` shows new entries as they
   arrive.
 
@@ -130,8 +141,8 @@ help to remember and prove nothing.
   format, so programs read the original text.
 - What strangers wrote in a profile is indented below a title, so that it
   cannot pass for what mikao says.
-- `user delete`, `account remove`, `key abandon`, `note delete` and
-  `unfollow` ask for confirmation. Without a terminal they need `--yes`.
+- `user delete`, `account remove`, `key abandon`, `note delete`,
+  `schedule cancel` and `unfollow` ask for confirmation. Without a terminal they need `--yes`.
 - `follow` and `unfollow` print how the account and the user stand
   afterwards. In JSON, `profile` is null if that could not be read, though
   the change was made.

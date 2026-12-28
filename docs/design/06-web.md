@@ -12,7 +12,7 @@
 | `/a/<user>@<host>/compose`       | writing a note; `?reply=<id>` and `?quote=<id>` for one about another |
 | `/a/<user>@<host>/users/<acct>`  | a profile with the user's notes; `.../with-replies`, `.../followers` and `.../following` |
 | `/a/<user>@<host>/follow-requests` | who asks to follow the account      |
-| `/a/<user>@<host>/scheduled`     | scheduled posts                       |
+| `/a/<user>@<host>/scheduled`     | scheduled posts; `.../<id>` for changing one |
 | `/settings/account`              | one's password and sessions           |
 | `/settings/connections`          | one's connections; `.../miauth` is where servers send the browser back |
 | `/settings/...`                  | one's own user and connections        |
@@ -130,7 +130,8 @@ else's account.
 
 - If the connection is disabled or has no valid key, every page of the
   account says so and leads to `/settings/connections`. The function that
-  loads the page is not called then. If it returns the service's or
+  loads the page is not called then, unless it was registered with
+  `pageInAnyState`, like that of the scheduled posts. If it returns the service's or
   Misskey's error for this, that has the same effect.
 - An operation is called in every state, because some repair it.
 - The view says as `account` whose page it is. The header shows it, the
@@ -225,6 +226,21 @@ What the composer does depends on the answer:
   text: there is no button to post any more. The composer says how to
   look. The reader then discards the draft or makes it a new note.
 
+The composer also schedules notes, and changes scheduled ones. Then it has a
+time (`TimeField`), which `web/src/scheduled/time.ts` reads by the clocks of
+the browser: `Date` alone takes some time without a word if the one that was
+written does not exist or comes twice. The names of files and recipients go
+with the post, so that the composer can show them later.
+
+- If the draft was scheduled before with another text or time, the composer
+  leads to the scheduled posts.
+- The changes of a scheduled post are a draft of their own, for the version
+  that was changed.
+- Every operation on a scheduled post names the version that the page
+  shows. If the scheduler or another tab was faster, the page says so and
+  loads what is there now.
+- The page of the scheduled posts loads itself again when one is due.
+
 Before the page changes, the reader is asked if there is unsent text or an
 upload is running (`useUnsent`). Going back does not ask, as the draft is
 kept.
@@ -236,7 +252,8 @@ else can be repeated without harm.
 ### Drafts
 
 A draft is in `accountStorage`, one for each account and occasion: a new
-note, a reply to a certain note, a quote of one.
+note, a reply to a certain note, a quote of one, the changes of a scheduled
+post.
 
 All that is kept for accounts is deleted
 

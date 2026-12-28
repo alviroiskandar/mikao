@@ -12,8 +12,9 @@ MiAuth requests that are not completed are there too, for half an hour:
 Redis may lose them, and the user would have to begin again.
 
 Misskey content is not stored. The exceptions are the user name, display
-name and avatar URL of connected accounts, and the text of posts that
-are still scheduled. Deletions on Misskey therefore need no follow-up
+name and avatar URL of connected accounts, and scheduled posts until they
+are posted or cancelled, with the names and descriptions of their files and
+the names of their recipients. Deletions on Misskey therefore need no follow-up
 here. Drafts are only in the browser
 ([section 6](06-web.md)), and files pass through without being stored.
 
@@ -33,9 +34,10 @@ is a backup. `mikao serve` refuses to start on a schema it does not
 match, whether older or newer. The first migration only checks that the
 database uses UTF-8.
 
-`mikao serve` removes ended sessions, expired browsers and old keys of
-notes when it starts and every hour. Nothing depends on that: queries leave
-out the first two, and a key that is remembered for longer does no harm.
+`mikao serve` removes ended sessions, expired browsers, old keys of notes,
+and what is left of scheduled posts a week after they were posted or
+cancelled, when it starts and every hour. Nothing depends on that: queries leave
+out the first two, and what is remembered for longer does no harm.
 
 ### System settings
 

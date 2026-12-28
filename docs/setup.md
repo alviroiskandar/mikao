@@ -244,6 +244,13 @@ A restore brings back what was true at the time of the backup:
   were revoked. They become invalid when they are used. Connections made
   since are gone, while their access tokens stay valid until their owners
   revoke them in Misskey.
+- Scheduled posts may have been sent, changed or cancelled since. mikao
+  holds these back until their authors decide; every page shows them how
+  many there are. On a fresh host it holds back all scheduled posts, as
+  nothing tells what has become of them. Tell your users to look, or their
+  posts are never sent. If you restore in another way than with
+  `restore.sh`, such as from an image of the disk, mikao cannot know, and
+  may post notes again.
 - All sessions are ended.
 
 If the key file is lost for good, make the installation without it, which
