@@ -13,6 +13,12 @@ The home page is the centre of the client.
 
 ## Design notes
 
+- The timelines replace the page `account-home` of
+  `internal/web/accounts.go`. Register theirs in the same way, with `page`
+  of `accounts`.
+- An error of a Misskey server while a page loads shows the page for a
+  failure of mikao, and is logged as one. These pages need one that says
+  what is wrong with the server.
 - Servers can turn off the local and global timelines.
 - Converting Misskey's notes to `internal/web/pagedata/note.go` fills in
   the URLs of the server's own emoji from its list, sorts the reactions
@@ -23,7 +29,6 @@ The home page is the centre of the client.
 
 ## Depends on
 
-- `web-connections`
 - `cache`
 
 ## Done when
