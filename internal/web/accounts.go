@@ -74,7 +74,7 @@ func (a *accounts) page(r chi.Router, pattern string, load accountLoader) {
 // /api/v1/accounts/<user>@<host><pattern>. The connection may be in any
 // state, as an operation may be what repairs it; the service refuses the
 // others. Every spelling of the account is accepted.
-func (a *accounts) operation(r chi.Router, method, pattern string, h func(http.ResponseWriter, *http.Request, service.Login, service.Connection) error) {
+func (a *accounts) operation(r chi.Router, method, pattern string, h connectionHandler) {
 	a.api.handle(r, method, accountsAPI+"{account}"+pattern, func(w http.ResponseWriter, r *http.Request, login service.Login) error {
 		written, _ := accountIn(r.URL.EscapedPath(), accountsAPI)
 		c, err := a.find(r, login, written)

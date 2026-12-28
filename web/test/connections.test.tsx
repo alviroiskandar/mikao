@@ -4,8 +4,13 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { App } from "../src/App";
-import type { Connection, Page, View } from "../src/pagedata.gen";
-import { connection, noAccounts } from "./pages";
+import type {
+  Connection,
+  ManagedConnection,
+  Page,
+  View,
+} from "../src/pagedata.gen";
+import { connection, managed, noAccounts } from "./pages";
 
 let root: Root;
 const leave = vi.fn();
@@ -187,4 +192,53 @@ test("coming back without a session", async () => {
   await show(returned("carol"));
   expect(text()).toContain("nothing to connect");
   expect(document.querySelector("main button")).toBeNull();
+});
+
+test("what administrators can do to the connections of others", async () => {
+  const view = (...connections: ManagedConnection[]) =>
+    viewOf({
+      name: "admin-connections",
+      data: { owner: null, connections, next: null },
+    });
+  await show(
+    view(
+      managed,
+      { ...managed, id: "2", state: "disabled", disabledBy: "owner" },
+      { ...managed, id: "3", state: "disabled", disabledBy: "administrator" },
+      { ...managed, id: "4", own: true },
+    ),
+  );
+  const rows = [...document.querySelectorAll("tbody tr")];
+  expect(
+    rows.map((row) =>
+      [...row.querySelectorAll("button")].map((each) => each.textContent),
+    ),
+  ).toEqual([
+    ["Disable", "Remove"],
+    ["Disable", "Remove"],
+    ["Enable", "Remove"],
+    [],
+  ]);
+
+  fetched.mockResolvedValueOnce(refusal("not_found", 404));
+  await act(async () => rows[0]?.querySelector("button")?.click());
+  expect(sent()).toEqual([
+    ["POST", "/api/v1/admin/connections/1/disable", undefined],
+  ]);
+  expect(rows[0]?.querySelector("[role=alert]")?.textContent).toBe(
+    "It is not_found.",
+  );
+
+  await act(async () => rows[0]?.querySelectorAll("button")[1]?.click());
+  fetched.mockResolvedValueOnce(
+    Response.json({ ...connection, keyRevoked: false }),
+  );
+  fetched.mockResolvedValueOnce(Response.json(view()));
+  await act(async () =>
+    document
+      .querySelector<HTMLButtonElement>("dialog button:last-of-type")
+      ?.click(),
+  );
+  // It is not for the administrator to revoke it.
+  expect(status()).toContain("carol can revoke it");
 });

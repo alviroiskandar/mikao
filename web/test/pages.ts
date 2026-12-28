@@ -1,4 +1,9 @@
-import type { Account, Connection, Page } from "../src/pagedata.gen";
+import type {
+  Account,
+  Connection,
+  ManagedConnection,
+  Page,
+} from "../src/pagedata.gen";
 
 export const accounts: Account[] = [
   {
@@ -32,6 +37,17 @@ export const connection: Connection = {
   state: "active",
   disabledBy: null,
   permissions: { granted: ["read:account"], missing: [], unknown: [] },
+  createdAt: "2026-12-01T08:00:00.123Z",
+  checkedAt: "2026-12-28T08:00:00Z",
+};
+
+export const managed: ManagedConnection = {
+  id: "1",
+  own: false,
+  owner: "carol",
+  account: "alice@misskey.example",
+  state: "active",
+  disabledBy: null,
   createdAt: "2026-12-01T08:00:00.123Z",
   checkedAt: "2026-12-28T08:00:00Z",
 };
@@ -121,6 +137,23 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
       },
     ],
     "miauth-return": [{ user: "alice" }, { user: "" }],
+    "admin-connections": [
+      { owner: null, connections: [], next: null },
+      {
+        owner: { id: "9", name: "carol" },
+        connections: [
+          managed,
+          { ...managed, id: "2", own: true, state: "invalid" },
+          {
+            ...managed,
+            id: "3",
+            state: "disabled",
+            disabledBy: "administrator",
+          },
+        ],
+        next: "3",
+      },
+    ],
     "account-home": [{ account: alice }],
     "account-unusable": [
       { account: bob, disabledBy: null },

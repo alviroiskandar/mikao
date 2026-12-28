@@ -252,6 +252,7 @@ func TestEveryRoute(t *testing.T) {
 		routes++
 		path := strings.ReplaceAll(route, "*", "x")
 		path = strings.ReplaceAll(path, "{account}", "x@misskey.example")
+		path = strings.ReplaceAll(path, "{id}", uuid.New().String())
 		if method != "GET" && method != "HEAD" && method != "OPTIONS" {
 			for name, header := range map[string]http.Header{
 				"another site":            {"Sec-Fetch-Site": {"cross-site"}, "Origin": {"https://evil.example"}},

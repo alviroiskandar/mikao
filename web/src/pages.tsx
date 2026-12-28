@@ -4,6 +4,7 @@ import type { Page, View } from "./pagedata.gen";
 import { AccountHome } from "./pages/AccountHome";
 import { AccountSettings } from "./pages/AccountSettings";
 import { AccountUnusable } from "./pages/AccountUnusable";
+import { AdminConnections } from "./pages/AdminConnections";
 import { ConnectionSettings } from "./pages/ConnectionSettings";
 import { Front } from "./pages/Front";
 import { Login } from "./pages/Login";
@@ -59,6 +60,10 @@ const definitions: { [N in Page["name"]]: Definition<DataOf<N>> } = {
   "miauth-return": {
     Component: MiAuthReturn,
     head: () => ({ title: "Connect an account - mikao" }),
+  },
+  "admin-connections": {
+    Component: AdminConnections,
+    head: () => ({ title: "Connections of users - mikao" }),
   },
   "account-home": {
     Component: AccountHome,

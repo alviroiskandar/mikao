@@ -27,6 +27,7 @@ var Pages = []Data{
 	SystemSettings{},
 	ConnectionSettings{},
 	MiAuthReturn{},
+	AdminConnections{},
 	AccountHome{},
 	AccountUnusable{},
 	NotFound{},
@@ -116,6 +117,31 @@ type MiAuthReturn struct {
 	User string `json:"user"`
 }
 
+// AdminConnections lists the connections that the reader may manage.
+type AdminConnections struct {
+	// Owner is the user whose connections these are, or nil if they are
+	// those of all.
+	Owner       *api.Owner          `json:"owner"`
+	Connections []ManagedConnection `json:"connections"`
+	// Next asks for the part of the list after this one, or is nil.
+	Next *string `json:"next"`
+}
+
+// ManagedConnection is what administrators need to know of a connection:
+// that it exists and in which state.
+type ManagedConnection struct {
+	ID string `json:"id"`
+	// Own is whether it is the reader's, who then is no administrator of
+	// it.
+	Own        bool                    `json:"own"`
+	Owner      string                  `json:"owner"`
+	Account    string                  `json:"account"`
+	State      service.ConnectionState `json:"state"`
+	DisabledBy *service.Party          `json:"disabledBy"`
+	CreatedAt  time.Time               `json:"createdAt"`
+	CheckedAt  time.Time               `json:"checkedAt"`
+}
+
 // AccountHome is the first page of a Misskey account.
 type AccountHome struct {
 	Account Account `json:"account"`
@@ -155,6 +181,9 @@ func (ConnectionSettings) PageName() string { return "connection-settings" }
 
 // PageName implements Data.
 func (MiAuthReturn) PageName() string { return "miauth-return" }
+
+// PageName implements Data.
+func (AdminConnections) PageName() string { return "admin-connections" }
 
 // PageName implements Data.
 func (AccountHome) PageName() string { return "account-home" }

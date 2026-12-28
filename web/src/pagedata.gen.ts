@@ -16,6 +16,7 @@ export type Page =
   | { name: "system-settings"; data: SystemSettings }
   | { name: "connection-settings"; data: ConnectionSettings }
   | { name: "miauth-return"; data: MiAuthReturn }
+  | { name: "admin-connections"; data: AdminConnections }
   | { name: "account-home"; data: AccountHome }
   | { name: "account-unusable"; data: AccountUnusable }
   | { name: "not-found"; data: NotFound }
@@ -101,6 +102,23 @@ export interface ConnectionSettings {
 
 export interface MiAuthReturn {
   user: string;
+}
+
+export interface ManagedConnection {
+  id: string;
+  own: boolean;
+  owner: string;
+  account: string;
+  state: ConnectionState;
+  disabledBy: Party | null;
+  createdAt: string;
+  checkedAt: string;
+}
+
+export interface AdminConnections {
+  owner: Owner | null;
+  connections: Array<ManagedConnection>;
+  next: string | null;
 }
 
 export interface Account {

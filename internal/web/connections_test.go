@@ -281,3 +281,67 @@ func TestConnectionsPageInParts(t *testing.T) {
 		t.Errorf("got %s", data)
 	}
 }
+
+func TestConnectionsOfOthers(t *testing.T) {
+	const page = "/admin/connections"
+	s := newConnectedSite(t)
+	admin, boss := s.add("admin", authz.Admin), s.add("boss", authz.Superadmin)
+	c, key := s.connect(s.alice, s.server, "ali")
+	hidden, _ := s.connect(boss, s.server, "boss")
+	path := "/api/v1" + page + "/" + c.ID.String()
+
+	// Users see nothing, not even whether somebody exists.
+	user := s.browser().login()
+	for _, query := range []string{"", "?owner=" + admin.ID.String(), "?owner=x"} {
+		if view := user.view(page+query, http.StatusNotFound); view.Page.Name != "not-found" {
+			t.Errorf("%s: got %+v", query, view)
+		}
+	}
+	if w := user.send("GET", page+"?owner="+s.alice.ID.String(), ""); w.Header().Get("Location") != "/settings/connections" {
+		t.Errorf("one's own: got %d %v", w.Code, w.Header())
+	}
+
+	b := s.browser().loginAs("admin")
+	for _, query := range []string{"", "?owner=" + s.alice.ID.String()} {
+		data := string(b.view(page+query, http.StatusOK).Page.Data)
+		contains(t, data, `"account":"ali@`, `"owner":"alice"`, `"state":"active"`)
+		if strings.Contains(data, "boss") || strings.Contains(data, "ermissions") || strings.Contains(data, key) {
+			t.Errorf("%s: got %s", query, data)
+		}
+	}
+	b.view(page+"?owner="+boss.ID.String(), http.StatusNotFound)
+	for _, id := range []string{hidden.ID.String(), "x"} {
+		for _, request := range []string{"POST /disable", "POST /enable", "DELETE "} {
+			method, rest, _ := strings.Cut(request, " ")
+			checkError(t, request, b.send(method, "/api/v1"+page+"/"+id+rest, ""), http.StatusNotFound, "not_found")
+		}
+	}
+
+	// Not by this way, even if it is one's own.
+	superadmin := s.browser().loginAs("boss")
+	checkError(t, "a user's own", user.send("POST", path+"/disable", ""), http.StatusNotFound, "not_found")
+	checkError(t, "a superadmin's own", superadmin.send("POST", "/api/v1"+page+"/"+hidden.ID.String()+"/disable", ""), http.StatusNotFound, "not_found")
+
+	if w := b.send("POST", path+"/disable", ""); w.Code != http.StatusNoContent || w.Body.Len() != 0 {
+		t.Errorf("got %d %s", w.Code, w.Body)
+	}
+	if got := s.state(c); got != "disabled administrator" {
+		t.Errorf("got %q", got)
+	}
+	checkError(t, "the owner enables it", user.send("POST", accountsAPI+c.Address()+"/enable", ""), http.StatusForbidden, "disabled_by_administrator")
+	if w := b.send("POST", path+"/enable", ""); w.Code != http.StatusNoContent {
+		t.Errorf("got %d %s", w.Code, w.Body)
+	}
+	s.disable(service.AsUser(s.alice.ID), c.ID)
+	checkError(t, "undoing what the owner did", b.send("POST", path+"/enable", ""), http.StatusForbidden, "not_allowed")
+
+	if got := b.ask("DELETE", path, "", http.StatusOK); len(got) != 3 || got["keyRevoked"] != true || got["account"] != c.Address() || s.server.Works(key) {
+		t.Errorf("got %v", got)
+	}
+	if got := s.state(c); got != "not found" {
+		t.Errorf("got %q", got)
+	}
+
+	// For one's own there are other pages.
+	contains(t, string(superadmin.view(page, http.StatusOK).Page.Data), `"own":true`)
+}
