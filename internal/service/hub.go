@@ -302,7 +302,7 @@ var channels = map[TimelineName]string{
 type upstream struct {
 	hub     *hub
 	account *activeAccount
-	ws      *misskey.Stream
+	ws      serverStream
 	wanted  chan struct{} // has an element if a stream wants something else
 	mainUp  chan struct{} // is closed when the channel main is live
 	recount chan struct{} // has an element if the numbers must be asked for
@@ -335,7 +335,7 @@ var (
 
 // serve passes on what comes through a WebSocket, until that ends, and
 // returns why.
-func (h *hub) serve(ctx context.Context, a *activeAccount, ws *misskey.Stream) error {
+func (h *hub) serve(ctx context.Context, a *activeAccount, ws serverStream) error {
 	defer ws.Close()
 	up := &upstream{
 		hub: h, account: a, ws: ws,

@@ -180,11 +180,11 @@ func (s *Service) CheckConnection(ctx context.Context, actor Actor, id uuid.UUID
 	if err != nil {
 		return Connection{}, err
 	}
-	client, err := s.client(c.Connection)
+	server, err := s.server(c.Connection)
 	if err != nil {
 		return Connection{}, err
 	}
-	account, err := s.inspect(ctx, client)
+	account, err := s.inspect(ctx, server)
 	switch {
 	case errors.Is(err, misskey.ErrKeyRefused),
 		// Only a server that began anew has given the key to another one.

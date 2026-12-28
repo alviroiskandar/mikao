@@ -17,10 +17,10 @@ import (
 // useConnection hands it out, after it has looked in the database, so
 // nothing in the cache can be reached without that.
 //
-// The methods of the client always ask the server. Those declared here
-// may answer from the cache.
+// The methods of the server always ask it. Those declared here may answer
+// from the cache.
 type activeAccount struct {
-	*misskey.Client
+	remoteServer
 	service    *Service
 	connection db.Connection
 	origin     netguard.Origin
@@ -31,11 +31,11 @@ func (s *Service) activeAccount(c db.Connection) (*activeAccount, error) {
 	if err != nil {
 		return nil, err
 	}
-	client, err := s.client(c)
+	server, err := s.server(c)
 	if err != nil {
 		return nil, err
 	}
-	return &activeAccount{client, s, c, origin}, nil
+	return &activeAccount{server, s, c, origin}, nil
 }
 
 func (a *activeAccount) cached() cache.Connection {
