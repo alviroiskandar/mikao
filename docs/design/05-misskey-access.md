@@ -276,6 +276,9 @@ pages, commands and whatever comes later.
   up to 20, so that they can be named and included.
 - mikao deletes only what the account itself has written. Misskey lets
   moderators delete the notes of others.
+- Some servers delete the replies to a note and quotes of it along with it,
+  and what replies to those, whoever wrote them. Nothing tells which servers
+  do. So mikao warns of it on every server before it deletes a note.
 
 A renote is taken back by deleting it by its own id. Misskey's
 `notes/unrenote` would delete the account's quotes of the note too.

@@ -14,6 +14,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"mikao/internal/authz"
+	"mikao/internal/misskeytest"
 )
 
 // typist sits at a terminal on which a command runs. The terminal shows
@@ -189,4 +190,16 @@ func TestDeleteAsksOnTheTerminal(t *testing.T) {
 			t.Errorf("%q: login gives %t", test.answer, got)
 		}
 	}
+}
+
+// Some servers delete more than the note itself.
+func TestDeletingANoteWarns(t *testing.T) {
+	c := newAccountCLI(t)
+	connection, _ := c.connect("alice", c.server, "ali")
+	id := c.server.AddNotes(misskeytest.FakeNote{By: "ali", Text: "mine"})[0]
+	u := startOnTerminal(t, "note", "delete", id, "--account", connection.Account)
+	u.waitFor("replies and quotes by others may be deleted with it. Delete the note "+id+" of "+connection.Account+" for good? [y/N] ", true)
+	u.enter("n\n")
+	u.wait(exitRefused)
+	c.run(exitOK, "", "note", "show", id, "--account", connection.Account)
 }

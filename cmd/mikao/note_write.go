@@ -336,7 +336,9 @@ func noteDeleteCommand(account *accountFlags) *cobra.Command {
 		Use:   "delete <id> --account <account>",
 		Short: "Delete a note of the account, or take back a renote",
 		Long: "Delete a note that the account has written. With the id of a renote, this takes\n" +
-			"it back. It asks first; without a terminal it needs --yes.",
+			"it back. It asks first; without a terminal it needs --yes.\n\n" +
+			"Depending on the server, replies to the note and quotes of it are deleted with\n" +
+			"it, also those by others.",
 		Args: cobra.ExactArgs(1),
 		RunE: withService(func(cmd *cobra.Command, s session, args []string) error {
 			c, err := account.find(cmd.Context(), s)
@@ -344,7 +346,8 @@ func noteDeleteCommand(account *accountFlags) *cobra.Command {
 				return err
 			}
 			err = confirmUnless(yes, cmd, "to delete the note",
-				fmt.Sprintf("Delete the note %s of %s for good?", args[0], c.Address()))
+				fmt.Sprintf("Depending on the server, replies and quotes by others may be deleted with it. "+
+					"Delete the note %s of %s for good?", args[0], c.Address()))
 			if err != nil {
 				return err
 			}
