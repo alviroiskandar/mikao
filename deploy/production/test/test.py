@@ -566,7 +566,12 @@ def check_stub(client):
                 return False
             for text in (b"one", b"two"):  # Both ways, at once and not at the end.
                 connection.sendall(text)
-                check(connection.recv(4096) == text, "the WebSocket does not echo")
+                echo = b""
+                while len(echo) < len(text):  # It may come in parts.
+                    part = connection.recv(4096)
+                    check(part, "the WebSocket ended after", echo)
+                    echo += part
+                check(echo == text, "the WebSocket does not echo:", echo)
             return True
 
     wait_until(upgrade, "a WebSocket gets through", 20)
