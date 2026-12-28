@@ -98,6 +98,7 @@ func Handler(o Options) (http.Handler, error) {
 	})
 	account := &account{auth, newThrottle(o.Redis, o.Log)}
 	account.register(r, p, api)
+	(&admin{auth}).registerAPI(r, api)
 	p.handlePublic(r, "/*", func(*http.Request, *service.Login) (page, error) {
 		return page{}, errNotFound
 	})

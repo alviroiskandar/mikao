@@ -278,10 +278,7 @@ func presentUser(cmd *cobra.Command, user service.User, generated string) error 
 	if generated != "" {
 		rows = append(rows, []string{"Password:", generated})
 	}
-	return present(cmd, struct {
-		api.User
-		Password string `json:"password,omitempty"`
-	}{api.NewUser(user), generated}, rows)
+	return present(cmd, api.NewUserWithPassword(user, generated), rows)
 }
 
 func userState(user service.User) string {

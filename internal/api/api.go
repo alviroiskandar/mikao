@@ -55,6 +55,19 @@ func NewUser(user service.User) User {
 	}
 }
 
+// UserWithPassword is a user whose password has just been made up. It is
+// told this once and kept nowhere.
+type UserWithPassword struct {
+	User
+	Password string `json:"password,omitempty"`
+}
+
+// NewUserWithPassword presents a user and their new password, which is
+// left out if it is empty.
+func NewUserWithPassword(user service.User, password string) UserWithPassword {
+	return UserWithPassword{NewUser(user), password}
+}
+
 // AuditEntry says who did what to whom, with the names as they were then.
 type AuditEntry struct {
 	ID      string            `json:"id"`

@@ -1,0 +1,163 @@
+package web
+
+import (
+	"context"
+	"crypto/rand"
+	"net/http"
+	"strconv"
+	"uuid"
+
+	"github.com/go-chi/chi/v5"
+
+	apitypes "mikao/internal/api"
+	"mikao/internal/authz"
+	"mikao/internal/config"
+	"mikao/internal/service"
+)
+
+// admin has what administrators do to users, and the audit log. The
+// service decides who may do what.
+type admin struct{ *auth }
+
+func (a *admin) registerAPI(r chi.Router, api *api) {
+	const users = "/api/v1/admin/users"
+	api.handle(r, http.MethodGet, users, a.listUsers)
+	api.handle(r, http.MethodPost, users, a.createUser)
+	api.handle(r, http.MethodGet, users+"/{id}", a.changeUser(a.service.GetUser))
+	api.handle(r, http.MethodDelete, users+"/{id}", a.deleteUser)
+	api.handle(r, http.MethodPut, users+"/{id}/name", a.renameUser)
+	api.handle(r, http.MethodPut, users+"/{id}/role", a.changeRole)
+	api.handle(r, http.MethodPost, users+"/{id}/disable", a.changeUser(a.service.DisableUser))
+	api.handle(r, http.MethodPost, users+"/{id}/enable", a.changeUser(a.service.EnableUser))
+	api.handle(r, http.MethodPost, users+"/{id}/reset-password", a.resetPassword)
+	api.handle(r, http.MethodGet, "/api/v1/admin/audit", a.listAudit)
+}
+
+func (a *admin) listUsers(w http.ResponseWriter, r *http.Request, login service.Login) error {
+	request, err := pageRequest(r)
+	if err != nil {
+		return err
+	}
+	users, err := a.service.ListUsers(r.Context(), login.Actor(), request)
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, apitypes.NewPage(users, apitypes.NewUser))
+}
+
+func (a *admin) listAudit(w http.ResponseWriter, r *http.Request, login service.Login) error {
+	request, err := pageRequest(r)
+	if err != nil {
+		return err
+	}
+	entries, err := a.service.ListAudit(r.Context(), login.Actor(), request)
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, apitypes.NewPage(entries, apitypes.NewAuditEntry))
+}
+
+// createUser makes up the password, as resetPassword does. The answer is
+// the only place where it ever appears.
+func (a *admin) createUser(w http.ResponseWriter, r *http.Request, login service.Login) error {
+	var input struct {
+		Name string     `json:"name"`
+		Role authz.Role `json:"role"`
+	}
+	if err := decode(w, r, &input); err != nil {
+		return err
+	}
+	password := rand.Text()
+	user, err := a.service.CreateUser(r.Context(), login.Actor(), input.Name, input.Role, config.NewSecret(password))
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusCreated, apitypes.NewUserWithPassword(user, password))
+}
+
+func (a *admin) resetPassword(w http.ResponseWriter, r *http.Request, login service.Login) error {
+	id, err := pathID(r)
+	if err != nil {
+		return err
+	}
+	password := rand.Text()
+	user, err := a.service.ResetPassword(r.Context(), login.Actor(), id, config.NewSecret(password))
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, apitypes.NewUserWithPassword(user, password))
+}
+
+func (a *admin) renameUser(w http.ResponseWriter, r *http.Request, login service.Login) error {
+	var input struct {
+		Name string `json:"name"`
+	}
+	if err := decode(w, r, &input); err != nil {
+		return err
+	}
+	return a.changeUser(func(ctx context.Context, actor service.Actor, id uuid.UUID) (service.User, error) {
+		return a.service.RenameUser(ctx, actor, id, input.Name)
+	})(w, r, login)
+}
+
+func (a *admin) changeRole(w http.ResponseWriter, r *http.Request, login service.Login) error {
+	var input struct {
+		Role authz.Role `json:"role"`
+	}
+	if err := decode(w, r, &input); err != nil {
+		return err
+	}
+	return a.changeUser(func(ctx context.Context, actor service.Actor, id uuid.UUID) (service.User, error) {
+		return a.service.ChangeRole(ctx, actor, id, input.Role)
+	})(w, r, login)
+}
+
+func (a *admin) deleteUser(w http.ResponseWriter, r *http.Request, login service.Login) error {
+	id, err := pathID(r)
+	if err != nil {
+		return err
+	}
+	if err := a.service.DeleteUser(r.Context(), login.Actor(), id); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// changeUser runs an operation on the user the path names and answers
+// with that user.
+func (a *admin) changeUser(operation func(context.Context, service.Actor, uuid.UUID) (service.User, error)) func(http.ResponseWriter, *http.Request, service.Login) error {
+	return func(w http.ResponseWriter, r *http.Request, login service.Login) error {
+		id, err := pathID(r)
+		if err != nil {
+			return err
+		}
+		user, err := operation(r.Context(), login.Actor(), id)
+		if err != nil {
+			return err
+		}
+		return writeJSON(w, http.StatusOK, apitypes.NewUser(user))
+	}
+}
+
+// pathID returns the id in the path of a request.
+func pathID(r *http.Request) (uuid.UUID, error) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		return uuid.UUID{}, errNotFound
+	}
+	return id, nil
+}
+
+// pageRequest reads which part of a list a request asks for.
+func pageRequest(r *http.Request) (service.PageRequest, error) {
+	query := r.URL.Query()
+	request := service.PageRequest{After: query.Get("after")}
+	if limit := query.Get("limit"); limit != "" {
+		var err error
+		if request.Limit, err = strconv.Atoi(limit); err != nil {
+			return service.PageRequest{}, &service.InputError{Field: "limit", Problem: "must be a number"}
+		}
+	}
+	return request, nil
+}
