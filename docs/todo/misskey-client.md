@@ -22,7 +22,6 @@ All features use it.
 ## Depends on
 
 - `netguard`
-- `misskey-dev`
 
 ## Done when
 

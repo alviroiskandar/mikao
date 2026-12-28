@@ -1,0 +1,146 @@
+# Two Misskey instances for development and tests; "make misskey-up"
+# starts and seeds them. The project has a fixed name because one pair
+# serves every work tree on the host.
+#
+# Each instance has one address that works from a browser on this host
+# and from a container on the network "mikao-misskey": browsers resolve
+# *.localhost to the loopback address, Docker's DNS to the container,
+# and the port is the same on both sides.
+
+name: mikao-misskey
+
+x-misskey: &misskey
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  security_opt: [no-new-privileges:true]
+  mem_limit: 1g
+  cpus: 1.5
+
+# The image's own check gives up before the first start's migrations are
+# done on a slow host.
+x-healthcheck: &healthcheck
+  start_period: 10m
+  start_interval: 2s
+  interval: 30s
+  timeout: 5s
+  retries: 3
+
+services:
+  # The current release.
+  current:
+    <<: *misskey
+    image: misskey/misskey:2026.12.1@sha256:298bf930aa2dda37a44f940adb991c605f13cfb3fc0dcd57933ad2182dd94409
+    ports:
+      - "127.0.0.1:${MISSKEY_CURRENT_PORT:-4101}:${MISSKEY_CURRENT_PORT:-4101}"
+    networks:
+      data:
+      misskey:
+        aliases: [misskey-current.localhost]
+    configs:
+      - source: current
+        target: /misskey/.config/default.yml
+    volumes:
+      - current-files:/misskey/files
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, curl, -fsS, -o, /dev/null, "http://127.0.0.1:${MISSKEY_CURRENT_PORT:-4101}/healthz"]
+
+  # The oldest release mikao supports; docs/design/decisions/ says why.
+  oldest:
+    <<: *misskey
+    image: misskey/misskey:2026.9.0@sha256:13ea3b432adbe29bf3699da5c7c0bd54775a9c237339ea47c6ec220094dba59a
+    ports:
+      - "127.0.0.1:${MISSKEY_OLDEST_PORT:-4102}:${MISSKEY_OLDEST_PORT:-4102}"
+    networks:
+      data:
+      misskey:
+        aliases: [misskey-oldest.localhost]
+    configs:
+      - source: oldest
+        target: /misskey/.config/default.yml
+    volumes:
+      - oldest-files:/misskey/files
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, curl, -fsS, -o, /dev/null, "http://127.0.0.1:${MISSKEY_OLDEST_PORT:-4102}/healthz"]
+
+  postgres:
+    image: postgres:18.7-trixie@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+    environment:
+      POSTGRES_USER: misskey
+      POSTGRES_DB: current
+      # Only the two instances share a network with this server.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    networks: [data]
+    configs:
+      - source: databases
+        target: /docker-entrypoint-initdb.d/databases.sql
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: during its first start the server listens only on its
+      # socket, before the databases are ready.
+      test: [CMD, pg_isready, --host=127.0.0.1, --username=misskey, --dbname=current]
+      start_period: 1m
+      start_interval: 1s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    mem_limit: 512m
+    cpus: 1
+
+  redis:
+    image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+    # Misskey keeps notifications and its job queue here, so the data is
+    # saved and never evicted.
+    command: [redis-server, --save, "60 1", --maxmemory, 128mb, --maxmemory-policy, noeviction]
+    networks: [data]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      start_period: 1m
+      start_interval: 1s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    mem_limit: 256m
+    cpus: 0.5
+
+configs:
+  current:
+    content: |
+      url: http://misskey-current.localhost:${MISSKEY_CURRENT_PORT:-4101}/
+      port: ${MISSKEY_CURRENT_PORT:-4101}
+      id: aidx
+      clusterLimit: 1
+      db: {host: postgres, port: 5432, db: current, user: misskey, pass: ""}
+      redis: {host: redis, port: 6379, db: 0, prefix: current}
+      fulltextSearch: {provider: sqlLike}
+  oldest:
+    content: |
+      url: http://misskey-oldest.localhost:${MISSKEY_OLDEST_PORT:-4102}/
+      port: ${MISSKEY_OLDEST_PORT:-4102}
+      id: aidx
+      clusterLimit: 1
+      db: {host: postgres, port: 5432, db: oldest, user: misskey, pass: ""}
+      redis: {host: redis, port: 6379, db: 1, prefix: oldest}
+      fulltextSearch: {provider: sqlLike}
+  databases:
+    content: |
+      CREATE DATABASE oldest;
+
+networks:
+  misskey:
+    name: mikao-misskey
+  data:
+    internal: true
+
+volumes:
+  current-files:
+  oldest-files:
+  postgres:
+  redis:

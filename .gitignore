@@ -8,6 +8,7 @@ node_modules/
 
 # Local environment; .env.example documents the variables.
 .env
+misskey-credentials.json*
 
 # Test and profiling artifacts.
 *.test
