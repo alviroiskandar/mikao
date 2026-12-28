@@ -114,7 +114,11 @@ func TestMisskeyStreamOfRevokedKey(t *testing.T) {
 		in.Revoke(t, a.Account, a.Token)
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		defer cancel()
-		_, err := s.Read(ctx)
+		// The notification of the new token may still be on its way.
+		var err error
+		for err == nil {
+			_, err = s.Read(ctx)
+		}
 		if !StreamRefused(err) && !errors.Is(err, context.DeadlineExceeded) {
 			t.Errorf("the open stream: got %v", err)
 		}
