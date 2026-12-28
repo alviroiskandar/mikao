@@ -1,0 +1,14 @@
+# Build output.
+/bin/
+/web/dist/
+node_modules/
+
+# Caches used by the dockerized toolchains.
+/.cache/
+
+# Local environment; .env.example documents the variables.
+.env
+
+# Test and profiling artifacts.
+*.test
+*.out
