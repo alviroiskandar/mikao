@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/base32"
+	"fmt"
 	"net/netip"
 	"os"
 	"strings"
@@ -70,4 +72,67 @@ func TestUserDisableTOTP(t *testing.T) {
 		t.Errorf("recorded %d times:\n%s", n, out)
 	}
 	c.run(exitNotFound, "", "user", "disable-totp", "nobody")
+}
+
+// The secret of an app and the recovery codes appear nowhere: not in what
+// commands print, in the server's log or in the database.
+func TestTOTPSecretsStaySecret(t *testing.T) {
+	c := newCLI(t)
+	shared, recovery := c.protect(c.add("alice", authz.User))
+	secrets := []string{string(shared[:]), shared.Text(), strings.ToLower(shared.Text()), base32.HexEncoding.EncodeToString(shared[:])}
+	for _, code := range recovery {
+		secrets = append(secrets, code.Reveal(), strings.ReplaceAll(code.Reveal(), "-", ""))
+	}
+	var seen strings.Builder
+	run := func(code int, args ...string) {
+		t.Helper()
+		out, errOut := c.run(code, "", args...)
+		fmt.Fprintf(&seen, "$ mikao %v\n%s%s", args, out, errOut)
+	}
+	look := func() {
+		t.Helper()
+		text := seen.String() + c.dump()
+		for _, secret := range secrets {
+			for _, form := range forms(secret) {
+				if strings.Contains(text, form) {
+					t.Errorf("%q shows as %s in:\n%s", secret, form, text)
+				}
+			}
+		}
+	}
+	look()
+	run(exitOK, "user", "show", "alice", "--json")
+	run(exitOK, "user", "list")
+	run(exitOK, "key", "add")
+	run(exitOK, "key", "rotate", "--json")
+	look()
+
+	// The key is lost: mikao does not start, and says why.
+	if err := os.Remove(os.Getenv("MIKAO_KEY_FILE")); err != nil {
+		t.Fatal(err)
+	}
+	out, _ := c.run(exitOK, "", "key", "create", "--json")
+	created := decode[keyOutput](t, out).ID
+	logged, err := serve(t)
+	if err == nil || !strings.Contains(err.Error(), "the second login step of 1 users") || !strings.Contains(err.Error(), "mikao key abandon") {
+		t.Errorf("got %v", err)
+	}
+	fmt.Fprintf(&seen, "%s%v\n", logged, err)
+	out, _ = c.run(exitOK, "", "key", "list", "--json")
+	keys := decode[api.Page[api.EncryptionKey]](t, out).Items
+	if len(keys) != 2 || keys[0].ID != created || keys[1].InFile || keys[1].TOTPUsers != 1 {
+		t.Fatalf("got %+v", keys)
+	}
+	out, _ = c.run(exitOK, "", "key", "list")
+	if !strings.Contains(out, keys[1].ID+"  missing  0") {
+		t.Errorf("got\n%s", out) // restore.sh looks for this.
+	}
+	out, _ = c.run(exitOK, "", "key", "abandon", "--yes", keys[1].ID)
+	if !strings.Contains(out, "1 users need a recovery code to log in") {
+		t.Errorf("got %q", out)
+	}
+	if logged, err := serve(t); err != nil {
+		t.Errorf("got %v\n%s", err, logged)
+	}
+	look()
 }

@@ -157,7 +157,7 @@ func notNull[T any](list []T) []T {
 	return list
 }
 
-// EncryptionKey is a key that encrypts stored access tokens, by its id.
+// EncryptionKey is a key that encrypts what is stored, by its id.
 type EncryptionKey struct {
 	ID string `json:"id"`
 	// Current is the key for new values.
@@ -168,6 +168,8 @@ type EncryptionKey struct {
 	// and Usable those of them that the server has not refused.
 	Connections int64 `json:"connections"`
 	Usable      int64 `json:"usable"`
+	// TOTPUsers counts the users whose second login step needs it.
+	TOTPUsers int64 `json:"totpUsers"`
 }
 
 // NewEncryptionKey presents a key.

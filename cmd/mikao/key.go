@@ -16,15 +16,16 @@ import (
 )
 
 func keyCommand() *cobra.Command {
-	cmd := group("key", "Manage the keys that encrypt stored access tokens",
+	cmd := group("key", "Manage the keys that encrypt what is stored",
 		keyCreateCommand(),
 		keyAddCommand(),
 		keyRotateCommand(),
 		keyListCommand(),
 		keyAbandonCommand(),
 	)
-	cmd.Long = `Manage the keys that encrypt the access tokens of Misskey accounts. They are
-in the file that MIKAO_KEY_FILE names, outside the database.
+	cmd.Long = `Manage the keys that encrypt the access tokens of Misskey accounts and the
+secrets of authenticator apps. They are in the file that MIKAO_KEY_FILE names,
+outside the database.
 
 To replace the key, run "mikao key add" and then "mikao key rotate". The
 server may keep running. Then delete the line of the old key from the file,
@@ -109,7 +110,7 @@ func keyRotateCommand() *cobra.Command {
 func keyListCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "list",
-		Short: "List the keys by their ids, and how many connections use each",
+		Short: "List the keys by their ids, and how many connections and users need each",
 		Args:  cobra.NoArgs,
 		RunE: withService(func(cmd *cobra.Command, s session, _ []string) error {
 			keys, err := s.ListEncryptionKeys(cmd.Context(), s.actor)
@@ -127,23 +128,31 @@ func keyAbandonCommand() *cobra.Command {
 		Use:   "abandon <id>",
 		Short: "Give up a key that is lost",
 		Long: "Give up a key that the key file lacks and that is lost. The connections that\n" +
-			"need it become invalid, until their owners supply new access tokens. It\n" +
-			"asks first; without a terminal it needs --yes.",
+			"need it become invalid, until their owners supply new access tokens. Users\n" +
+			"whose authenticator app needs it can only log in with a recovery code, or\n" +
+			"after \"mikao user disable-totp\". It asks first; without a terminal it needs\n" +
+			"--yes.",
 		Args: cobra.ExactArgs(1),
 		RunE: withService(func(cmd *cobra.Command, s session, args []string) error {
 			err := confirmUnless(yes, cmd, "to give up the key",
-				fmt.Sprintf("Give up the key %s and every access token encrypted with it?", args[0]))
+				fmt.Sprintf("Give up the key %s and everything encrypted with it?", args[0]))
 			if err != nil {
 				return err
 			}
-			n, err := s.AbandonEncryptionKey(cmd.Context(), s.actor, args[0])
+			lost, err := s.AbandonEncryptionKey(cmd.Context(), s.actor, args[0])
 			if err != nil {
 				return fmt.Errorf("key %q: %w", args[0], err)
+			}
+			rows := [][]string{{fmt.Sprintf("%d connections need a new access token", lost.Connections)}}
+			if lost.TOTPUsers > 0 {
+				rows = append(rows, []string{fmt.Sprintf(
+					`%d users need a recovery code to log in, or "mikao user disable-totp"`, lost.TOTPUsers)})
 			}
 			return present(cmd, struct {
 				ID          string `json:"id"`
 				Connections int64  `json:"connections"`
-			}{args[0], n}, [][]string{{fmt.Sprintf("%d connections need a new access token", n)}})
+				TOTPUsers   int64  `json:"totpUsers"`
+			}{args[0], lost.Connections, lost.TOTPUsers}, rows)
 		}),
 	}
 	addYesFlag(cmd, &yes)
@@ -151,10 +160,12 @@ func keyAbandonCommand() *cobra.Command {
 }
 
 func presentKeys(cmd *cobra.Command, keys []service.EncryptionKey) error {
-	rows := [][]string{{"ID", "STATE", "CONNECTIONS"}}
+	rows := [][]string{{"ID", "STATE", "CONNECTIONS", "TOTP USERS"}}
 	list := make([]api.EncryptionKey, 0, len(keys))
 	for _, key := range keys {
-		rows = append(rows, []string{key.ID, keyState(key), strconv.FormatInt(key.Connections, 10)})
+		rows = append(rows, []string{
+			key.ID, keyState(key), strconv.FormatInt(key.Connections, 10), strconv.FormatInt(key.TOTPUsers, 10),
+		})
 		list = append(list, api.NewEncryptionKey(key))
 	}
 	return present(cmd, api.Page[api.EncryptionKey]{Items: list}, rows)
@@ -164,11 +175,11 @@ func keyState(key service.EncryptionKey) string {
 	switch {
 	case key.Current:
 		return "current"
-	case !key.InFile && key.Usable > 0:
+	case !key.InFile && key.Needed():
 		return "missing"
 	case !key.InFile:
 		return "given up"
-	case key.Connections > 0:
+	case key.Connections > 0 || key.TOTPUsers > 0:
 		return "in use"
 	}
 	return "unused"

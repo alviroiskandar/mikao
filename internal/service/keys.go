@@ -10,14 +10,15 @@ import (
 	"mikao/internal/secret"
 )
 
-// The actions on the keys that encrypt access tokens.
+// The actions on the keys that encrypt access tokens and the secrets of
+// second login steps.
 const (
 	ActionKeyRotate  Action = "encryption_key.rotate"
 	ActionKeyAbandon Action = "encryption_key.abandon"
 )
 
 // EncryptionKey is a key in the key file, or one that the file lacks but
-// stored access tokens are encrypted with.
+// something stored is encrypted with.
 type EncryptionKey struct {
 	ID string
 	// Current is the key for new values.
@@ -27,14 +28,20 @@ type EncryptionKey struct {
 	Connections int64
 	// Usable leaves out those whose access token Misskey has refused.
 	Usable int64
+	// TOTPUsers counts the users whose app has a secret that is encrypted
+	// with it.
+	TOTPUsers int64
 }
+
+// Needed reports whether something would stop working without the key.
+func (k EncryptionKey) Needed() bool { return k.Usable > 0 || k.TOTPUsers > 0 }
 
 // ErrKeyInFile means that a key cannot be given up, since the key file
 // has it.
 var ErrKeyInFile = errors.New("the key file has this key")
 
-// MissingKeyError means that access tokens are encrypted with keys that
-// the key file lacks.
+// MissingKeyError means that access tokens or secrets of second login steps
+// are encrypted with keys that the key file lacks.
 type MissingKeyError struct{ Keys []EncryptionKey }
 
 func (e *MissingKeyError) Error() string {
@@ -44,19 +51,22 @@ func (e *MissingKeyError) Error() string {
 			text += ","
 		}
 		text += fmt.Sprintf(" it lacks the key %s of %d connections", key.ID, key.Usable)
+		if key.TOTPUsers > 0 {
+			text += fmt.Sprintf(" and the second login step of %d users", key.TOTPUsers)
+		}
 	}
 	return text
 }
 
 // CheckEncryptionKeys returns an error unless the key file can be read
-// and decrypts every access token that may still work. It has no actor,
-// since it runs when mikao starts and tells nothing to users.
+// and decrypts every access token that may still work, and every secret of a
+// second login step. It has no actor, since it runs when mikao starts and tells nothing to users.
 func (s *Service) CheckEncryptionKeys(ctx context.Context) error {
 	keys, err := s.encryptionKeys(ctx, db.New(s.pool))
 	if err != nil {
 		return err
 	}
-	missing := slices.DeleteFunc(keys, func(key EncryptionKey) bool { return key.InFile || key.Usable == 0 })
+	missing := slices.DeleteFunc(keys, func(key EncryptionKey) bool { return key.InFile || !key.Needed() })
 	if len(missing) > 0 {
 		return &MissingKeyError{missing}
 	}
@@ -95,13 +105,13 @@ func (s *Service) encryptionKeys(ctx context.Context, queries *db.Queries) ([]En
 			i = len(keys)
 			keys = append(keys, EncryptionKey{ID: count.EncryptionKeyID})
 		}
-		keys[i].Connections, keys[i].Usable = count.Connections, count.Usable
+		keys[i].Connections, keys[i].Usable, keys[i].TOTPUsers = count.Connections, count.Usable, count.TotpUsers
 	}
 	return keys, nil
 }
 
-// RotateEncryptionKeys encrypts every access token with the current key
-// and returns the keys as they are used afterwards. What it cannot
+// RotateEncryptionKeys encrypts every access token and every secret of a
+// second login step with the current key, and returns the keys as they are used afterwards. What it cannot
 // decrypt, because the key file lacks the key, stays as it is.
 func (s *Service) RotateEncryptionKeys(ctx context.Context, actor Actor) (keys []EncryptionKey, err error) {
 	if actor.kind != KindCommandLine {
@@ -117,19 +127,14 @@ func (s *Service) RotateEncryptionKeys(ctx context.Context, actor Actor) (keys [
 		if err != nil {
 			return fmt.Errorf("read the encrypted keys: %w", err)
 		}
-		changed := 0
+		connections := 0
 		for _, row := range rows {
-			plain, err := s.keys.Decrypt(secret.Value{KeyID: row.EncryptionKeyID, Data: row.EncryptedKey}, row.ID[:])
-			var unknown *secret.UnknownKeyError
-			if errors.As(err, &unknown) {
-				continue
-			}
+			value, ok, err := s.encryptAnew(secret.Value{KeyID: row.EncryptionKeyID, Data: row.EncryptedKey}, row.ID[:])
 			if err != nil {
 				return fmt.Errorf("connection %s: %w", row.ID, err)
 			}
-			value, err := s.keys.Encrypt(plain, row.ID[:])
-			if err != nil {
-				return err
+			if !ok {
+				continue
 			}
 			err = op.EncryptConnection(ctx, db.EncryptConnectionParams{
 				ID: row.ID, EncryptedKey: value.Data, EncryptionKeyID: value.KeyID,
@@ -137,10 +142,14 @@ func (s *Service) RotateEncryptionKeys(ctx context.Context, actor Actor) (keys [
 			if err != nil {
 				return connectionWriteError(err)
 			}
-			changed++
+			connections++
 		}
-		if changed > 0 {
-			err := op.record(ctx, ActionKeyRotate, nil, current, Details{"connections": fmt.Sprint(changed)})
+		users, err := s.rotateTOTPSecrets(ctx, op, current)
+		if err != nil {
+			return err
+		}
+		if connections > 0 || users > 0 {
+			err := op.record(ctx, ActionKeyRotate, nil, current, encryptedDetails(int64(connections), int64(users)))
 			if err != nil {
 				return err
 			}
@@ -151,12 +160,73 @@ func (s *Service) RotateEncryptionKeys(ctx context.Context, actor Actor) (keys [
 	return keys, err
 }
 
+// rotateTOTPSecrets returns how many it has encrypted with the current key.
+func (s *Service) rotateTOTPSecrets(ctx context.Context, op *operation, current string) (users int, err error) {
+	rows, err := op.ListTOTPSecretsToEncrypt(ctx, current)
+	if err != nil {
+		return 0, fmt.Errorf("read the secrets of second steps: %w", err)
+	}
+	for _, row := range rows {
+		value, ok, err := s.encryptAnew(secret.Value{KeyID: row.EncryptionKeyID, Data: row.EncryptedSecret}, totpPlace(row.UserID))
+		if err != nil {
+			return 0, fmt.Errorf("secret of the second step of %s: %w", row.UserID, err)
+		}
+		if !ok {
+			continue
+		}
+		err = op.EncryptTOTPSecret(ctx, db.EncryptTOTPSecretParams{
+			UserID: row.UserID, EncryptedSecret: value.Data, EncryptionKeyID: value.KeyID,
+		})
+		if err != nil {
+			return 0, fmt.Errorf("store the secret of a second step: %w", err)
+		}
+		users++
+	}
+	return users, nil
+}
+
+// encryptAnew encrypts a value with the current key. It reports false if
+// the key file lacks the key that the value has.
+func (s *Service) encryptAnew(value secret.Value, bound []byte) (secret.Value, bool, error) {
+	plain, err := s.keys.Decrypt(value, bound)
+	var unknown *secret.UnknownKeyError
+	if errors.As(err, &unknown) {
+		return secret.Value{}, false, nil
+	}
+	if err != nil {
+		return secret.Value{}, false, err
+	}
+	value, err = s.keys.Encrypt(plain, bound)
+	return value, err == nil, err
+}
+
+// encryptedDetails says in the audit log how much a change of the keys was
+// about.
+func encryptedDetails(connections, totpUsers int64) Details {
+	details := Details{"connections": fmt.Sprint(connections)}
+	if totpUsers > 0 {
+		details["totp_users"] = fmt.Sprint(totpUsers)
+	}
+	return details
+}
+
+// Abandoned is what was lost with an encryption key.
+type Abandoned struct {
+	// Connections counts those that need a new access token.
+	Connections int64
+	// TOTPUsers counts the users whose app does not work any more.
+	TOTPUsers int64
+}
+
 // AbandonEncryptionKey gives up a key that is lost. The connections that
-// need it become invalid until their owners supply new access tokens. It
-// returns how many there are.
-func (s *Service) AbandonEncryptionKey(ctx context.Context, actor Actor, id string) (connections int64, err error) {
+// need it become invalid until their owners supply new access tokens.
+//
+// Users whose second login step needs it still have one, or whoever knows
+// their password would be let in. They get in with a recovery code, or once
+// an administrator or the command line has turned the step off.
+func (s *Service) AbandonEncryptionKey(ctx context.Context, actor Actor, id string) (lost Abandoned, err error) {
 	if actor.kind != KindCommandLine {
-		return 0, ErrNotAllowed
+		return Abandoned{}, ErrNotAllowed
 	}
 	err = s.change(ctx, actor, func(op *operation) error {
 		keys, err := s.encryptionKeys(ctx, op.Queries)
@@ -170,15 +240,19 @@ func (s *Service) AbandonEncryptionKey(ctx context.Context, actor Actor, id stri
 		case keys[i].InFile:
 			return ErrKeyInFile
 		}
-		connections, err = op.AbandonEncryptionKey(ctx, id)
-		if err != nil {
+		if lost.Connections, err = op.AbandonEncryptionKey(ctx, id); err != nil {
 			return connectionWriteError(err)
 		}
-		if connections == 0 {
+		if lost.TOTPUsers, err = op.AbandonTOTPSecrets(ctx, id); err != nil {
+			return fmt.Errorf("give up the secrets of second steps: %w", err)
+		}
+		if lost == (Abandoned{}) {
 			return nil
 		}
-		op.endsAccess(everybody)
-		return op.record(ctx, ActionKeyAbandon, nil, id, Details{"connections": fmt.Sprint(connections)})
+		if lost.Connections > 0 {
+			op.endsAccess(everybody)
+		}
+		return op.record(ctx, ActionKeyAbandon, nil, id, encryptedDetails(lost.Connections, lost.TOTPUsers))
 	})
-	return connections, err
+	return lost, err
 }
