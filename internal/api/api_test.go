@@ -40,10 +40,10 @@ func TestJSON(t *testing.T) {
 		"entry without ids and details": {
 			api.NewAuditEntry(service.AuditEntry{
 				ID: parsed, At: at, ActorKind: service.KindCommandLine, ActorName: "root",
-				Action: "settings.change", SubjectName: "hosts",
+				Action: service.ActionSettingChange, SubjectName: "new-connections",
 			}),
 			`{"id":"` + id + `","at":"2026-12-28T12:30:00Z","actor":{"kind":"command_line","id":null,"name":"root"},` +
-				`"action":"settings.change","subject":{"id":null,"name":"hosts"},"details":{}}`,
+				`"action":"setting.change","subject":{"id":null,"name":"new-connections"},"details":{}}`,
 		},
 		"page": {
 			api.NewPage(service.Page[service.User]{Items: []service.User{user}, Next: "alice"}, api.NewUser),

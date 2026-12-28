@@ -21,6 +21,7 @@ import (
 
 	"mikao/internal/authz"
 	"mikao/internal/db"
+	"mikao/internal/netguard"
 	"mikao/internal/password"
 )
 
@@ -28,11 +29,25 @@ import (
 type Service struct {
 	pool      *pgxpool.Pool
 	passwords *password.Hasher
+	guard     *netguard.Guard
+}
+
+// Option is something New can do without.
+type Option func(*Service)
+
+// WithGuard tells a Service which servers can be Misskey servers. Without
+// it, it refuses whatever names one.
+func WithGuard(guard *netguard.Guard) Option {
+	return func(s *Service) { s.guard = guard }
 }
 
 // New returns a Service on a migrated database.
-func New(pool *pgxpool.Pool, passwords *password.Hasher) *Service {
-	return &Service{pool: pool, passwords: passwords}
+func New(pool *pgxpool.Pool, passwords *password.Hasher, options ...Option) *Service {
+	s := &Service{pool: pool, passwords: passwords}
+	for _, option := range options {
+		option(s)
+	}
+	return s
 }
 
 // ActorKind says what sort of party acts. The scheduler will be another.

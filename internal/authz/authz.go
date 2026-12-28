@@ -35,7 +35,7 @@ const (
 	// ManageConnections is to view, disable or remove somebody
 	// else's Misskey connections.
 	ManageConnections
-	// ChangeSettings is to change system settings.
+	// ChangeSettings is to read or change system settings.
 	ChangeSettings
 	// ReadAudit is to read the audit log.
 	ReadAudit

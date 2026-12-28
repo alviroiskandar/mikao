@@ -26,6 +26,17 @@ var (
 	// ErrNoSession means that a token belongs to no session, or to one
 	// that has ended.
 	ErrNoSession = errors.New("not logged in")
+	// ErrSettingChanged means that a setting no longer has the value the
+	// actor has seen.
+	ErrSettingChanged = errors.New("the setting has been changed in the meantime")
+	// ErrSettingUnreadable means that the database holds a value which
+	// mikao does not understand.
+	ErrSettingUnreadable = errors.New("the stored value of a setting cannot be read")
+	// ErrConnectionsClosed means that the settings allow no new
+	// connections.
+	ErrConnectionsClosed = errors.New("no further accounts may be connected")
+	// ErrServerNotAllowed means that the settings do not list the server.
+	ErrServerNotAllowed = errors.New("accounts on this server may not be connected")
 )
 
 // InputError means that a value cannot be accepted.

@@ -28,6 +28,10 @@ const (
 	ActionUserChangePassword Action = "user.change_password"
 )
 
+// ActionSettingChange is recorded with the old and the new value, also
+// when a setting gets its default back.
+const ActionSettingChange Action = "setting.change"
+
 // Details are the particulars of an audit entry, such as the old and the
 // new role. They must not hold secrets or the text of notes.
 type Details map[string]string
