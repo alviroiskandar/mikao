@@ -226,7 +226,8 @@ Misskey goes through `internal/netguard`:
 - Redirects are errors, and proxies named in the environment are
   ignored.
 - The time to connect and to receive the header is always limited, and
-  so is the size of the answer after decompression. Calls also have a
+  so is the size of the answer after decompression
+  ([section 5](05-misskey-access.md)). Calls also have a
   limit on their total time, WebSockets do not; their client limits the
   size of messages and notices a silent peer.
 - Errors have a type for each reason that a user can be told. A refused

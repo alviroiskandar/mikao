@@ -34,6 +34,7 @@ type Client struct {
 	api    *http.Client
 	list   *http.Client
 	upload *http.Client
+	turn   func(context.Context) (leave func(), err error)
 }
 
 // New returns a Client. With the zero Key it makes anonymous calls.
@@ -45,6 +46,16 @@ func New(g *netguard.Guard, origin netguard.Origin, key Key) *Client {
 		list:   g.Client(netguard.List),
 		upload: g.Client(uploadLimits),
 	}
+}
+
+// InTurn returns a Client that calls wait before each call, and leave when
+// the answer has been read and decoded. This limits how many answers are in
+// memory. Two calls do without: uploads, which can take long and have short
+// answers, and RevokeKey, which must not fail because of others.
+func (c *Client) InTurn(wait func(context.Context) (leave func(), err error)) *Client {
+	limited := *c
+	limited.turn = wait
+	return &limited
 }
 
 // Quotes reports whether a text of the server contains the client's key,
@@ -59,6 +70,7 @@ type request struct {
 	params   any    // sent as JSON
 	file     *uploadBody
 	list     bool // allows a longer answer
+	urgent   bool // does not wait for its turn
 	// write marks calls that change something. They are not repeated.
 	write     bool
 	anonymous bool // leaves out the key
@@ -93,6 +105,17 @@ func (c *Client) send(ctx context.Context, r request) error {
 	}
 	if err := ctx.Err(); err != nil {
 		return &Error{Endpoint: r.endpoint, Kind: err}
+	}
+	if c.turn != nil && r.file == nil && !r.urgent {
+		leave, err := c.turn(ctx)
+		if err != nil {
+			kind := ErrBusy
+			if errors.Is(err, context.Canceled) {
+				kind = context.Canceled
+			}
+			return &Error{Endpoint: r.endpoint, Kind: kind, Detail: "nothing was sent"}
+		}
+		defer leave()
 	}
 
 	// Nothing is sent before there is a connection, which includes the

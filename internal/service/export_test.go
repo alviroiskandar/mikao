@@ -15,6 +15,7 @@ type ActiveAccount = activeAccount
 const (
 	EmojiWait          = emojiWait
 	ServerCallsPerUser = serverCallsPerUser
+	CallsPerUser       = callsPerUser
 )
 
 func (a *activeAccount) Profile(ctx context.Context, id string) (misskey.UserDetail, error) {

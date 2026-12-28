@@ -47,7 +47,7 @@ func (s *Service) BeginMiAuth(ctx context.Context, actor Actor, server, callback
 	if err != nil {
 		return "", err
 	}
-	if err := s.checkServer(ctx, origin); err != nil {
+	if err := s.checkServer(ctx, actor.userID, origin); err != nil {
 		return "", err
 	}
 	return s.beginMiAuth(ctx, actor, origin, nil, callback)
@@ -132,7 +132,7 @@ func (s *Service) CompleteMiAuth(ctx context.Context, actor Actor, session confi
 	if err != nil {
 		return Revocation{}, err
 	}
-	approval, err := misskey.New(s.guard, origin, misskey.Key{}).CheckMiAuth(ctx, session.Reveal())
+	approval, err := s.clientFor(actor.userID, origin, misskey.Key{}).CheckMiAuth(ctx, session.Reveal())
 	if err != nil {
 		return Revocation{}, err
 	}
@@ -143,7 +143,7 @@ func (s *Service) CompleteMiAuth(ctx context.Context, actor Actor, session confi
 	result, err := s.useApproval(ctx, actor, origin, approval.Key, pending.ConnectionID)
 	if err != nil {
 		// Nobody else has the key, so nobody would miss it or revoke it.
-		client := misskey.New(s.guard, origin, approval.Key)
+		client := s.clientFor(actor.userID, origin, approval.Key)
 		if revokeErr := revokeKey(ctx, client); revokeErr != nil {
 			err = &UnrevokedKeyError{Err: err, Cause: revokeErr}
 		}
@@ -156,7 +156,7 @@ func (s *Service) useApproval(ctx context.Context, actor Actor, origin netguard.
 	if _, err := parseKey(config.NewSecret(key.Reveal())); err != nil {
 		return Revocation{}, fmt.Errorf("the server gave out a key of another kind: %w", misskey.ErrNotMisskey)
 	}
-	account, err := s.inspect(ctx, misskey.New(s.guard, origin, key))
+	account, err := s.inspect(ctx, s.clientFor(actor.userID, origin, key))
 	if err != nil {
 		return Revocation{}, err
 	}

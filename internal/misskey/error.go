@@ -42,6 +42,9 @@ var (
 	// answer in time or failed. If it could not be reached, the chain
 	// holds the *netguard.DialError.
 	ErrUnavailable = errors.New("server unavailable")
+	// ErrBusy means that nothing was sent, because the call did not get its
+	// turn; see Client.InTurn.
+	ErrBusy = errors.New("too many calls at once")
 	// ErrNotMisskey means that the answer is not what a supported release
 	// of Misskey sends.
 	ErrNotMisskey = errors.New("not an answer of Misskey")

@@ -21,6 +21,16 @@
 - An answer may have 1 MiB, or 8 MiB if it is a list. In a sample of
   eight public servers the largest list of emoji had 3.8 MB, for 14700 of
   them, and the largest server details 8 kB.
+- At most 16 calls run at once for a user, whatever they are for:
+  connecting and checking accounts, MiAuth, timelines, writing. Further
+  ones wait, and fail as "busy" if the request ends first. This bounds
+  the memory that the answers of a user's own servers can take, also for
+  reads that go on when nobody waits for them. Three things are apart:
+  server details and emoji have limits of their own (below); uploads can
+  take long, so they would hold up everything else; and access tokens
+  must be revoked whatever else goes on. The last two have short answers.
+- There is no such limit for all users together, as only administrators
+  create users.
 - Elements of a list that cannot be understood are left out, and paging
   continues after them.
 - Misskey counts most limits per account and endpoint, across all of an

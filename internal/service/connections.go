@@ -343,10 +343,10 @@ func (s *Service) Connect(ctx context.Context, actor Actor, ownerID uuid.UUID, s
 		return Connection{}, err
 	}
 	// Before the key is shown to it.
-	if err := s.checkServer(ctx, origin); err != nil {
+	if err := s.checkServer(ctx, ownerID, origin); err != nil {
 		return Connection{}, err
 	}
-	account, err := s.inspect(ctx, misskey.New(s.guard, origin, token))
+	account, err := s.inspect(ctx, s.clientFor(ownerID, origin, token))
 	if err != nil {
 		return Connection{}, keyError(err)
 	}

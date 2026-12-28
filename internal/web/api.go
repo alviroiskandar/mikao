@@ -148,6 +148,7 @@ var apiErrors = []struct {
 	{misskey.ErrNotMisskey, http.StatusBadGateway, "not_misskey", "The server does not answer like a Misskey that mikao supports."},
 	{misskey.ErrUnavailable, http.StatusBadGateway, "server_unavailable", "The server does not answer properly at the moment."},
 
+	{misskey.ErrBusy, http.StatusServiceUnavailable, "busy", "mikao is busy. Please try again in a moment."},
 	{cache.ErrBusy, http.StatusServiceUnavailable, "busy", "mikao is busy. Please try again in a moment."},
 	{context.DeadlineExceeded, http.StatusServiceUnavailable, "busy", "mikao is busy. Please try again in a moment."},
 }
