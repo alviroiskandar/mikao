@@ -29,6 +29,7 @@ and each decision it makes is a new file under
 
 ## Using an account
 
+- [`misskey-forks`](todo/misskey-forks.md): Support Sharkey and other forks of Misskey.
 
 ## Finishing
 
