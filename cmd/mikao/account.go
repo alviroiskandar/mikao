@@ -169,10 +169,7 @@ func accountSetKeyCommand(owner *string) *cobra.Command {
 				return err
 			}
 			warnUnrevoked(cmd, result)
-			return present(cmd, struct {
-				api.Connection
-				Revoked bool `json:"oldKeyRevoked"`
-			}{api.NewConnection(result.Connection), result.Err == nil}, connectionRows(result.Connection))
+			return present(cmd, api.NewReplacedKey(result), connectionRows(result.Connection))
 		}),
 	}
 }
@@ -202,10 +199,7 @@ func accountRemoveCommand(owner *string) *cobra.Command {
 				return err
 			}
 			warnUnrevoked(cmd, result)
-			return present(cmd, struct {
-				api.Connection
-				Revoked bool `json:"keyRevoked"`
-			}{api.NewConnection(result.Connection), result.Err == nil}, [][]string{{"removed " + c.Address()}})
+			return present(cmd, api.NewRemovedConnection(result), [][]string{{"removed " + c.Address()}})
 		}),
 	}
 	addYesFlag(cmd, &yes)
