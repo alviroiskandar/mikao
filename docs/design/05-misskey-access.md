@@ -37,8 +37,13 @@
   continues after them.
 - Misskey counts most limits per account and endpoint, across all of an
   account's clients. A refused call counts as well. After a 429 mikao
-  waits for `Retry-After` and shows the user when the action is possible
-  again.
+  shows the user when the action is possible again.
+- Some servers limit every endpoint, such as `notes/show` to two calls a
+  second, which one meets by reading two threads. So a read waits if
+  `Retry-After` is two seconds at most, up to twice, and only if the time of
+  whoever asked is enough. At most 8 reads of a connection wait at once; a
+  further one fails, which keeps them from piling up. What changes something
+  never waits: whoever wants it done should know when it is.
 - Notifications are read with `markAsRead` false. They are marked as
   read only when the user has seen them (below).
 

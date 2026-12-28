@@ -26,6 +26,16 @@ var uploadLimits = netguard.Limits{Total: 30 * time.Minute, Body: 1 << 20}
 // retryPause is the shortest time before a read is repeated.
 const retryPause = 200 * time.Millisecond
 
+// A read that comes too early for a limit of the server is repeated as
+// often as limitWaits, if the server asks to wait no longer than
+// maxLimitWait. limitSpread is the most that is added, so that not all who
+// wait ask at the same moment.
+const (
+	limitWaits   = 2
+	maxLimitWait = 2 * time.Second
+	limitSpread  = 250 * time.Millisecond
+)
+
 // Client calls one server, for one account or anonymously. It may be
 // used concurrently.
 type Client struct {
@@ -36,6 +46,7 @@ type Client struct {
 	upload *http.Client
 	stream *http.Client
 	turn   func(context.Context) (leave func(), err error)
+	wait   func() (leave func())
 }
 
 // New returns a Client. With the zero Key it makes anonymous calls.
@@ -60,6 +71,17 @@ func (c *Client) InTurn(wait func(context.Context) (leave func(), err error)) *C
 	return &limited
 }
 
+// WaitingOut returns a Client whose reads wait if the server allows them
+// again within a moment, instead of failing at once. Before they wait they
+// call wait, and leave afterwards. If wait returns nil, too many wait
+// already, and the read fails. Nothing that changes something ever waits:
+// whoever wants it done should know when it is.
+func (c *Client) WaitingOut(wait func() (leave func())) *Client {
+	patient := *c
+	patient.wait = wait
+	return &patient
+}
+
 // Quotes reports whether a text of the server contains the client's key,
 // which the server knows. Such a text must not be stored or shown.
 func (c *Client) Quotes(text string) bool {
@@ -74,13 +96,47 @@ type request struct {
 	list     bool // allows a longer answer
 	urgent   bool // does not wait for its turn
 	// write marks calls that change something. They are not repeated.
-	write     bool
+	write bool
+	// impatient reads do not wait for a limit of the server.
+	impatient bool
 	anonymous bool // leaves out the key
 	// decode reads the answer. It is nil if there is nothing to read.
 	decode func([]byte) error
 }
 
 func (c *Client) do(ctx context.Context, r request) error {
+	err := c.sendAgain(ctx, r)
+	for range limitWaits {
+		if !c.waitForLimit(ctx, r, err) {
+			break
+		}
+		err = c.sendAgain(ctx, r)
+	}
+	return err
+}
+
+// waitForLimit waits until the server allows a read again. It returns false
+// if err is another one, or if waiting is of no use or not wanted.
+func (c *Client) waitForLimit(ctx context.Context, r request, err error) bool {
+	var e *Error
+	if r.write || r.impatient || c.wait == nil || !errors.As(err, &e) || !errors.Is(e.Kind, ErrRateLimited) ||
+		e.RetryAfter == 0 || e.RetryAfter > maxLimitWait {
+		return false
+	}
+	pause := e.RetryAfter + rand.N(limitSpread) //nolint:gosec // spreads load, not a secret
+	if end, ok := ctx.Deadline(); ok && time.Until(end) <= pause {
+		return false // The limit says more than that the time is up.
+	}
+	leave := c.wait()
+	if leave == nil {
+		return false
+	}
+	defer leave()
+	return sleep(ctx, pause) == nil
+}
+
+// sendAgain repeats a read once if the connection or a gateway failed.
+func (c *Client) sendAgain(ctx context.Context, r request) error {
 	err := c.send(ctx, r)
 	var e *Error
 	if r.write || !errors.As(err, &e) || !e.transient {

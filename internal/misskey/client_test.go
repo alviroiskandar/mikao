@@ -358,6 +358,81 @@ func TestRetryAfter(t *testing.T) {
 	}
 }
 
+// limited answers that a call comes too early, so many times, and then as
+// it should.
+func limited(times int32, retryAfter string) http.HandlerFunc {
+	var n atomic.Int32
+	return func(w http.ResponseWriter, r *http.Request) {
+		if n.Add(1) > times {
+			answer(http.StatusOK, `{"version":"1","uri":"https://misskey.example"}`)(w, r)
+			return
+		}
+		w.Header().Set("Retry-After", retryAfter)
+		answer(http.StatusTooManyRequests, misskeyError("RATE_LIMIT_EXCEEDED"))(w, r)
+	}
+}
+
+func TestReadsWaitOutLimits(t *testing.T) {
+	t.Parallel()
+	place := func() func() { return func() {} }
+	for name, c := range map[string]struct {
+		times      int32
+		retryAfter string
+		wait       func() func()
+		within     time.Duration
+		call       func(context.Context, *Client) error
+		calls      int32
+		kind       error
+	}{
+		"once":            {times: 1, retryAfter: "1", wait: place, calls: 2},
+		"twice":           {times: 2, retryAfter: "1", wait: place, calls: 3},
+		"no longer":       {times: 3, retryAfter: "1", wait: place, calls: 3, kind: ErrRateLimited},
+		"too long":        {times: 1, retryAfter: "3", wait: place, calls: 1, kind: ErrRateLimited},
+		"nobody knows":    {times: 1, wait: place, calls: 1, kind: ErrRateLimited},
+		"too many wait":   {times: 1, retryAfter: "1", wait: func() func() { return nil }, calls: 1, kind: ErrRateLimited},
+		"without waiting": {times: 1, retryAfter: "1", calls: 1, kind: ErrRateLimited},
+		"no time":         {times: 1, retryAfter: "1", wait: place, within: time.Second / 2, calls: 1, kind: ErrRateLimited},
+		"a write": {times: 1, retryAfter: "1", wait: place, calls: 1, kind: ErrRateLimited,
+			call: func(ctx context.Context, c *Client) error { return c.DeleteNote(ctx, "n") }},
+		"a note": {times: 1, retryAfter: "1", wait: place, calls: 1, kind: ErrRateLimited,
+			call: func(ctx context.Context, c *Client) error {
+				_, err := c.CreateNote(ctx, NewNote{Text: "a", Visibility: VisibilityHome})
+				return err
+			}},
+		"an upload": {times: 1, retryAfter: "1", wait: place, calls: 1, kind: ErrRateLimited,
+			call: func(_ context.Context, c *Client) error { return upload(c) }},
+		"a MiAuth key": {times: 1, retryAfter: "1", wait: place, calls: 1, kind: ErrRateLimited,
+			call: func(ctx context.Context, c *Client) error { _, err := c.CheckMiAuth(ctx, "s"); return err }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			client, calls := fakeServer(t, limited(c.times, c.retryAfter))
+			if c.wait != nil {
+				client = client.WaitingOut(c.wait)
+			}
+			ctx := t.Context()
+			if c.within > 0 {
+				var cancel context.CancelFunc
+				ctx, cancel = context.WithTimeout(ctx, c.within)
+				defer cancel()
+			}
+			if c.call == nil {
+				c.call = func(ctx context.Context, c *Client) error { _, err := c.Meta(ctx); return err }
+			}
+			err := c.call(ctx, client)
+			if c.kind == nil && err != nil {
+				t.Error(err)
+			}
+			if c.kind != nil {
+				checkError(t, err, c.kind)
+			}
+			if n := calls.Load(); n != c.calls {
+				t.Errorf("the server was asked %d times, want %d", n, c.calls)
+			}
+		})
+	}
+}
+
 func TestErrorTextOfServerIsBounded(t *testing.T) {
 	message, err := json.Marshal("\x1b[31m\u202e" + secret + "\n" + strings.Repeat("x", 100000))
 	if err != nil {

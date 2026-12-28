@@ -168,7 +168,7 @@ func (a *activeAccount) lacksEmoji(ctx context.Context, name string) bool {
 }
 
 func (s *Service) loadMeta(ctx context.Context, server netguard.Origin) (misskey.Meta, error) {
-	meta, err := misskey.New(s.guard, server, misskey.Key{}).Meta(ctx)
+	meta, err := s.describing(server).Meta(ctx)
 	if err != nil {
 		return misskey.Meta{}, anonymousError(err)
 	}
@@ -220,7 +220,7 @@ func (s *Service) ListEmojis(ctx context.Context, actor Actor, id uuid.UUID) ([]
 func (s *Service) loadEmojis(ctx context.Context, server netguard.Origin) (emojiList, error) {
 	all := emojiList{urls: map[string]string{}}
 	size := 0
-	_, err := misskey.New(s.guard, server, misskey.Key{}).Emojis(ctx, func(e misskey.Emoji) {
+	_, err := s.describing(server).Emojis(ctx, func(e misskey.Emoji) {
 		emoji := Emoji{
 			Name: e.Name, URL: mediaURL(e.URL), Sensitive: e.Sensitive, LocalOnly: e.LocalOnly, Restricted: len(e.ReactionRoleIDs) > 0,
 		}

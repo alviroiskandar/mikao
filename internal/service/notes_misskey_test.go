@@ -5,6 +5,8 @@ package service_test
 import (
 	"errors"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -252,5 +254,53 @@ func TestMisskeyImposedWarning(t *testing.T) {
 			}
 			return false
 		})
+	})
+}
+
+// Some servers allow two or three calls a second for what a page needs. An
+// account with these limits reads and answers threads one after the other.
+func TestMisskeyShortLimits(t *testing.T) {
+	eachMisskey(t, func(t *testing.T, m *onMisskey) {
+		if m.in.Unlimited == "" {
+			t.Skip("the server has no such limits")
+		}
+		limited := m.in.NewLimitedAccount(t)
+		c, err := m.connectKey(limited.Token)
+		must(t, err)
+		note := m.mustPost(c, public("a question"))
+		for range 4 {
+			_, err := m.ReadThread(t.Context(), m.actor, c.ID, note.ID, "")
+			must(t, err)
+		}
+		reply := public("an answer")
+		reply.ReplyID = note.ID
+		for range 3 {
+			m.mustPost(c, reply)
+		}
+		thread, err := m.ReadThread(t.Context(), m.actor, c.ID, note.ID, "")
+		must(t, err)
+		if n := len(thread.Replies.Items); n != 3 {
+			t.Errorf("got %d replies, want 3", n)
+		}
+
+		// What is too much stays an error that names the limit, and comes
+		// soon.
+		var limits atomic.Int32
+		var asking sync.WaitGroup
+		start := time.Now()
+		for range 40 {
+			asking.Go(func() {
+				_, err := m.ReadThread(t.Context(), m.actor, c.ID, note.ID, "")
+				if errors.Is(err, misskey.ErrRateLimited) {
+					limits.Add(1)
+				} else if err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		asking.Wait()
+		if limits.Load() == 0 || time.Since(start) > 15*time.Second {
+			t.Errorf("%d of 40 met the limit, after %v", limits.Load(), time.Since(start))
+		}
 	})
 }
