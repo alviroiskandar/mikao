@@ -25,7 +25,7 @@ are written.
 
 ## Depends on
 
-- `go-skeleton`
+Nothing.
 
 ## Done when
 

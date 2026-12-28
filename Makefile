@@ -3,6 +3,7 @@
 # work trees may share one by setting it to the same absolute path.
 CACHE ?= $(CURDIR)/.cache
 
+# The Dockerfile uses the same Go image; change both together.
 GO_IMAGE := golang:1.27.4-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28
 LINT_IMAGE := golangci/golangci-lint:v2.16.0@sha256:8e228091f8898f4c47250baee41ec2a45efe3a4e8d34872a3d041b05ce86ff93
 
@@ -25,7 +26,7 @@ RUN := docker run --rm --init \
 	--env GOMAXPROCS=$(TOOL_CPUS) \
 	--env GOTOOLCHAIN=local
 
-.PHONY: build test vet lint fmt fmt-check tidy tidy-check check-todo ci
+.PHONY: build test vet lint fmt fmt-check tidy tidy-check check-todo image ci up down
 
 build: | $(CACHE)
 	$(RUN) --env CGO_ENABLED=0 $(GO_IMAGE) go build -trimpath -ldflags '$(LDFLAGS)' -o bin/mikao ./cmd/mikao
@@ -54,8 +55,21 @@ tidy-check: | $(CACHE)
 check-todo:
 	scripts/check-todo.py
 
+image:
+	docker build --build-arg VERSION=$(VERSION) --tag mikao:dev .
+
 # The checks don't depend on each other: "make -j4 ci" is faster.
 ci: check-todo fmt-check tidy-check vet lint test build
+
+# Starts the development stack; the first run writes .env.
+up: .env
+	docker compose up --build --detach --wait
+
+down:
+	docker compose down
+
+.env: | .env.example
+	scripts/make-env.sh
 
 $(CACHE):
 	mkdir -p $(CACHE)/home

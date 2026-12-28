@@ -20,7 +20,7 @@ Without it, a server URL could reach services inside the host's network.
 
 ## Depends on
 
-- `go-skeleton`
+Nothing.
 
 ## Done when
 
