@@ -1,4 +1,5 @@
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { createInterface } from "node:readline";
 
 /** A process that logs JSON, "listening" among it. */
@@ -56,9 +57,22 @@ export function migrate() {
   });
 }
 
-export const startMikao = (rendererPort: number) =>
+/** Creates a user, whose name nobody else has, with this password. */
+export function addUser(password: string): string {
+  const name = `u${randomUUID().slice(0, 8)}`;
+  execFileSync("../bin/adduser", [name], {
+    env: { ...process.env, ...database },
+    input: password,
+    stdio: ["pipe", "inherit", "inherit"],
+  });
+  return name;
+}
+
+/** Each worker has a database of Redis, so that they throttle apart. */
+export const startMikao = (rendererPort: number, worker: number) =>
   Server.start(["../bin/mikao", "serve"], {
     ...database,
+    MIKAO_REDIS_URL: `${process.env.MIKAO_TEST_REDIS_URL}/${worker % 16}`,
     MIKAO_LISTEN: "127.0.0.1:0",
     MIKAO_ORIGIN: "https://mikao.example",
     MIKAO_RENDERER_URL: `http://127.0.0.1:${rendererPort}`,
