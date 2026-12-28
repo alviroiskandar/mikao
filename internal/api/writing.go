@@ -73,7 +73,8 @@ type Target struct {
 	Quote bool `json:"quote"`
 	// Visibilities are the possible ones, the widest first.
 	Visibilities []misskey.Visibility `json:"visibilities"`
-	// LocalOnly means that it does not leave the server in any case.
+	// LocalOnly means that it does not leave the server in any case. A reply
+	// to a note in a channel is in the channel then, and only then.
 	LocalOnly bool `json:"localOnly"`
 	// Recipients are those who get a reply that is a direct note.
 	Recipients []MisskeyUser `json:"recipients"`

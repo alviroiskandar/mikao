@@ -27,7 +27,7 @@ var fromWidest = []misskey.Visibility{
 // audienceFor returns who may see a reply to a note, or a quote or renote
 // of it: nobody who may not see the note. Misskey has the same rules, but
 // changes the visibility of some notes without a word.
-func (a *activeAccount) audienceFor(n misskey.Note, quote bool) (audience, error) {
+func (a *activeAccount) audienceFor(ctx context.Context, n misskey.Note, quote bool) (audience, error) {
 	widest := slices.Index(fromWidest, n.Visibility)
 	if widest < 0 { // Whatever it is, it may not be for everybody.
 		widest = len(fromWidest) - 1
@@ -39,16 +39,35 @@ func (a *activeAccount) audienceFor(n misskey.Note, quote bool) (audience, error
 	case n.IsPureRenote():
 		return audience{}, &InputError{"note", "only passes on another one; take that one, " + n.RenoteID}
 	case !quote && n.Channel != nil:
-		// Misskey puts the reply into the channel, and makes it public
-		// whatever was asked for.
-		return audience{
-			visibilities: fromWidest[:1], localOnly: true, why: "must be public, as everybody can read what is in a channel",
-		}, nil
+		public, err := a.publishesInChannels(ctx, n)
+		if err != nil {
+			return audience{}, err
+		}
+		if public {
+			return audience{
+				visibilities: fromWidest[:1], localOnly: true, why: "must be public, as everybody can read what is in a channel",
+			}, nil
+		}
 	case quote && (fromWidest[widest] == misskey.VisibilitySpecified ||
 		fromWidest[widest] == misskey.VisibilityFollowers && !a.isOwn(n)):
 		return audience{}, ErrNotToPassOn
 	}
 	return result, nil
+}
+
+// publishesInChannels reports whether the server puts a reply to a note in a
+// channel into the channel too. Misskey does, and makes the reply public
+// whatever was asked for. What is in its channels stays on the server.
+//
+// Where notes cannot stay on their server, a reply is one like any other, and
+// is not in the channel unless asked for.
+func (a *activeAccount) publishesInChannels(ctx context.Context, n misskey.Note) (bool, error) {
+	if n.LocalOnly {
+		return true, nil
+	}
+	// The latest: a wrong answer would publish a direct note.
+	local, err := a.LocalNotes(ctx, true)
+	return local != LocalNotesLeave, err
 }
 
 // isOwn reports whether the account wrote a note.
@@ -85,7 +104,8 @@ type Target struct {
 	// Visibilities are those that a reply or a quote can have, the widest
 	// first. There is at least one.
 	Visibilities []misskey.Visibility
-	// LocalOnly means that it stays on the server in any case.
+	// LocalOnly means that it stays on the server in any case. A reply to a
+	// note in a channel is in the channel then, and only then.
 	LocalOnly bool
 	// Recipients are those who take part in what is replied to, but for
 	// the account itself: they get a reply that is a direct note.
@@ -136,12 +156,12 @@ func (a *activeAccount) target(ctx context.Context, noteID string, quote bool) (
 	if err != nil {
 		return Target{}, err
 	}
-	allowed, err := a.audienceFor(n, quote)
+	allowed, err := a.audienceFor(ctx, n, quote)
 	if err != nil {
 		return Target{}, err
 	}
 	t := Target{Quote: quote, Visibilities: allowed.visibilities, LocalOnly: allowed.localOnly, Recipients: []misskey.User{}}
-	if !quote && n.Channel == nil {
+	if !quote && (n.Channel == nil || !t.LocalOnly) { // In a channel it is for everybody.
 		if !a.isOwn(n) {
 			t.Recipients = append(t.Recipients, n.User)
 		}

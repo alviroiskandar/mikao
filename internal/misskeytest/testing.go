@@ -128,6 +128,27 @@ func (in *Instance) Has(t testing.TB, endpoint string) bool {
 	return slices.Contains(names, endpoint)
 }
 
+// TakesWithNotes reports whether the server knows a parameter of
+// notes/create. It ignores those that it does not.
+func (in *Instance) TakesWithNotes(t testing.TB, parameter string) bool {
+	t.Helper()
+	var answer struct {
+		Params []struct{ Name string }
+	}
+	if err := in.Call(t.Context(), "", "endpoint", map[string]string{"endpoint": "notes/create"}, &answer); err != nil {
+		t.Fatal(err)
+	}
+	if len(answer.Params) == 0 {
+		t.Fatal("the server does not say what notes/create takes")
+	}
+	for _, p := range answer.Params {
+		if p.Name == parameter {
+			return true
+		}
+	}
+	return false
+}
+
 // KeysRevokeThemselves reports whether an access token can revoke itself.
 // Misskey can do that since 2026.9.0. Elsewhere it takes a login token.
 func (in *Instance) KeysRevokeThemselves(t testing.TB) bool {

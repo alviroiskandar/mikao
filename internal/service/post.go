@@ -166,7 +166,7 @@ func (a *activeAccount) newNote(ctx context.Context, p Post) (misskey.NewNote, e
 		if err != nil {
 			return misskey.NewNote{}, err
 		}
-		allowed, err := a.audienceFor(to, target.quote)
+		allowed, err := a.audienceFor(ctx, to, target.quote)
 		if err != nil {
 			return misskey.NewNote{}, err
 		}
@@ -204,7 +204,7 @@ func (s *Service) Renote(ctx context.Context, actor Actor, id uuid.UUID, key, no
 			if err != nil {
 				return misskey.NewNote{}, err
 			}
-			allowed, err := a.audienceFor(original, true)
+			allowed, err := a.audienceFor(ctx, original, true)
 			if err != nil {
 				return misskey.NewNote{}, err
 			}

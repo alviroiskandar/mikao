@@ -325,6 +325,14 @@ test("a direct reply names those who get it", async () => {
   });
 });
 
+test("a reply to a channel can be outside of it", async () => {
+  const note = noteWith({ id: "n1", channel: "Cooking" });
+  await open(about({ note }, { localNotes: "leave" }));
+  expect(text()).toContain("Cooking, but this reply will not be in the ch");
+  expect(text()).not.toContain("Only on this server");
+  expect(field("Who can see it").querySelectorAll("option")).toHaveLength(3);
+});
+
 test("a reply in a channel says that everybody can read it", async () => {
   await open(
     about({

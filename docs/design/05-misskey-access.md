@@ -322,8 +322,11 @@ pages, commands and whatever comes later.
 - A reply, quote or renote is never visible to more people than the other
   note. Misskey has the same rule, but changes the visibility without a
   word.
-- A reply in a channel must be public. Misskey publishes it even if it was
-  asked for a direct one.
+- A reply in a channel must be public, and stays on the server. Misskey
+  publishes it even if it was asked for a direct one. On a server where notes
+  cannot stay, those in channels do not either, and a reply to one is not in
+  the channel. It follows the visibility of the note there, like any reply. A
+  note in a channel that itself stays on its server always has the first rule.
 - Direct notes cannot be quoted or renoted, and those for followers only
   by their author. What stays on its server does so with its replies.
 - A note that is to stay on its server is sent only if the server says that

@@ -471,7 +471,7 @@ export const labelOf = (target: Target | null) =>
   target === null ? "New note" : target.quote ? "Quote" : "Reply";
 
 /** Says to whom a reply goes, as an author's name may be anybody's. */
-function About({ target: { note, quote } }: { target: Target }) {
+function About({ target: { note, quote, localOnly } }: { target: Target }) {
   const name = `@${acct(note.author.username, note.author.host)}`;
   return (
     <p>
@@ -479,8 +479,10 @@ function About({ target: { note, quote } }: { target: Target }) {
       <strong>{name}</strong>
       {!quote && note.channel && (
         <>
-          , in the channel <bdi>{note.channel}</bdi>, where everybody can read
-          it
+          , in the channel <bdi>{note.channel}</bdi>
+          {localOnly
+            ? ", where everybody can read it"
+            : ", but this reply will not be in the channel"}
         </>
       )}
       .

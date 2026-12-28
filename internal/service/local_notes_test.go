@@ -1,7 +1,9 @@
 package service_test
 
 import (
+	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -327,4 +329,64 @@ func TestScheduledPostForOthers(t *testing.T) {
 	wantError(t, "again", err, service.ErrScheduledPosted)
 	p.settled()
 	wantPosts(t, "once", p.server, "ali: x", "ali: later")
+}
+
+// Where notes cannot stay on their server, those in channels do not either.
+func TestReplyOutsideOfAChannel(t *testing.T) {
+	t.Parallel()
+	f := newConnected(t)
+	alice := f.add("alice", authz.User)
+	actor := service.AsUser(alice.ID)
+	c, _ := f.connect(alice, f.server, "ali")
+	id := f.server.AddNotes(misskeytest.FakeNote{By: "uma", Text: "in a channel", More: map[string]any{
+		"visibility": "home", "channel": map[string]string{"id": "c", "name": "Cooking"},
+	}})[0]
+	composer, err := f.ReadComposer(t.Context(), actor, c.ID, id, "")
+	must(t, err)
+	if got := composer.Target; len(got.Visibilities) != 1 || !got.LocalOnly || len(got.Recipients) != 0 {
+		t.Errorf("in the channel: got %+v", got)
+	}
+	reply := service.Post{Text: "x", Visibility: misskey.VisibilitySpecified, ReplyID: id}
+	send := func() error {
+		_, err := f.Post(t.Context(), actor, c.ID, service.NewSubmissionKey(), reply)
+		return err
+	}
+	f.cache(nil, slog.New(slog.DiscardHandler))
+	f.server.Fail("endpoint", misskeytest.FakeFailure{Status: http.StatusBadGateway})
+	wantError(t, "not known", send(), misskey.ErrUnavailable)
+	f.cache(nil, slog.New(slog.DiscardHandler))
+	f.server.Fail("endpoint", misskeytest.FakeFailure{})
+	f.server.SetIgnoring("localOnly")
+	composer, err = f.ReadComposer(t.Context(), actor, c.ID, id, "")
+	must(t, err)
+	if got := composer.Target; len(got.Visibilities) != 3 || got.LocalOnly || !slices.Equal(recipientNames(composer), []string{"uma"}) {
+		t.Errorf("outside: got %+v", got)
+	}
+	must(t, send())
+	reply.Visibility = misskey.VisibilityPublic
+	wantInputError(t, "wider than the note", send(), "visibility", "wider")
+	if posts := f.server.Posts(); len(posts) != 1 || posts[0].Visibility != "specified" || posts[0].LocalOnly {
+		t.Errorf("got %+v", posts)
+	}
+}
+
+// What a server said a moment ago does not count here either: one that puts
+// the reply into the channel would show it to everybody.
+func TestReplyToAChannelAfterAnUpgrade(t *testing.T) {
+	t.Parallel()
+	f := newCached(t, nil)
+	alice := f.add("alice", authz.User)
+	actor := service.AsUser(alice.ID)
+	c, _ := f.connect(alice, f.server, "ali")
+	id := f.server.AddNotes(misskeytest.FakeNote{By: "uma", Text: "in a channel", More: map[string]any{
+		"channel": map[string]string{"id": "c", "name": "Cooking"},
+	}})[0]
+	f.server.SetIgnoring("localOnly")
+	_, err := f.ReadComposer(t.Context(), actor, c.ID, "", "")
+	must(t, err)
+	f.server.SetIgnoring()
+	reply := service.Post{Text: "secret", Visibility: misskey.VisibilitySpecified, ReplyID: id}
+	_, err = f.Post(t.Context(), actor, c.ID, service.NewSubmissionKey(), reply)
+	wantInputError(t, "direct", err, "visibility", "channel")
+	wantPosts(t, "nothing", f.server)
 }
