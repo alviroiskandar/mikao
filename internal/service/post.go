@@ -143,7 +143,7 @@ func (s *Service) Post(ctx context.Context, actor Actor, id uuid.UUID, key strin
 
 // newNote says what to send for a post, or why it cannot be posted.
 func (a *activeAccount) newNote(ctx context.Context, p Post) (misskey.NewNote, error) {
-	limit := a.limits(ctx).MaxNoteTextLength
+	limit := a.Limits(ctx).TextLimit
 	if n := utf8.RuneCountInString(p.Text); limit > 0 && n > limit {
 		return misskey.NewNote{}, &InputError{"text", fmt.Sprintf("has %d characters, and the server allows %d", n, limit)}
 	}

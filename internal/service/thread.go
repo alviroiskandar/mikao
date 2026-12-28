@@ -54,35 +54,11 @@ type Reply struct {
 // ReadThread returns a note with what it replies to and the replies to it
 // after the one given, or from the first on. A note that the account may
 // not read is no error: it has IsHidden set.
-//
-// It makes up to three calls to the server, and one for each of up to
-// maxNestedThreads replies that have replies.
 func (s *Service) ReadThread(ctx context.Context, actor Actor, id uuid.UUID, noteID, after string) (Thread, error) {
 	var t Thread
-	err := s.useNote(ctx, actor, id, noteID, after, func(ctx context.Context, a *activeAccount) error {
-		// A server may take long for each, so they do not wait for
-		// another where they need not.
-		var noteErr, repliesErr error
-		var reading sync.WaitGroup
-		reading.Go(func() { t.Note, noteErr = a.Note(ctx, noteID) })
-		reading.Go(func() { t.Replies, repliesErr = a.replies(ctx, noteID, after, maxReplies) })
-		reading.Wait()
-		if err := cmp.Or(noteErr, repliesErr); err != nil {
-			return err
-		}
-
-		var ancestorsErr error
-		if t.Note.ReplyID != "" {
-			reading.Go(func() {
-				var found misskey.Page[misskey.Note]
-				found, ancestorsErr = a.NoteConversation(ctx, noteID, maxAncestors, 0)
-				t.Ancestors = distinct(found.Items)
-				slices.Reverse(t.Ancestors)
-			})
-		}
-		nestedErr := a.nestedReplies(ctx, t.Replies.Items)
-		reading.Wait()
-		if err := cmp.Or(ancestorsErr, nestedErr); err != nil {
+	err := s.useNote(ctx, actor, id, noteID, after, func(ctx context.Context, a *activeAccount) (err error) {
+		t, err = a.Thread(ctx, noteID, after)
+		if err != nil {
 			return err
 		}
 		if err := a.checkAnswer(t); err != nil {
@@ -104,11 +80,11 @@ func (s *Service) ReadThread(ctx context.Context, actor Actor, id uuid.UUID, not
 }
 
 // ReadReplies returns the replies to a note after the one given, or from
-// the first on, without the replies to them. It makes one call.
+// the first on, without the replies to them.
 func (s *Service) ReadReplies(ctx context.Context, actor Actor, id uuid.UUID, noteID, after string) (Replies, error) {
 	var found Replies
 	err := s.useNote(ctx, actor, id, noteID, after, func(ctx context.Context, a *activeAccount) (err error) {
-		found, err = a.replies(ctx, noteID, after, maxReplies)
+		found, err = a.Replies(ctx, noteID, after)
 		if err != nil {
 			return err
 		}
@@ -138,14 +114,50 @@ func (s *Service) useNote(ctx context.Context, actor Actor, id uuid.UUID, noteID
 	return s.useConnection(ctx, actor, id, ActionConnectionReadNote, use)
 }
 
-// replies reads replies without completing them.
-func (a *activeAccount) replies(ctx context.Context, noteID, after string, limit int) (Replies, error) {
+// Thread makes up to three calls to the server, and one for each of up to
+// maxNestedThreads replies that have replies.
+func (m misskeyServer) Thread(ctx context.Context, noteID, after string) (Thread, error) {
+	// A server may take long for each, so they do not wait for another where
+	// they need not.
+	var t Thread
+	var noteErr, repliesErr error
+	var reading sync.WaitGroup
+	reading.Go(func() { t.Note, noteErr = m.Note(ctx, noteID) })
+	reading.Go(func() { t.Replies, repliesErr = m.replies(ctx, noteID, after, maxReplies) })
+	reading.Wait()
+	if err := cmp.Or(noteErr, repliesErr); err != nil {
+		return Thread{}, err
+	}
+
+	var ancestorsErr error
+	if t.Note.ReplyID != "" {
+		reading.Go(func() {
+			var found misskey.Page[misskey.Note]
+			found, ancestorsErr = m.NoteConversation(ctx, noteID, maxAncestors, 0)
+			t.Ancestors = distinct(found.Items)
+			slices.Reverse(t.Ancestors)
+		})
+	}
+	nestedErr := m.nestedReplies(ctx, t.Replies.Items)
+	reading.Wait()
+	if err := cmp.Or(ancestorsErr, nestedErr); err != nil {
+		return Thread{}, err
+	}
+	return t, nil
+}
+
+// Replies makes one call to the server.
+func (m misskeyServer) Replies(ctx context.Context, noteID, after string) (Replies, error) {
+	return m.replies(ctx, noteID, after, maxReplies)
+}
+
+func (m misskeyServer) replies(ctx context.Context, noteID, after string, limit int) (Replies, error) {
 	if after == "" {
 		// Misskey begins with the oldest only if there is a note to begin
 		// after, and no id is less than this.
 		after = "0"
 	}
-	answer, err := a.NoteChildren(ctx, noteID, misskey.Paging{SinceID: after, Limit: limit})
+	answer, err := m.NoteChildren(ctx, noteID, misskey.Paging{SinceID: after, Limit: limit})
 	if err != nil {
 		return Replies{}, err
 	}
@@ -162,7 +174,7 @@ func (a *activeAccount) replies(ctx context.Context, noteID, after string, limit
 // nestedReplies reads the replies to replies. Where that fails, they stay
 // unread, which a page can make up for. Its only error is that the key was
 // refused.
-func (a *activeAccount) nestedReplies(ctx context.Context, items []Reply) error {
+func (m misskeyServer) nestedReplies(ctx context.Context, items []Reply) error {
 	var (
 		reading sync.WaitGroup
 		mu      sync.Mutex
@@ -181,7 +193,7 @@ func (a *activeAccount) nestedReplies(ctx context.Context, items []Reply) error 
 		reading.Go(func() {
 			free <- struct{}{}
 			defer func() { <-free }()
-			found, err := a.replies(ctx, items[i].Note.ID, "", maxNestedReplies)
+			found, err := m.replies(ctx, items[i].Note.ID, "", maxNestedReplies)
 			if err == nil {
 				items[i].Replies = &found
 				return

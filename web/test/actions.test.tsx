@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { noteWith, refTo } from "../samples/notes";
 import type { Note, Page } from "../src/pagedata.gen";
+import { limits } from "./pages";
 import {
   answers,
   api,
@@ -269,6 +270,7 @@ test("a reply is written in place", async () => {
     json({
       textLimit: 100,
       fileLimit: 100,
+      ...limits,
       target: {
         note: theirs(),
         quote: false,

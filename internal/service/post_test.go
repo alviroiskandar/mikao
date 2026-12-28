@@ -300,6 +300,36 @@ func TestReadComposer(t *testing.T) {
 	wantInputError(t, "both", err, "quote", "")
 }
 
+// What the composer offers must be what Post accepts, and be there without the
+// server's details too.
+func TestComposerLimits(t *testing.T) {
+	t.Parallel()
+	f := newConnected(t)
+	alice := f.add("alice", authz.User)
+	c, _ := f.connect(alice, f.server, "ali")
+	want := service.Limits{
+		CWLimit: service.MaxCW, FileLimit: 1 << 30, MaxFiles: service.MaxFiles, DescriptionLimit: service.MaxDescription,
+		MaxChoices: service.MaxPollChoices, ChoiceLimit: service.MaxPollChoice,
+	}
+	read := func() service.Limits {
+		composer, err := f.ReadComposer(t.Context(), service.AsUser(alice.ID), c.ID, "", "")
+		must(t, err)
+		return composer.Limits
+	}
+	f.server.SetDown(true)
+	if got := read(); got != want {
+		t.Errorf("without the server: got %+v", got)
+	}
+
+	other, _ := f.connect(alice, f.other, "ali")
+	f.other.SetLimits(3000, 5<<20)
+	c = other
+	want.TextLimit, want.FileLimit = 3000, 5<<20
+	if got := read(); got != want {
+		t.Errorf("got %+v", got)
+	}
+}
+
 // Slow details of a server do not hold up the composer.
 func TestComposerDoesNotWaitForLimits(t *testing.T) {
 	t.Parallel()

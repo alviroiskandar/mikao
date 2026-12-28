@@ -44,10 +44,6 @@ const audiences: Record<Visibility, string> = {
 };
 const visibilities = Object.keys(audiences) as Visibility[];
 
-/** Misskey's limits. */
-const maxFiles = 16;
-const maxCw = 100;
-
 interface Props {
   composer: ComposerData;
   /** Runs once the note is posted. The composer is empty again then. */
@@ -76,7 +72,7 @@ function Fields({
   edited,
   close,
 }: Props & { account: Account }) {
-  const { target, textLimit, fileLimit } = composer;
+  const { target, textLimit, cwLimit, fileLimit, maxFiles } = composer;
   const ready = useReady();
   const storage = draftStorage(account, composer, edited);
   const [draft, setDraft] = useState(() =>
@@ -303,7 +299,7 @@ function Fields({
             <input
               type="text"
               value={cw}
-              maxLength={maxCw}
+              maxLength={cwLimit}
               autoComplete="off"
               required
               onChange={(event) => change({ cw: event.target.value })}
@@ -332,10 +328,17 @@ function Fields({
             {textLimit > 0 && ` of ${textLimit}`} characters
           </small>
         </div>
-        {poll && <PollFields poll={poll} change={(poll) => change({ poll })} />}
+        {poll && (
+          <PollFields
+            poll={poll}
+            limits={composer}
+            change={(poll) => change({ poll })}
+          />
+        )}
         <AttachmentList
           files={draft.files}
           uploads={uploads}
+          descriptionLimit={composer.descriptionLimit}
           change={(files) => change({ files })}
           remove={remove}
         />

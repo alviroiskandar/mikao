@@ -49,6 +49,14 @@ export const accounts: Account[] = [
     scheduledProblems: 2,
   },
 ];
+/** What Misskey allows in a note, but for what each server says itself. */
+export const limits = {
+  cwLimit: 100,
+  maxFiles: 16,
+  descriptionLimit: 512,
+  maxChoices: 10,
+  choiceLimit: 50,
+};
 export const noAccounts = { account: null, accounts: [] };
 const [, bob] = accounts as [Account, Account];
 
@@ -635,11 +643,14 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
       },
     ],
     compose: [
-      { composer: { textLimit: 3000, fileLimit: 1000, target: null } },
+      {
+        composer: { textLimit: 3000, fileLimit: 1000, ...limits, target: null },
+      },
       {
         composer: {
           textLimit: 0,
           fileLimit: 1000,
+          ...limits,
           target: {
             note: noteWith({ text: "Hello", channel: "Cooking" }),
             quote: false,
@@ -654,6 +665,7 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
         composer: {
           textLimit: 0,
           fileLimit: 1000,
+          ...limits,
           target: {
             note: noteWith({ text: "Hello", visibility: "specified" }),
             quote: false,
@@ -705,7 +717,7 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
       },
       {
         post: { ...fullPost, state: "failed" },
-        composer: { textLimit: 3000, fileLimit: 1000, target: null },
+        composer: { textLimit: 3000, fileLimit: 1000, ...limits, target: null },
         gone: true,
       },
       {
@@ -713,6 +725,7 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
         composer: {
           textLimit: 3000,
           fileLimit: 1000,
+          ...limits,
           target: {
             note: noteWith({ text: "Hello" }),
             quote: true,

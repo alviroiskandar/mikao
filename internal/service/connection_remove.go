@@ -91,14 +91,14 @@ func (op *operation) checkRemovable(c ownedConnection) error {
 // revoke makes the key of a connection invalid on its server, even if the
 // caller has given up. It returns nil if the key does not work any more.
 func (s *Service) revoke(ctx context.Context, c db.Connection) error {
-	client, err := s.client(c)
+	server, err := s.server(c)
 	if err != nil {
 		return err
 	}
-	return revokeKey(ctx, client)
+	return revokeKey(ctx, server)
 }
 
-func revokeKey(ctx context.Context, client *misskey.Client) error {
+func revokeKey(ctx context.Context, client keyClient) error {
 	ctx, cancel := detached(ctx)
 	defer cancel()
 	err := client.RevokeKey(ctx)

@@ -54,13 +54,27 @@ func (a *activeAccount) audienceFor(n misskey.Note, quote bool) (audience, error
 // isOwn reports whether the account wrote a note.
 func (a *activeAccount) isOwn(n misskey.Note) bool { return n.User.ID == a.connection.RemoteID }
 
+// Limits is what a note may have on a server, as far as that is known.
+type Limits struct {
+	// TextLimit is how many characters the text may have, CWLimit how many
+	// the content warning, and FileLimit how many bytes a file.
+	TextLimit int
+	CWLimit   int
+	FileLimit int64
+	// MaxFiles is how many files a note may have, and DescriptionLimit how
+	// many characters the description of each.
+	MaxFiles         int
+	DescriptionLimit int
+	// MaxChoices is how many choices a poll may have, and ChoiceLimit how
+	// many characters each.
+	MaxChoices  int
+	ChoiceLimit int
+}
+
 // Composer is what somebody has to know to write a note.
 type Composer struct {
-	// TextLimit is how many characters the text may have, and FileLimit
-	// how many bytes a file. They are 0 if the server did not say.
-	TextLimit int
-	FileLimit int64
-	Target    *Target
+	Limits
+	Target *Target
 }
 
 // Target is a note to reply to or to quote.
@@ -101,10 +115,7 @@ func (s *Service) ReadComposer(ctx context.Context, actor Actor, id uuid.UUID, r
 	err := s.useConnection(ctx, actor, id, ActionConnectionReadNote, func(ctx context.Context, a *activeAccount) error {
 		var getting sync.WaitGroup
 		defer getting.Wait()
-		getting.Go(func() {
-			meta := a.limits(ctx)
-			c.TextLimit, c.FileLimit = max(meta.MaxNoteTextLength, 0), fileLimit(meta)
-		})
+		getting.Go(func() { c.Limits = a.Limits(ctx) })
 		if reply+quote == "" {
 			return nil
 		}

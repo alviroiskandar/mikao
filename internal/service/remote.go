@@ -87,7 +87,7 @@ func (s *Service) checkServer(ctx context.Context, ownerID uuid.UUID, origin net
 
 // inspect asks a server whose key a client has and what it allows. This
 // takes seconds, so it must not run inside a transaction.
-func (s *Service) inspect(ctx context.Context, client *misskey.Client) (remoteAccount, error) {
+func (s *Service) inspect(ctx context.Context, client keyClient) (remoteAccount, error) {
 	me, err := client.Me(ctx)
 	if err != nil {
 		return remoteAccount{}, err
@@ -162,9 +162,9 @@ func (s *Service) origin(c db.Connection) (netguard.Origin, error) {
 	return origin, nil
 }
 
-// client returns a client that uses the key of a connection. The caller
-// must have checked that the actor may do that.
-func (s *Service) client(c db.Connection) (*misskey.Client, error) {
+// server returns the server of a connection, reached with its key. The
+// caller must have checked that the actor may do that.
+func (s *Service) server(c db.Connection) (remoteServer, error) {
 	origin, err := s.origin(c)
 	if err != nil {
 		return nil, err
@@ -173,7 +173,10 @@ func (s *Service) client(c db.Connection) (*misskey.Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.waitingOut(s.clientFor(c.OwnerID, origin, key), c.ID), nil
+	return misskeyServer{
+		s.waitingOut(s.clientFor(c.OwnerID, origin, key), c.ID),
+		func(ctx context.Context) (misskey.Meta, error) { return s.metas.Get(ctx, c.OwnerID, origin) },
+	}, nil
 }
 
 // callsPerUser is how many calls to servers run at once for a user, apart

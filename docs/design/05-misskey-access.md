@@ -47,6 +47,46 @@
 - Notifications are read with `markAsRead` false. They are marked as
   read only when the user has seen them (below).
 
+### What a server can do
+
+`remoteServer` in `internal/service/server.go` is what an account's server
+can do. `activeAccount` holds one, and the operations reach the server in no
+other way, nor do they ask what software it runs
+([decision](decisions/2026-12-29-mastodon-structure.md)). `misskeyServer` is
+the only one so far: the client of `internal/misskey`, with three methods of
+its own.
+
+- `Thread` and `Replies` read a thread. How many calls that takes, and how
+  much of the thread they return, depends on the server.
+- `Limits` says what a note may have. Misskey tells the length of a text and
+  the size of a file; the rest are constants. The composer gets them all.
+  `Post.Check` has the same constants, as it runs before a server is asked. A
+  server that allows less needs a check in `newNote`, where the length of
+  the text is checked.
+
+What comes from a `remoteServer` still has to go through `complete` or a
+`completion`.
+
+Only accounts that exist are reached like this. What a new server is and has
+(`new_server.go`), MiAuth, and the server details and emoji that are kept for
+all accounts still speak with Misskey directly.
+
+The words of the interface are Misskey's. A client for Mastodon has to answer
+in them:
+
+| Misskey's                       | From Mastodon                          |
+|---------------------------------|----------------------------------------|
+| `public`, `home`, `followers`, `specified` | `public`, `unlisted`, `private`, `direct`. Who gets a direct note is in its text there |
+| a reaction, and `likeOnly`      | a favourite is a heart, and all notes accept only that |
+| a reply without the note it replies to | is not deleted; Mastodon never sends that note, so this needs a field |
+| `Paging.SinceID`                | `min_id`, but the order must be turned round, as Misskey begins with the oldest |
+| `misskey.Error` with its kind   | the same kinds, with the client's own error in the chain. `ErrTokenRefused` is `ErrKeyRefused`, or connections would not become invalid. `ErrNotMastodon` is `ErrNotMisskey` |
+| codes such as `ALREADY_FOLLOWING`, which mean that nothing had to change | no error, as Mastodon repeats such calls without one |
+| codes with a meaning of their own, such as `LTL_DISABLED` or `NO_FOLLOW_REQUEST` | the client sets the code where it can tell, by the details of the server or the status |
+| permissions                     | those that the scopes stand for, so that pages can explain what is missing. The server names the scopes only once, with the token, so `CheckPermissions` answers from what is stored |
+| `StreamConnected`               | Mastodon confirms nothing; the client makes it up after a moment without an error |
+| `StreamRefused`                 | an error of the endpoint `streaming` with the status 401 |
+
 ## Notes
 
 `internal/service/notes.go` reads lists of notes in both directions. A

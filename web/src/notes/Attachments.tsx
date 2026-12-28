@@ -2,19 +2,24 @@ import { Problem } from "../Form";
 import type { DraftFile } from "./draft";
 import type { Upload } from "./uploads";
 
-/** Misskey's limit. */
-const maxDescription = 512;
-
 interface Props {
   files: DraftFile[];
   uploads: Upload[];
+  /** How many characters a description may have. */
+  descriptionLimit: number;
   change: (files: DraftFile[]) => void;
   /** Cancels an upload. */
   remove: (id: number) => void;
 }
 
 /** The files of a note that is being written, and those on their way. */
-export function AttachmentList({ files, uploads, change, remove }: Props) {
+export function AttachmentList({
+  files,
+  uploads,
+  descriptionLimit,
+  change,
+  remove,
+}: Props) {
   if (files.length + uploads.length === 0) return null;
   const update = (index: number, changes: Partial<DraftFile>) =>
     change(files.map((f, i) => (i === index ? { ...f, ...changes } : f)));
@@ -28,7 +33,7 @@ export function AttachmentList({ files, uploads, change, remove }: Props) {
             <textarea
               rows={2}
               value={description}
-              maxLength={maxDescription}
+              maxLength={descriptionLimit}
               onChange={(event) =>
                 update(index, { description: event.target.value })
               }

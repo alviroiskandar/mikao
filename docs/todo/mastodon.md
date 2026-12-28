@@ -9,20 +9,19 @@ Many people have accounts on both, and want them side by side.
 ## Scope
 
 Each step is merged on its own. `internal/mastodon` has the calls for the
-second and third already, tested with the instances of `make mastodon-up`.
+first and second already, tested with the instances of `make mastodon-up`.
+`remoteServer` in `internal/service` is the interface that they have to meet;
+[section 5](../design/05-misskey-access.md) says how.
 
-1. An interface for what an account's server can do, in place of Misskey's
-   client in `activeAccount`, with a thread as one operation and the limits of
-   the server in the composer. Nothing changes for users.
-2. Connecting by OAuth, revoking, in the web interface and on the command
+1. Connecting by OAuth, revoking, in the web interface and on the command
    line; the tables for applications and pending approvals, which `mikao key`
    must know too. Only tests can connect until the next step is there.
-3. Reading: timelines, threads, profiles, content as HTML, media, polls,
+2. Reading: timelines, threads, profiles, content as HTML, media, polls,
    emoji and the filters of the account. From here on users can connect.
-4. Notifications, following and follow requests.
-5. Writing: posts, replies, direct posts, boosts, favourites, votes, deleting,
+3. Notifications, following and follow requests.
+4. Writing: posts, replies, direct posts, boosts, favourites, votes, deleting,
    files and quotes, now or at a later time.
-6. Live updates.
+5. Live updates.
 
 Not planned: editing posts, bookmarks, lists, editing filters, Mastodon's own
 scheduled posts.
@@ -70,7 +69,7 @@ source:
 
 ## Depends on
 
-- [`misskey-forks`](misskey-forks.md)
+Nothing.
 
 ## Done when
 
