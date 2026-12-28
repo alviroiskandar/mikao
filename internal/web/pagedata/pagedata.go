@@ -42,7 +42,7 @@ var Pages = []Data{
 }
 
 // Parts lists types that components use but no page's data contains.
-var Parts = []any{}
+var Parts = []any{api.Composer{}, service.Post{}, api.Posted{}, api.ChangedNote{}, api.EmojiList{}}
 
 // Data is what one kind of page shows.
 type Data interface {

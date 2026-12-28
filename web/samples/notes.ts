@@ -51,6 +51,7 @@ export function noteWith(changes: Partial<Note>): Note {
     repliesCount: 0,
     renotesCount: 0,
     reactions: [],
+    accepts: "all",
     ...changes,
   };
 }

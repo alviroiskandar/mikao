@@ -1,0 +1,53 @@
+package api_test
+
+import (
+	"testing"
+
+	"mikao/internal/api"
+	"mikao/internal/misskey"
+	"mikao/internal/service"
+)
+
+// Scripts rely on this text.
+func TestPostedJSON(t *testing.T) {
+	t.Parallel()
+	c := service.Connection{Username: "ali", Host: "misskey.example"}
+	if got, want := asJSON(t, api.NewPosted(c, service.Posted{ID: "a"})), `{"account":"ali@misskey.example","id":"a","note":null}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+	if got, want := asJSON(t, api.NewChangedNote(c, nil)), `{"account":"ali@misskey.example","note":null}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+	n := misskeyNote("a")
+	if got := api.NewPosted(c, service.Posted{ID: "a", Note: &n}); got.Note == nil || got.Note.Text != "text of a" {
+		t.Errorf("got %+v", got)
+	}
+}
+
+func TestComposerJSON(t *testing.T) {
+	t.Parallel()
+	if got, want := asJSON(t, api.NewComposer(service.Composer{TextLimit: 1, FileLimit: 2})), `{"textLimit":1,"fileLimit":2,"target":null}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+	composer := api.NewComposer(service.Composer{Target: &service.Target{
+		Note: misskeyNote("a"), Visibilities: []misskey.Visibility{misskey.VisibilitySpecified}, Omitted: 1,
+	}})
+	if got := composer.Target; got.Note.ID != "a" || len(got.Visibilities) != 1 || got.Recipients == nil || got.Omitted != 1 {
+		t.Errorf("got %+v", got)
+	}
+}
+
+func TestEmojiListJSON(t *testing.T) {
+	t.Parallel()
+	got := asJSON(t, api.NewEmojiList([]service.Emoji{
+		{Name: "a", URL: "u"}, {Name: "b", URL: "u", Category: "c", Aliases: []string{"d"}, Sensitive: true, LocalOnly: true, Restricted: true},
+	}))
+	want := `{"items":[{"name":"a","url":"u"},` +
+		`{"name":"b","url":"u","category":"c","aliases":["d"],"sensitive":true,"localOnly":true,"restricted":true}]}`
+	if got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+	if got := asJSON(t, api.NewEmojiList(nil)); got != `{"items":[]}` {
+		t.Errorf("got %s", got)
+	}
+}

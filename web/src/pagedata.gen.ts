@@ -242,6 +242,8 @@ export interface Reaction {
   mine: boolean;
 }
 
+export type Accepts = "all" | "likes" | "nonSensitive";
+
 export interface Note {
   id: string;
   createdAt: string;
@@ -262,6 +264,7 @@ export interface Note {
   repliesCount: number;
   renotesCount: number;
   reactions: Array<Reaction>;
+  accepts: Accepts;
 }
 
 export interface NotePage {
@@ -330,4 +333,62 @@ export interface AdminSection {
 export interface Reader {
   name: string;
   administration: Array<AdminSection>;
+}
+
+export interface Target {
+  note: Note;
+  quote: boolean;
+  visibilities: Array<Visibility>;
+  localOnly: boolean;
+  recipients: Array<MisskeyUser>;
+  omitted: number;
+}
+
+export interface Composer {
+  textLimit: number;
+  fileLimit: number;
+  target: Target | null;
+}
+
+export interface PostPoll {
+  choices: Array<string>;
+  multiple: boolean;
+  openFor: number;
+}
+
+export interface Post {
+  text: string;
+  cw: string;
+  visibility: Visibility;
+  recipientIds: Array<string>;
+  localOnly: boolean;
+  replyId: string;
+  quoteId: string;
+  fileIds: Array<string>;
+  poll: PostPoll | null;
+}
+
+export interface Posted {
+  account: string;
+  id: string;
+  note: Note | null;
+}
+
+export interface ChangedNote {
+  account: string;
+  note: Note | null;
+}
+
+export interface Emoji {
+  name: string;
+  url: string;
+  category?: string;
+  aliases?: Array<string>;
+  sensitive?: boolean;
+  localOnly?: boolean;
+  restricted?: boolean;
+}
+
+export interface EmojiList {
+  items: Array<Emoji>;
 }

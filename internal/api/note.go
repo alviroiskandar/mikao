@@ -47,6 +47,33 @@ type Note struct {
 	RenotesCount int `json:"renotesCount"`
 	// Reactions are in the order to show them in.
 	Reactions []Reaction `json:"reactions"`
+	// Accepts says which reactions the account can add.
+	Accepts Accepts `json:"accepts"`
+}
+
+// Accepts limits the reactions to a note.
+type Accepts string
+
+// The limits, as far as they concern users of the server that has the note.
+const (
+	AcceptsAll          Accepts = "all"
+	AcceptsLikes        Accepts = "likes" // only a heart
+	AcceptsNonSensitive Accepts = "nonSensitive"
+)
+
+// Values returns the limits as text, for the TypeScript of the pages.
+func (Accepts) Values() []string {
+	return []string{string(AcceptsAll), string(AcceptsLikes), string(AcceptsNonSensitive)}
+}
+
+func newAccepts(reactionAcceptance string) Accepts {
+	switch reactionAcceptance {
+	case "likeOnly":
+		return AcceptsLikes
+	case "nonSensitiveOnly", "nonSensitiveOnlyForLocalLikeOnlyForRemote":
+		return AcceptsNonSensitive
+	}
+	return AcceptsAll // "likeOnlyForRemote" is about users of other servers.
 }
 
 // NoteRef is a note that another one refers to.
@@ -145,6 +172,7 @@ func newNote(n misskey.Note, depth int) Note {
 		RepliesCount: max(n.RepliesCount, 0),
 		RenotesCount: max(n.RenoteCount, 0),
 		Reactions:    newReactions(n),
+		Accepts:      newAccepts(n.ReactionAcceptance),
 	}
 	if !slices.Contains(misskey.VisibilityPublic.Values(), string(n.Visibility)) {
 		// Whatever it is, it may not be for everybody.
@@ -161,11 +189,7 @@ func newNote(n misskey.Note, depth int) Note {
 		result.Text = *n.Text
 	}
 	for _, f := range n.Files {
-		result.Files = append(result.Files, NoteFile{
-			ID: f.ID, Name: f.Name, Type: f.Type, Size: max(f.Size, 0), URL: f.URL,
-			ThumbnailURL: f.ThumbnailURL, Description: f.Comment, Sensitive: f.Sensitive,
-			Width: pixels(f.Properties.Width), Height: pixels(f.Properties.Height),
-		})
+		result.Files = append(result.Files, NewNoteFile(f))
 	}
 	result.HasPoll = n.HasPoll || n.Poll != nil
 	if n.Poll != nil {
@@ -179,6 +203,15 @@ func newNote(n misskey.Note, depth int) Note {
 		}
 	}
 	return result
+}
+
+// NewNoteFile presents a file, attached to a note or uploaded for one.
+func NewNoteFile(f misskey.DriveFile) NoteFile {
+	return NoteFile{
+		ID: f.ID, Name: f.Name, Type: f.Type, Size: max(f.Size, 0), URL: f.URL,
+		ThumbnailURL: f.ThumbnailURL, Description: f.Comment, Sensitive: f.Sensitive,
+		Width: pixels(f.Properties.Width), Height: pixels(f.Properties.Height),
+	}
 }
 
 // newNoteRef presents the note that another one refers to by id. Only if
