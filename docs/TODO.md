@@ -1,7 +1,7 @@
 # TODO
 
 Open work for mikao. Each item is one row in this file plus one detail
-file under [todo/](todo/). The design these items implement is in
+file under `todo/`. The design these items implement is in
 [design.md](design.md). An item updates the design sections it touches,
 and each decision it makes is a new file under
 [design/decisions/](design/decisions/).
@@ -11,8 +11,8 @@ and each decision it makes is a new file under
 - An item has a short name in lowercase with hyphens. Commits and other
   documents refer to it by that name.
 - Its row here is one sentence. Reasons, scope, dependencies and the
-  conditions for being done are in `todo/<name>.md`; copy the headings
-  of an existing file for a new one.
+  conditions for being done are in `todo/<name>.md`, under the headings
+  "Why", "Scope", "Design notes", "Depends on" and "Done when".
 - Rows are in working order. An item may only depend on rows above it.
 - The last commit that completes an item deletes its row and file, and
   its name from the dependencies of others. Git keeps the history.
@@ -32,4 +32,3 @@ and each decision it makes is a new file under
 
 ## Finishing
 
-- [`totp-login`](todo/totp-login.md): Add TOTP as a second login step (optional).
