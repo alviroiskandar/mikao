@@ -189,6 +189,46 @@ func (q *Queries) GetUserByName(ctx context.Context, name string) (User, error) 
 	return i, err
 }
 
+const getUserForShare = `-- name: GetUserForShare :one
+SELECT id, name, role, password_hash, disabled, session_generation, created_at FROM users WHERE id = $1 FOR SHARE
+`
+
+// Changes to this user wait until the end of the transaction, and this
+// waits for one that is under way.
+func (q *Queries) GetUserForShare(ctx context.Context, id uuid.UUID) (User, error) {
+	row := q.db.QueryRow(ctx, getUserForShare, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Role,
+		&i.PasswordHash,
+		&i.Disabled,
+		&i.SessionGeneration,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getUserForUpdate = `-- name: GetUserForUpdate :one
+SELECT id, name, role, password_hash, disabled, session_generation, created_at FROM users WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) GetUserForUpdate(ctx context.Context, id uuid.UUID) (User, error) {
+	row := q.db.QueryRow(ctx, getUserForUpdate, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Role,
+		&i.PasswordHash,
+		&i.Disabled,
+		&i.SessionGeneration,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const listUsers = `-- name: ListUsers :many
 SELECT id, name, role, password_hash, disabled, session_generation, created_at FROM users
 WHERE role = ANY($1::text[])
