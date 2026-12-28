@@ -1,0 +1,218 @@
+.muted,
+.note-context,
+.note footer {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.note,
+.renote {
+  overflow-wrap: anywhere;
+}
+
+.note p,
+.renote p,
+.note ul {
+  margin: 0.4rem 0;
+}
+
+.note ul {
+  padding: 0;
+  list-style: none;
+}
+
+.note li {
+  margin: 0;
+}
+
+.note button {
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.note footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 1rem;
+  margin-top: 0.4rem;
+}
+
+.embedded {
+  margin: 0.5rem 0;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+/* The header of the page has the same element. */
+.note-header {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 0.7rem;
+  margin-bottom: 0.3rem;
+  padding: 0;
+  border: 0;
+  line-height: 1.4;
+}
+
+.note-header > div {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.avatar {
+  grid-row: 1 / 3;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--border);
+  object-fit: cover;
+}
+
+.note-header a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.note-header a:hover {
+  text-decoration: underline;
+}
+
+/* Combining characters can be stacked without end. */
+.name,
+.note-header bdi,
+.marker,
+.poll-choice,
+.reaction {
+  display: inline-block;
+  max-width: 100%;
+  overflow: clip;
+  vertical-align: bottom;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.marker {
+  margin-inline-start: 0.4rem;
+  padding: 0 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 0.8rem;
+}
+
+.collapsed {
+  max-height: 26rem;
+  overflow: clip;
+}
+
+.media {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.media-grid {
+  grid-template-columns: 1fr 1fr;
+}
+
+.media li {
+  min-width: 0;
+}
+
+.media figure {
+  margin: 0;
+}
+
+.media .image {
+  display: block;
+}
+
+.media img,
+.media video {
+  display: block;
+  min-width: 3rem;
+  max-width: 100%;
+  height: auto;
+  min-height: 3rem;
+  max-height: 30rem;
+  border-radius: var(--radius);
+  background: var(--border);
+  object-fit: contain;
+}
+
+.media .unsized {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
+
+.media-grid img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.media audio {
+  display: block;
+  width: 100%;
+}
+
+.note .sensitive {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 16rem;
+  background: var(--border);
+}
+
+.poll progress {
+  display: block;
+  width: 100%;
+  height: 0.5rem;
+  margin: 0.1rem 0 0.5rem;
+  accent-color: var(--accent);
+}
+
+.note .reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.reactions li {
+  max-width: 100%;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.reactions .more {
+  padding: 0;
+  border: 0;
+}
+
+.reactions .mine {
+  border-color: var(--accent);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.reaction .emoji {
+  max-width: 10rem;
+  height: 1.5em;
+}
