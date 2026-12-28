@@ -49,6 +49,13 @@ var (
 	// ErrListHidden means that a user does not let the account see who
 	// follows them or whom they follow.
 	ErrListHidden = errors.New("the user hides this list from the account")
+	// ErrBlocked means that a user has blocked the account.
+	ErrBlocked = errors.New("the user blocks the account")
+	// ErrBlocking means that the account has blocked a user.
+	ErrBlocking = errors.New("the account blocks the user")
+	// ErrNoFollowRequest means that a user does not ask to follow the
+	// account, or not any more.
+	ErrNoFollowRequest = errors.New("the user does not ask to follow the account")
 	// ErrNotApproved means that a MiAuth request was not approved, or
 	// that its key was collected before.
 	ErrNotApproved = errors.New("the server knows of no approval")

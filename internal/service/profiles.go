@@ -96,6 +96,9 @@ func explainUserError(err error) error {
 	reason, ok := map[string]error{
 		"FAILED_TO_RESOLVE_REMOTE_USER": ErrUserUnresolved,
 		"FORBIDDEN":                     ErrListHidden,
+		"BLOCKED":                       ErrBlocked,
+		"BLOCKING":                      ErrBlocking,
+		"NO_FOLLOW_REQUEST":             ErrNoFollowRequest,
 	}[codeOf(err)]
 	if !ok {
 		return err

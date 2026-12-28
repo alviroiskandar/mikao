@@ -130,9 +130,31 @@ func TestReadProfileFails(t *testing.T) {
 			_, err := f.ReadFollows(t.Context(), actor, c.ID, user, service.ListFollowers, service.PageRequest{})
 			return err
 		},
+		"requests": func(actor service.Actor, _ service.UserRef) error {
+			_, err := f.ReadFollowRequests(t.Context(), actor, c.ID, service.PageRequest{})
+			return err
+		},
+		"follow": func(actor service.Actor, user service.UserRef) error {
+			_, err := f.Follow(t.Context(), actor, c.ID, user)
+			return err
+		},
+		"unfollow": func(actor service.Actor, user service.UserRef) error {
+			_, err := f.Unfollow(t.Context(), actor, c.ID, user)
+			return err
+		},
+		"cancel": func(actor service.Actor, user service.UserRef) error {
+			_, err := f.CancelFollowRequest(t.Context(), actor, c.ID, user)
+			return err
+		},
+		"accept": func(actor service.Actor, user service.UserRef) error {
+			return f.AcceptFollowRequest(t.Context(), actor, c.ID, user)
+		},
+		"reject": func(actor service.Actor, user service.UserRef) error {
+			return f.RejectFollowRequest(t.Context(), actor, c.ID, user)
+		},
 	} {
 		wantError(t, name, call(service.AsUser(bob.ID), ref("uma")), service.ErrNotFound)
-		if name != "profile" {
+		if name != "profile" && name != "requests" {
 			wantInputError(t, name, call(actor, service.UserRef{ID: "../i"}), "user", "")
 			wantInputError(t, name, call(actor, service.UserRef{}), "user", "")
 		}
@@ -141,6 +163,8 @@ func TestReadProfileFails(t *testing.T) {
 	wantInputError(t, "until", err, "until", "")
 	_, err = f.ReadFollows(t.Context(), actor, c.ID, ref("uma"), service.ListFollowers, service.PageRequest{After: "a/b"})
 	wantInputError(t, "after", err, "after", "")
+	_, err = f.ReadFollowRequests(t.Context(), actor, c.ID, service.PageRequest{Limit: 101})
+	wantInputError(t, "limit", err, "limit", "")
 	if calls := f.server.Calls(); len(calls) != 0 {
 		t.Errorf("the server was asked %v", calls)
 	}
