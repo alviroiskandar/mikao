@@ -62,8 +62,8 @@ They are a compose project of their own, `mikao-misskey` in
 - Misskey tests run against the local instances and confirm what the
   design assumes about its API. They have a PostgreSQL and Redis of their
   own, like the integration tests.
-- `misskeytest.Fake` answers like Misskey for connecting accounts and
-  reading notes. It can fail, lie, or let something else happen while it
+- `misskeytest.Fake` answers like Misskey for connecting accounts,
+  reading notes, and users and following them. It can fail, lie, or let something else happen while it
   is asked. For browser tests it runs as a command, with a page to
   approve MiAuth sessions.
 - Browser tests cover rendering with and without the renderer, and two
