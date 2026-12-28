@@ -16,7 +16,7 @@ const changeUserPassword = `-- name: ChangeUserPassword :one
 UPDATE users
 SET password_hash = $2, session_generation = session_generation + 1
 WHERE id = $1
-RETURNING id, name, role, password_hash, disabled, session_generation, created_at
+RETURNING id, name, role, password_hash, disabled, session_generation, created_at, totp
 `
 
 type ChangeUserPasswordParams struct {
@@ -35,6 +35,7 @@ func (q *Queries) ChangeUserPassword(ctx context.Context, arg ChangeUserPassword
 		&i.Disabled,
 		&i.SessionGeneration,
 		&i.CreatedAt,
+		&i.Totp,
 	)
 	return i, err
 }
@@ -43,7 +44,7 @@ const changeUserRole = `-- name: ChangeUserRole :one
 UPDATE users
 SET role = $2, session_generation = session_generation + 1
 WHERE id = $1
-RETURNING id, name, role, password_hash, disabled, session_generation, created_at
+RETURNING id, name, role, password_hash, disabled, session_generation, created_at, totp
 `
 
 type ChangeUserRoleParams struct {
@@ -62,6 +63,7 @@ func (q *Queries) ChangeUserRole(ctx context.Context, arg ChangeUserRoleParams) 
 		&i.Disabled,
 		&i.SessionGeneration,
 		&i.CreatedAt,
+		&i.Totp,
 	)
 	return i, err
 }
@@ -69,7 +71,7 @@ func (q *Queries) ChangeUserRole(ctx context.Context, arg ChangeUserRoleParams) 
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (id, name, role, password_hash)
 VALUES ($1, $2, $3, $4)
-RETURNING id, name, role, password_hash, disabled, session_generation, created_at
+RETURNING id, name, role, password_hash, disabled, session_generation, created_at, totp
 `
 
 type CreateUserParams struct {
@@ -95,6 +97,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Disabled,
 		&i.SessionGeneration,
 		&i.CreatedAt,
+		&i.Totp,
 	)
 	return i, err
 }
@@ -112,7 +115,7 @@ const disableUser = `-- name: DisableUser :one
 UPDATE users
 SET disabled = true, session_generation = session_generation + 1
 WHERE id = $1
-RETURNING id, name, role, password_hash, disabled, session_generation, created_at
+RETURNING id, name, role, password_hash, disabled, session_generation, created_at, totp
 `
 
 func (q *Queries) DisableUser(ctx context.Context, id uuid.UUID) (User, error) {
@@ -126,13 +129,14 @@ func (q *Queries) DisableUser(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.Disabled,
 		&i.SessionGeneration,
 		&i.CreatedAt,
+		&i.Totp,
 	)
 	return i, err
 }
 
 const enableUser = `-- name: EnableUser :one
 UPDATE users SET disabled = false WHERE id = $1
-RETURNING id, name, role, password_hash, disabled, session_generation, created_at
+RETURNING id, name, role, password_hash, disabled, session_generation, created_at, totp
 `
 
 func (q *Queries) EnableUser(ctx context.Context, id uuid.UUID) (User, error) {
@@ -146,12 +150,13 @@ func (q *Queries) EnableUser(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.Disabled,
 		&i.SessionGeneration,
 		&i.CreatedAt,
+		&i.Totp,
 	)
 	return i, err
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, name, role, password_hash, disabled, session_generation, created_at FROM users WHERE id = $1
+SELECT id, name, role, password_hash, disabled, session_generation, created_at, totp FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
@@ -165,12 +170,13 @@ func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.Disabled,
 		&i.SessionGeneration,
 		&i.CreatedAt,
+		&i.Totp,
 	)
 	return i, err
 }
 
 const getUserByName = `-- name: GetUserByName :one
-SELECT id, name, role, password_hash, disabled, session_generation, created_at FROM users
+SELECT id, name, role, password_hash, disabled, session_generation, created_at, totp FROM users
 WHERE lower(name COLLATE "C") = lower($1::text COLLATE "C")
 `
 
@@ -185,12 +191,13 @@ func (q *Queries) GetUserByName(ctx context.Context, name string) (User, error) 
 		&i.Disabled,
 		&i.SessionGeneration,
 		&i.CreatedAt,
+		&i.Totp,
 	)
 	return i, err
 }
 
 const getUserForShare = `-- name: GetUserForShare :one
-SELECT id, name, role, password_hash, disabled, session_generation, created_at FROM users WHERE id = $1 FOR SHARE
+SELECT id, name, role, password_hash, disabled, session_generation, created_at, totp FROM users WHERE id = $1 FOR SHARE
 `
 
 // Changes to this user wait until the end of the transaction, and this
@@ -206,12 +213,13 @@ func (q *Queries) GetUserForShare(ctx context.Context, id uuid.UUID) (User, erro
 		&i.Disabled,
 		&i.SessionGeneration,
 		&i.CreatedAt,
+		&i.Totp,
 	)
 	return i, err
 }
 
 const getUserForUpdate = `-- name: GetUserForUpdate :one
-SELECT id, name, role, password_hash, disabled, session_generation, created_at FROM users WHERE id = $1 FOR UPDATE
+SELECT id, name, role, password_hash, disabled, session_generation, created_at, totp FROM users WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) GetUserForUpdate(ctx context.Context, id uuid.UUID) (User, error) {
@@ -225,12 +233,13 @@ func (q *Queries) GetUserForUpdate(ctx context.Context, id uuid.UUID) (User, err
 		&i.Disabled,
 		&i.SessionGeneration,
 		&i.CreatedAt,
+		&i.Totp,
 	)
 	return i, err
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, name, role, password_hash, disabled, session_generation, created_at FROM users
+SELECT id, name, role, password_hash, disabled, session_generation, created_at, totp FROM users
 WHERE role = ANY($1::text[])
     AND lower(name COLLATE "C") > lower($2::text COLLATE "C")
 ORDER BY lower(name COLLATE "C")
@@ -260,6 +269,7 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]User, e
 			&i.Disabled,
 			&i.SessionGeneration,
 			&i.CreatedAt,
+			&i.Totp,
 		); err != nil {
 			return nil, err
 		}
@@ -298,7 +308,7 @@ func (q *Queries) OtherEnabledSuperadminExists(ctx context.Context, id uuid.UUID
 
 const renameUser = `-- name: RenameUser :one
 UPDATE users SET name = $2 WHERE id = $1
-RETURNING id, name, role, password_hash, disabled, session_generation, created_at
+RETURNING id, name, role, password_hash, disabled, session_generation, created_at, totp
 `
 
 type RenameUserParams struct {
@@ -317,6 +327,7 @@ func (q *Queries) RenameUser(ctx context.Context, arg RenameUserParams) (User, e
 		&i.Disabled,
 		&i.SessionGeneration,
 		&i.CreatedAt,
+		&i.Totp,
 	)
 	return i, err
 }

@@ -93,9 +93,14 @@ RETURNING *;
 -- A key that Misskey refused is of no use, so nobody misses it if it can
 -- no longer be decrypted.
 SELECT encryption_key_id,
-    count(*) AS connections,
-    count(*) FILTER (WHERE NOT key_refused) AS usable
-FROM connections
+    count(*) FILTER (WHERE of_connection) AS connections,
+    count(*) FILTER (WHERE of_connection AND NOT key_refused) AS usable,
+    count(*) FILTER (WHERE NOT of_connection) AS totp_users
+FROM (
+    SELECT encryption_key_id, true AS of_connection, key_refused FROM connections
+    UNION ALL
+    SELECT encryption_key_id, false, false FROM totp_secrets
+) AS encrypted
 GROUP BY encryption_key_id
 ORDER BY encryption_key_id;
 

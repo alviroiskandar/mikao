@@ -130,6 +130,20 @@ func (q *Queries) DeleteOldestSessions(ctx context.Context, arg DeleteOldestSess
 	return err
 }
 
+const deleteOtherKnownBrowsers = `-- name: DeleteOtherKnownBrowsers :exec
+DELETE FROM known_browsers WHERE user_id = $1 AND token_hash <> $2
+`
+
+type DeleteOtherKnownBrowsersParams struct {
+	UserID uuid.UUID
+	Kept   []byte
+}
+
+func (q *Queries) DeleteOtherKnownBrowsers(ctx context.Context, arg DeleteOtherKnownBrowsersParams) error {
+	_, err := q.db.Exec(ctx, deleteOtherKnownBrowsers, arg.UserID, arg.Kept)
+	return err
+}
+
 const deleteOtherSessions = `-- name: DeleteOtherSessions :exec
 DELETE FROM sessions WHERE user_id = $1 AND id <> $2
 `
@@ -165,7 +179,7 @@ const getSession = `-- name: GetSession :one
 SELECT
     sessions.id,
     (sessions.last_used_at < now() - $1::interval)::boolean AS stale,
-    users.id, users.name, users.role, users.password_hash, users.disabled, users.session_generation, users.created_at
+    users.id, users.name, users.role, users.password_hash, users.disabled, users.session_generation, users.created_at, users.totp
 FROM sessions
 JOIN users ON users.id = sessions.user_id
 WHERE sessions.token_hash = $2
@@ -200,6 +214,7 @@ func (q *Queries) GetSession(ctx context.Context, arg GetSessionParams) (GetSess
 		&i.User.Disabled,
 		&i.User.SessionGeneration,
 		&i.User.CreatedAt,
+		&i.User.Totp,
 	)
 	return i, err
 }
