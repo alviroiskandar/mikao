@@ -1,5 +1,8 @@
 version: "2"
 
+run:
+  build-tags: [misskey]
+
 linters:
   default: standard
   enable:
