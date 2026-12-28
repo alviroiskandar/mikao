@@ -59,3 +59,35 @@ missing_keys() {
 	listed=$(mikao_on "$1" key list)
 	echo "$listed" | awk '$2 == "missing" { print $1 }'
 }
+
+# Keeps the scheduled posts in the database $2, which was restored, from
+# being sent if they may have been sent, changed or cancelled since the
+# backup. Their authors decide about them. The time of a post does not tell:
+# one for next week can have been cancelled, or sent earlier.
+#
+# So a post stays as it is only if the database $1, which is replaced, has it
+# exactly like that. On a new host there is nothing to compare with, and all
+# of them wait. mikao must not run. Prints how many wait.
+hold_scheduled_posts() {
+	mark="md5(concat_ws(' ', id, version, state, due_at, content::text))"
+	# There is no such table if that database is new or of an older mikao.
+	same=$(sql "$1" --command="SELECT $mark FROM scheduled_posts
+		WHERE state IN ('pending', 'failed')" 2>/dev/null) || same=
+	{
+		echo 'CREATE TEMPORARY TABLE same (mark text);'
+		echo 'COPY same FROM STDIN;'
+		[ -z "$same" ] || echo "$same"
+		echo '\.'
+		cat <<-END
+			WITH held AS (
+				UPDATE scheduled_posts
+				SET state = 'unknown', problem = 'restored', problem_detail = '',
+					claim = NULL, version = version + 1, changed_at = now()
+				WHERE state IN ('pending', 'sending', 'failed')
+					AND $mark NOT IN (SELECT mark FROM same)
+				RETURNING id
+			)
+			SELECT count(*) FROM held;
+		END
+	} | sql "$2" --single-transaction
+}

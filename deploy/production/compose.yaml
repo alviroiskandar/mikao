@@ -66,8 +66,9 @@ services:
       start_period: 30s
       start_interval: 1s
     restart: unless-stopped
-    # Requests get 10 seconds to finish.
-    stop_grace_period: 20s
+    # Requests get 10 seconds to finish. A scheduled post that is being sent
+    # gets as long as the call can take, or nobody would know its outcome.
+    stop_grace_period: 1m
     mem_limit: 512m
 
   # Runs once per start and ends; mikao waits for it.

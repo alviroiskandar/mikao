@@ -366,6 +366,44 @@ def upload(client):
                            "Content-Disposition": "attachment; filename=zeros"})
 
 
+POSTS = "/api/v1/accounts/bob@misskey.example:3000/scheduled"
+
+
+def plan(text, seconds):
+    """What the API takes for a post that is due this many seconds from now."""
+    at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + seconds))
+    return {"at": at, "post": {"text": text, "visibility": "home"}, "files": [], "recipients": []}
+
+
+def schedule(client, text, seconds):
+    shown = json.loads(mikao("account", "show", "bob@misskey.example:3000", "--json"))
+    answer = client.request("POST", POSTS, plan(text, seconds) | {
+        "key": secrets.token_hex(16), "connection": shown["id"]})
+    check(answer.status == 201, "schedule:", answer.status, answer.data)
+    return json.loads(answer.data)["id"]
+
+
+def scheduled():
+    """The states of the posts that wait, by their text."""
+    found = json.loads(mikao("schedule", "list", "--account", "bob@misskey.example:3000", "--json"))
+    return {p["post"]["text"]: (p["state"], p["problem"] and p["problem"]["code"])
+            for p in found["waiting"]}
+
+
+def posted():
+    return sorted(p["text"] for p in json.loads(fake("/test/written").data)["posts"])
+
+
+def check_nothing_is_sent():
+    """Waits until the scheduler has posted something that is due now."""
+    before = posted()
+    text = f"marker {len(before)}"
+    mikao("schedule", "post", text, "--account", "bob@misskey.example:3000",
+          "--at", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+    wait_until(lambda: text in posted(), "the scheduler has looked", 30)
+    check(posted() == sorted([*before, text]), "posted were", posted())
+
+
 def check_bad_gateway(client):
     """What mikao says with a 502 reaches the browser."""
     step("errors with a body")
@@ -442,7 +480,15 @@ def check_backup(client):
     step("backup.sh and drill.sh")
     script("backup.sh", installation, installation / "secrets/key/backups", fails=True)
     time.sleep(1)
+    planned = {text: schedule(client, text, seconds) for text, seconds in (
+        ("in between", 60), ("sent earlier", 3600), ("cancelled", 3600), ("untouched", 7200))}
     backup = pathlib.Path(script("backup.sh", installation, backups, merge=False).strip())
+    check(posted() == [], "the backup came too late:", posted())
+    answer = client.request("PUT", f"{POSTS}/{planned['sent earlier']}",
+                            plan("sent earlier", 0) | {"version": 1})
+    check(answer.status == 200, "change:", answer.status, answer.data)
+    answer = client.request("DELETE", f"{POSTS}/{planned['cancelled']}?version=1")
+    check(answer.status == 200, "cancel:", answer.status, answer.data)
     check(backup.stat().st_mode & 0o777 == 0o600, "others can read the backup")
     printed = script("drill.sh", installation, backup)
     check("passed; the backup has 2 users and 1 connections" in printed, printed)
@@ -479,6 +525,9 @@ def check_backup(client):
     sql(f"SELECT pg_terminate_backend(pid) {busy}")
     user.wait(timeout=20)
 
+    wait_until(lambda: posted() == ["in between", "sent earlier"], "posts are sent", 120)
+    check(scheduled() == {"untouched": ("pending", None)}, scheduled())
+
     # The key file is lost: everything comes back but the access tokens.
     key.unlink()
     compose("run", "--rm", "--no-deps", "tool", "key", "create")
@@ -488,6 +537,10 @@ def check_backup(client):
     client.log_in("bob")
     shown = json.loads(mikao("account", "show", "bob@misskey.example:3000", "--json"))
     check(shown["state"] == "invalid", "without its key the connection is", shown["state"])
+    # The database that was replaced has told what has happened since.
+    unknown = ("unknown", "restored")
+    check(scheduled() == {"in between": unknown, "sent earlier": unknown, "cancelled": unknown,
+                          "untouched": ("pending", None)}, scheduled())
     key.write_bytes(original)
 
     # That was a mistake: the database from before is still there.
@@ -502,6 +555,8 @@ def check_backup(client):
     client.https = port("caddy", "443")
     shown = json.loads(mikao("account", "show", "bob@misskey.example:3000", "--json"))
     check(shown["state"] == "active", "going back, the connection is", shown["state"])
+    check(scheduled() == {"untouched": ("pending", None)}, scheduled())
+    check_nothing_is_sent()
     compose("exec", "-T", "--user", "postgres", "postgres",
             "dropdb", "--username=postgres", "mikao_replaced")
     return backup
@@ -677,6 +732,10 @@ def restore_on_fresh_host(client, backup):
     answer = client.request("GET", "/settings/connections")
     check(b"misskey.example" in answer.data, "the page does not show the connection")
     check_connection()
+    # Here nobody knows what has happened since the backup.
+    check(scheduled() == dict.fromkeys(
+        ("in between", "sent earlier", "cancelled", "untouched"), ("unknown", "restored")), scheduled())
+    check_nothing_is_sent()
     return client
 
 
