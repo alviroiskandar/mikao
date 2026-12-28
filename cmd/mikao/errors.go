@@ -59,6 +59,12 @@ var explanations = []struct {
 	{service.ErrTooManyConnections, exitRefused, `; "mikao settings set connections-per-user" changes how many`},
 	{service.ErrSettingUnreadable, exitFailure, `; "mikao settings reset" gives it its default`},
 	{service.ErrTimelineOff, exitRefused, ""},
+	{service.ErrUserUnresolved, exitNotFound, ""},
+	{service.ErrListHidden, exitRefused, ""},
+	{service.ErrBlocked, exitRefused, ""},
+	{service.ErrBlocking, exitRefused, ""},
+	{service.ErrNoFollowRequest, exitNotFound, ""},
+	{errAcceptedMeanwhile, exitRefused, ""},
 	{errDeclined, exitRefused, ""},
 
 	// Of a Misskey server.
