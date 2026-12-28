@@ -13,18 +13,26 @@ import { NoteChanges } from "./notes/changes";
 import type { Reader, View } from "./pagedata.gen";
 import { type Head, headOf, PageContent } from "./pages";
 import { ThemePicker } from "./ThemePicker";
+import { UnreadContext, useUnreadCounts } from "./unread";
 
 interface Props {
   view: View;
   /** Loads a document, as opposed to changing the page in place. */
   leave?: (href: string) => void;
+  /** Whether to ask for unread notifications, as in a browser. */
+  counts?: boolean;
 }
 
-export function App({ view: initial, leave = loadDocument }: Props) {
+export function App({
+  view: initial,
+  leave = loadDocument,
+  counts = false,
+}: Props) {
   const { view, visit, kept, loading, navigate, reload } = useNavigation(
     initial,
     leave,
   );
+  const unread = useUnreadCounts(view, counts);
   const main = useRef<HTMLElement>(null);
 
   useEffect(() => applyHead(headOf(view)), [view]);
@@ -39,28 +47,30 @@ export function App({ view: initial, leave = loadDocument }: Props) {
   return (
     <NavigationProvider value={{ navigate, reload, leave }}>
       <AccountsContext value={{ current: view.account, all: view.accounts }}>
-        <header>
-          <Link className="brand" href="/">
-            mikao
-          </Link>
-          <AccountSwitcher />
-          <Account user={view.user} leave={leave} />
-          <ThemePicker initial={initial.theme} />
-        </header>
-        <AccountPath value={view.account ? accountPath(view.account) : ""}>
-          {view.account?.state === "active" && (
-            <AccountNavigation page={view.page} />
-          )}
-          <main ref={main} tabIndex={-1} aria-busy={loading}>
-            <ReaderContext value={view.user}>
-              <KeptContext value={kept}>
-                <NoteChanges key={visit} page={view.page}>
-                  <PageContent page={view.page} />
-                </NoteChanges>
-              </KeptContext>
-            </ReaderContext>
-          </main>
-        </AccountPath>
+        <UnreadContext value={unread}>
+          <header>
+            <Link className="brand" href="/">
+              mikao
+            </Link>
+            <AccountSwitcher />
+            <Account user={view.user} leave={leave} />
+            <ThemePicker initial={initial.theme} />
+          </header>
+          <AccountPath value={view.account ? accountPath(view.account) : ""}>
+            {view.account?.state === "active" && (
+              <AccountNavigation page={view.page} />
+            )}
+            <main ref={main} tabIndex={-1} aria-busy={loading}>
+              <ReaderContext value={view.user}>
+                <KeptContext value={kept}>
+                  <NoteChanges key={visit} page={view.page}>
+                    <PageContent page={view.page} />
+                  </NoteChanges>
+                </KeptContext>
+              </ReaderContext>
+            </main>
+          </AccountPath>
+        </UnreadContext>
       </AccountsContext>
     </NavigationProvider>
   );

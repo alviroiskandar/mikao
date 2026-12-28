@@ -184,6 +184,14 @@ func (f *Fake) find(id string) (FakeNote, bool) {
 	return f.notes[i], true
 }
 
+// user returns what Misskey sends about a user of this server along with
+// something else.
+func (f *Fake) user(name string) map[string]any {
+	return map[string]any{
+		"id": "id" + name, "username": name, "name": "The " + name, "host": nil, "avatarUrl": f.URL + "/media/avatar.svg",
+	}
+}
+
 // note returns what Misskey sends to the account of a key. depth counts
 // the renotes around the note; a reply inside another note has no details.
 func (f *Fake) note(n FakeNote, key *FakeKey, depth int) map[string]any {
@@ -198,9 +206,7 @@ func (f *Fake) note(n FakeNote, key *FakeKey, depth int) map[string]any {
 			renotes++
 		}
 	}
-	user := map[string]any{
-		"id": "id" + n.By, "username": n.By, "name": "The " + n.By, "host": nil, "avatarUrl": f.URL + "/media/avatar.svg",
-	}
+	user := f.user(n.By)
 	answer := map[string]any{
 		"id": n.ID, "createdAt": time.Now().Add(time.Duration(index-len(f.notes)) * time.Minute).UTC(),
 		"user": user, "text": nil, "cw": nil, "visibility": "public", "fileIds": []string{}, "files": []any{},

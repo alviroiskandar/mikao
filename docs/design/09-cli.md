@@ -31,7 +31,9 @@ decides who has it. It asks for no login.
                                     the request
     mikao follow-requests ...       answer who asks to follow an account:
                                     list, accept, reject
-    mikao note, react, notifications,
+    mikao notifications             show the notifications of an account;
+                                    mark-read marks them as read
+    mikao note, react,
           schedule ...              use a Misskey account in other ways
 
 - Commands that use a Misskey account name it with
@@ -107,6 +109,11 @@ help to remember and prove nothing.
 - Notes are printed as text, each with a line that says who wrote it and
   when, and all else indented below it. No text can thus pass for another
   note. A timeline leaves out what is behind a content warning.
+- `notifications` never marks anything as read. `notifications mark-read`
+  marks all, as Misskey can do no less. With `--seen <id>` it exits with 4
+  and marks nothing if there are newer ones than that; `newest` in the
+  JSON of the first page is the value for it. It prints those that arrived
+  at the same time.
 - Control characters and invisible ones, such as those that change the
   direction of text, are printed as `\u001b` or the like. Otherwise a
   name could take control of the terminal. In JSON this is part of the

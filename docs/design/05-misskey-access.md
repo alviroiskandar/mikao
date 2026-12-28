@@ -38,7 +38,7 @@
   waits for `Retry-After` and shows the user when the action is possible
   again.
 - Notifications are read with `markAsRead` false. They are marked as
-  read only when the user has seen them.
+  read only when the user has seen them (below).
 
 ## Notes
 
@@ -111,6 +111,72 @@ an account follows. `api.NewProfile` is the one conversion of a profile.
 - Misskey does not say so if there was no request to reject. mikao looks
   before.
 
+## Notifications
+
+`internal/service/notifications.go` reads, marks and counts them.
+`api.NewNotification` is the one conversion to what pages and `--json`
+get, and one `completion` looks up the emoji of a page.
+
+- mikao reads `i/notifications` and groups reactions to one note, and
+  renotes of one, that directly follow each other. Misskey's own
+  grouped list has the same limit, but gives a group the id of its
+  oldest member
+  ([decision](decisions/2026-12-28-own-notification-groups.md)). A
+  group ends where a page does.
+- Misskey counts some that it does not show, such as follow requests
+  that were answered. So a page can be short, and the number of unread
+  ones higher than what one sees. If an answer is empty, mikao asks
+  once more for 100. More hidden ones than that in a row end the list
+  too early.
+- 2026.9.0 and 2026.12.1 have the same types. Of one that mikao does
+  not know, only the time and the name are used.
+
+### Marking as read
+
+Misskey marks all notifications as read, never a part of them. One that
+arrives between loading and marking must not be lost, so whoever marks
+names the newest one they have seen. mikao then
+
+1. asks for what is newer, and marks nothing if there is anything,
+2. marks all,
+3. asks again, and returns what arrived since the first question.
+
+What is returned after the mark may be read on Misskey, but it is
+shown. If the last question fails, the answer says that they are marked
+and that others may have arrived; the page and the command line tell
+so. Thus a notification can only go unnoticed if it arrives between the
+first two steps, which takes a fraction of a second, and the answer
+gets lost, for example because the reader closes the tab at that
+moment. It is still in the list then. Misskey also answers a little
+before it has marked them; one that arrives in those milliseconds,
+after the last question, is marked too.
+
+### Counting unread ones
+
+Misskey tells the number with the account itself, by `i`, which takes a
+call for each account.
+
+- No page asks for the numbers of other accounts. The notifications
+  page asks for that of its own account, beside the list, and waits 2
+  seconds for it. Without the number it takes some to be unread.
+- `CountUnread` returns those of all accounts of a user that can be
+  used. The browser calls it apart from pages (section 6). It waits 2
+  seconds at most. What is not known then is `null`, and the call goes
+  on for the next time.
+- An account is asked at most every 50 seconds, by all tabs together. A
+  failure is kept as long. Without Redis nothing is kept, and each open
+  tab causes a call for each account once a minute.
+- At most 4 accounts of a user are asked at once, for 10 seconds each,
+  so slow servers leave room for the calls of pages. If a user has more
+  slow accounts than that, the numbers of others can take a few minutes
+  to appear.
+- Marking as read drops the number.
+- The same answer says whether somebody waits for an answer to a follow
+  request. It is returned and kept with the number, at no further cost.
+- Misskey takes a call of `i` for a visit: it adds the day to the
+  `loggedInDates` of the account. A tab of mikao that shows thus does
+  so for all accounts of the user.
+
 ## What a look costs
 
 | What                                  | Calls to the server           |
@@ -129,9 +195,15 @@ an account follows. `api.NewProfile` is the one conversion of a profile.
 | following, unfollowing, cancelling    | 2, or 3 if the user has moved |
 | accepting a request                   | 1                             |
 | rejecting a request                   | 2                             |
+| the first page of notifications       | 1 for the list, and 1 to `i`; 2 more for the list and 1 to mark, if any are unread |
+| older notifications                   | 1                             |
 
 The list of emoji comes on top, once in 15 minutes for each server.
-Misskey itself limits none of the reading; a proxy in front of it may.
+Misskey itself does not limit these endpoints, but for the list of
+notifications; a proxy in front of it may limit any. The list has 30 calls
+in 30 seconds for an account, across all its clients. That is ten looks at
+the first page with unread ones, or thirty without. If the limit is
+reached before the mark, nothing is marked, and the reader is told.
 
 ## Caching
 
@@ -142,12 +214,12 @@ has two parts, for what depends on who asks and for what does not
 | Answer         | Kept for   | Where  | Reason                          |
 |----------------|------------|--------|---------------------------------|
 | profiles       | 1 minute   | Redis  | going back and forth between pages; what the user does in other programs shows soon |
+| number of unread notifications, and whether there are follow requests | 50 seconds | Redis | a call for each account; a browser asks once a minute |
 | server details | 15 minutes | memory | only an administrator changes them |
 | emoji          | 15 minutes | memory | the same, and big servers have thousands |
 
 Everything else is asked for each time. Timelines, threads and
-notifications must be fresh. The account itself has the number of unread
-notifications. When a server is connected, its address is checked with a
+notifications must be fresh. When a server is connected, its address is checked with a
 new call.
 
 ### Per connection
@@ -164,7 +236,8 @@ new call.
   another process may show it to those who already wait for it. If Redis
   cannot be told, this process does without the connection's entries
   until they have expired; others may show an old one until then.
-- Errors are not cached.
+- Errors are not cached, except that the number of unread notifications
+  is not known.
 - An answer that contains the key is refused.
 - An entry has a mark of the type it holds, so an entry of another
   version of mikao counts as missing.

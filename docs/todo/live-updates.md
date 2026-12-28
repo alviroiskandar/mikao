@@ -9,6 +9,7 @@ The Misskey client updates live.
 
 ## Scope
 
+- `--follow` for `mikao timeline` and `mikao notifications`.
 - One upstream socket per watched connection, fan-out, reconnection,
   catching up.
 
@@ -29,11 +30,18 @@ The Misskey client updates live.
   `useReportNote`, which applies them wherever the page has the note.
 - Inserting notes above needs `useStill`, so that what one reads stays
   where it is. Pages that are kept for going back get no new notes.
+- New notifications enter an open list through `withNewer` in
+  `web/src/notifications/list.ts`. It takes one at a time; the server
+  groups only those it answers together. They have to be seen before they
+  are marked: the page does that by itself once the list has another
+  newest one that may be unread.
+- `report` from `useUnread` in `web/src/unread.tsx` takes the number of
+  unread notifications of an account. With a stream that is up, the
+  browser need not ask once a minute.
 - A stream gets its client from `useConnection`.
 
 ## Depends on
 
-- `notifications`
 - `note-actions`
 
 ## Done when

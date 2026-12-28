@@ -141,7 +141,9 @@ func (c *Client) CancelFollowRequest(ctx context.Context, id string) error {
 	return c.write(ctx, "following/requests/cancel", userID{id})
 }
 
-// MarkNotificationsRead marks all notifications as read.
+// MarkNotificationsRead marks all notifications as read, also those that
+// nobody has seen yet: Misskey cannot do it for a part of them. It answers
+// a moment before it has done so.
 func (c *Client) MarkNotificationsRead(ctx context.Context) error {
 	return c.write(ctx, "notifications/mark-all-as-read", nil)
 }

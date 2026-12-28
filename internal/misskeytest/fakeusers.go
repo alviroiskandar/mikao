@@ -198,6 +198,11 @@ func (f *Fake) answerUsers(endpoint string, body []byte, key *FakeKey) (answer a
 	return nil, ""
 }
 
+// isAsked reports whether somebody asks to follow a user.
+func (f *Fake) isAsked(id string) bool {
+	return slices.ContainsFunc(f.requests, func(r fakeRelation) bool { return r.to == id })
+}
+
 func (f *Fake) userByID(id string) FakeUser {
 	name := strings.TrimPrefix(id, "id")
 	for _, u := range f.users {
@@ -266,7 +271,7 @@ func (f *Fake) profile(u FakeUser, key *FakeKey) map[string]any {
 		answer["uri"] = "https://" + u.Host + "/users/" + u.Username
 	}
 	if id == key.ID {
-		answer["hasPendingReceivedFollowRequest"] = slices.ContainsFunc(f.requests, func(r fakeRelation) bool { return r.to == id })
+		answer["hasPendingReceivedFollowRequest"] = f.isAsked(id)
 	} else {
 		answer["isFollowing"] = f.isFollowing(key, id)
 		answer["isFollowed"] = related(f.follows, id, key.ID)

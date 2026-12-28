@@ -11,7 +11,7 @@ export default defineConfig<object, Options>({
   timeout: 60_000,
   expect: { timeout: 15_000 },
   forbidOnly: true,
-  workers: 2,
+  workers: 4,
   reporter: "list",
   use: { trace: "retain-on-failure" },
   projects: [

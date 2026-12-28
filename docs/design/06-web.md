@@ -216,12 +216,46 @@ right even if the session has ended in the meantime.
 - Users who were answered stay on the page of requests until it is loaded
   again, so that no button moves below the pointer.
 
-The navigation of an account has no mark for requests to follow it.
-Misskey tells of them only in its description of the account itself, which
-would cost another call for every page. The account's own profile is that
-description, so it shows them at no cost, up to a minute late. A page that
-reads the account for another reason has the answer in
-`HasFollowRequests`.
+### Notifications
+
+`/a/<account>/notifications` shows a sentence for each notification, or
+for several that were grouped, and the note it is about as a `NoteItem`.
+`sentences` in `web/src/notifications/NotificationItem.tsx` has one for
+each type, and the type check fails if one is missing. Follow requests
+link to `/a/<account>/follow-requests`.
+
+Loading them marks nothing as read. The script sends
+`POST .../notifications/read` with the newest one it shows, as `seen`,
+once the reader has seen it. That is so when all of this holds:
+
+- The page shows the newest part, and mikao knows of unread ones or does
+  not know the number.
+- The top of the list has been on the screen for one second without a
+  break, in a tab that shows. `whenSeen` waits for that. A tab in the
+  background waits until the reader comes to it, and so does a page that
+  the browser loads in advance.
+- The page was loaded for this visit. What the document has kept for going
+  back is as old as one left it, and has a button "Mark as read" instead.
+  If it is loaded again, as after more than ten pages, it shows the newest
+  and counts like any other.
+
+If there are newer ones by then, the answer has them. The page adds them
+above, and they have to be seen in the same way before it asks again. If
+marking fails, the page says why and offers the button. It does not try
+again by itself.
+
+The numbers of unread ones are no part of a view, since it would have to
+wait for the servers of all accounts. `useUnreadCounts` in
+`web/src/unread.tsx` asks `GET /api/v1/me/unread-notifications` when a
+document has been loaded, and once a minute while its tab shows. It is
+one request for all accounts, as slow ones could otherwise take all
+connections of the browser to mikao. Each also counts as use of the
+session, so one does not end for lack of use (section 3) while a tab
+shows; its longest time stays. The navigation shows the number of the account, the switcher
+those of the others. While somebody waits for an answer
+to a follow request, which the same request tells, the navigation has a
+link "Follow requests". A page that knows better calls `report`, as live
+updates can do.
 
 ### Changing something
 

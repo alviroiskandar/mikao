@@ -34,6 +34,8 @@ func (e usageError) Error() string { return string(e) }
 
 var errDeclined = errors.New("not confirmed; nothing was changed")
 
+var errNewerNotifications = errors.New("there are newer notifications; none was marked as read")
+
 // explanations says what the errors with a meaning of their own lead to.
 // The hint follows the error's text.
 var explanations = []struct {
@@ -66,6 +68,7 @@ var explanations = []struct {
 	{service.ErrNoFollowRequest, exitNotFound, ""},
 	{errAcceptedMeanwhile, exitRefused, ""},
 	{errDeclined, exitRefused, ""},
+	{errNewerNotifications, exitRefused, ""},
 
 	// Of a Misskey server.
 	{misskey.ErrKeyRefused, exitRefused, `; "mikao account set-key" gives the connection another one`},

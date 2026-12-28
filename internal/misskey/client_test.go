@@ -486,7 +486,7 @@ func TestRequests(t *testing.T) {
 		{"users/followers", `{"userId":"a","untilId":"u","limit":3}`, `[]`, func() error { _, err := client.Followers(ctx, "a", p); return err }},
 		{"users/following", `{"userId":"a"}`, `[]`, func() error { _, err := client.Following(ctx, "a", Paging{}); return err }},
 		{"following/requests/list", `{"untilId":"u","limit":3}`, `[]`, func() error { _, err := client.FollowRequests(ctx, p); return err }},
-		{"i/notifications-grouped", `{"untilId":"u","limit":3,"markAsRead":false}`, `[]`, func() error { _, err := client.Notifications(ctx, p); return err }},
+		{"i/notifications", `{"untilId":"u","limit":3,"markAsRead":false}`, `[]`, func() error { _, err := client.Notifications(ctx, p); return err }},
 
 		{"notes/create", `{"renoteId":"r","visibility":"home","localOnly":false}`, createdNote, func() error { _, err := client.CreateNote(ctx, renote); return err }},
 		{"notes/create", `{"text":"t","cw":"c","visibility":"specified","visibleUserIds":["a"],"localOnly":true,"replyId":"b","fileIds":["f"],

@@ -1,10 +1,13 @@
 import { useContext } from "react";
 
+import { useAccounts } from "../accounts";
+
 import { useKept } from "../kept";
 import { Link } from "../Link";
 import { AccountPath, acct } from "../notes/account";
 import "../notes/notes.css";
 import type { FollowRequests as Data } from "../pagedata.gen";
+import { useUnread } from "../unread";
 import { type Answer, AnswerButtons } from "../users/follow";
 import { More, usePaged } from "../users/paged";
 import { UserItem } from "../users/UserItem";
@@ -14,6 +17,21 @@ export function FollowRequests({ data: { requests, first } }: { data: Data }) {
   const { list, load } = usePaged(requests, "/follow-requests");
   // Those who were answered stay, so that nothing moves under the pointer.
   const [answers, setAnswers] = useKept<Record<string, Answer>>("answers", {});
+  const { current } = useAccounts();
+  const { report } = useUnread();
+  function answered(id: string, answer: Answer) {
+    const now = { ...answers, [id]: answer };
+    setAnswers((last) => ({ ...last, [id]: answer }));
+    // Without the mark in the navigation once nobody waits any more.
+    if (
+      current !== null &&
+      first &&
+      list.next === null &&
+      list.items.every(({ user }) => now[user.id] !== undefined)
+    ) {
+      report(current.id, { followRequests: false });
+    }
+  }
   return (
     <>
       <h1>Follow requests</h1>
@@ -36,9 +54,7 @@ export function FollowRequests({ data: { requests, first } }: { data: Data }) {
                   <AnswerButtons
                     userId={user.id}
                     acct={acct(user.username, user.host)}
-                    answered={(answer) =>
-                      setAnswers((last) => ({ ...last, [user.id]: answer }))
-                    }
+                    answered={(answer) => answered(user.id, answer)}
                   />
                 )}
               </UserItem>

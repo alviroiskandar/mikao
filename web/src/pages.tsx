@@ -17,6 +17,7 @@ import { Login } from "./pages/Login";
 import { MiAuthReturn } from "./pages/MiAuthReturn";
 import { NoteThread } from "./pages/NoteThread";
 import { NotFound } from "./pages/NotFound";
+import { Notifications } from "./pages/Notifications";
 import { ServerError } from "./pages/ServerError";
 import { ServerProblem, titleOf } from "./pages/ServerProblem";
 import { Start } from "./pages/Start";
@@ -115,6 +116,10 @@ const definitions: { [N in Page["name"]]: Definition<DataOf<N>> } = {
   "follow-requests": {
     Component: FollowRequests,
     head: () => ({ title: "Follow requests - mikao" }),
+  },
+  notifications: {
+    Component: Notifications,
+    head: () => ({ title: "Notifications - mikao" }),
   },
   "account-unusable": {
     Component: AccountUnusable,

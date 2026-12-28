@@ -48,6 +48,9 @@ const (
 	ActionConnectionReadFollowRequests  Action = "connection.read_follow_requests"
 	ActionConnectionAcceptFollowRequest Action = "connection.accept_follow_request"
 	ActionConnectionRejectFollowRequest Action = "connection.reject_follow_request"
+
+	ActionConnectionReadNotifications     Action = "connection.read_notifications"
+	ActionConnectionMarkNotificationsRead Action = "connection.mark_notifications_read"
 )
 
 // ActionSettingChange is recorded with the old and the new value, also

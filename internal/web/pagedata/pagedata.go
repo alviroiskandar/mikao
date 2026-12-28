@@ -38,6 +38,7 @@ var Pages = []Data{
 	UserProfile{},
 	UserList{},
 	FollowRequests{},
+	Notifications{},
 	AccountUnusable{},
 	ServerProblem{},
 	NotFound{},
@@ -47,6 +48,8 @@ var Pages = []Data{
 // Parts lists types that components use but no page's data contains.
 var Parts = []any{
 	api.FollowChange{},
+	api.ReadMark{},
+	api.UnreadCounts{},
 }
 
 // Data is what one kind of page shows.
@@ -233,6 +236,14 @@ type FollowRequests struct {
 	First bool `json:"first"`
 }
 
+// Notifications is a part of the notifications of an account. Loading it
+// marks none as read.
+type Notifications struct {
+	Notifications api.NotificationPage `json:"notifications"`
+	// First is whether they begin with this part.
+	First bool `json:"first"`
+}
+
 // AccountUnusable is shown in place of every page of an account whose
 // connection is disabled or has no valid key.
 type AccountUnusable struct {
@@ -308,6 +319,9 @@ func (UserList) PageName() string { return "user-list" }
 
 // PageName implements Data.
 func (FollowRequests) PageName() string { return "follow-requests" }
+
+// PageName implements Data.
+func (Notifications) PageName() string { return "notifications" }
 
 // PageName implements Data.
 func (AccountUnusable) PageName() string { return "account-unusable" }

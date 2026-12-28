@@ -30,7 +30,6 @@ and each decision it makes is a new file under
 ## Using an account
 
 - [`note-actions`](todo/note-actions.md): Add posting, replying, renoting, quoting, deleting, reacting and voting, with attachments and visibility.
-- [`notifications`](todo/notifications.md): Add the notifications page, the unread mark and `mikao notifications`.
 - [`live-updates`](todo/live-updates.md): Stream new notes, note changes and notifications to open pages and to `--follow`.
 - [`scheduler`](todo/scheduler.md): Add scheduled posts: service, scheduler, page and `mikao schedule`.
 

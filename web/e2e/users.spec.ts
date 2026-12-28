@@ -46,8 +46,13 @@ test("following from a note, and unfollowing", async ({
       fields: [{ name: "site", value: "https://friend.example/me" }],
     },
   });
-  const ids = await server.addNotes({ by, text: "one" }, { by, text: "two" });
-  await server.addNotes({ by, text: "a reply", replyId: ids[0] ?? "" });
+  // Other tests share the server, and look at all of a timeline.
+  const mine = { by, onlyFor: username };
+  const ids = await server.addNotes(
+    { ...mine, text: "one" },
+    { ...mine, text: "two" },
+  );
+  await server.addNotes({ ...mine, text: "a reply", replyId: ids[0] ?? "" });
 
   await page.goto(`${base}/notes/${ids[0]}`);
   await page.locator(".thread-note a.name").click();

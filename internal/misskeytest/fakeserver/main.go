@@ -107,6 +107,17 @@ func run(log *slog.Logger) error {
 		}
 		fake.AddFollow(r.FormValue("from"), r.FormValue("to"))
 	})
+	mux.HandleFunc("POST /test/notify", func(w http.ResponseWriter, r *http.Request) {
+		var notifications []misskeytest.FakeNotification
+		if err := json.Unmarshal([]byte(r.FormValue("notifications")), &notifications); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(fake.Notify(notifications...))
+	})
+	mux.HandleFunc("POST /test/unread", func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(fake.Unread(r.FormValue("username")))
+	})
 	mux.HandleFunc("POST /test/fail", func(_ http.ResponseWriter, r *http.Request) {
 		status, _ := strconv.Atoi(r.FormValue("status"))
 		wait, _ := strconv.Atoi(r.FormValue("retryAfter"))

@@ -114,6 +114,7 @@ func Handler(o Options) (http.Handler, error) {
 	accounts := &accounts{o.Service, p, api}
 	(&notes{o.Service}).register(r, accounts)
 	(&users{o.Service}).register(r, accounts)
+	(&notifications{o.Service}).register(r, api, accounts)
 	(&connections{o.Service, o.Origin, o.Log}).register(r, p, api, accounts)
 	(&adminConnections{o.Service, o.Log}).register(r, p, api)
 	p.handlePublic(r, "/*", func(*http.Request, *service.Login) (page, error) {

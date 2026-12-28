@@ -26,6 +26,7 @@ export type Page =
   | { name: "user-profile"; data: UserProfile }
   | { name: "user-list"; data: UserList }
   | { name: "follow-requests"; data: FollowRequests }
+  | { name: "notifications"; data: Notifications }
   | { name: "account-unusable"; data: AccountUnusable }
   | { name: "server-problem"; data: ServerProblem }
   | { name: "not-found"; data: NotFound }
@@ -379,6 +380,38 @@ export interface FollowRequests {
   first: boolean;
 }
 
+export type NotificationType = "note" | "follow" | "mention" | "reply" | "renote" | "quote" | "reaction" | "pollEnded" | "scheduledNotePosted" | "scheduledNotePostFailed" | "receiveFollowRequest" | "followRequestAccepted" | "roleAssigned" | "chatRoomInvitationReceived" | "achievementEarned" | "exportCompleted" | "login" | "createToken" | "app" | "test" | "other";
+
+export interface NotificationUser {
+  user: MisskeyUser;
+  reaction: string;
+  reactionUrl: string;
+}
+
+export interface Notification {
+  id: string;
+  createdAt: string;
+  type: NotificationType;
+  misskeyType: string;
+  by: Array<NotificationUser>;
+  note: Note | null;
+  subject: string;
+  text: string;
+}
+
+export interface NotificationPage {
+  items: Array<Notification>;
+  next: string | null;
+  newest: string | null;
+  unread: number | null;
+  followRequests: boolean | null;
+}
+
+export interface Notifications {
+  notifications: NotificationPage;
+  first: boolean;
+}
+
 export interface Account {
   id: string;
   address: string;
@@ -416,4 +449,21 @@ export interface Reader {
 
 export interface FollowChange {
   profile: Profile | null;
+}
+
+export interface ReadMark {
+  marked: boolean;
+  newer: NotificationPage;
+  unchecked: boolean;
+}
+
+export interface UnreadCount {
+  id: string;
+  account: string;
+  unread: number | null;
+  followRequests: boolean | null;
+}
+
+export interface UnreadCounts {
+  accounts: Array<UnreadCount>;
 }

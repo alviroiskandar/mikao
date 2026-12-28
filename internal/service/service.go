@@ -38,6 +38,7 @@ type Service struct {
 	guard     *netguard.Guard
 	keys      *secret.Keyring
 	calls     *limiter.PerUser // see clientFor
+	counting  *limiter.PerUser // see activeAccount.unread
 
 	// What Misskey answered; see activeAccount.
 	answers *cache.Connections
@@ -68,7 +69,7 @@ func WithCache(client *redis.Client, log *slog.Logger) Option {
 // New returns a Service on a migrated database. Without WithMisskey, it
 // refuses what needs an access token.
 func New(pool *pgxpool.Pool, passwords *password.Hasher, options ...Option) *Service {
-	s := &Service{pool: pool, passwords: passwords, keys: secret.NewKeyring(""), calls: limiter.NewPerUser(callsPerUser)}
+	s := &Service{pool: pool, passwords: passwords, keys: secret.NewKeyring(""), calls: limiter.NewPerUser(callsPerUser), counting: limiter.NewPerUser(countsPerUser)}
 	WithCache(nil, slog.New(slog.DiscardHandler))(s)
 	for _, option := range options {
 		option(s)
