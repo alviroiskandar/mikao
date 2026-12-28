@@ -148,11 +148,16 @@ func keyAbandonCommand() *cobra.Command {
 				rows = append(rows, []string{fmt.Sprintf(
 					`%d users need a recovery code to log in, or "mikao user disable-totp"`, lost.TOTPUsers)})
 			}
+			if lost.Apps > 0 {
+				rows = append(rows, []string{fmt.Sprintf(
+					"%d applications at Mastodon servers are forgotten; mikao cannot revoke the access tokens that they got", lost.Apps)})
+			}
 			return present(cmd, struct {
 				ID          string `json:"id"`
 				Connections int64  `json:"connections"`
 				TOTPUsers   int64  `json:"totpUsers"`
-			}{args[0], lost.Connections, lost.TOTPUsers}, rows)
+				Apps        int64  `json:"applications"`
+			}{args[0], lost.Connections, lost.TOTPUsers, lost.Apps}, rows)
 		}),
 	}
 	addYesFlag(cmd, &yes)
@@ -160,11 +165,12 @@ func keyAbandonCommand() *cobra.Command {
 }
 
 func presentKeys(cmd *cobra.Command, keys []service.EncryptionKey) error {
-	rows := [][]string{{"ID", "STATE", "CONNECTIONS", "TOTP USERS"}}
+	rows := [][]string{{"ID", "STATE", "CONNECTIONS", "TOTP USERS", "APPLICATIONS"}}
 	list := make([]api.EncryptionKey, 0, len(keys))
 	for _, key := range keys {
 		rows = append(rows, []string{
 			key.ID, keyState(key), strconv.FormatInt(key.Connections, 10), strconv.FormatInt(key.TOTPUsers, 10),
+			strconv.FormatInt(key.Apps, 10),
 		})
 		list = append(list, api.NewEncryptionKey(key))
 	}
@@ -179,7 +185,7 @@ func keyState(key service.EncryptionKey) string {
 		return "missing"
 	case !key.InFile:
 		return "given up"
-	case key.Connections > 0 || key.TOTPUsers > 0:
+	case key.Connections > 0 || key.TOTPUsers > 0 || key.Apps > 0:
 		return "in use"
 	}
 	return "unused"

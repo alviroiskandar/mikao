@@ -17,9 +17,13 @@ func warnUnrevoked(cmd *cobra.Command, results ...service.Revocation) (addresses
 			continue
 		}
 		addresses = append(addresses, r.Connection.Address())
+		where := "Misskey's settings"
+		if r.Connection.Software == service.SoftwareMastodon {
+			where = "the settings of the server"
+		}
 		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), escape(fmt.Sprintf(
-			"The old access token of %s may still be valid (%v). Its user can revoke it in Misskey's settings.",
-			r.Connection.Address(), r.Err), ""))
+			"The old access token of %s may still be valid (%v). Its user can revoke it in %s.",
+			r.Connection.Address(), r.Err, where), ""))
 	}
 	return addresses
 }

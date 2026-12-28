@@ -42,6 +42,18 @@ func readNewSecret(cmd *cobra.Command, what string) (config.Secret, error) {
 	return config.NewSecret(first), nil
 }
 
+// readSecret is readNewSecret for one that was made elsewhere, so that a
+// typing error does no harm. It asks once.
+func readSecret(cmd *cobra.Command, what string) (config.Secret, error) {
+	ctx, in := cmd.Context(), cmd.InOrStdin()
+	fd, isTerminal := terminal(in)
+	if !isTerminal {
+		return pipedSecret(ctx, in, what)
+	}
+	line, err := hiddenLine(ctx, fd, cmd.ErrOrStderr(), "The "+what+": ")
+	return config.NewSecret(line), err
+}
+
 func pipedSecret(ctx context.Context, in io.Reader, what string) (config.Secret, error) {
 	read, err := await(ctx, func() ([]byte, error) {
 		return io.ReadAll(io.LimitReader(in, maxInputBytes+1))
