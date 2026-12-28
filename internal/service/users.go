@@ -78,6 +78,10 @@ func (s *Service) createUser(ctx context.Context, actor Actor, name string, role
 	if err := checkName(name); err != nil {
 		return User{}, err
 	}
+	// Whoever is refused must not occupy the hasher, which logins need.
+	if err := s.read(ctx, actor, check); err != nil {
+		return User{}, err
+	}
 	hash, err := s.hashNew(ctx, password)
 	if err != nil {
 		return User{}, err
@@ -252,14 +256,22 @@ func (s *Service) ChangeRole(ctx context.Context, actor Actor, id uuid.UUID, rol
 // It does not work on oneself: whoever finds an open session must not be
 // able to take the user over without knowing the password.
 func (s *Service) ResetPassword(ctx context.Context, actor Actor, id uuid.UUID, password config.Secret) (User, error) {
+	if actor.isUser(id) {
+		return User{}, ErrNotAllowed
+	}
+	// As in createUser.
+	err := s.read(ctx, actor, func(op *operation) error {
+		_, err := op.userFor(ctx, id, authz.ManageUser)
+		return err
+	})
+	if err != nil {
+		return User{}, err
+	}
 	hash, err := s.hashNew(ctx, password)
 	if err != nil {
 		return User{}, err
 	}
 	return s.changeUser(ctx, actor, id, authz.ManageUser, func(op *operation, user db.User) (db.User, error) {
-		if actor.isUser(id) {
-			return db.User{}, ErrNotAllowed
-		}
 		changed, err := op.ChangeUserPassword(ctx, db.ChangeUserPasswordParams{ID: id, PasswordHash: hash})
 		if err != nil {
 			return db.User{}, writeError(err)
@@ -273,12 +285,9 @@ func (s *Service) ResetPassword(ctx context.Context, actor Actor, id uuid.UUID, 
 func (s *Service) changeUser(ctx context.Context, actor Actor, id uuid.UUID, action authz.Action, change func(*operation, db.User) (db.User, error)) (User, error) {
 	var user db.User
 	err := s.changeUsers(ctx, actor, func(op *operation) (err error) {
-		user, err = op.visibleUser(ctx, id)
+		user, err = op.userFor(ctx, id, action)
 		if err != nil {
 			return err
-		}
-		if !op.allowed(action, user.Role) {
-			return ErrNotAllowed
 		}
 		user, err = change(op, user)
 		return err
@@ -287,6 +296,18 @@ func (s *Service) changeUser(ctx context.Context, actor Actor, id uuid.UUID, act
 		return User{}, err
 	}
 	return newUser(user), nil
+}
+
+// userFor returns a user the actor may take the action on.
+func (op *operation) userFor(ctx context.Context, id uuid.UUID, action authz.Action) (db.User, error) {
+	user, err := op.visibleUser(ctx, id)
+	if err != nil {
+		return db.User{}, err
+	}
+	if !op.allowed(action, user.Role) {
+		return db.User{}, ErrNotAllowed
+	}
+	return user, nil
 }
 
 // visibleUser returns a user the actor may see.

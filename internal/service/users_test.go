@@ -184,6 +184,31 @@ func TestCreateUserPermissions(t *testing.T) {
 	}
 }
 
+// Hashing takes a turn that logins wait for. A short password is refused
+// where it would be hashed, so another error shows that it never came to
+// that.
+func TestRefusedBeforeHashing(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	f.add("root", authz.Superadmin)
+	alice, bob := f.add("alice", authz.User), f.add("bob", authz.User)
+	short := config.NewSecret("short")
+	_, createErr := f.CreateUser(t.Context(), service.AsUser(alice.ID), "new", authz.User, short)
+	_, ownErr := f.ResetPassword(t.Context(), service.AsUser(alice.ID), alice.ID, short)
+	_, otherErr := f.ResetPassword(t.Context(), service.AsUser(alice.ID), bob.ID, short)
+	_, bootstrapErr := f.Bootstrap(t.Context(), commandLine, "new", short)
+	for _, test := range []struct{ got, want error }{
+		{createErr, service.ErrNotAllowed},
+		{ownErr, service.ErrNotAllowed},
+		{otherErr, service.ErrNotFound},
+		{bootstrapErr, service.ErrSuperadminExists},
+	} {
+		if !errors.Is(test.got, test.want) {
+			t.Errorf("got %v, want %v", test.got, test.want)
+		}
+	}
+}
+
 // The actor's state counts as it is now, not as it was at the login.
 func TestActorsLoseTheirRights(t *testing.T) {
 	t.Parallel()
