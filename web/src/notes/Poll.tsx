@@ -36,6 +36,9 @@ export function Poll({ poll, emojis, vote }: Props) {
   const [all, setAll] = useState(false);
   const now = useNow();
   const total = poll.choices.reduce((sum, { votes }) => sum + votes, 0);
+  // Where several choices are allowed, the parts are those of the voters.
+  const { voters = null, votesHidden = false } = poll;
+  const whole = voters !== null && poll.multiple ? voters : total;
   const end = poll.expiresAt;
   const ended = end !== null && now !== null && Date.parse(end) <= now;
   const open =
@@ -51,10 +54,12 @@ export function Poll({ poll, emojis, vote }: Props) {
                 <PlainMfm text={text} emojis={emojis} />
                 {mine && <strong> (your vote)</strong>}
               </span>{" "}
-              <span className="muted">
-                {count(votes, "vote")},{" "}
-                {total && Math.round((votes / total) * 100)}%
-              </span>
+              {!votesHidden && (
+                <span className="muted">
+                  {count(votes, "vote")},{" "}
+                  {whole && Math.min(Math.round((votes / whole) * 100), 100)}%
+                </span>
+              )}
               {vote && open && !mine && (
                 <ConfirmButton
                   label="Vote"
@@ -67,7 +72,9 @@ export function Poll({ poll, emojis, vote }: Props) {
                   </p>
                 </ConfirmButton>
               )}
-              <progress aria-hidden="true" max={total || 1} value={votes} />
+              {!votesHidden && (
+                <progress aria-hidden="true" max={whole || 1} value={votes} />
+              )}
             </li>
           ),
         )}
@@ -78,7 +85,8 @@ export function Poll({ poll, emojis, vote }: Props) {
         </button>
       )}
       <p className="muted">
-        {count(total, "vote")}
+        {votesHidden ? "The votes show at the end" : count(total, "vote")}
+        {voters !== null && poll.multiple && ` of ${count(voters, "user")}`}
         {poll.multiple && " - several choices allowed"}
         {end !== null && (
           <>

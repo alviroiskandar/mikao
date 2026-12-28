@@ -153,6 +153,8 @@ var apiErrors = []struct {
 	{service.ErrKeyInvalid, http.StatusConflict, "key_refused", "The server no longer accepts the access token of this connection. It needs a new one."},
 	{service.ErrServerLacks, http.StatusUnprocessableEntity, "server_lacks", "This server lacks functions that mikao needs. It works with Misskey from 2026.9.0 on and with Sharkey from 2025.4.7 on."},
 	{service.ErrTimelineOff, http.StatusForbidden, "timeline_off", "The server, or a role that this account has there, turns this timeline off."},
+	{service.ErrNoTimeline, http.StatusNotFound, "no_timeline", "The server of this account has no such timeline."},
+	{service.ErrNotSupported, http.StatusForbidden, "not_supported", "mikao can only read with accounts on this server so far."},
 	{service.ErrUserUnresolved, http.StatusNotFound, "user_unresolved", "The server of this account does not know this user and could not find them on their own server."},
 	{service.ErrListHidden, http.StatusForbidden, "list_hidden", "This user does not let the account see this list."},
 	{service.ErrBlocked, http.StatusForbidden, "blocked", "This user blocks the account."},

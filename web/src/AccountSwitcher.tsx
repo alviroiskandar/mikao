@@ -73,7 +73,7 @@ function UnreadLink({ account }: { account: Account }) {
 }
 
 /** Identifies an account by its address; anybody can take any name. */
-export function Name({ account }: { account: Account }) {
+export function Name({ account }: { account: Omit<Account, "can"> }) {
   const problem = problemOf(account.state);
   return (
     <span className="account">

@@ -399,7 +399,7 @@ type View struct {
 	Accounts []Account `json:"accounts"`
 }
 
-// Account is a Misskey account that the reader has connected.
+// Account is an account on some server that the reader has connected.
 type Account struct {
 	// ID is that of the connection. What the browser keeps for an account
 	// is stored under it.
@@ -410,8 +410,11 @@ type Account struct {
 	AvatarURL   string `json:"avatarUrl"`   // may be empty
 	// ScheduledProblems is how many scheduled posts have failed or are
 	// unknown, and wait for the reader's decision.
-	ScheduledProblems int                     `json:"scheduledProblems"`
-	State             service.ConnectionState `json:"state"`
+	ScheduledProblems int `json:"scheduledProblems"`
+	// Can says what mikao can do with the account. Pages go by it, and do not
+	// know what the server runs.
+	Can   service.Abilities       `json:"can"`
+	State service.ConnectionState `json:"state"`
 }
 
 // Reader is what every page knows about the user who looks at it.

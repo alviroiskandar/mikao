@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { Reaction } from "../pagedata.gen";
+import { useWords } from "../words";
 import { CustomEmoji } from "./Emoji";
 
 /** A note can have thousands of different ones. */
@@ -8,13 +9,14 @@ const maxShown = 30;
 
 export function Reactions({ reactions }: { reactions: Reaction[] }) {
   const [all, setAll] = useState(false);
+  const words = useWords();
   if (reactions.length === 0) return null;
   const shown = all
     ? reactions
     : reactions.filter(({ mine }, index) => mine || index < maxShown);
   const rest = reactions.length - shown.length;
   return (
-    <ul className="reactions" aria-label="Reactions">
+    <ul className="reactions" aria-label={words.Reactions}>
       {shown.map(({ reaction, url, count, mine }) => (
         <li key={reaction} className={mine ? "mine" : undefined}>
           <ReactionEmoji reaction={reaction} url={url} /> {count}

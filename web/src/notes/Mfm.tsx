@@ -101,7 +101,7 @@ function tryParse<N extends MfmNode | MfmSimpleNode>(
   return [{ type: "text", props: { text } }];
 }
 
-const emoji = (name: string, urls: Record<string, string>) => (
+export const emoji = (name: string, urls: Record<string, string>) => (
   <CustomEmoji
     name={name}
     url={Object.hasOwn(urls, name) ? urls[name] : undefined}
@@ -109,7 +109,7 @@ const emoji = (name: string, urls: Record<string, string>) => (
 );
 
 /** Makes one node of many without keys, which a fixed text needs not. */
-function join(parts: ReactNode[]): ReactNode {
+export function join(parts: ReactNode[]): ReactNode {
   const merged: ReactNode[] = [];
   for (const part of parts) {
     const last = merged.at(-1);

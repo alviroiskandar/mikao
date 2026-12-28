@@ -12,7 +12,8 @@ export const useStream = () => useContext(StreamContext);
  */
 export function useDocumentStream({ account }: View, on: boolean): Stream {
   const [stream] = useState(() => new Stream());
-  const usable = on && account?.state === "active" ? account : null;
+  const usable =
+    on && account?.state === "active" && account.can.live ? account : null;
   // Each view has an object of its own for the same account.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {

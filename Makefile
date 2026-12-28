@@ -84,9 +84,10 @@ check-generated: | $(CACHE)
 			{ echo "$$file: has no query file; run \"make generate\"" >&2; exit 1; }; \
 	done
 
-# Writes the TypeScript definitions of internal/web/pagedata.
+# Writes the TypeScript definitions of internal/web/pagedata, and samples of
+# texts that internal/richtext has read.
 web-types: | $(CACHE)
-	$(RUN) $(GO_IMAGE) go test ./internal/web/pagedata -run TypeScriptIsCurrent -update
+	$(RUN) $(GO_IMAGE) go test ./internal/web/pagedata ./internal/richtext -run 'TypeScriptIsCurrent|SamplesAreCurrent' -update
 
 # Packages may not run scripts while they are installed. npm rewrites
 # the target; touch makes it newer than the lock file in any case.

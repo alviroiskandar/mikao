@@ -554,12 +554,25 @@ export interface EditScheduled {
   gone: boolean;
 }
 
+export type Words = "notes" | "posts";
+
+export interface Abilities {
+  timelines: Array<TimelineName>;
+  write: boolean;
+  follow: boolean;
+  notifications: boolean;
+  live: boolean;
+  homeEnds: boolean;
+  words: Words;
+}
+
 export interface Account {
   id: string;
   address: string;
   displayName: string;
   avatarUrl: string;
   scheduledProblems: number;
+  can: Abilities;
   state: ConnectionState;
 }
 

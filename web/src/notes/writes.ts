@@ -67,14 +67,15 @@ const unclearRenote: Record<string, string> = {
 };
 
 /**
- * What the account of the page can do with a note, or null without one. The
+ * What the account of the page can do with a note, or null if there is none or
+ * mikao only reads with it. The
  * page shows a reaction at once, and takes it back if it fails: then the
  * function throws an ApiError.
  */
 export function useNoteWrites(note: Note) {
   const { current } = useAccounts();
   const report = useReportNote();
-  if (current === null) return null;
+  if (!current?.can.write) return null;
   const path = noteApi(current, note.id);
 
   async function change(expected: Note, ask: () => Promise<ChangedNote>) {

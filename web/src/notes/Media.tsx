@@ -152,8 +152,9 @@ function Download({ file, url }: { file: NoteFile; url: URL }) {
         <bdi>{fileName(file)}</bdi>
       </External>{" "}
       <span className="muted">
-        {/^[\w.+-]+\/[\w.+-]+$/.test(file.type) && `${file.type}, `}
-        {bytes(file.size)}
+        {/^[\w.+-]+\/[\w.+-]+$/.test(file.type) &&
+          `${file.type}${file.size > 0 ? ", " : ""}`}
+        {file.size > 0 && bytes(file.size)}
       </span>
       {file.description && (
         <p dir="auto" lang="">

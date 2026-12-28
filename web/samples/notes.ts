@@ -1,10 +1,12 @@
 import type {
+  ContentNode,
   MisskeyUser,
   Note,
   NoteFile,
   NoteRef,
   Reaction,
 } from "../src/pagedata.gen";
+import { content } from "./content.gen";
 
 export interface Sample {
   title: string;
@@ -107,6 +109,20 @@ export function samples(media: string): Sample[] {
     author: bob,
     text: `$[position.x=-3,y=-4 $[scale.x=5,y=5 ${"█".repeat(40)}]]`,
   });
+
+  /** A post of a Mastodon server. */
+  const post = (
+    title: string,
+    nodes: ContentNode[],
+    more: Partial<Note> = {},
+  ) =>
+    sample(title, {
+      text: "As a program without the tree would show it",
+      content: nodes,
+      accepts: "likes",
+      ...more,
+    });
+  const quotedPost = noteWith({ id: "n5", text: "x", content: content.rich });
 
   return [
     sample("Plain text", {
@@ -308,6 +324,53 @@ export function samples(media: string): Sample[] {
     sample("Bot", {
       author: { ...bob, isBot: true, name: "" },
       text: "It is 12:00.",
+    }),
+    post("Post", content.ordinary, { editedAt: "2026-12-01T09:40:00.000Z" }),
+    post("Post with everything", content.rich, {
+      renotesCount: 2,
+      renoted: true,
+    }),
+    post("Post with hostile links", content.links),
+    post("Post with code", content.code),
+    post("Post with bad nesting", content.nesting),
+    post("Post with deep nesting", content.deep),
+    post("Long post", content.long),
+    post("Post without an end", [
+      ...Array.from(
+        { length: 700 },
+        (): ContentNode => ({ kind: "pre", text: "x" }),
+      ),
+      { kind: "cut" },
+    ]),
+    post("Post with stacked characters", content.stacked),
+    post("Post with Misskey's markup", content.markup, {
+      cw: "**not bold** $[x2 not large] :cat:",
+    }),
+    post("Filtered post", content.ordinary, {
+      filtered: { by: ["Spoilers"], hidden: false },
+      files: [file({})],
+    }),
+    post("Reply to a post that a filter hides", content.ordinary, {
+      reply: refTo(
+        noteWith({
+          id: "n6",
+          content: [],
+          filtered: { by: ["No"], hidden: true },
+        }),
+      ),
+    }),
+    post("Quote of a post", [], { text: "", renote: refTo(quotedPost) }),
+    post("Quote that waits", content.ordinary, { quoteState: "pending" }),
+    post("Poll whose votes are hidden", [], {
+      text: "",
+      hasPoll: true,
+      poll: {
+        multiple: true,
+        expiresAt: "2026-12-02T09:30:00.000Z",
+        choices: [{ text: "**Yes**", votes: 0, mine: false }],
+        votesHidden: true,
+        voters: 3,
+      },
     }),
   ];
 }
