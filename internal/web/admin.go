@@ -120,6 +120,7 @@ func (a *admin) userPage(r *http.Request, login service.Login) (page, error) {
 		Self:          user.ID == login.User.ID,
 		Manage:        may.Manage,
 		ResetPassword: may.ResetPassword,
+		DisableTOTP:   may.DisableTOTP,
 		Roles:         roles,
 	}}, nil
 }

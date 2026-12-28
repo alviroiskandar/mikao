@@ -1,18 +1,15 @@
 import { Administration } from "../Administration";
 import { send } from "../api";
 import { Field, Form, RoleField } from "../Form";
-import {
-  GeneratedPassword,
-  type UserWithPassword,
-  useGeneratedPassword,
-} from "../GeneratedPassword";
+import { GeneratedPassword, type UserWithPassword } from "../GeneratedPassword";
 import { Link } from "../Link";
 import type { AdminNewUser as Data } from "../pagedata.gen";
+import { useSecret } from "../useSecret";
 
 const focus = (element: HTMLElement | null) => element?.focus();
 
 export function AdminNewUser({ data }: { data: Data }) {
-  const [created, setCreated] = useGeneratedPassword();
+  const [created, setCreated] = useSecret<UserWithPassword>();
   return (
     <Administration section="/admin/users">
       <h1>New user</h1>

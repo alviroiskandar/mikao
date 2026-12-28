@@ -86,8 +86,19 @@ type Login struct {
 // AccountSettings is the page on one's own mikao user.
 type AccountSettings struct {
 	Name string `json:"name"`
+	TOTP TOTP   `json:"totp"`
 	// Sessions has the last used first.
 	Sessions []Session `json:"sessions"`
+}
+
+// TOTP is the state of the reader's second login step. The secret and the
+// recovery codes are never in the data of a page.
+type TOTP struct {
+	On bool `json:"on"`
+	// SecretLost is whether codes from the app cannot be checked any more.
+	SecretLost bool `json:"secretLost"`
+	// RecoveryCodes is how many are left.
+	RecoveryCodes int64 `json:"recoveryCodes"`
 }
 
 // Session is one of the reader's sessions.
@@ -144,6 +155,7 @@ type AdminUser struct {
 	Self          bool `json:"self"`
 	Manage        bool `json:"manage"`
 	ResetPassword bool `json:"resetPassword"`
+	DisableTOTP   bool `json:"disableTotp"`
 	// Roles are the others the reader may give the user.
 	Roles []authz.Role `json:"roles"`
 }

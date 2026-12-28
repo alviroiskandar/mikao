@@ -45,6 +45,12 @@ export interface Login {
   next: string;
 }
 
+export interface TOTP {
+  on: boolean;
+  secretLost: boolean;
+  recoveryCodes: number;
+}
+
 export interface Session {
   id: string;
   current: boolean;
@@ -56,6 +62,7 @@ export interface Session {
 
 export interface AccountSettings {
   name: string;
+  totp: TOTP;
   sessions: Array<Session>;
 }
 
@@ -103,6 +110,7 @@ export interface AdminUser {
   self: boolean;
   manage: boolean;
   resetPassword: boolean;
+  disableTotp: boolean;
   roles: Array<Role>;
 }
 

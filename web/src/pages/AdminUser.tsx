@@ -3,17 +3,14 @@ import { useRef, useState } from "react";
 import { Administration } from "../Administration";
 import { send } from "../api";
 import { ActionButton, ConfirmButton, Field, Form, RoleField } from "../Form";
-import {
-  GeneratedPassword,
-  type UserWithPassword,
-  useGeneratedPassword,
-} from "../GeneratedPassword";
+import { GeneratedPassword, type UserWithPassword } from "../GeneratedPassword";
 import { Link, useNavigate } from "../Link";
 import type { AdminUser as Data, Role } from "../pagedata.gen";
 import { Time } from "../Time";
+import { useSecret } from "../useSecret";
 
 export function AdminUser({ data }: { data: Data }) {
-  const { user, self, manage, resetPassword, roles } = data;
+  const { user, self, manage, resetPassword, disableTotp, roles } = data;
   const [unrevoked, setUnrevoked] = useState<string[]>();
   if (unrevoked) return <Unrevoked name={user.name} accounts={unrevoked} />;
   return (
@@ -24,6 +21,8 @@ export function AdminUser({ data }: { data: Data }) {
         <dd>{user.role}</dd>
         <dt>State</dt>
         <dd>{user.disabled ? "disabled" : "enabled"}</dd>
+        <dt>Second login step</dt>
+        <dd>{user.totp ? "on" : "off"}</dd>
         <dt>Created</dt>
         <dd>
           <Time value={user.createdAt} exact />
@@ -51,6 +50,7 @@ export function AdminUser({ data }: { data: Data }) {
       {manage && <Rename data={data} />}
       {roles.length > 0 && <ChangeRole data={data} />}
       {resetPassword && <ResetPassword data={data} />}
+      {disableTotp && <DisableTotp data={data} />}
       {manage && <Access data={data} left={setUnrevoked} />}
     </Administration>
   );
@@ -142,7 +142,7 @@ function ChangeRole({ data }: { data: Data }) {
 
 function ResetPassword({ data }: { data: Data }) {
   const { name } = data.user;
-  const [answer, setAnswer] = useGeneratedPassword();
+  const [answer, setAnswer] = useSecret<UserWithPassword>();
   return (
     <section>
       <h2>Password</h2>
@@ -162,11 +162,36 @@ function ResetPassword({ data }: { data: Data }) {
           mikao makes up a new one and shows it to you. The old one stops
           working, and all sessions of {name} end.
         </p>
+        {data.user.totp && (
+          <p>{name} still needs a code from an app for each login.</p>
+        )}
       </ConfirmButton>
       <div role="status">
         {/* The name as it is now, should it change afterwards. */}
         {answer && <GeneratedPassword {...answer} name={name} />}
       </div>
+    </section>
+  );
+}
+
+function DisableTotp({ data }: { data: Data }) {
+  const { name } = data.user;
+  const { reload } = useNavigate();
+  return (
+    <section>
+      <h2>Second login step</h2>
+      <ConfirmButton
+        label="Turn off"
+        question={`Turn the second login step of ${name} off?`}
+        action={() => send("POST", `${pathOf(data)}/disable-totp`)}
+        done={reload}
+      >
+        <p>
+          This is for users who have lost their app and their recovery codes.
+          Make sure that it is really {name} who asks: from then on, the
+          password alone is enough. All sessions of {name} end.
+        </p>
+      </ConfirmButton>
     </section>
   );
 }

@@ -209,7 +209,9 @@ func TestAdministratorTurnsTOTPOff(t *testing.T) {
 		t.Error("the reset has turned it off")
 	}
 	checkError(t, "after the reset", s.browser().tryLogin("alice", reset.Password), http.StatusForbidden, "code_required")
-	if w := admin.send("GET", pagesAPI+"/admin/users/"+s.alice.ID.String(), ""); strings.Contains(w.Body.String(), "ecovery") {
+	w := admin.send("GET", pagesAPI+"/admin/users/"+s.alice.ID.String(), "")
+	contains(t, w.Body.String(), `"totp":true`, `"disableTotp":true`)
+	if strings.Contains(w.Body.String(), "ecovery") {
 		t.Errorf("the page says more than that it is on: %s", w.Body)
 	}
 	if got := decoded[apitypes.User](t, admin.send("POST", path+"/disable-totp", ""), http.StatusOK); got.TOTP {

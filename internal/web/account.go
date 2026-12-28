@@ -49,7 +49,11 @@ func (a *account) settingsPage(r *http.Request, login service.Login) (page, erro
 	if err != nil {
 		return page{}, err
 	}
-	data := pagedata.AccountSettings{Name: login.User.Name, Sessions: []pagedata.Session{}}
+	state, err := a.service.GetTOTP(r.Context(), login.Actor())
+	if err != nil {
+		return page{}, err
+	}
+	data := pagedata.AccountSettings{Name: login.User.Name, TOTP: pagedata.TOTP(state), Sessions: []pagedata.Session{}}
 	for _, session := range sessions {
 		data.Sessions = append(data.Sessions, pagedata.Session{
 			ID:         session.ID.String(),

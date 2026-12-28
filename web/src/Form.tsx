@@ -1,4 +1,11 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import {
+  type ChangeEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 
 import { ApiError } from "./api";
 import { Link, useNavigate } from "./Link";
@@ -219,15 +226,86 @@ interface FieldProps {
   autoComplete: string;
   defaultValue?: string;
   hint?: string;
+  /** Which keyboard a phone shows. */
+  inputMode?: "numeric";
+  /** Whether it takes the focus when it appears. */
+  focused?: boolean;
+  onChange?: (event: ChangeEvent<HTMLInputElement>) => void;
 }
 
-export function Field({ label, hint, ...input }: FieldProps) {
+const focus = (element: HTMLElement | null) => element?.focus();
+
+export function Field({ label, hint, focused, ...input }: FieldProps) {
   return (
     <label className="field">
       <span>{label}</span>
-      <input {...input} required autoCapitalize="none" spellCheck={false} />
+      <input
+        {...input}
+        ref={focused ? focus : null}
+        required
+        autoCapitalize="none"
+        spellCheck={false}
+      />
       {hint && <small>{hint}</small>}
     </label>
+  );
+}
+
+/** Tells password managers whose password a form asks for. */
+export function OwnName({ name }: { name: string }) {
+  return (
+    <input
+      type="text"
+      name="username"
+      autoComplete="username"
+      value={name}
+      readOnly
+      hidden
+    />
+  );
+}
+
+/**
+ * The code of the second login step, under the name "code". Recovery codes
+ * have letters, which the keyboard for numbers lacks, so they have a field
+ * of their own.
+ */
+export function CodeField({ focused = false }: { focused?: boolean }) {
+  const ready = useReady();
+  const [recovery, setRecovery] = useState(false);
+  const [switched, setSwitched] = useState(false);
+  return (
+    <div className="code">
+      {recovery ? (
+        <Field
+          key="recovery"
+          label="Recovery code"
+          name="code"
+          autoComplete="off"
+          hint="One of those you got when you turned the second login step on. Each works once."
+          focused
+        />
+      ) : (
+        <Field
+          key="app"
+          label="Code from your authenticator app"
+          name="code"
+          autoComplete="one-time-code"
+          inputMode="numeric"
+          focused={focused || switched}
+        />
+      )}
+      <button
+        type="button"
+        disabled={!ready}
+        onClick={() => {
+          setRecovery(!recovery);
+          setSwitched(true);
+        }}
+      >
+        {recovery ? "Use a code from the app" : "Use a recovery code"}
+      </button>
+    </div>
   );
 }
 
