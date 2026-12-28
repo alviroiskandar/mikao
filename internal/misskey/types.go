@@ -115,6 +115,14 @@ const (
 	VisibilitySpecified Visibility = "specified" // the users named
 )
 
+// Values returns all visibilities.
+func (Visibility) Values() []string {
+	return []string{
+		string(VisibilityPublic), string(VisibilityHome),
+		string(VisibilityFollowers), string(VisibilitySpecified),
+	}
+}
+
 // Note is a note. The note a reply or renote refers to is less detailed;
 // see Reply.
 type Note struct {
