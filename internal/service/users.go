@@ -142,10 +142,8 @@ func (s *Service) ListUsers(ctx context.Context, actor Actor, request PageReques
 	var users []db.User
 	err = s.read(ctx, actor, func(op *operation) error {
 		var roles []string
-		for _, role := range authz.Roles {
-			if op.allowed(authz.ManageUser, role) {
-				roles = append(roles, string(role))
-			}
+		for _, role := range manageableRoles(op.role) {
+			roles = append(roles, string(role))
 		}
 		if roles == nil {
 			return ErrNotAllowed
