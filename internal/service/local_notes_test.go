@@ -214,3 +214,117 @@ func TestScheduledLocalNotes(t *testing.T) {
 		t.Errorf("got %q", text)
 	}
 }
+
+// A note that was made is made, but its author learns at once who sees it.
+func TestOtherAudienceThanAskedFor(t *testing.T) {
+	t.Parallel()
+	f := newConnected(t)
+	alice := f.add("alice", authz.User)
+	actor := service.AsUser(alice.ID)
+	c, _ := f.connect(alice, f.server, "ali")
+	followers := local("x")
+	followers.Visibility = misskey.VisibilityFollowers
+	for name, test := range map[string]struct {
+		post  service.Post
+		makes map[string]any
+		says  []string
+	}{
+		"as asked for":      {local("x"), nil, nil},
+		"leaves":            {local("x"), map[string]any{"localOnly": false}, []string{"does not stay"}},
+		"leaves, no field":  {local("x"), map[string]any{"localOnly": nil}, []string{"does not stay"}},
+		"stays":             {public("x"), map[string]any{"localOnly": true}, []string{"keeps the note to itself"}},
+		"narrower":          {public("x"), map[string]any{"visibility": "home"}, []string{`"home" now, and not "public"`}},
+		"wider":             {followers, map[string]any{"visibility": "public"}, []string{`"public" now, and not "followers"`}},
+		"both":              {followers, map[string]any{"visibility": "home", "localOnly": false}, []string{"does not stay", `"home"`}},
+		"unknown":           {public("x"), map[string]any{"visibility": "<all>"}, []string{"does not know", `not "public"`}},
+		"not described":     {public("x"), map[string]any{"visibility": nil}, nil},
+		"nor who wrote it":  {local("x"), map[string]any{"localOnly": false, "user": map[string]any{}}, []string{"does not stay"}},
+		"both as asked for": {followers, nil, nil},
+	} {
+		f.server.SetMaking(test.makes)
+		before, key := len(f.server.Posts()), service.NewSubmissionKey()
+		times := []string{"", ", asked again"} // The first answer may have got lost.
+		if name == "stays" || name == "nor who wrote it" {
+			// Then nothing tells whether it had to stay because of another
+			// note, or the note cannot be read.
+			times = times[:1]
+		}
+		for _, time := range times {
+			posted, err := f.Post(t.Context(), actor, c.ID, key, test.post)
+			must(t, err)
+			if (posted.Warning == "") != (test.says == nil) || strings.Contains(posted.Warning, "<") {
+				t.Errorf("%s%s: got %q", name, time, posted.Warning)
+			}
+			for _, says := range test.says {
+				if !strings.Contains(posted.Warning, says) {
+					t.Errorf("%s%s: got %q, want %q", name, time, posted.Warning, says)
+				}
+			}
+		}
+		if n := len(f.server.Posts()) - before; n != 1 {
+			t.Errorf("%s: %d notes were posted", name, n)
+		}
+	}
+
+	note := f.server.AddNotes(misskeytest.FakeNote{By: "uma", Text: "local", More: map[string]any{"localOnly": true}})[0]
+	reply := public("x")
+	reply.ReplyID = note
+	f.server.SetMaking(nil)
+	key := service.NewSubmissionKey()
+	for range 2 {
+		posted, err := f.Post(t.Context(), actor, c.ID, key, reply)
+		if err != nil || posted.Warning != "" {
+			t.Errorf("a reply that has to stay: got %q, %v", posted.Warning, err)
+		}
+	}
+	f.server.SetMaking(map[string]any{"localOnly": false})
+	posted, err := f.Renote(t.Context(), actor, c.ID, service.NewSubmissionKey(), note, "")
+	if err != nil || !strings.Contains(posted.Warning, "does not stay") {
+		t.Errorf("a renote: got %q, %v", posted.Warning, err)
+	}
+}
+
+func TestScheduledPostForOthers(t *testing.T) {
+	t.Parallel()
+	p := newPlanned(t)
+	made := p.schedule(p.c, inAnHour(), local("x"))
+	p.server.SetMaking(map[string]any{"localOnly": false})
+	p.moveTo(made, time.Second)
+	p.settled()
+	got := p.want("posted", made, service.ScheduledPosted, service.ProblemOtherAudience)
+	if got.NoteID == "" || !strings.Contains(got.ProblemDetail, "does not stay") {
+		t.Errorf("got %+v", got)
+	}
+	problems := func(want int) {
+		t.Helper()
+		counts, err := p.CountScheduledProblems(t.Context(), p.actor)
+		if err != nil || counts[p.c.ID] != want {
+			t.Errorf("got %v, %v, want %d", counts, err, want)
+		}
+	}
+	problems(1)
+	// It comes before later ones, or its owner might not find it.
+	p.server.SetMaking(nil)
+	p.moveTo(p.schedule(p.c, inAnHour(), public("later")), time.Second)
+	p.settled()
+	list, err := p.ListScheduled(t.Context(), p.actor, p.c.ID)
+	if err != nil || len(list.Posted) != 2 || list.Posted[0].ID != made.ID {
+		t.Errorf("got %+v, %v", list, err)
+	}
+	// It is posted, whatever its owner says.
+	_, err = p.ResolveScheduled(t.Context(), p.actor, p.c.ID, made.ID, 0, false)
+	wantError(t, "not posted", err, service.ErrScheduledPosted)
+	_, err = p.ResolveScheduled(t.Context(), p.actor, p.c.ID, made.ID, got.Version-1, true)
+	wantError(t, "another version", err, service.ErrScheduledChanged)
+	_, err = p.ResolveScheduled(t.Context(), p.actor, p.c.ID, made.ID, got.Version, true)
+	must(t, err)
+	now := p.want("known", made, service.ScheduledPosted, "")
+	if now.NoteID != got.NoteID || !now.ChangedAt.Equal(got.ChangedAt) {
+		t.Errorf("got %+v, want it like %+v", now, got)
+	}
+	problems(0)
+	_, err = p.ResolveScheduled(t.Context(), p.actor, p.c.ID, made.ID, 0, true)
+	wantError(t, "again", err, service.ErrScheduledPosted)
+	p.settled()
+	wantPosts(t, "once", p.server, "ali: x", "ali: later")
+}

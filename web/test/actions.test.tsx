@@ -174,12 +174,21 @@ test("a renote names the account, and is sent once", async () => {
   );
   answers.set(
     path,
-    json({ account: "alice@misskey.example", id: "r1", note: null }, 201),
+    json(
+      {
+        account: "alice@misskey.example",
+        id: "r1",
+        note: null,
+        warning: "It is public now.",
+      },
+      201,
+    ),
   );
   await confirmIt();
   const [first, second] = asked.map(({ body }) => body);
   expect(first).toEqual({ key: expect.any(String), connection: "1" });
   expect(second).toEqual(first);
+  expect(text()).toContain("It is public now.");
   expect(text()).toContain("2 renotes");
   expect(has("Renote")).toBe(false);
 
@@ -288,11 +297,20 @@ test("a reply is written in place", async () => {
   await click("Reply"); // The draft is still there.
   answers.set(
     `POST ${api}/notes`,
-    json({ account: "alice@misskey.example", id: "p1", note: null }, 201),
+    json(
+      {
+        account: "alice@misskey.example",
+        id: "p1",
+        note: null,
+        warning: "It is home now.",
+      },
+      201,
+    ),
   );
   await click("Post as alice@misskey.example");
   expect(asked.at(-1)?.body).toMatchObject({ post: { text: "hi" } });
   expect(text()).toContain("Posted as alice@misskey.example.");
+  expect(text()).toContain("It is home now.");
   expect(text()).toContain("1 reply");
   expect(document.querySelector("form")).toBeNull();
 });

@@ -135,7 +135,7 @@ func (s *Service) changeNote(ctx context.Context, actor Actor, id uuid.UUID, act
 		if adjust != nil {
 			adjust(&n)
 		}
-		now = a.posted(ctx, n).Note
+		now = a.presentable(ctx, n)
 		return nil
 	})
 	return now, explainRefusal(err)

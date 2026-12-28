@@ -36,6 +36,13 @@ export function NoteActions({ note, renote }: Props) {
   return <Buttons note={note} renote={renote} writes={writes} />;
 }
 
+interface Said {
+  text: string;
+  href?: string;
+  /** What the server did otherwise than asked. */
+  warning?: string;
+}
+
 type Open = "reply" | "quote" | "react" | null;
 
 /** What Misskey stores for a like. */
@@ -46,12 +53,10 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
   const pages = useAccountPages();
   const ready = useReady();
   const [open, setOpen] = useState<Open>(null);
-  const [said, setSaid] = useState<{ text: string; href?: string } | null>(
-    null,
-  );
+  const [said, setSaid] = useState<Said | null>(null);
   const [renoted, setRenoted] = useState("");
   const renoteKey = useRef("");
-  const newRenote = useRef("");
+  const newRenote = useRef({ id: "", warning: "" });
   const own = isOwn(note, account);
   const mine = mineOf(note);
   // Of those for some only, the author may still pass on their own.
@@ -109,11 +114,12 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
             renoteKey.current ||= crypto.randomUUID();
             const posted = await writes.renote(renoteKey.current);
             renoteKey.current = "";
-            newRenote.current = posted.id;
+            newRenote.current = posted;
           }}
           done={() => {
-            setRenoted(newRenote.current);
-            setSaid({ text: `Renoted as ${account.address}.` });
+            const { id, warning } = newRenote.current;
+            setRenoted(id);
+            setSaid({ text: `Renoted as ${account.address}.`, warning });
           }}
         >
           <p>
@@ -217,6 +223,12 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
               <Link href={said.href}>Show it</Link>
             </>
           )}
+          {said.warning && (
+            <>
+              {" "}
+              <strong className="problem">{said.warning}</strong>
+            </>
+          )}
         </span>
       )}
       {open === "react" && (
@@ -232,10 +244,14 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
           noteId={note.id}
           quote={open === "quote"}
           close={() => setOpen(null)}
-          posted={({ account, id }) => {
+          posted={({ account, id, warning }) => {
             if (open === "reply") writes.reportReply();
             setOpen(null);
-            setSaid({ text: `Posted as ${account}.`, href: pages.note(id) });
+            setSaid({
+              text: `Posted as ${account}.`,
+              href: pages.note(id),
+              warning,
+            });
           }}
           scheduled={({ account }) => {
             setOpen(null);

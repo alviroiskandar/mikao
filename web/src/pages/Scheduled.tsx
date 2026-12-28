@@ -233,6 +233,13 @@ function Item({ post, account, usable, tell }: ItemProps) {
             It was posted
           </ActionButton>
         )}
+        {state === "posted" && problem && (
+          <ActionButton
+            action={() => act("POST", "/resolve", { version, posted: true })}
+          >
+            I know about this
+          </ActionButton>
+        )}
         {state === "unknown" && usable && (
           <ActionButton
             action={() => act("POST", "/resolve", { version, posted: false })}

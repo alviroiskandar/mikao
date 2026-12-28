@@ -584,6 +584,7 @@ export interface Posted {
   account: string;
   id: string;
   note: Note | null;
+  warning: string;
 }
 
 export interface ChangedNote {

@@ -432,6 +432,10 @@ func changeNoteCommand(account *accountFlags, use, short, done string, args int,
 }
 
 func presentPosted(cmd *cobra.Command, done string, p api.Posted) error {
+	if p.Warning != "" {
+		// Not an error: whoever tries again would post it twice.
+		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), p.Warning)
+	}
 	return presentText(cmd, p, aboutNote(done+" as "+p.Account, p.ID, p.Note))
 }
 

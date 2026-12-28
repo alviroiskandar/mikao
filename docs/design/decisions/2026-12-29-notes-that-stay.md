@@ -24,6 +24,12 @@ stay only if the server has just listed `localOnly`.
   tried again like after any failure before it was sent. The note itself would
   most likely fail then, too.
 
+A server can also list the parameter and not follow it. So the note that it
+describes afterwards is compared with what was asked for, as is its
+visibility, and the author learns of a difference at once. The note is not
+deleted by itself: others may have seen it already, and deleting it is for its
+author to decide.
+
 Rejected:
 
 - Posting if it is not known, and telling the author afterwards. That is too

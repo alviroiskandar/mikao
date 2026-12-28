@@ -179,3 +179,13 @@ func TestNotesThatCannotStay(t *testing.T) {
 		t.Errorf("sent were %+v and %+v", posts, files)
 	}
 }
+
+func TestNoteForOthersThanChosen(t *testing.T) {
+	c := newAccountCLI(t)
+	connection, _ := c.connect("alice", c.server, "ali")
+	c.server.SetMaking(map[string]any{"localOnly": false})
+	out, errOut := c.run(exitOK, "", "note", "post", "x", "--local-only", "--json", "--account", connection.Account)
+	if warning := decode[api.Posted](t, out).Warning; !strings.Contains(warning, "does not stay") || errOut != warning+"\n" {
+		t.Errorf("got %q and %q", warning, errOut)
+	}
+}

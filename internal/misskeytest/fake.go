@@ -39,6 +39,7 @@ type Fake struct {
 	lacking  []string
 	ignoring []string
 	untold   bool
+	making   map[string]any
 	fakeNotes
 	fakeUsers
 	fakeNotifications
@@ -195,6 +196,14 @@ func (f *Fake) SetUntold(untold bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.untold = untold
+}
+
+// SetMaking has the server give new notes these fields, as Misskey calls
+// them, whatever it is asked for.
+func (f *Fake) SetMaking(fields map[string]any) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.making = fields
 }
 
 // parameters answers what an endpoint takes, of which it knows only one.

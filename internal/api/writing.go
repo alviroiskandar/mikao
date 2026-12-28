@@ -13,11 +13,14 @@ type Posted struct {
 	// Note is null if the server did not describe it. It exists all the
 	// same.
 	Note *Note `json:"note"`
+	// Warning says for people what the server has changed about who can see
+	// the note, or is empty.
+	Warning string `json:"warning"`
 }
 
 // NewPosted presents a note that was posted with a connection.
 func NewPosted(c service.Connection, p service.Posted) Posted {
-	return Posted{Account: c.Address(), ID: p.ID, Note: optionalNote(p.Note)}
+	return Posted{Account: c.Address(), ID: p.ID, Note: optionalNote(p.Note), Warning: p.Warning}
 }
 
 // ChangedNote is a note after a reaction or a vote.

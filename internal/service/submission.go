@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -51,11 +53,15 @@ type Posted struct {
 	// Note is nil if the server did not describe the note in a way that
 	// can be shown. It was posted all the same.
 	Note *misskey.Note
+	// Warning says in sentences what the server has made otherwise than
+	// asked for, so that others see the note than its author wants. It is
+	// empty if there is nothing to say.
+	Warning string
 }
 
 // submit posts a note, unless one was posted with the same key: then it
-// returns that one. content is what makes the note another one. prepare
-// checks it and says what to send; as long as it fails, nothing is sent.
+// returns that one. content is what makes the note another one, and wish has
+// the audience that its author asks for, as far as they do. prepare checks it and says what to send; as long as it fails, nothing is sent.
 //
 // The error is ErrStillSending, ErrKeyUsed or ErrAlreadyScheduled if the key
 // is taken, or
@@ -63,7 +69,7 @@ type Posted struct {
 // After any other error it was not, and the key can be used again.
 //
 // This goes on if the caller gives up, so that the outcome is known.
-func (a *activeAccount) submit(ctx context.Context, key string, content any, prepare func(context.Context) (misskey.NewNote, error)) (Posted, error) {
+func (a *activeAccount) submit(ctx context.Context, key string, content any, wish misskey.NewNote, prepare func(context.Context) (misskey.NewNote, error)) (Posted, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sendingLimit)
 	defer cancel()
 	encoded, err := json.Marshal(content)
@@ -81,7 +87,7 @@ func (a *activeAccount) submit(ctx context.Context, key string, content any, pre
 		return Posted{}, fmt.Errorf("remember a note before it is posted: %w", err)
 	}
 	if claimed == 0 {
-		return a.submitted(ctx, keyHash, contentHash)
+		return a.submitted(ctx, keyHash, contentHash, wish)
 	}
 
 	posted, err := a.post(ctx, prepare)
@@ -115,25 +121,53 @@ func (a *activeAccount) post(ctx context.Context, prepare func(context.Context) 
 	if err != nil {
 		return Posted{}, err
 	}
-	return a.posted(ctx, made), nil
+	return a.posted(ctx, note, made), nil
 }
 
 // posted presents a note that exists. Nothing about it is an error: that
 // would look as if it had not been posted.
-func (a *activeAccount) posted(ctx context.Context, n misskey.Note) Posted {
-	result := Posted{ID: n.ID}
-	if n.User.ID == "" || n.User.Username == "" {
-		return result
-	}
+func (a *activeAccount) posted(ctx context.Context, asked misskey.NewNote, n misskey.Note) Posted {
+	return Posted{ID: n.ID, Note: a.presentable(ctx, n), Warning: otherAudience(asked, n)}
+}
+
+// presentable completes a note, or returns nil if it cannot be shown.
+func (a *activeAccount) presentable(ctx context.Context, n misskey.Note) *misskey.Note {
 	notes := []misskey.Note{n}
-	if a.complete(ctx, notes) == nil {
-		result.Note = &notes[0]
+	if n.User.ID == "" || n.User.Username == "" || a.complete(ctx, notes) != nil {
+		return nil
 	}
-	return result
+	return &notes[0]
+}
+
+// otherAudience says how the audience of a note that was made differs from
+// what was asked for, or returns nothing. mikao asks for nothing that it knows
+// a server to change, but servers have rules of their own, and new ones.
+func otherAudience(asked misskey.NewNote, made misskey.Note) string {
+	if made.Visibility == "" {
+		return "" // The server did not describe the note.
+	}
+	var said []string
+	if asked.Visibility != "" && made.Visibility != asked.Visibility {
+		now := "something that mikao does not know"
+		if slices.Contains(fromWidest, made.Visibility) {
+			now = `"` + string(made.Visibility) + `"`
+		}
+		said = append(said, fmt.Sprintf("The server has changed who can see the note: that is %s now, and not %q.", now, asked.Visibility))
+	}
+	switch {
+	case asked.LocalOnly && !made.LocalOnly:
+		said = append(said, "The note does not stay on its server: the server sends it to others too.")
+	case made.LocalOnly && !asked.LocalOnly:
+		said = append(said, "The server keeps the note to itself: nobody on other servers gets it.")
+	}
+	if len(said) == 0 {
+		return ""
+	}
+	return strings.Join(append(said, "If you do not want that, delete the note."), " ")
 }
 
 // submitted returns what became of an earlier request with the same key.
-func (a *activeAccount) submitted(ctx context.Context, keyHash, contentHash []byte) (Posted, error) {
+func (a *activeAccount) submitted(ctx context.Context, keyHash, contentHash []byte, wish misskey.NewNote) (Posted, error) {
 	earlier, err := db.New(a.service.pool).GetSubmission(ctx, db.GetSubmissionParams{
 		ConnectionID: a.connection.ID, KeyHash: keyHash, Sending: sendingKnown,
 	})
@@ -153,7 +187,10 @@ func (a *activeAccount) submitted(ctx context.Context, keyHash, contentHash []by
 		if err != nil {
 			return Posted{ID: earlier.NoteID}, nil
 		}
-		return a.posted(ctx, n), nil
+		// It may have had to stay on the server because of another note, which
+		// is not read again.
+		wish.LocalOnly = wish.LocalOnly || n.LocalOnly
+		return a.posted(ctx, wish, n), nil
 	case earlier.Unknown:
 		return Posted{}, fmt.Errorf("an earlier request: %w", misskey.ErrOutcomeUnknown)
 	}

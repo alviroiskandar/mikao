@@ -63,6 +63,7 @@ const posted: Posted = {
   account: "alice@misskey.example",
   id: "p1",
   note: null,
+  warning: "",
 };
 const post = `POST ${api}/notes`;
 const button = "Post as alice@misskey.example";
@@ -372,6 +373,15 @@ test("a reply that has to stay on such a server cannot be sent", async () => {
   await open(about({ localOnly: true }, { localNotes: "leave" }));
   expect(text()).toContain("so this one cannot be posted");
   expect(field(localOnly)).toHaveProperty("disabled", true);
+});
+
+test("a server that shows the note to others is named at once", async () => {
+  await open(compose());
+  await type("Text", "hello");
+  answers.set(post, json({ ...posted, warning: "It does not stay." }, 201));
+  await click(button);
+  expect(text()).toContain("Show it It does not stay.");
+  expect(field("Text").value).toBe("");
 });
 
 test("a poll and a content warning", async () => {

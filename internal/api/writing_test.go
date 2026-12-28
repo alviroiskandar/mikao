@@ -12,7 +12,7 @@ import (
 func TestPostedJSON(t *testing.T) {
 	t.Parallel()
 	c := service.Connection{Username: "ali", Host: "misskey.example"}
-	if got, want := asJSON(t, api.NewPosted(c, service.Posted{ID: "a"})), `{"account":"ali@misskey.example","id":"a","note":null}`; got != want {
+	if got, want := asJSON(t, api.NewPosted(c, service.Posted{ID: "a"})), `{"account":"ali@misskey.example","id":"a","note":null,"warning":""}`; got != want {
 		t.Errorf("got %s, want %s", got, want)
 	}
 	if got, want := asJSON(t, api.NewChangedNote(c, nil)), `{"account":"ali@misskey.example","note":null}`; got != want {

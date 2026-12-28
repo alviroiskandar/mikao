@@ -252,6 +252,31 @@ test("an unknown post waits for the reader", async () => {
   expect(text()).not.toContain("Because of");
 });
 
+test("a post for others than chosen shows until its author knows", async () => {
+  const message = "The note does not stay on its server.";
+  const post = scheduledWith({
+    state: "posted",
+    version: 4,
+    post: null,
+    noteId: "n1",
+    problem: { code: "other_audience", message },
+  });
+  history.replaceState(null, "", "/a/alice@misskey.example/scheduled");
+  await open({
+    name: "scheduled",
+    data: { posts: { waiting: [], posted: [post] } },
+  });
+  expect(text()).toContain(message);
+  const resolve = `POST ${api}/scheduled/s1/resolve`;
+  answers.set(resolve, json(scheduledWith({ state: "posted", post: null })));
+  answers.set(
+    "GET /api/v1/pages/a/alice@misskey.example/scheduled",
+    refusal("not_found", 404),
+  );
+  await click("I know about this");
+  expect(sent(resolve)).toEqual([{ version: 4, posted: true }]);
+});
+
 test("the page looks again when a post is due", async () => {
   vi.useFakeTimers({
     now: new Date("2026-12-31T10:59Z"),

@@ -333,6 +333,12 @@ pages, commands and whatever comes later.
   exists. If mikao could not find out in time, it offers it too, and says that
   the note is only sent if the server confirms it. A draft that has the option
   keeps it on any server, so that its author decides.
+- Once a note is made, what the server says of its visibility, and of whether
+  it stays there, is compared with what was asked for. If it differs, the
+  author is told at once, on every server: Misskey itself shows notes of
+  silenced users, or with certain words, only in home timelines. This is no
+  error, as the note is made and must not be made again. The answer has it as
+  `warning`, and a scheduled post as the problem `other_audience`.
 - Misskey sends a direct reply to the author of the other note only, and to
   whom the text mentions. `ReadComposer` returns the others who take part,
   up to 20, so that they can be named and included.

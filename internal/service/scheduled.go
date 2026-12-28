@@ -98,8 +98,8 @@ type ScheduledPost struct {
 	Version int64
 	// Content is nil once it was posted or cancelled.
 	Content *ScheduledContent
-	// Problem is why it failed or is unknown, or why a pending one was not
-	// sent yet. It is empty if there is none.
+	// Problem is why it failed or is unknown, why a pending one was not sent
+	// yet, or ProblemOtherAudience for a posted one. It is empty if there is none.
 	Problem       ScheduleProblem
 	ProblemDetail string
 	// NextTry is when a pending one is sent. It is later than At after a
@@ -314,7 +314,8 @@ type ScheduledPosts struct {
 	// Waiting has those that were not posted yet, by their time. Some of
 	// them failed or are unknown.
 	Waiting []ScheduledPost
-	// Posted has the latest ones, the last first.
+	// Posted has the latest ones, the last first, but before them those with
+	// a problem.
 	Posted []ScheduledPost
 }
 
@@ -460,7 +461,9 @@ func (s *Service) RetryScheduled(ctx context.Context, actor Actor, id, postID uu
 }
 
 // ResolveScheduled takes the owner's word for whether an unknown post was
-// posted. If it was not, it is sent at its time, or now if that is over.
+// posted. If it was not, it is sent at its time, or now if that is over. For
+// one that was posted for others than its author chose, posted means that they
+// know.
 func (s *Service) ResolveScheduled(ctx context.Context, actor Actor, id, postID uuid.UUID, seen int64, posted bool) (ScheduledPost, error) {
 	check := inAnyState
 	if !posted {
@@ -470,7 +473,11 @@ func (s *Service) ResolveScheduled(ctx context.Context, actor Actor, id, postID 
 		return ScheduledPost{}, err
 	}
 	return s.changeScheduled(ctx, actor, id, postID, func(c ownedConnection, p ScheduledPost, row *db.ChangeScheduledPostParams) error {
-		if err := p.allows(seen, ScheduledUnknown); err != nil {
+		states := []ScheduledState{ScheduledUnknown}
+		if posted && p.Problem == ProblemOtherAudience {
+			states = append(states, ScheduledPosted)
+		}
+		if err := p.allows(seen, states...); err != nil {
 			return err
 		}
 		if posted {

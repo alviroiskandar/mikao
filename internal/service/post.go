@@ -133,9 +133,10 @@ func (s *Service) Post(ctx context.Context, actor Actor, id uuid.UUID, key strin
 	if err := p.Check(); err != nil {
 		return Posted{}, err
 	}
+	wish := misskey.NewNote{Visibility: p.Visibility, LocalOnly: p.LocalOnly}
 	var posted Posted
 	err := s.useConnection(ctx, actor, id, ActionConnectionPost, func(ctx context.Context, a *activeAccount) (err error) {
-		posted, err = a.submit(ctx, key, p, func(ctx context.Context) (misskey.NewNote, error) { return a.newNote(ctx, p) })
+		posted, err = a.submit(ctx, key, p, wish, func(ctx context.Context) (misskey.NewNote, error) { return a.newNote(ctx, p) })
 		return err
 	})
 	return posted, explainRefusal(err)
@@ -198,7 +199,7 @@ func (s *Service) Renote(ctx context.Context, actor Actor, id uuid.UUID, key, no
 	content := map[string]string{"renote": noteID, "visibility": string(visibility)}
 	var posted Posted
 	err := s.useConnection(ctx, actor, id, ActionConnectionRenote, func(ctx context.Context, a *activeAccount) (err error) {
-		posted, err = a.submit(ctx, key, content, func(ctx context.Context) (misskey.NewNote, error) {
+		posted, err = a.submit(ctx, key, content, misskey.NewNote{Visibility: visibility}, func(ctx context.Context) (misskey.NewNote, error) {
 			original, err := a.Note(ctx, noteID)
 			if err != nil {
 				return misskey.NewNote{}, err

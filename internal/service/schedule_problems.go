@@ -24,6 +24,10 @@ const (
 	// or the key invalid.
 	ProblemUnusable ScheduleProblem = "account_unusable"
 
+	// ProblemOtherAudience is that of a post that was posted, but not for
+	// those whom its author chose. The detail says all.
+	ProblemOtherAudience ScheduleProblem = "other_audience"
+
 	problemNoAnswer    ScheduleProblem = "no_answer"
 	problemInvalid     ScheduleProblem = "invalid"
 	problemRateLimited ScheduleProblem = "rate_limited"
