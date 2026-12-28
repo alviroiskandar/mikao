@@ -18,6 +18,9 @@
 - Only Misskey's own error codes say that a key is refused or lacks a
   permission. A proxy in front of the server may send the same status for
   other reasons.
+- An answer may have 1 MiB, or 8 MiB if it is a list. In a sample of
+  eight public servers the largest list of emoji had 3.8 MB, for 14700 of
+  them, and the largest server details 8 kB.
 - Elements of a list that cannot be understood are left out, and paging
   continues after them.
 - Misskey counts most limits per account and endpoint, across all of an

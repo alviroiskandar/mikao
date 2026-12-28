@@ -16,7 +16,7 @@ func readOne[T element](ctx context.Context, c *Client, endpoint string, params 
 
 func readPage[T element](ctx context.Context, c *Client, endpoint string, params any) (Page[T], error) {
 	var p Page[T]
-	err := c.do(ctx, request{endpoint: endpoint, params: params, decode: func(data []byte) (err error) {
+	err := c.do(ctx, request{endpoint: endpoint, params: params, list: true, decode: func(data []byte) (err error) {
 		p, err = decodePage[T](data)
 		return err
 	}})
@@ -32,7 +32,7 @@ func (c *Client) Meta(ctx context.Context) (Meta, error) {
 // many it could not understand. If there is an error, those that use has
 // got mean nothing. It needs no key. Big servers have thousands.
 func (c *Client) Emojis(ctx context.Context, use func(Emoji)) (dropped int, err error) {
-	err = c.do(ctx, request{endpoint: "emojis", decode: func(data []byte) error {
+	err = c.do(ctx, request{endpoint: "emojis", list: true, decode: func(data []byte) error {
 		var answer struct {
 			Emojis json.RawMessage `json:"emojis"`
 		}

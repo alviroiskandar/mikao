@@ -371,7 +371,7 @@ func TestHugeEmojiListIsCut(t *testing.T) {
 		return nil
 	}))
 	// What exceeds the limit of any answer is a failure, kept briefly.
-	f.other.SetEmojis(map[string]string{"a": "https://misskey.example/" + strings.Repeat("a", 17<<20)})
+	f.other.SetEmojis(map[string]string{"a": "https://misskey.example/" + strings.Repeat("a", 8<<20)})
 	big, _ := f.connect(f.add("bob", authz.User), f.other, "bo")
 	for range 3 {
 		must(t, f.with(big, func(ctx context.Context, a *service.ActiveAccount) error {

@@ -32,6 +32,7 @@ type Client struct {
 	origin netguard.Origin
 	key    Key
 	api    *http.Client
+	list   *http.Client
 	upload *http.Client
 }
 
@@ -41,6 +42,7 @@ func New(g *netguard.Guard, origin netguard.Origin, key Key) *Client {
 		origin: origin,
 		key:    key,
 		api:    g.Client(netguard.API),
+		list:   g.Client(netguard.List),
 		upload: g.Client(uploadLimits),
 	}
 }
@@ -56,6 +58,7 @@ type request struct {
 	path     string // under /api/, if it is not the endpoint
 	params   any    // sent as JSON
 	file     *uploadBody
+	list     bool // allows a longer answer
 	// write marks calls that change something. They are not repeated.
 	write     bool
 	anonymous bool // leaves out the key
@@ -108,8 +111,11 @@ func (c *Client) send(ctx context.Context, r request) error {
 	}
 
 	client := c.api
-	if r.file != nil {
+	switch {
+	case r.file != nil:
 		client = c.upload
+	case r.list:
+		client = c.list
 	}
 	var data []byte
 	resp, err := client.Do(req)

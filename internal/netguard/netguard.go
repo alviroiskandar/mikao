@@ -72,9 +72,11 @@ type Limits struct {
 
 // The usual limits.
 var (
-	// API suits calls answered with JSON. The largest answers are the
-	// emoji lists of big servers, at several megabytes.
-	API = Limits{Total: 30 * time.Second, Body: 16 << 20}
+	// API suits calls answered with JSON, but for lists.
+	API = Limits{Total: 30 * time.Second, Body: 1 << 20}
+	// List suits calls answered with a list. The largest are the emoji
+	// of big servers: 15000 take 4 MB.
+	List = Limits{Total: 30 * time.Second, Body: 8 << 20}
 	// Streaming suits WebSockets, which stay open. Body applies only to
 	// an answer refusing the upgrade: the caller must limit the size of
 	// messages and notice a silent peer.
