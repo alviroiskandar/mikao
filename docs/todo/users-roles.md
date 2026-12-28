@@ -20,7 +20,7 @@ Every operation needs an actor and a decision whether it is allowed.
 
 ## Depends on
 
-- `database-base`
+Nothing.
 
 ## Done when
 

@@ -11,11 +11,15 @@ func env(vars map[string]string) func(string) string {
 }
 
 func TestLoadDefaults(t *testing.T) {
-	cfg, err := Load(env(nil))
+	cfg, err := Load(env(map[string]string{"MIKAO_DATABASE_URL": "postgres://db/mikao"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Config{Listen: "127.0.0.1:8080", LogLevel: slog.LevelInfo}
+	want := Config{
+		Listen:   "127.0.0.1:8080",
+		LogLevel: slog.LevelInfo,
+		Database: Database{URL: "postgres://db/mikao"},
+	}
 	if cfg != want {
 		t.Errorf("got %+v, want %+v", cfg, want)
 	}
@@ -23,13 +27,19 @@ func TestLoadDefaults(t *testing.T) {
 
 func TestLoad(t *testing.T) {
 	cfg, err := Load(env(map[string]string{
-		"MIKAO_LISTEN":    ":9000",
-		"MIKAO_LOG_LEVEL": "debug",
+		"MIKAO_LISTEN":            ":9000",
+		"MIKAO_LOG_LEVEL":         "debug",
+		"MIKAO_DATABASE_URL":      "postgres://mikao@db/mikao",
+		"MIKAO_DATABASE_PASSWORD": "hunter2",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Config{Listen: ":9000", LogLevel: slog.LevelDebug}
+	want := Config{
+		Listen:   ":9000",
+		LogLevel: slog.LevelDebug,
+		Database: Database{URL: "postgres://mikao@db/mikao", Password: NewSecret("hunter2")},
+	}
 	if cfg != want {
 		t.Errorf("got %+v, want %+v", cfg, want)
 	}
@@ -43,7 +53,10 @@ func TestLoadNamesTheBadVariable(t *testing.T) {
 }
 
 func TestLoadDevMisskeyHosts(t *testing.T) {
-	cfg, err := Load(env(map[string]string{"MIKAO_DEV_MISSKEY_HOSTS": "a:1,b:2"}))
+	cfg, err := Load(env(map[string]string{
+		"MIKAO_DATABASE_URL":      "postgres://db/mikao",
+		"MIKAO_DEV_MISSKEY_HOSTS": "a:1,b:2",
+	}))
 	if err != nil || cfg.DevMisskeyHosts != "a:1,b:2" {
 		t.Errorf("got %q, %v", cfg.DevMisskeyHosts, err)
 	}

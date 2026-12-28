@@ -25,7 +25,8 @@ TLS is ended by a reverse proxy in front of `mikao serve`.
     internal/config     environment variables
     internal/service    every operation, with its permission checks
     internal/authz      roles and what they may do
-    internal/db         queries (sqlc) and transactions
+    internal/db         queries (sqlc), transactions, migrating
+    internal/dbtest     a database of its own for each test
     internal/misskey    client for the Misskey API and streaming
     internal/netguard   outgoing connections to user-supplied hosts
     internal/secret     encryption of stored keys

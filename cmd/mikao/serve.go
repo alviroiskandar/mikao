@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"mikao/internal/config"
+	"mikao/internal/db"
 	"mikao/internal/netguard"
 	"mikao/internal/web"
 )
@@ -28,6 +29,15 @@ func serveCommand() *cobra.Command {
 			// Nothing connects to Misskey yet. This finds a mistake in
 			// the setting at the start and not at the first connection.
 			if _, err := misskeyGuard(cfg, log); err != nil {
+				return err
+			}
+
+			pool, err := db.Open(cmd.Context(), cfg.Database)
+			if err != nil {
+				return err
+			}
+			defer pool.Close()
+			if err := db.CheckSchema(cmd.Context(), pool); err != nil {
 				return err
 			}
 

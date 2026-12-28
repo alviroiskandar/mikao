@@ -23,7 +23,6 @@ and each decision it makes is a new file under
 
 ## Foundation
 
-- [`database-base`](todo/database-base.md): Add migrations with goose, typed queries with sqlc on pgx, and a test helper giving each test its own database.
 - [`frontend-skeleton`](todo/frontend-skeleton.md): Set up the React application, its Vite builds and the Node renderer, and serve pages from Go with a client-rendered fallback.
 
 ## Identity

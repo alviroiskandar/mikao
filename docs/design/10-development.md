@@ -49,7 +49,11 @@ They are a compose project of their own, `mikao-misskey` in
 - Unit tests need no services. The Misskey client's use recorded or
   hand-written answers.
 - Integration tests use a real PostgreSQL and Redis, one database per
-  test.
+  test. `make test` starts both for the run, with their data in memory,
+  and removes them when it ends. They share the test container's network
+  namespace, which has only a loopback interface, so runs cannot disturb
+  each other and tests cannot reach the internet. `internal/dbtest`
+  migrates one database per run and copies it for each test.
 - Misskey tests run against the local instances and confirm what the
   design assumes about its API.
 - Browser tests cover rendering with and without the renderer, and two

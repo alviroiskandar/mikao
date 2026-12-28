@@ -15,6 +15,7 @@ type Config struct {
 	// DevMisskeyHosts lists Misskey servers for development, which may
 	// use plain HTTP and private addresses: host:port, comma-separated.
 	DevMisskeyHosts string
+	Database        Database
 }
 
 // Load reads the configuration through getenv, normally os.Getenv.
@@ -29,5 +30,10 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 	}
 	cfg.DevMisskeyHosts = getenv("MIKAO_DEV_MISSKEY_HOSTS")
+	db, err := loadDatabase(getenv)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.Database = db
 	return cfg, nil
 }

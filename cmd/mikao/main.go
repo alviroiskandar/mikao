@@ -30,7 +30,7 @@ func rootCommand() *cobra.Command {
 		SilenceErrors: true,
 		SilenceUsage:  true,
 	}
-	root.AddCommand(serveCommand(), versionCommand())
+	root.AddCommand(migrateCommand(), serveCommand(), versionCommand())
 	return root
 }
 
