@@ -56,6 +56,8 @@ const server = {
   MIKAO_DATABASE_PASSWORD: process.env.MIKAO_TEST_DATABASE_PASSWORD ?? "",
 };
 
+const binary = process.env.MIKAO_BINARY ?? "../bin/mikao";
+
 // Each worker has a database, since settings apply to all of a mikao.
 // Playwright gives every worker process a number of its own.
 const name = `e2e_${process.env.TEST_WORKER_INDEX}`;
@@ -69,7 +71,7 @@ const database = {
 
 /** Runs a command line of mikao, beside the server that is running. */
 export function mikao(...args: string[]) {
-  execFileSync("../bin/mikao", args, {
+  execFileSync(binary, args, {
     env: { ...process.env, ...database },
     stdio: ["ignore", "ignore", "inherit"],
   });
@@ -78,7 +80,7 @@ export function mikao(...args: string[]) {
 /** Connects an account to a user, by its access token. */
 export function connect(user: string, server: string, key: string) {
   const args = ["account", "add", server, "--owner", user];
-  execFileSync("../bin/mikao", args, {
+  execFileSync(binary, args, {
     env: {
       ...process.env,
       ...database,
@@ -104,7 +106,7 @@ export type Role = "user" | "admin" | "superadmin";
 /** Creates a user, whose name nobody else has, with this password. */
 export function addUser(password: string, role: Role = "user"): string {
   const name = `u${randomUUID().slice(0, 8)}`;
-  execFileSync("../bin/mikao", ["user", "create", name, "--role", role], {
+  execFileSync(binary, ["user", "create", name, "--role", role], {
     env: { ...process.env, ...database },
     input: password,
     stdio: ["pipe", "ignore", "inherit"],
@@ -238,7 +240,7 @@ export const startMikao = (
   origin: string,
   misskeyHosts: string[],
 ) =>
-  Server.start(["../bin/mikao", "serve"], {
+  Server.start([binary, "serve"], {
     ...database,
     MIKAO_REDIS_URL: `${process.env.MIKAO_TEST_REDIS_URL}/${worker % 16}`,
     MIKAO_LISTEN: "127.0.0.1:0",

@@ -74,6 +74,8 @@ mail.
 
     make mastodon-up      start both; make missing accounts and posts
     make test-mastodon    run the tests that need them
+    make test-mastodon-web  connect accounts on their pages, in a browser,
+                          with a mikao that is built for that
     make mastodon-down    stop them, keep their data
     make mastodon-reset   remove them with their data
 
@@ -101,7 +103,7 @@ They are a compose project of their own, `mikao-mastodon` in
   `TestMastodon`. `internal/mastodontest` gives them the instances, and
   approves applications on their pages as a person does.
 - Mastodon allows five registrations of applications in ten minutes for an
-  address. `make test-mastodon` has the instances forget them first, so
+  address. Both have the instances forget them first, so
   all tests of one run together can register that many.
 
 ## Tests
