@@ -69,6 +69,7 @@ func TestStreamMessages(t *testing.T) {
 			inChannel("main", "readAllNotifications", "null"),
 			inChannel("main", "meUpdated", `{"unreadNotificationsCount":3,"hasPendingReceivedFollowRequest":true,"email":"a@example.com"}`),
 			`{"type":"noteUpdated","body":{"id":"n1","type":"reacted","body":{"reaction":"x","userId":"u"}}}`,
+			`{"type":"noteUpdated","body":{"id":"n1","type":"updated","body":{"text":"x"}}}`,
 			`{"type":"noteUpdated","body":{"id":"n1","type":"deleted","body":{"deletedAt":"x"}}}`,
 		)
 		_, _, _ = conn.Read(ctx)
@@ -99,8 +100,10 @@ func TestStreamMessages(t *testing.T) {
 	if m := next(); m.Kind != StreamAccount || *m.Unread != 3 || !*m.FollowRequests {
 		t.Errorf("got %+v", m)
 	}
-	if m := next(); m.Kind != StreamNoteChanged || m.NoteID != "n1" {
-		t.Errorf("got %+v", m)
+	for range 2 {
+		if m := next(); m.Kind != StreamNoteChanged || m.NoteID != "n1" {
+			t.Errorf("got %+v", m)
+		}
 	}
 	if m := next(); m.Kind != StreamNoteDeleted || m.NoteID != "n1" {
 		t.Errorf("got %+v", m)

@@ -83,3 +83,26 @@ func TestMisskeyStreams(t *testing.T) {
 		wantError(t, "disabled", err, service.ErrDisabled)
 	})
 }
+
+// An edited note shows as it is now.
+func TestMisskeyStreamedEdit(t *testing.T) {
+	eachMisskey(t, func(t *testing.T, m *onMisskey) {
+		if !m.in.Has(t, "notes/edit") {
+			t.Skip("notes cannot be edited on the server")
+		}
+		t.Cleanup(m.CloseStreams)
+		c, err := m.connectKey(m.account.Token)
+		must(t, err)
+		id := m.post(map[string]any{"text": "before"})
+		st, err := m.OpenStream(t.Context(), m.actor, c.ID, service.ActionConnectionReadTimeline, nil)
+		must(t, err)
+		defer st.Close()
+		nextOf(t, st, service.StreamUnread)
+		must(t, st.Watch(id))
+		time.Sleep(time.Second) // Nothing confirms that the note is watched.
+		must(t, m.in.Call(t.Context(), m.account.Token, "notes/edit", map[string]string{"editId": id, "text": "after"}, nil))
+		if note := api.NewNote(*nextOf(t, st, service.StreamNoteChanged).Note); note.ID != id || note.Text != "after" {
+			t.Errorf("got %+v", note)
+		}
+	})
+}

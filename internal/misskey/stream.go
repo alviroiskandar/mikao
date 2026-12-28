@@ -54,7 +54,8 @@ const (
 	// StreamAccount: the account has changed, and Unread and FollowRequests
 	// are as here unless they are nil.
 	StreamAccount
-	// StreamNoteChanged: the note NoteID has other reactions or votes.
+	// StreamNoteChanged: the note NoteID has other reactions or votes,
+	// or another text on a server where notes can be edited.
 	StreamNoteChanged
 	// StreamNoteDeleted: the note NoteID was deleted.
 	StreamNoteDeleted
@@ -237,7 +238,7 @@ func decodeStreamMessage(data []byte) (StreamMessage, bool) {
 		return StreamMessage{Kind: StreamConnected, ID: inner.ID}, true
 	case "noteUpdated":
 		switch inner.Type {
-		case "reacted", "unreacted", "pollVoted":
+		case "reacted", "unreacted", "pollVoted", "updated":
 			return StreamMessage{Kind: StreamNoteChanged, NoteID: inner.ID}, true
 		case "deleted":
 			return StreamMessage{Kind: StreamNoteDeleted, NoteID: inner.ID}, true

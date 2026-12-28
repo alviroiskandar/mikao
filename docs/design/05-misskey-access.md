@@ -397,7 +397,7 @@ asks for:
 |----------------------|--------------------------------------------------|
 | the channel `main`   | new notifications; that all are read; changes of the account, with the number of unread ones and whether there are follow requests |
 | the channel of a timeline | its new notes                               |
-| changes of a note    | that it has other reactions or votes, or was deleted |
+| changes of a note    | that it has other reactions or votes, was deleted, or was edited on a server that allows it |
 
 - `main` carries more, such as logins with their addresses. mikao reads
   only the types above.
@@ -448,7 +448,7 @@ server that repeats the key loses the WebSocket.
 ### Notes that change
 
 Misskey tells that somebody has reacted or voted, but not what the note is
-like now. mikao reads the note again
+like now. The same goes for an edited note. mikao reads the note again
 ([decision](decisions/2026-12-28-changed-notes.md)): 2.5 seconds after the
 first change, at most one note a second for each connection, and the same
 one every 10 seconds. A note that was deleted needs no call.
