@@ -47,23 +47,24 @@ func serveCommand() *cobra.Command {
 				return err
 			}
 
+			redis, err := redisconn.New(cfg.Redis, log)
+			if err != nil {
+				return err
+			}
+			if redis == nil {
+				log.Warn("MIKAO_REDIS_URL is not set: a restart forgets failed logins, and profiles are not cached")
+			} else {
+				defer func() { _ = redis.Close() }()
+			}
+
 			// A wrong key file is noticed now and not by the users.
-			svc := newService(cfg, pool, guard)
+			svc := newService(cfg, pool, guard, redis, log)
 			if err := svc.CheckEncryptionKeys(cmd.Context()); err != nil {
 				var missing *service.MissingKeyError
 				if errors.As(err, &missing) {
 					err = fmt.Errorf(`%w; put them back, or give up what is lost with "mikao key abandon"`, err)
 				}
 				return err
-			}
-			redis, err := redisconn.New(cfg.Redis, log)
-			if err != nil {
-				return err
-			}
-			if redis == nil {
-				log.Warn("MIKAO_REDIS_URL is not set: a restart forgets failed logins")
-			} else {
-				defer func() { _ = redis.Close() }()
 			}
 
 			defer cleanUp(cmd.Context(), svc, log)()

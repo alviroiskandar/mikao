@@ -3,16 +3,19 @@ package main
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"uuid"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
 	"github.com/spf13/cobra"
 
 	"mikao/internal/config"
 	"mikao/internal/db"
 	"mikao/internal/netguard"
 	"mikao/internal/password"
+	"mikao/internal/redisconn"
 	"mikao/internal/secret"
 	"mikao/internal/service"
 )
@@ -47,13 +50,24 @@ func withService(run func(cmd *cobra.Command, s session, args []string) error) f
 		if err := db.CheckSchema(cmd.Context(), pool); err != nil {
 			return err
 		}
-		return run(cmd, session{newService(cfg, pool, guard), service.AsCommandLine(name)}, args)
+		// The server must hear of it when a command changes something that
+		// it has cached.
+		quiet := slog.New(slog.DiscardHandler)
+		redis, err := redisconn.New(cfg.Redis, quiet)
+		if err != nil {
+			return err
+		}
+		if redis != nil {
+			defer func() { _ = redis.Close() }()
+		}
+		return run(cmd, session{newService(cfg, pool, guard, redis, quiet), service.AsCommandLine(name)}, args)
 	}
 }
 
-func newService(cfg config.Config, pool *pgxpool.Pool, guard *netguard.Guard) *service.Service {
+func newService(cfg config.Config, pool *pgxpool.Pool, guard *netguard.Guard, client *redis.Client, log *slog.Logger) *service.Service {
 	return service.New(pool, password.Default(),
-		service.WithMisskey(guard, secret.NewKeyring(cfg.KeyFile)))
+		service.WithMisskey(guard, secret.NewKeyring(cfg.KeyFile)),
+		service.WithCache(client, log))
 }
 
 // newGuard returns the guard for connections to Misskey.
