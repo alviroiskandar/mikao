@@ -117,6 +117,30 @@ interface FakeNote {
   onlyFor?: string;
   replyId?: string;
   renoteId?: string;
+  /** Further fields, as Misskey calls them. */
+  more?: object;
+}
+
+/** What accounts have written; internal/misskeytest/fakewrites.go. */
+interface Written {
+  posts: {
+    id: string;
+    by: string;
+    text: string;
+    visibility: string;
+    visibleUserIds: string[] | null;
+    replyId: string;
+    renoteId: string;
+    fileIds: string[] | null;
+  }[];
+  files: {
+    id: string;
+    by: string;
+    name: string;
+    comment: string;
+    sensitive: boolean;
+    size: number;
+  }[];
 }
 
 /** A server that answers like Misskey; internal/misskeytest/fakeserver. */
@@ -139,15 +163,28 @@ export async function startMisskey() {
     addNotes: async (...notes: FakeNote[]): Promise<string[]> =>
       JSON.parse(await post("notes", { notes: JSON.stringify(notes) })),
     /** Makes an endpoint fail, or work again without a status. */
-    fail: (endpoint: string, { status = 0, code = "", retryAfter = 0 } = {}) =>
+    fail: (
+      endpoint: string,
+      { status = 0, code = "", retryAfter = 0, after = false } = {},
+    ) =>
       post("fail", {
         endpoint,
         status: String(status),
         code,
+        // Only once it has done what it was asked to.
+        after: String(after),
         retryAfter: String(retryAfter),
       }),
     /** The endpoints called since the last time. */
     calls: async (): Promise<string[]> => JSON.parse(await post("calls", {})),
+    /** The notes and files that came through the API. */
+    written: async (): Promise<Written> =>
+      JSON.parse(await post("written", {})),
+    /** Sets the custom emoji: by name, further fields of each. */
+    setEmojis: (emojis: Record<string, object>) =>
+      post("emojis", { emojis: JSON.stringify(emojis) }),
+    setLimits: (text: number, file: number) =>
+      post("limits", { text: String(text), file: String(file) }),
     setDown: (down: boolean) => post("down", { down: String(down) }),
     stop: () => server.stop(),
   };
