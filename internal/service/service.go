@@ -7,7 +7,7 @@
 // transaction with read, change or changeUsers. These find out who acts
 // and in which role, from the database and not from the caller.
 // Everything it decides and writes, the audit entry included, happens in
-// there.
+// there. Before hashing it only looks whether the actor will be refused.
 package service
 
 import (

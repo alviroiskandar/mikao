@@ -2,9 +2,9 @@ import { useEffect, useRef } from "react";
 
 import { send } from "./api";
 import { ActionButton } from "./Form";
-import { Link, NavigationProvider } from "./Link";
+import { Link, NavigationProvider, ReaderContext } from "./Link";
 import { useNavigation } from "./navigation";
-import type { User, View } from "./pagedata.gen";
+import type { Reader, View } from "./pagedata.gen";
 import { type Head, headOf, PageContent } from "./pages";
 import { ThemePicker } from "./ThemePicker";
 
@@ -15,7 +15,10 @@ interface Props {
 }
 
 export function App({ view: initial, leave = loadDocument }: Props) {
-  const { view, loading, navigate, reload } = useNavigation(initial, leave);
+  const { view, visit, loading, navigate, reload } = useNavigation(
+    initial,
+    leave,
+  );
   const main = useRef<HTMLElement>(null);
 
   useEffect(() => applyHead(headOf(view.page)), [view]);
@@ -37,7 +40,9 @@ export function App({ view: initial, leave = loadDocument }: Props) {
         <ThemePicker initial={initial.theme} />
       </header>
       <main ref={main} tabIndex={-1} aria-busy={loading}>
-        <PageContent page={view.page} />
+        <ReaderContext value={view.user}>
+          <PageContent key={visit} page={view.page} />
+        </ReaderContext>
       </main>
     </NavigationProvider>
   );
@@ -46,10 +51,12 @@ export function App({ view: initial, leave = loadDocument }: Props) {
 function Account({
   user,
   leave,
-}: { user: User | null } & Required<Pick<Props, "leave">>) {
+}: { user: Reader | null } & Required<Pick<Props, "leave">>) {
   if (user === null) return <Link href="/login">Log in</Link>;
+  const [section] = user.administration;
   return (
     <>
+      {section && <Link href={section.path}>Administration</Link>}
       <Link href="/settings/account">{user.name}</Link>
       <ActionButton
         action={async () => {

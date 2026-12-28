@@ -119,7 +119,12 @@ func (b *browser) tryLogin(name, password string) *httptest.ResponseRecorder {
 
 func (b *browser) login() *browser {
 	b.site.t.Helper()
-	if w := b.tryLogin("alice", goodPassword); w.Code != http.StatusNoContent {
+	return b.loginAs("alice")
+}
+
+func (b *browser) loginAs(name string) *browser {
+	b.site.t.Helper()
+	if w := b.tryLogin(name, goodPassword); w.Code != http.StatusNoContent {
 		b.site.t.Fatalf("login: %d %s", w.Code, w.Body)
 	}
 	return b
@@ -170,12 +175,12 @@ func TestLogin(t *testing.T) {
 	}
 
 	w = b.send("GET", "/", "")
-	contains(t, w.Body.String(), `"user":{"name":"alice"}`, `"name":"start"`)
+	contains(t, w.Body.String(), `"user":{"name":"alice","administration":[]}`, `"name":"start"`)
 	if strings.Contains(w.Body.String(), "canonical") || w.Header().Get("Cache-Control") != "no-store" {
 		t.Error("the page of a user is treated as public")
 	}
 	contains(t, s.browser().send("GET", "/", "").Body.String(), `"user":null`, `"name":"front"`, "canonical")
-	contains(t, b.send("GET", "/missing", "").Body.String(), `"user":{"name":"alice"}`, `"name":"not-found"`)
+	contains(t, b.send("GET", "/missing", "").Body.String(), `"user":{"name":"alice","administration":[]}`, `"name":"not-found"`)
 
 	// Another login gives other tokens and ends the first session.
 	old := maps.Clone(b.cookies)
@@ -228,7 +233,7 @@ func TestEveryRoute(t *testing.T) {
 	routes := 0
 	err := chi.Walk(s.Handler.(chi.Routes), func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
 		routes++
-		path := strings.ReplaceAll(route, "*", "x")
+		path := strings.NewReplacer("*", "x", "{id}", uuid.New().String()).Replace(route)
 		if method != "GET" && method != "HEAD" && method != "OPTIONS" {
 			for name, header := range map[string]http.Header{
 				"another site":            {"Sec-Fetch-Site": {"cross-site"}, "Origin": {"https://evil.example"}},

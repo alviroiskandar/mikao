@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../src/App";
 import type { Page, View } from "../src/pagedata.gen";
 import { render } from "../src/renderer/render";
-import { pages } from "./pages";
+import { pages, reader } from "./pages";
 
 let root: Root;
 const leave = vi.fn();
@@ -14,7 +14,7 @@ const fetched = vi.fn<typeof fetch>();
 
 const viewOf = (name: Page["name"]): View => ({
   theme: "system",
-  user: name === "login" ? null : { name: "alice" },
+  user: name === "login" ? null : reader("alice"),
   page: pages.find((page) => page.name === name) as Page,
 });
 

@@ -52,6 +52,16 @@ var userOperations = map[string]func(context.Context, *service.Service, service.
 	},
 }
 
+// offeredFor says which of the UserActions stands for each operation.
+var offeredFor = map[string]func(service.UserActions) bool{
+	"rename":         func(a service.UserActions) bool { return a.Manage },
+	"disable":        func(a service.UserActions) bool { return a.Manage },
+	"enable":         func(a service.UserActions) bool { return a.Manage },
+	"delete":         func(a service.UserActions) bool { return a.Manage },
+	"change role":    func(a service.UserActions) bool { return a.ChangeRole },
+	"reset password": func(a service.UserActions) bool { return a.ResetPassword },
+}
+
 // Who may do what to whom, and what those who may not are told.
 func TestPermissions(t *testing.T) {
 	t.Parallel()
@@ -93,11 +103,20 @@ func TestPermissions(t *testing.T) {
 				for i := range want {
 					actor := f.add("actor", actorRole)
 					subject := actor.ID
+					offered, offers := offeredFor[name]
 					switch i {
+					case 0:
+						offers = offers && offered(service.ActionsOn(actor, actor))
 					case 1, 2, 3:
-						subject = f.add("subject", authz.Roles[i-1]).ID
+						user := f.add("subject", authz.Roles[i-1])
+						subject = user.ID
+						offers = offers && offered(service.ActionsOn(actor, user))
 					case 4:
 						subject = uuid.NewV7()
+						offers = false
+					}
+					if name != "get" && offers != (want[i] == ok) {
+						t.Errorf("%s, column %d: offered: %v", name, i, offers)
 					}
 					entries := f.countAudit()
 					err := run(t.Context(), f.Service, service.AsUser(actor.ID), subject)
@@ -140,7 +159,18 @@ func TestCreateUserPermissions(t *testing.T) {
 		authz.Superadmin: {authz.User, authz.Admin, authz.Superadmin},
 	}
 	for actorRole, may := range allowed {
-		actor := service.AsUser(f.add("actor-"+string(actorRole), actorRole).ID)
+		user := f.add("actor-"+string(actorRole), actorRole)
+		actor := service.AsUser(user.ID)
+		administration := service.AdministrationBy(user)
+		if !slices.Equal(administration.Roles, may) {
+			t.Errorf("%s is offered %v", actorRole, administration.Roles)
+		}
+		if _, err := f.ListAudit(t.Context(), actor, service.PageRequest{}); administration.ReadAudit != (err == nil) {
+			t.Errorf("%s is offered the audit log: %v, but reading it: %v", actorRole, administration.ReadAudit, err)
+		}
+		if _, err := f.ListSettings(t.Context(), actor); administration.ChangeSettings != (err == nil) {
+			t.Errorf("%s is offered the settings: %v, but reading them: %v", actorRole, administration.ChangeSettings, err)
+		}
 		for _, role := range authz.Roles {
 			user, err := f.CreateUser(t.Context(), actor, string(actorRole)+"-"+string(role), role, goodSecret)
 			if !slices.Contains(may, role) {
@@ -154,6 +184,31 @@ func TestCreateUserPermissions(t *testing.T) {
 			} else if user.Role != role || user.Disabled || user != f.get(user.ID) {
 				t.Errorf("%s creates %s: got %+v", actorRole, role, user)
 			}
+		}
+	}
+}
+
+// Hashing takes a turn that logins wait for. A short password is refused
+// where it would be hashed, so another error shows that it never came to
+// that.
+func TestRefusedBeforeHashing(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	f.add("root", authz.Superadmin)
+	alice, bob := f.add("alice", authz.User), f.add("bob", authz.User)
+	short := config.NewSecret("short")
+	_, createErr := f.CreateUser(t.Context(), service.AsUser(alice.ID), "new", authz.User, short)
+	_, ownErr := f.ResetPassword(t.Context(), service.AsUser(alice.ID), alice.ID, short)
+	_, otherErr := f.ResetPassword(t.Context(), service.AsUser(alice.ID), bob.ID, short)
+	_, bootstrapErr := f.Bootstrap(t.Context(), commandLine, "new", short)
+	for _, test := range []struct{ got, want error }{
+		{createErr, service.ErrNotAllowed},
+		{ownErr, service.ErrNotAllowed},
+		{otherErr, service.ErrNotFound},
+		{bootstrapErr, service.ErrSuperadminExists},
+	} {
+		if !errors.Is(test.got, test.want) {
+			t.Errorf("got %v, want %v", test.got, test.want)
 		}
 	}
 }

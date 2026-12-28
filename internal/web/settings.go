@@ -13,7 +13,7 @@ import (
 type settings struct{ service *service.Service }
 
 func (s *settings) register(r chi.Router, pages *pages, api *api) {
-	pages.handle(r, "/admin/settings", s.page)
+	pages.handle(r, "/admin/settings", adminPage(s.page))
 	api.handle(r, http.MethodPut, "/api/v1/admin/settings/{name}", s.change)
 }
 

@@ -2,6 +2,10 @@ import type { ComponentType } from "react";
 
 import type { Page } from "./pagedata.gen";
 import { AccountSettings } from "./pages/AccountSettings";
+import { AdminAudit } from "./pages/AdminAudit";
+import { AdminNewUser } from "./pages/AdminNewUser";
+import { AdminUser } from "./pages/AdminUser";
+import { AdminUsers } from "./pages/AdminUsers";
 import { Front } from "./pages/Front";
 import { Login } from "./pages/Login";
 import { NotFound } from "./pages/NotFound";
@@ -47,6 +51,22 @@ const definitions: { [N in Page["name"]]: Definition<DataOf<N>> } = {
   "system-settings": {
     Component: SystemSettings,
     head: () => ({ title: "System settings - mikao" }),
+  },
+  "admin-users": {
+    Component: AdminUsers,
+    head: () => ({ title: "Users - mikao" }),
+  },
+  "admin-new-user": {
+    Component: AdminNewUser,
+    head: () => ({ title: "New user - mikao" }),
+  },
+  "admin-user": {
+    Component: AdminUser,
+    head: ({ user }) => ({ title: `${user.name} - mikao` }),
+  },
+  "admin-audit": {
+    Component: AdminAudit,
+    head: () => ({ title: "Audit log - mikao" }),
   },
   "not-found": {
     Component: NotFound,

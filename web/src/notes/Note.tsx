@@ -13,9 +13,9 @@ import { External } from "./External";
 import { Media } from "./Media";
 import { PlainMfm } from "./Mfm";
 import "./notes.css";
+import { Time } from "../Time";
 import { count, Poll } from "./Poll";
 import { Reactions } from "./Reactions";
-import { Time } from "./Time";
 import { webUrl } from "./url";
 
 interface Props {

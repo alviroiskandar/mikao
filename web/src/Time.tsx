@@ -1,37 +1,57 @@
-import { useEffect, useState } from "react";
+import { useNow } from "./useNow";
 
-const units = [
-  ["day", 86_400],
-  ["hour", 3_600],
-  ["minute", 60],
-] as const;
+const minute = 60_000;
+const hour = 60 * minute;
+const day = 24 * hour;
 
-/** The same everywhere, whatever the time zone and language. */
-const absolute = (iso: string) =>
-  `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
-
-function relative(iso: string, now: number): string {
-  const seconds = Math.round((Date.parse(iso) - now) / 1000);
-  for (const [unit, size] of units) {
-    if (Math.abs(seconds) >= size) {
-      const format = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-      return format.format(Math.trunc(seconds / size), unit);
-    }
-  }
-  return "just now";
+interface Props {
+  /** An ISO 8601 time, or milliseconds since 1970. */
+  value: string | number;
+  /** Shows the date and time along with how long ago it is. */
+  exact?: boolean;
 }
 
-/** A time from Go, in UTC until the script runs, then relative. */
-export function Time({ value }: { value: string }) {
-  const [now, setNow] = useState<number>();
-  useEffect(() => {
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(timer);
-  }, []);
+/** A time: absolute and in UTC at first, then relative and local. */
+export function Time({ value, exact = false }: Props) {
+  const now = useNow();
+  const date = new Date(value);
+  const time = date.getTime();
+  if (Number.isNaN(time)) return "unknown time";
+
+  const absolute = now === null ? utc(date) : local(date);
+  let text = absolute;
+  if (now !== null) {
+    const relative = describe(time - now);
+    if (exact) text = relative ? `${absolute} (${relative})` : absolute;
+    else text = relative ?? absolute.slice(0, -6);
+  }
   return (
-    <time dateTime={value} title={absolute(value)}>
-      {now === undefined ? absolute(value) : relative(value, now)}
+    <time dateTime={date.toISOString()} title={absolute}>
+      {text}
     </time>
   );
+}
+
+/** Returns nothing for times more than a week away. */
+function describe(difference: number): string | null {
+  const distance = Math.abs(difference);
+  if (distance < minute) return "just now";
+  if (distance >= 7 * day) return null;
+  const amount =
+    distance < hour
+      ? `${Math.floor(distance / minute)} min`
+      : distance < day
+        ? `${Math.floor(distance / hour)} h`
+        : `${Math.floor(distance / day)} d`;
+  return difference < 0 ? `${amount} ago` : `in ${amount}`;
+}
+
+// Not Intl, whose output differs between versions of Node and browsers.
+const utc = (date: Date) =>
+  `${date.toISOString().slice(0, -8).replace("T", " ")} UTC`;
+
+function local(date: Date): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  const days = [date.getFullYear(), date.getMonth() + 1, date.getDate()];
+  return `${days.map(two).join("-")} ${two(date.getHours())}:${two(date.getMinutes())}`;
 }

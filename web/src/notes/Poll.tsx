@@ -1,9 +1,9 @@
 import { useState } from "react";
 
 import type { Poll as PollData } from "../pagedata.gen";
-import { useNow } from "./browser";
+import { Time } from "../Time";
+import { useNow } from "../useNow";
 import { PlainMfm } from "./Mfm";
-import { Time } from "./Time";
 
 interface Props {
   poll: PollData;

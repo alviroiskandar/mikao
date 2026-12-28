@@ -3,7 +3,6 @@ package web
 import (
 	"errors"
 	"net/http"
-	"uuid"
 
 	"github.com/go-chi/chi/v5"
 
@@ -142,9 +141,9 @@ func (a *account) changePassword(w http.ResponseWriter, r *http.Request, login s
 }
 
 func (a *account) endSession(w http.ResponseWriter, r *http.Request, login service.Login) error {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	id, err := pathID(r)
 	if err != nil {
-		return errNotFound
+		return err
 	}
 	if err := a.service.EndSession(r.Context(), login.Actor(), id); err != nil {
 		return err

@@ -174,6 +174,18 @@ func writeError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err er
 	_, _ = w.Write(body)
 }
 
+// writeJSON answers with a result.
+func writeJSON(w http.ResponseWriter, status int, result any) error {
+	body, err := json.Marshal(result)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_, _ = w.Write(body)
+	return nil
+}
+
 // decode reads a JSON body into the struct that into points to. The
 // errors don't quote the body, which may hold a password.
 func decode(w http.ResponseWriter, r *http.Request, into any) error {

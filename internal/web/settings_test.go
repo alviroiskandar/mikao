@@ -10,14 +10,6 @@ import (
 	"mikao/internal/service"
 )
 
-func (b *browser) loginAs(name string) *browser {
-	b.site.t.Helper()
-	if w := b.tryLogin(name, goodPassword); w.Code != http.StatusNoContent {
-		b.site.t.Fatalf("login: %d %s", w.Code, w.Body)
-	}
-	return b
-}
-
 // settingsShown returns the values on the settings page.
 func (b *browser) settingsShown() map[string]string {
 	b.site.t.Helper()

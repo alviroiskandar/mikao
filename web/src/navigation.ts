@@ -30,11 +30,15 @@ async function fetchView(href: string, signal: AbortSignal): Promise<View> {
  */
 export function useNavigation(initial: View, leave: Navigation["leave"]) {
   const [view, setView] = useState(initial);
+  // Changes with every page that is visited, and stays if it is reloaded.
+  // What was typed or shown on one page must not appear on the next,
+  // which may have the same component: that of another user, say.
+  const [visit, setVisit] = useState(0);
   const [loading, setLoading] = useState(false);
   const running = useRef<AbortController>(null);
   const shown = useRef("");
 
-  async function show(href: string, push: boolean) {
+  async function show(href: string, how: "follow" | "back" | "reload") {
     running.current?.abort();
     const request = new AbortController();
     running.current = request;
@@ -42,12 +46,15 @@ export function useNavigation(initial: View, leave: Navigation["leave"]) {
     try {
       const next = await fetchView(href, request.signal);
       if (request.signal.aborted) return;
-      if (push) {
+      if (how === "follow") {
         history.pushState(null, "", href);
         scrollTo(0, 0);
       }
+      // After going back, a reload may overtake the request for the page.
+      const another = pathOf(location) !== shown.current;
       shown.current = pathOf(location);
       setView(next);
+      if (how !== "reload" || another) setVisit((count) => count + 1);
       setLoading(false);
     } catch {
       if (!request.signal.aborted) leave(href);
@@ -62,7 +69,7 @@ export function useNavigation(initial: View, leave: Navigation["leave"]) {
         running.current?.abort();
         setLoading(false);
       } else {
-        void show(location.href, false);
+        void show(location.href, "back");
       }
     };
   });
@@ -78,8 +85,9 @@ export function useNavigation(initial: View, leave: Navigation["leave"]) {
 
   return {
     view,
+    visit,
     loading,
-    navigate: (href: string) => void show(href, true),
-    reload: () => void show(location.href, false),
+    navigate: (href: string) => void show(href, "follow"),
+    reload: () => void show(location.href, "reload"),
   };
 }

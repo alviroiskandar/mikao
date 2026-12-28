@@ -23,7 +23,6 @@ and each decision it makes is a new file under
 
 ## Identity
 
-- [`web-admin-users`](todo/web-admin-users.md): Add the administration pages for users and the audit log.
 
 ## Misskey access
 

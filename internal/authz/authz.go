@@ -20,6 +20,15 @@ func (r Role) Valid() bool {
 	return r == User || r == Admin || r == Superadmin
 }
 
+// Values returns the roles as text, for the TypeScript of the pages.
+func (Role) Values() []string {
+	values := make([]string, 0, len(Roles))
+	for _, role := range Roles {
+		values = append(values, string(role))
+	}
+	return values
+}
+
 // Action is something that needs permission.
 type Action int
 

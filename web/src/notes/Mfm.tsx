@@ -15,7 +15,7 @@ import { CustomEmoji } from "./Emoji";
 import { External } from "./External";
 import { type Effect, effects } from "./effects";
 import "./mfm.css";
-import { Time } from "./Time";
+import { Time } from "../Time";
 import { describeUrl, webUrl } from "./url";
 
 // Rendering blocks the renderer for everybody, so a text can only cost so

@@ -2,7 +2,7 @@
 
 export interface View {
   theme: Theme;
-  user: User | null;
+  user: Reader | null;
   page: Page;
 }
 
@@ -12,6 +12,10 @@ export type Page =
   | { name: "login"; data: Login }
   | { name: "account-settings"; data: AccountSettings }
   | { name: "system-settings"; data: SystemSettings }
+  | { name: "admin-users"; data: AdminUsers }
+  | { name: "admin-new-user"; data: AdminNewUser }
+  | { name: "admin-user"; data: AdminUser }
+  | { name: "admin-audit"; data: AdminAudit }
   | { name: "not-found"; data: NotFound }
   | { name: "server-error"; data: ServerError };
 
@@ -51,14 +55,82 @@ export interface SystemSettings {
   settings: Array<Setting>;
 }
 
+export type Role = "user" | "admin" | "superadmin";
+
+export interface User {
+  id: string;
+  name: string;
+  role: Role;
+  disabled: boolean;
+  createdAt: string;
+}
+
+export interface UserPage {
+  items: Array<User>;
+  next: string | null;
+}
+
+export interface AdminUsers {
+  users: UserPage;
+  first: boolean;
+}
+
+export interface AdminNewUser {
+  roles: Array<Role>;
+}
+
+export interface AdminUser {
+  user: User;
+  self: boolean;
+  manage: boolean;
+  resetPassword: boolean;
+  roles: Array<Role>;
+}
+
+export interface Actor {
+  kind: string;
+  id: string | null;
+  name: string;
+}
+
+export interface Subject {
+  id: string | null;
+  name: string;
+}
+
+export interface AuditEntry {
+  id: string;
+  at: string;
+  actor: Actor;
+  action: string;
+  subject: Subject;
+  details: Record<string, string>;
+}
+
+export interface AuditEntryPage {
+  items: Array<AuditEntry>;
+  next: string | null;
+}
+
+export interface AdminAudit {
+  entries: AuditEntryPage;
+  first: boolean;
+}
+
 export type NotFound = Record<string, never>;
 
 export type ServerError = Record<string, never>;
 
 export type Theme = "system" | "light" | "dark";
 
-export interface User {
+export interface AdminSection {
+  path: string;
+  label: string;
+}
+
+export interface Reader {
   name: string;
+  administration: Array<AdminSection>;
 }
 
 export interface MisskeyUser {
