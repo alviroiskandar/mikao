@@ -134,6 +134,7 @@ func TestErrorKinds(t *testing.T) {
 		{400, misskeyError("NO_SUCH_NOTE"), ErrNotFound, ErrNotFound, ErrNotFound},
 		{404, misskeyError("NO_SUCH_USER"), ErrNotFound, ErrNotFound, ErrNotFound},
 		{400, misskeyError("NO_FOLLOW_REQUEST"), ErrNotFound, ErrNotFound, ErrNotFound},
+		{403, misskeyError("USER_SUSPENDED"), ErrNotFound, ErrNotFound, ErrNotFound},
 		{400, misskeyError("ALREADY_REACTED"), ErrRefused, ErrRefused, ErrRefused},
 		{404, misskeyError("UNKNOWN_API_ENDPOINT"), ErrNotMisskey, ErrNotMisskey, ErrNotMisskey},
 		{413, "", ErrRefused, ErrRefused, ErrRefused},

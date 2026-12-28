@@ -441,6 +441,11 @@ func TestMisskeyUsers(t *testing.T) {
 		_, err := a.UserByName(ctx, "nobody_at_all", "")
 		wantCode(t, err, ErrNotFound, "NO_SUCH_USER")
 
+		suspended := newAccount(t, in)
+		check(t, in.Call(ctx, in.Admin.NativeToken, "admin/suspend-user", map[string]string{"userId": suspended.ID}, nil))
+		_, err = a.UserByID(ctx, suspended.ID)
+		checkError(t, err, ErrNotFound)
+
 		check(t, in.Call(ctx, b.NativeToken, "i/update", map[string]string{"followersVisibility": "private"}, nil))
 		_, err = a.Followers(ctx, b.ID, Paging{})
 		wantCode(t, err, ErrRefused, "FORBIDDEN")

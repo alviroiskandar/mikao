@@ -181,7 +181,9 @@ func kindOf(status int, code string, upload bool) error {
 		return ErrUnavailable
 	case "UNKNOWN_API_ENDPOINT":
 		return ErrNotMisskey
-	case "NO_FOLLOW_REQUEST", "FOLLOW_REQUEST_NOT_FOUND":
+	case "NO_FOLLOW_REQUEST", "FOLLOW_REQUEST_NOT_FOUND",
+		// Misskey says that a suspended user does not exist.
+		"USER_SUSPENDED":
 		return ErrNotFound
 	}
 	switch {
