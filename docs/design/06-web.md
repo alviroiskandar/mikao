@@ -6,9 +6,9 @@
 |----------------------------------|---------------------------------------|
 | `/`                              | public front page, or one's accounts  |
 | `/login`                         | login                                 |
-| `/a/<user>@<host>/home`          | home timeline; `local`, `social` and `global` likewise |
+| `/a/<user>@<host>/home`          | home timeline; `local`, `social` and `global` likewise. `?until=<id>` and `?since=<id>` show the notes before and after one |
 | `/a/<user>@<host>/notifications` | notifications                         |
-| `/a/<user>@<host>/notes/<id>`    | a note and its thread                 |
+| `/a/<user>@<host>/notes/<id>`    | a note and its thread; `?after=<id>` goes on with the replies |
 | `/a/<user>@<host>/users/<acct>`  | a profile, with followers and following |
 | `/a/<user>@<host>/scheduled`     | scheduled posts                       |
 | `/settings/account`              | one's password and sessions           |
@@ -88,6 +88,24 @@ A component starts afresh on every page that is visited, also if the page
 before had the same one. It keeps its state while the page is only
 reloaded, as after a change.
 
+### Going back
+
+The place on the page is restored on every page. It goes by the first
+element with `data-anchor` on the screen, since the height of what comes
+before may have changed.
+
+A page of an account can also keep state, with `useKept` in place of
+`useState`. When the reader comes back to it, the component starts with
+that state and with the data it had then. The state belongs to the entry
+of the history, so following a link to the same page begins anew.
+
+It is kept in the memory of the document, for ten pages
+([decision](decisions/2026-12-28-going-back.md)). Before such a page is
+shown, `GET /api/v1/accounts/<user>@<host>` has to confirm that the
+session and the connection are still good. Otherwise the page is loaded
+as usual. Nothing of this is stored in the browser, and a document that
+it had put aside is loaded again.
+
 They use classes instead of `style`. The content security policy blocks
 style attributes in documents, and React does not repeat them when it
 takes over the page. It does not block what scripts set, so values that
@@ -111,6 +129,26 @@ else's account.
   title begins with it, and `AccountPath` and `useAccounts` give it to
   components.
 
+The navigation of an account is in `web/src/AccountNavigation.tsx`; a
+line there adds a part. It always has all timelines. If one is turned
+off, its page says so, since knowing that before would cost a call for
+every page.
+
+### Problems of a server
+
+If the account's server fails or refuses while a page loads, the function
+that loads it returns the error, and the reader gets the page
+`server-problem`. It says in mikao's words what is wrong and from when on
+a limit allows it, and can be loaded again.
+
+- The message is the one of the JSON API for the same error, and so is
+  the status, but for 409: for a page, the script takes that for a
+  redirect, so it is 403.
+- The log gets an entry about the server and not an error of mikao.
+- Loading such a page ends after 30 seconds.
+
+### Accounts in the header
+
 The view of every page also has the reader's `accounts`, up to 200, for
 the switcher in the header. The switcher consists of plain links to the
 home page of each account, which can be opened in tabs.
@@ -119,9 +157,32 @@ home page of each account, which can be opened in tabs.
 
 `web/src/notes/` has the components for notes; whatever shows them
 provides the path of the account's pages as `AccountPath`. Their data is
-in `internal/web/pagedata/note.go`. The URLs of custom emoji are part of
+in `internal/api/note.go`. The URLs of custom emoji are part of
 it, also those of the account's server, for which Misskey refers to its
 list of emoji.
+
+Whatever shows notes on a page uses `NoteItem`. It adds the buttons, which
+are all in `NoteActions`, and shows the note as it is now: what
+`useReportNote` was told of a change or a deletion applies to every place
+where the page has the note, also inside others.
+
+`PagedNotes` shows any list of notes that goes on in both directions. It
+takes the first part from the page's data, and more from an operation
+that takes the same `until` and `since` and answers `api.NotePage`. Newer
+notes are added above on request, and what the reader looks at stays
+where it is.
+
+`web/src/notes/list.ts` has the rules for such a list. Notes enter it
+through `withNewer` and `withOlder` only. They keep out duplicates, refuse
+notes that do not follow the end of the list, and hold 200 notes at most.
+Beyond that, the other end is dropped, and its link loads it again.
+
+`ReplyList` shows replies, with those to them inside. The page of a note
+comes with two levels. The third and fourth are loaded in place, and
+further ones are on the page of the note they reply to.
+
+Links that add something in place are `LoadLink`s. They lead to a page
+with the same, so timelines and threads can be read without the script.
 
 Mentions lead to profiles in mikao. Hashtags lead to their page on the
 account's server, since mikao has no search.
@@ -224,7 +285,8 @@ Everything from Misskey is written by strangers.
 - Rendering blocks the renderer for everyone, so the length, depth,
   elements and effects of a text are limited. The limits count and don't
   measure time, since the server and the browser have to agree. Only the
-  start of a long text is parsed until the reader asks for more. A text
+  start of a long text is parsed until the reader asks for more. A page
+  has 30 notes of a list, or up to 46 of a thread. A text
   beyond Misskey's own limit shows without its markup.
 - Whatever markup moves or enlarges is clipped to the box of its text.
   Animations need the reader not to prefer reduced motion, and are never
@@ -244,8 +306,9 @@ Everything from Misskey is written by strangers.
   Those servers thus see the reader's address, as with Misskey's own
   client when it loads from another server. Proxying would hide it but
   make mikao carry all media. The pictures of one's own accounts load in
-  the same way. The policy allows `https` only; without
-  its image, a custom emoji shows as its name.
+  the same way. The policy allows `https` only, and the
+  hosts in `MIKAO_DEV_MISSKEY_HOSTS`. Without its image, a custom emoji
+  shows as its name.
 
 The frontend of Misskey is licensed under the AGPL. No code is copied
 from it. `misskey-js` and `mfm-js` are separate MIT-licensed libraries.

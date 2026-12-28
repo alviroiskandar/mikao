@@ -40,6 +40,9 @@ var (
 	// ErrKeyInvalid means that Misskey refused the connection's key
 	// earlier, so that it needs a new one.
 	ErrKeyInvalid = errors.New("the connection needs a new key")
+	// ErrTimelineOff means that the server or a role of the account turns
+	// the timeline off.
+	ErrTimelineOff = errors.New("the server has turned this timeline off for the account")
 	// ErrNotApproved means that a MiAuth request was not approved, or
 	// that its key was collected before.
 	ErrNotApproved = errors.New("the server knows of no approval")

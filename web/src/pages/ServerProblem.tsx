@@ -1,0 +1,51 @@
+import { useAccounts } from "../accounts";
+import { Link, useNavigate } from "../Link";
+import type { ServerProblem as Data } from "../pagedata.gen";
+import { Time } from "../Time";
+
+const titles: Record<string, string> = {
+  not_found_on_server: "Not found",
+  timeline_off: "This timeline is turned off",
+  permission_missing: "Not allowed",
+  rate_limited: "Too many requests",
+};
+
+export const titleOf = ({ code }: Data) =>
+  titles[code] ?? "A problem with the server";
+
+export function ServerProblem({ data }: { data: Data }) {
+  const { current } = useAccounts();
+  const { reload } = useNavigate();
+  const { code, message, retryAt } = data;
+  return (
+    <>
+      <h1>{titleOf(data)}</h1>
+      <p>{message}</p>
+      {code === "not_found_on_server" && (
+        <p>It may have been deleted, or this account may not see it.</p>
+      )}
+      {code === "permission_missing" && (
+        <p>
+          <Link href="/settings/connections">Go to your connections</Link>
+        </p>
+      )}
+      {retryAt !== null && (
+        <p>
+          You can try again at this time: <Time value={retryAt} exact />
+        </p>
+      )}
+      {current && (
+        <p className="muted">
+          This is about {current.address.replace(/.*@/, "")}. mikao itself
+          works.
+        </p>
+      )}
+      <p>
+        {/* Without the script, it loads the document again. */}
+        <Link href="" follow={reload}>
+          Try again
+        </Link>
+      </p>
+    </>
+  );
+}

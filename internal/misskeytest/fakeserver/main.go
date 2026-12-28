@@ -4,6 +4,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"html/template"
 	"log/slog"
@@ -11,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -63,7 +65,12 @@ func run(log *slog.Logger) error {
 		callback.RawQuery = url.Values{"session": {session}}.Encode()
 		http.Redirect(w, r, callback.String(), http.StatusSeeOther) //nolint:gosec // MiAuth lets anybody name the callback
 	})
-	// For the tests: makes a key, or ends one, or turns the server off.
+	mux.HandleFunc("GET /media/avatar.svg", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "image/svg+xml")
+		_, _ = w.Write([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="teal"/></svg>`))
+	})
+	// For the tests: makes a key, or ends one, makes notes, or lets
+	// something fail.
 	mux.HandleFunc("POST /test/key", func(w http.ResponseWriter, r *http.Request) {
 		name := r.FormValue("username")
 		_, _ = w.Write([]byte(fake.Add(misskeytest.FakeKey{
@@ -72,6 +79,22 @@ func run(log *slog.Logger) error {
 	})
 	mux.HandleFunc("POST /test/revoke", func(_ http.ResponseWriter, r *http.Request) {
 		fake.Revoke(r.FormValue("key"))
+	})
+	mux.HandleFunc("POST /test/notes", func(w http.ResponseWriter, r *http.Request) {
+		var notes []misskeytest.FakeNote
+		if err := json.Unmarshal([]byte(r.FormValue("notes")), &notes); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(fake.AddNotes(notes...))
+	})
+	mux.HandleFunc("POST /test/fail", func(_ http.ResponseWriter, r *http.Request) {
+		status, _ := strconv.Atoi(r.FormValue("status"))
+		wait, _ := strconv.Atoi(r.FormValue("retryAfter"))
+		fake.Fail(r.FormValue("endpoint"), misskeytest.FakeFailure{Status: status, Code: r.FormValue("code"), RetryAfter: wait})
+	})
+	mux.HandleFunc("POST /test/calls", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(append([]string{}, fake.Calls()...))
 	})
 	mux.HandleFunc("POST /test/down", func(_ http.ResponseWriter, r *http.Request) {
 		fake.SetDown(r.FormValue("down") == "true")

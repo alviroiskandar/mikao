@@ -1,0 +1,236 @@
+package misskeytest
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"net/http"
+	"slices"
+	"strconv"
+	"time"
+)
+
+// FakeNote is a note on a Fake. Its timelines have every note that is no
+// reply, the newest first.
+type FakeNote struct {
+	// ID is made up if it is empty, greater than all before.
+	ID string `json:"id"`
+	// By is the name of the author, and Host their server if it is
+	// another one.
+	By   string `json:"by"`
+	Host string `json:"host"`
+	Text string `json:"text"`
+	CW   string `json:"cw"`
+	// OnlyFor is the name of the only user who sees the note in the home
+	// timeline and may read it. All do if it is empty.
+	OnlyFor   string         `json:"onlyFor"`
+	ReplyID   string         `json:"replyId"`
+	RenoteID  string         `json:"renoteId"`
+	Reactions map[string]int `json:"reactions"`
+	// More has further fields, as Misskey calls them.
+	More map[string]any `json:"more"`
+}
+
+// FakeFailure is how an endpoint fails.
+type FakeFailure struct {
+	Status int
+	Code   string
+	// RetryAfter is in seconds, or 0 to say nothing.
+	RetryAfter int
+}
+
+// fakeNotes is the part of a Fake that has the notes, under its lock.
+type fakeNotes struct {
+	notes    []FakeNote // in the order of their ids
+	made     int
+	failures map[string]FakeFailure
+	noSince  bool
+}
+
+// AddNotes makes notes and returns their ids.
+func (f *Fake) AddNotes(notes ...FakeNote) []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var ids []string
+	for _, n := range notes {
+		if n.ID == "" {
+			f.made++
+			n.ID = fmt.Sprintf("n%05d", f.made)
+		}
+		f.notes = append(f.notes, n)
+		ids = append(ids, n.ID)
+	}
+	slices.SortFunc(f.notes, func(a, b FakeNote) int {
+		if a.ID < b.ID {
+			return -1
+		}
+		return 1
+	})
+	return ids
+}
+
+// DeleteNote makes a note go away. Others may still refer to it.
+func (f *Fake) DeleteNote(id string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.notes = slices.DeleteFunc(f.notes, func(n FakeNote) bool { return n.ID == id })
+}
+
+// Fail makes an endpoint fail, or work again after a zero failure.
+func (f *Fake) Fail(endpoint string, failure FakeFailure) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.failures == nil {
+		f.failures = map[string]FakeFailure{}
+	}
+	f.failures[endpoint] = failure
+}
+
+// SetNoSince makes the timelines answer nothing when they are asked what
+// follows a note, as on servers that do not read them from the database.
+func (f *Fake) SetNoSince(no bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.noSince = no
+}
+
+func (f *Fake) failure(w http.ResponseWriter, endpoint string) (failure FakeFailure, fails bool) {
+	failure = f.failures[endpoint]
+	if failure.RetryAfter != 0 {
+		w.Header().Set("Retry-After", strconv.Itoa(failure.RetryAfter))
+	}
+	return failure, failure.Status != 0
+}
+
+var timelineEndpoints = []string{"notes/timeline", "notes/local-timeline", "notes/hybrid-timeline", "notes/global-timeline"}
+
+// answerNotes answers the endpoints that read notes. It returns a code
+// for an error, and false if the endpoint is another one.
+func (f *Fake) answerNotes(endpoint string, body []byte, key *FakeKey) (answer any, code string, ok bool) {
+	var params struct {
+		NoteID  string
+		SinceID string
+		UntilID string
+		Limit   int
+		Offset  int
+	}
+	if json.Unmarshal(body, &params) != nil || params.Limit < 0 || params.Limit > 100 {
+		return nil, "INVALID_PARAM", true
+	}
+	if params.Limit == 0 {
+		params.Limit = 10
+	}
+	list := func(belongs func(FakeNote) bool) []any {
+		var found []FakeNote
+		for _, n := range f.notes {
+			if belongs(n) && n.ID > params.SinceID && (params.UntilID == "" || n.ID < params.UntilID) {
+				found = append(found, n)
+			}
+		}
+		if params.SinceID == "" || params.UntilID != "" {
+			slices.Reverse(found)
+		}
+		answer := []any{}
+		for _, n := range found[:min(len(found), params.Limit)] {
+			answer = append(answer, f.note(n, key, 0))
+		}
+		return answer
+	}
+	switch {
+	case slices.Contains(timelineEndpoints, endpoint):
+		if f.noSince && params.SinceID != "" {
+			return []any{}, "", true
+		}
+		return list(func(n FakeNote) bool {
+			return n.ReplyID == "" && (n.OnlyFor == "" || n.OnlyFor == key.Username && endpoint == "notes/timeline")
+		}), "", true
+	case endpoint == "notes/children":
+		return list(func(n FakeNote) bool {
+			return n.ReplyID == params.NoteID || n.RenoteID == params.NoteID && n.Text != ""
+		}), "", true
+	case endpoint == "notes/show" || endpoint == "notes/conversation":
+		n, exists := f.find(params.NoteID)
+		if !exists {
+			return nil, "NO_SUCH_NOTE", true
+		}
+		if endpoint == "notes/show" {
+			return f.note(n, key, 0), "", true
+		}
+		conversation := []any{}
+		for n, exists = f.find(n.ReplyID); exists && len(conversation) < params.Limit; n, exists = f.find(n.ReplyID) {
+			if params.Offset--; params.Offset < 0 {
+				conversation = append(conversation, f.note(n, key, 0))
+			}
+		}
+		return conversation, "", true
+	}
+	return nil, "", false
+}
+
+func (f *Fake) find(id string) (FakeNote, bool) {
+	i := slices.IndexFunc(f.notes, func(n FakeNote) bool { return n.ID == id })
+	if i < 0 {
+		return FakeNote{}, false
+	}
+	return f.notes[i], true
+}
+
+// note returns what Misskey sends to the account of a key. depth counts
+// the renotes around the note; a reply inside another note has no details.
+func (f *Fake) note(n FakeNote, key *FakeKey, depth int) map[string]any {
+	const noDetails = 3
+	index := slices.IndexFunc(f.notes, func(other FakeNote) bool { return other.ID == n.ID })
+	replies, renotes := 0, 0
+	for _, other := range f.notes {
+		if other.ReplyID == n.ID {
+			replies++
+		}
+		if other.RenoteID == n.ID {
+			renotes++
+		}
+	}
+	user := map[string]any{
+		"id": "id" + n.By, "username": n.By, "name": "The " + n.By, "host": nil, "avatarUrl": f.URL + "/media/avatar.svg",
+	}
+	answer := map[string]any{
+		"id": n.ID, "createdAt": time.Now().Add(time.Duration(index-len(f.notes)) * time.Minute).UTC(),
+		"user": user, "text": nil, "cw": nil, "visibility": "public", "fileIds": []string{}, "files": []any{},
+		"replyId": nil, "renoteId": nil, "repliesCount": replies, "renoteCount": renotes,
+		"reactions": n.Reactions, "reactionEmojis": map[string]string{},
+	}
+	if n.Host != "" {
+		user["host"], user["emojis"] = n.Host, map[string]string{}
+		answer["uri"] = "https://" + n.Host + "/notes/" + n.ID
+		answer["emojis"] = map[string]string{}
+	}
+	if n.OnlyFor != "" {
+		answer["visibility"] = "specified"
+	}
+	if n.OnlyFor != "" && n.OnlyFor != key.Username && n.By != key.Username {
+		answer["isHidden"] = true
+	} else {
+		if n.Text != "" {
+			answer["text"] = n.Text
+		}
+		if n.CW != "" {
+			answer["cw"] = n.CW
+		}
+		maps.Copy(answer, n.More)
+	}
+	refer := func(name, id string, depth int) {
+		if id == "" {
+			return
+		}
+		answer[name+"Id"] = id
+		if inner, exists := f.find(id); exists && depth <= noDetails {
+			answer[name] = f.note(inner, key, depth)
+		}
+	}
+	if depth < noDetails {
+		refer("reply", n.ReplyID, noDetails)
+	} else {
+		refer("reply", n.ReplyID, depth+1)
+	}
+	refer("renote", n.RenoteID, depth+1)
+	return answer
+}

@@ -127,6 +127,7 @@ var apiErrors = []struct {
 	{service.ErrDisabledByAdministrator, http.StatusForbidden, "disabled_by_administrator", "An administrator has disabled this connection. Only an administrator can enable it again."},
 	{service.ErrDisabled, http.StatusConflict, "connection_disabled", "This connection is disabled. Enable it first."},
 	{service.ErrKeyInvalid, http.StatusConflict, "key_refused", "The server no longer accepts the access token of this connection. It needs a new one."},
+	{service.ErrTimelineOff, http.StatusForbidden, "timeline_off", "The server, or a role that this account has there, turns this timeline off."},
 	{service.ErrNotApproved, http.StatusConflict, "not_approved", "The server knows of no approval. Please begin again."},
 
 	// Of a Misskey server, in mikao's words: its own are untrusted. The
@@ -216,7 +217,7 @@ func writeError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err er
 	}
 	logRemote(r, log, err)
 	if status == http.StatusTooManyRequests {
-		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(retryAfter(err).Seconds()))))
+		setRetryAfter(w, retryAfter(err))
 	}
 	body, err := json.Marshal(errorAnswer{detail})
 	if err != nil { // It has only strings.
@@ -240,6 +241,10 @@ func writeJSON(w http.ResponseWriter, status int, result any) error {
 	return nil
 }
 
+func setRetryAfter(w http.ResponseWriter, wait time.Duration) {
+	w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
+}
+
 // retryAfter returns how long to wait after the status 429.
 func retryAfter(err error) time.Duration {
 	var throttled *throttledError
@@ -253,12 +258,28 @@ func retryAfter(err error) time.Duration {
 	return time.Minute // The server did not say.
 }
 
+// isOfServer reports whether a Misskey server is to blame for an error, or
+// its address.
+func isOfServer(err error) bool {
+	var remote *misskey.Error
+	if errors.As(err, &remote) {
+		return true
+	}
+	for _, kind := range []error{
+		misskey.ErrNotMisskey, netguard.ErrAddressNotAllowed, netguard.ErrInvalidURL, netguard.ErrNotHTTPS,
+	} {
+		if errors.Is(err, kind) {
+			return true
+		}
+	}
+	return false
+}
+
 // logRemote logs what a Misskey server did, of which the answer has only
 // the kind.
 func logRemote(r *http.Request, log *slog.Logger, err error) {
-	var remote *misskey.Error
-	var unrevoked *service.UnrevokedKeyError // It hides one from the chain.
-	if !errors.As(err, &remote) && !errors.As(err, &unrevoked) || errors.Is(err, context.Canceled) {
+	var unrevoked *service.UnrevokedKeyError // It hides the server's from the chain.
+	if !isOfServer(err) && !errors.As(err, &unrevoked) || errors.Is(err, context.Canceled) {
 		return
 	}
 	attributes := []any{"method", r.Method, "path", r.URL.Path, "error", err}

@@ -1,0 +1,68 @@
+package web
+
+import (
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+
+	apitypes "mikao/internal/api"
+	"mikao/internal/service"
+	"mikao/internal/web/pagedata"
+)
+
+// notes has the pages and operations for reading notes with an account.
+//
+// A page of notes has the same data as the operation of the JSON API that
+// loads more of them, and takes the same query.
+type notes struct {
+	service *service.Service
+}
+
+func (n *notes) register(r chi.Router, accounts *accounts) {
+	for _, name := range service.Timelines {
+		accounts.page(r, "/"+string(name), func(r *http.Request, login service.Login, c service.Connection) (page, error) {
+			request := notesRequest(r)
+			found, err := n.service.ReadTimeline(r.Context(), login.Actor(), c.ID, name, request)
+			if err != nil {
+				return page{}, err
+			}
+			first := request.Until == "" && request.Since == ""
+			return page{data: pagedata.Timeline{Name: name, Notes: apitypes.NewNotePage(found), First: first}}, nil
+		})
+		accounts.operation(r, http.MethodGet, "/timelines/"+string(name), func(w http.ResponseWriter, r *http.Request, login service.Login, c service.Connection) error {
+			found, err := n.service.ReadTimeline(r.Context(), login.Actor(), c.ID, name, notesRequest(r))
+			if err != nil {
+				return err
+			}
+			return writeJSON(w, http.StatusOK, apitypes.NewNotePage(found))
+		})
+	}
+	accounts.page(r, "/notes/{id}", n.thread)
+	accounts.operation(r, http.MethodGet, "/notes/{id}/replies", n.replies)
+}
+
+// pageNotes is how many notes a page of a list has.
+const pageNotes = 30
+
+// notesRequest reads which part of a list of notes a URL asks for.
+func notesRequest(r *http.Request) service.NotesRequest {
+	query := r.URL.Query()
+	return service.NotesRequest{Until: query.Get("until"), Since: query.Get("since"), Limit: pageNotes}
+}
+
+func (n *notes) thread(r *http.Request, login service.Login, c service.Connection) (page, error) {
+	after := r.URL.Query().Get("after")
+	found, err := n.service.ReadThread(r.Context(), login.Actor(), c.ID, chi.URLParam(r, "id"), after)
+	if err != nil {
+		return page{}, err
+	}
+	return page{data: pagedata.NoteThread{Thread: apitypes.NewThread(found), First: after == ""}}, nil
+}
+
+func (n *notes) replies(w http.ResponseWriter, r *http.Request, login service.Login, c service.Connection) error {
+	found, err := n.service.ReadReplies(r.Context(), login.Actor(), c.ID, chi.URLParam(r, "id"), r.URL.Query().Get("after"))
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, apitypes.NewReplies(found))
+}

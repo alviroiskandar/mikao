@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { ApiError } from "./api";
-import { useNavigate } from "./Link";
+import { Link, useNavigate } from "./Link";
 import type { Role } from "./pagedata.gen";
 
 /** False until the script runs, on the server too. */
@@ -109,6 +109,27 @@ export function ActionButton({ action, children, title }: ActionButtonProps) {
       >
         {children}
       </button>
+      {error && <Problem text={error} />}
+    </>
+  );
+}
+
+interface LoadLinkProps {
+  /** The page that has the same, for when the script does not run. */
+  href: string;
+  /** Adds to the page that is shown. */
+  load: () => Promise<void>;
+  children: ReactNode;
+}
+
+/** A link to more of what the page has, which the script adds to it. */
+export function LoadLink({ href, load, children }: LoadLinkProps) {
+  const { run, busy, error } = useAction(load);
+  return (
+    <>
+      <Link href={href} follow={() => void run()} aria-busy={busy}>
+        {children}
+      </Link>
       {error && <Problem text={error} />}
     </>
   );

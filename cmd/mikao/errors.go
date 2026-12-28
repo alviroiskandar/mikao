@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 
+	"mikao/internal/misskey"
 	"mikao/internal/service"
 )
 
@@ -57,7 +58,15 @@ var explanations = []struct {
 	{service.ErrServerNotAllowed, exitRefused, `; "mikao settings get allowed-servers" shows which may be used`},
 	{service.ErrTooManyConnections, exitRefused, `; "mikao settings set connections-per-user" changes how many`},
 	{service.ErrSettingUnreadable, exitFailure, `; "mikao settings reset" gives it its default`},
+	{service.ErrTimelineOff, exitRefused, ""},
 	{errDeclined, exitRefused, ""},
+
+	// Of a Misskey server.
+	{misskey.ErrKeyRefused, exitRefused, `; "mikao account set-key" gives the connection another one`},
+	{misskey.ErrPermissionMissing, exitRefused, `; "mikao account set-key" gives the connection another key`},
+	{misskey.ErrNotFound, exitNotFound, ""},
+	{misskey.ErrRateLimited, exitRefused, ""},
+	{misskey.ErrRefused, exitRefused, ""},
 }
 
 // explain returns what to tell about an error, and the exit code.
@@ -67,6 +76,10 @@ func explain(ctx context.Context, err error) (message string, code int) {
 	}
 	for _, e := range explanations {
 		if errors.Is(err, e.err) {
+			var remote *misskey.Error
+			if errors.As(err, &remote) && remote.RetryAfter > 0 {
+				return err.Error() + "; try again in " + remote.RetryAfter.String(), e.code
+			}
 			return err.Error() + e.hint, e.code
 		}
 	}

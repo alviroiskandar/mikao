@@ -163,7 +163,7 @@ test("two accounts on two servers in two tabs", async ({
   await other.goto(`/a/${bob}/home`);
   await expect(other.locator("h1")).toHaveText(`${bob} cannot be used`);
   await page.reload();
-  await expect(page.locator("h1")).toHaveText(alice);
+  await expect(page.locator("h1")).toHaveText("Home");
   await expect(summary(page)).toHaveText(alice);
 
   // Switching in place, and back.
@@ -171,7 +171,8 @@ test("two accounts on two servers in two tabs", async ({
   await link.click();
   await expect(page.locator("h1")).toHaveText(`${bob} cannot be used`);
   await page.goBack();
-  await expect(page.locator("h1")).toHaveText(alice);
+  await expect(page.locator("h1")).toHaveText("Home");
+  await expect(summary(page)).toHaveText(alice);
 
   await other.getByRole("link", { name: "Go to your connections" }).click();
   await section(other, bob)
@@ -180,7 +181,7 @@ test("two accounts on two servers in two tabs", async ({
   await expect(other.getByRole("status")).toHaveText(`${bob} is enabled.`);
   await other.goto(`/a/BOB@${second.host}/home?x=1`);
   expect(pathOf(other)).toBe(`/a/${bob}/home?x=1`);
-  await expect(other.locator("h1")).toHaveText(bob);
+  await expect(other.locator("h1")).toHaveText("Home");
   expect(serious(problems)).toEqual([]);
 });
 

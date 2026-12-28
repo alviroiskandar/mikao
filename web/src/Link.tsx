@@ -30,11 +30,20 @@ export const ReaderContext = createContext<Reader | null>(null);
 /** What identifies a page: the URL without origin and fragment. */
 export const pathOf = (url: URL | Location) => url.pathname + url.search;
 
-/** A link to another page of mikao, followed without a document load. */
-export function Link({ href, onClick, ...props }: ComponentProps<"a">) {
-  const { navigate } = useNavigate();
+interface LinkProps extends ComponentProps<"a"> {
+  /**
+   * What to do instead of showing the other page. The browser still goes
+   * there without the script, or to open it in a tab.
+   */
+  follow?: (href: string) => void;
+}
 
-  function follow(event: MouseEvent<HTMLAnchorElement>) {
+/** A link to another page of mikao, followed without a document load. */
+export function Link({ href, onClick, follow, ...props }: LinkProps) {
+  const { navigate } = useNavigate();
+  const go = follow ?? navigate;
+
+  function click(event: MouseEvent<HTMLAnchorElement>) {
     onClick?.(event);
     const link = event.currentTarget;
     if (
@@ -52,8 +61,8 @@ export function Link({ href, onClick, ...props }: ComponentProps<"a">) {
       return;
     }
     event.preventDefault();
-    navigate(link.href);
+    go(link.href);
   }
 
-  return <a {...props} href={href} onClick={follow} />;
+  return <a {...props} href={href} onClick={click} />;
 }

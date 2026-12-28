@@ -29,7 +29,6 @@ and each decision it makes is a new file under
 
 ## Using an account
 
-- [`timelines`](todo/timelines.md): Add the home, local, social and global timelines and the thread page, with `mikao timeline` and `mikao note show`.
 - [`note-actions`](todo/note-actions.md): Add posting, replying, renoting, quoting, deleting, reacting and voting, with attachments and visibility.
 - [`profiles`](todo/profiles.md): Add profiles with notes, followers and following, follow, unfollow and follow requests.
 - [`notifications`](todo/notifications.md): Add the notifications page, the unread mark and `mikao notifications`.

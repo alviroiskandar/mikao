@@ -1,0 +1,337 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/spf13/cobra"
+
+	"mikao/internal/api"
+	"mikao/internal/service"
+)
+
+// accountFlags are the options that name the account to use.
+type accountFlags struct{ account, owner string }
+
+func addAccountFlags(cmd *cobra.Command) *accountFlags {
+	var f accountFlags
+	cmd.PersistentFlags().StringVar(&f.account, "account", "", "the Misskey account to use, as <user>@<host> or by the id of the connection")
+	cmd.PersistentFlags().StringVar(&f.owner, "owner", "", "the user whose connection it is, by name or id, if several have connected the account")
+	return &f
+}
+
+func (f *accountFlags) find(ctx context.Context, s session) (service.Connection, error) {
+	if f.account == "" {
+		return service.Connection{}, usageError("name the account to use with --account <user>@<host>")
+	}
+	return s.findConnection(ctx, f.account, f.owner)
+}
+
+func timelineCommand() *cobra.Command {
+	var request service.NotesRequest
+	cmd := &cobra.Command{
+		Use:   "timeline <name> --account <account>",
+		Short: "Show a timeline, the newest notes first",
+		Long: "Show a timeline of an account, the newest notes first: home, local, social or\n" +
+			"global. What is behind a content warning is left out.",
+		Args:      cobra.ExactArgs(1),
+		ValidArgs: service.TimelineName("").Values(),
+	}
+	flags := addAccountFlags(cmd)
+	cmd.RunE = withService(func(cmd *cobra.Command, s session, args []string) error {
+		c, err := flags.find(cmd.Context(), s)
+		if err != nil {
+			return err
+		}
+		found, err := s.ReadTimeline(cmd.Context(), s.actor, c.ID, service.TimelineName(args[0]), request)
+		var input *service.InputError
+		if errors.As(err, &input) && input.Field == "until" {
+			input.Field = "after" // what the option is called
+		}
+		if err != nil {
+			return err
+		}
+		page := api.NewNotePage(found)
+		var text noteText
+		text.notes(page.Items, false)
+		if err := presentText(cmd, page, text.String()); err != nil {
+			return err
+		}
+		if request.Since == "" {
+			presentNext(cmd, "--after", page.Next)
+		} else if len(page.Items) > 0 {
+			presentNext(cmd, "--since", page.Newer)
+		}
+		return nil
+	})
+	cmd.Flags().StringVar(&request.Until, "after", "", "continue a list where the page before ended, with older notes")
+	cmd.Flags().StringVar(&request.Since, "since", "", "show the notes that follow the one with this id")
+	cmd.MarkFlagsMutuallyExclusive("after", "since")
+	cmd.Flags().IntVar(&request.Limit, "limit", service.DefaultNotes,
+		fmt.Sprintf("how many to print, up to %d", service.MaxNotes))
+	addJSONFlag(cmd)
+	return cmd
+}
+
+func noteCommand() *cobra.Command {
+	cmd := group("note", "Read notes")
+	flags := addAccountFlags(cmd)
+	addJSONFlag(cmd)
+	cmd.AddCommand(noteShowCommand(flags))
+	return cmd
+}
+
+func noteShowCommand(flags *accountFlags) *cobra.Command {
+	var after string
+	cmd := &cobra.Command{
+		Use:   "show <id> --account <account>",
+		Short: "Show a note, what it replies to and the replies",
+		Args:  cobra.ExactArgs(1),
+		RunE: withService(func(cmd *cobra.Command, s session, args []string) error {
+			c, err := flags.find(cmd.Context(), s)
+			if err != nil {
+				return err
+			}
+			found, err := s.ReadThread(cmd.Context(), s.actor, c.ID, args[0], after)
+			if err != nil {
+				return err
+			}
+			thread := api.NewThread(found)
+			var text noteText
+			text.notes(append(slices.Clone(thread.Ancestors), thread.Note), true)
+			if len(thread.Replies.Items) > 0 {
+				text.line("")
+				text.line("Replies:")
+				text.replies(thread.Replies)
+			}
+			if err := presentText(cmd, thread, text.String()); err != nil {
+				return err
+			}
+			presentNext(cmd, "--after", thread.Replies.Next)
+			return nil
+		}),
+	}
+	cmd.Flags().StringVar(&after, "after", "", "continue the replies where the page before ended")
+	return cmd
+}
+
+// presentText is present for what is no table. The text must have been
+// escaped.
+func presentText(cmd *cobra.Command, value any, text string) error {
+	asJSON, err := cmd.Flags().GetBool("json")
+	if err != nil {
+		return err
+	}
+	if asJSON {
+		return writeJSON(cmd.OutOrStdout(), value)
+	}
+	_, err = io.WriteString(cmd.OutOrStdout(), text)
+	return err
+}
+
+// presentNext tells on standard error how to continue a list, unless it
+// ends or --json says so already.
+func presentNext(cmd *cobra.Command, option string, next *string) {
+	if asJSON, _ := cmd.Flags().GetBool("json"); !asJSON && next != nil {
+		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "There may be more; continue with", option, escape(*next, ""))
+	}
+}
+
+// noteText writes notes for people. Strangers write what is in them, so
+// each line is escaped, and all but the first of a note are indented: no
+// text can pass for another note.
+type noteText struct {
+	strings.Builder
+	indent int
+}
+
+const noteIndent = 4
+
+func (t *noteText) line(text string) {
+	if text != "" {
+		text = strings.Repeat(" ", t.indent) + escape(text, "")
+	}
+	_, _ = t.WriteString(text + "\n")
+}
+
+func (t *noteText) indented(write func()) {
+	t.indent += noteIndent
+	write()
+	t.indent -= noteIndent
+}
+
+// notes writes a list. open shows what is behind content warnings.
+func (t *noteText) notes(notes []api.Note, open bool) {
+	for i, n := range notes {
+		if i > 0 {
+			t.line("")
+		}
+		t.note(n, open)
+	}
+}
+
+func (t *noteText) replies(r api.Replies) {
+	t.indented(func() {
+		for i, reply := range r.Items {
+			if i > 0 {
+				t.line("")
+			}
+			t.note(reply.Note, true)
+			if reply.Replies != nil && len(reply.Replies.Items) > 0 {
+				t.line("")
+				t.replies(*reply.Replies)
+			}
+		}
+	})
+}
+
+func (t *noteText) note(n api.Note, open bool) {
+	about := []string{formatTime(n.CreatedAt), string(n.Visibility)}
+	if n.LocalOnly {
+		about = append(about, "local only")
+	}
+	if n.Channel != "" {
+		about = append(about, "channel "+n.Channel)
+	}
+	name := acct(n.Author)
+	if n.Author.Name != "" {
+		name = n.Author.Name + " (" + name + ")"
+	}
+	t.line(name + ", " + strings.Join(about, ", "))
+	t.indented(func() {
+		t.line("ID: " + n.ID)
+		if n.Reply != nil {
+			t.reference("Replies to", *n.Reply)
+		}
+		switch {
+		case n.Hidden:
+			t.line("The author does not let this account see the note.")
+		case n.CW != nil:
+			t.line("Content warning: " + *n.CW)
+			if !open {
+				t.line(`"mikao note show" shows the content.`)
+				break
+			}
+			t.content(n)
+		default:
+			t.content(n)
+		}
+		t.counts(n)
+	})
+}
+
+func (t *noteText) content(n api.Note) {
+	if n.Text != "" {
+		for line := range strings.SplitSeq(strings.ReplaceAll(n.Text, "\r\n", "\n"), "\n") {
+			t.line(line)
+		}
+	}
+	for _, f := range n.Files {
+		text := "File: " + f.URL + " (" + f.Type
+		if f.Sensitive {
+			text += ", sensitive"
+		}
+		text += ")"
+		if f.Description != "" {
+			text += " " + f.Description
+		}
+		t.line(text)
+	}
+	if n.Poll != nil {
+		for i, c := range n.Poll.Choices {
+			text := fmt.Sprintf("Choice %d: %s (%s)", i+1, c.Text, count(c.Votes, "vote", "votes"))
+			if c.Mine {
+				text += ", chosen"
+			}
+			t.line(text)
+		}
+		if n.Poll.ExpiresAt != nil {
+			t.line("The poll ends: " + formatTime(*n.Poll.ExpiresAt))
+		}
+	} else if n.HasPoll {
+		t.line("It has a poll.")
+	}
+	if n.Renote != nil {
+		if n.Renote.Note == nil {
+			t.reference("Renote of", *n.Renote)
+			return
+		}
+		t.line("Renote of:")
+		t.indented(func() { t.note(*n.Renote.Note, false) })
+	}
+}
+
+// reference writes a note that another one refers to on one line.
+func (t *noteText) reference(what string, ref api.NoteRef) {
+	text := what + ": " + ref.ID
+	switch {
+	case ref.Deleted:
+		text += " (deleted)"
+	case ref.Note != nil:
+		text += " by " + acct(ref.Note.Author)
+		if start := excerpt(*ref.Note); start != "" {
+			text += ": " + start
+		}
+	}
+	t.line(text)
+}
+
+// excerpt returns the start of what a note shows at first.
+func excerpt(n api.Note) string {
+	const length = 60
+	text := n.Text
+	if n.CW != nil {
+		text = *n.CW
+	}
+	text, _, more := strings.Cut(strings.TrimSpace(text), "\n")
+	if utf8.RuneCountInString(text) > length {
+		text, more = string([]rune(text)[:length]), true
+	}
+	if more {
+		text += " ..."
+	}
+	return text
+}
+
+func (t *noteText) counts(n api.Note) {
+	var parts []string
+	if n.RepliesCount > 0 {
+		parts = append(parts, count(n.RepliesCount, "reply", "replies"))
+	}
+	if n.RenotesCount > 0 {
+		parts = append(parts, count(n.RenotesCount, "renote", "renotes"))
+	}
+	for i, r := range n.Reactions {
+		if i == 10 {
+			parts = append(parts, fmt.Sprintf("and %d other reactions", len(n.Reactions)-i))
+			break
+		}
+		text := fmt.Sprintf("%s %d", r.Reaction, r.Count)
+		if r.Mine {
+			text += " (one is yours)"
+		}
+		parts = append(parts, text)
+	}
+	if len(parts) > 0 {
+		t.line(strings.Join(parts, ", "))
+	}
+}
+
+func count(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
+}
+
+func acct(u api.MisskeyUser) string {
+	if u.Host == "" {
+		return "@" + u.Username
+	}
+	return "@" + u.Username + "@" + u.Host
+}

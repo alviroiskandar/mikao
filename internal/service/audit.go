@@ -28,8 +28,8 @@ const (
 	ActionUserChangePassword Action = "user.change_password"
 )
 
-// The actions on connections. ActionConnectionCheck is recorded only for
-// the command line, like any use of an account.
+// The actions on connections. ActionConnectionCheck and those that read or
+// change something on the server are recorded only for the command line.
 const (
 	ActionConnectionCreate     Action = "connection.create"
 	ActionConnectionReplaceKey Action = "connection.replace_key"
@@ -37,6 +37,9 @@ const (
 	ActionConnectionDisable    Action = "connection.disable"
 	ActionConnectionEnable     Action = "connection.enable"
 	ActionConnectionRemove     Action = "connection.remove"
+
+	ActionConnectionReadTimeline Action = "connection.read_timeline"
+	ActionConnectionReadNote     Action = "connection.read_note"
 )
 
 // ActionSettingChange is recorded with the old and the new value, also

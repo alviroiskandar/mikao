@@ -40,6 +40,53 @@
 - Notifications are read with `markAsRead` false. They are marked as
   read only when the user has seen them.
 
+## Notes
+
+`internal/service/notes.go` reads lists of notes in both directions. A
+request names a note and asks for those before it, or for those directly
+after it. Any list that Misskey pages by the ids of notes can use it.
+
+- A page can have fewer notes than asked for without being the last one.
+  A list has ended when Misskey answers nothing.
+- What follows a note in a timeline is searched in its 100 newest notes.
+  Misskey's own answer comes from its database, where it leaves out
+  replies that the newest part shows: one's own to others in the home
+  timeline, and those to oneself in the local one. An administrator can
+  also turn that answer off.
+- If the 100 newest do not reach back to the note, mikao takes Misskey's
+  answer. Such replies are missing then, and without an answer the notes
+  between are.
+- The local, social and global timelines can be turned off, by the server
+  or by a role of the account. This is an error of its own.
+
+Notes leave the service as Misskey sends them, completed with what only
+the account's server knows: the URLs of its own emoji and notes. Whatever
+reads notes passes them through `complete` or a `completion`. That looks
+up all emoji of an answer at once, and refuses an answer that contains
+the key.
+
+`api.NewNote` is the one conversion to what pages and `--json` get. It is
+in `internal/api` because both use the types of that package, and because
+it needs nothing but the note. It sorts the reactions, leaves no list or
+map null, hides what the account may not read, and tells notes that are
+gone from those that were not loaded. Misskey sends details of a note, of
+the original of a renote, and of that one's original. Only there does a
+missing note mean that it was deleted.
+
+### What a look costs
+
+| What                                  | Calls to the server           |
+|---------------------------------------|-------------------------------|
+| a page of a timeline                  | 1                             |
+| newer notes                           | 1, or 2 if there are more than 100 |
+| a thread                              | 2, or 3 if the note is a reply |
+| the replies to its replies            | 1 for each of up to 5 replies that have any |
+| more replies                          | 1                             |
+| going back to a page                  | 0                             |
+
+The list of emoji comes on top, once in 15 minutes for each server.
+Misskey itself does not limit these endpoints; a proxy in front of it may.
+
 ## Caching
 
 Answers are cached briefly to absorb repeated page loads. `internal/cache`

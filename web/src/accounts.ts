@@ -20,6 +20,10 @@ export const useAccounts = () => useContext(AccountsContext);
 export const accountPath = ({ address }: Pick<Account, "address">) =>
   `/a/${address}`;
 
+/** Under which the JSON API has the operations of an account. */
+export const accountApi = ({ address }: Pick<Account, "address">) =>
+  `/accounts/${address}`;
+
 /** Says in a few words what is wrong with a connection, or nothing. */
 export const problemOf = (state: ConnectionState) =>
   ({ active: "", disabled: "disabled", invalid: "needs a new key" })[state];

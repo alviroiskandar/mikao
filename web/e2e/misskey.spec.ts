@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { readFileSync } from "node:fs";
 
-import { type BrowserContext, expect } from "@playwright/test";
+import { type BrowserContext, expect, type Page } from "@playwright/test";
 
 import { addUser } from "./servers";
 import { test } from "./test";
@@ -80,9 +80,10 @@ async function addAccount(at: Instance, context: BrowserContext) {
   return account;
 }
 
-test("approval on real servers, and an account of each in a tab", async ({
+test("approval on real servers, and reading with an account of each", async ({
   page,
   context,
+  problems,
 }) => {
   expect(instances.length).toBeGreaterThan(1);
   await page.goto("/login?next=/settings/connections");
@@ -113,6 +114,7 @@ test("approval on real servers, and an account of each in a tab", async ({
       await expect(page.getByRole("main")).not.toContainText("does not allow");
     }
 
+    problems.length = 0; // Until here, they are of Misskey's own pages.
     const tabs = [page, await context.newPage()];
     const addresses = made.map(
       ([at, { username }]) => `${username}@${new URL(at.url).host}`,
@@ -123,7 +125,55 @@ test("approval on real servers, and an account of each in a tab", async ({
     for (const [i, tab] of tabs.entries()) {
       await tab.reload();
       await expect(tab).toHaveTitle(`${addresses[i]}: Home - mikao`);
+      await expect(tab.getByRole("main")).toContainText("no notes yet");
     }
+
+    for (const [i, [at, { token }]] of made.entries()) {
+      const post = async (body: object): Promise<string> =>
+        (await call(at, token, "notes/create", body)).createdNote.id;
+      let id = "";
+      for (let n = 1; n <= 32; n++) {
+        id = await post({ text: `Note ${n} on ${at.name}.` });
+      }
+      await post({ text: "A reply.", replyId: id });
+      await call(at, token, "notes/reactions/create", {
+        noteId: id,
+        reaction: "\u{1f44d}",
+      });
+
+      const tab = tabs[i] as Page;
+      const notes = tab.locator(".notes > li");
+      // Misskey puts notes into timelines after it has answered.
+      await expect(async () => {
+        await tab.reload();
+        await expect(notes.first()).toContainText("A reply.", { timeout: 500 });
+        await expect(notes).toHaveCount(30, { timeout: 500 });
+      }).toPass();
+      await tab.getByRole("link", { name: "Show older notes" }).click();
+      await expect(notes).toHaveCount(33);
+      // The reply shows the note it replies to.
+      await expect(notes.filter({ hasText: `on ${at.name}.` })).toHaveCount(33);
+      const avatar = notes.first().locator("img.avatar").first();
+      await expect
+        .poll(() =>
+          avatar.evaluate((image: HTMLImageElement) => image.naturalWidth),
+        )
+        .toBeGreaterThan(0);
+
+      await notes.nth(1).locator("a:has(time)").click();
+      await expect(tab.locator(".thread-note")).toContainText("Note 32 on");
+      await expect(tab.locator(".thread-note .mine")).toContainText("1");
+      await expect(notes).toContainText(["A reply."]);
+      await tab.goBack();
+      await expect(notes).toHaveCount(33);
+      for (const name of ["Local", "Social", "Global"]) {
+        await tab.getByRole("link", { name, exact: true }).click();
+        await expect(tab).toHaveTitle(`${addresses[i]}: ${name} - mikao`);
+        // Other tests may post at the same time.
+        await expect(notes.first()).toBeVisible();
+      }
+    }
+    expect(problems).toEqual([]);
   } finally {
     for (const [at, { id }] of made) {
       const token = at.admin.nativeToken;

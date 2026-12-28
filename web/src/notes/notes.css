@@ -216,3 +216,38 @@
   max-width: 10rem;
   height: 1.5em;
 }
+
+.notes {
+  margin: var(--space) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notes > li {
+  margin: 0;
+  padding: var(--space) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.notes .nested {
+  margin: var(--space) 0 0;
+  padding-left: var(--space);
+  border-left: 2px solid var(--border);
+}
+
+.nested > li {
+  padding: 0.6rem 0;
+}
+
+.nested > li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+/* The note whose page it is. */
+.thread-note {
+  margin: var(--space) 0;
+  padding: var(--space);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+}

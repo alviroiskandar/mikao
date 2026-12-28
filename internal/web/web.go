@@ -27,11 +27,18 @@ const shutdownTimeout = 10 * time.Second
 // contentSecurityPolicy allows scripts from mikao's own files only. No
 // script is written into a document, so none needs a nonce or a hash:
 // the browser never runs the page data, whose type is JSON. Media in notes
-// load from the servers that have them, which can be any.
-const contentSecurityPolicy = "default-src 'none'; " +
-	"script-src 'self'; style-src 'self'; connect-src 'self'; " +
-	"img-src 'self' https:; media-src https:; " +
-	"base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+// load from the servers that have them, which can be any with HTTPS, and
+// plainHosts for development.
+func contentSecurityPolicy(plainHosts []string) string {
+	media := "https:"
+	for _, host := range plainHosts {
+		media += " http://" + host
+	}
+	return "default-src 'none'; " +
+		"script-src 'self'; style-src 'self'; connect-src 'self'; " +
+		"img-src 'self' " + media + "; media-src " + media + "; " +
+		"base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+}
 
 // Options is what Handler needs.
 type Options struct {
@@ -49,6 +56,9 @@ type Options struct {
 	// RendererURL is where the renderer listens. If it is empty, browsers
 	// render every page.
 	RendererURL string
+	// PlainMediaHosts may serve pictures and videos over plain HTTP, as
+	// host:port. They are the Misskey servers for development.
+	PlainMediaHosts []string
 	// Assets holds the files built for the browser, or is nil.
 	Assets fs.FS
 	Log    *slog.Logger
@@ -75,7 +85,7 @@ func Handler(o Options) (http.Handler, error) {
 	}
 
 	r := chi.NewRouter()
-	r.Use(middleware.GetHead, securityHeaders, checkOrigin)
+	r.Use(middleware.GetHead, securityHeaders(contentSecurityPolicy(o.PlainMediaHosts)), checkOrigin)
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("ok\n"))
@@ -102,7 +112,7 @@ func Handler(o Options) (http.Handler, error) {
 	(&settings{o.Service}).register(r, p, api)
 	(&admin{auth}).register(r, p, api)
 	accounts := &accounts{o.Service, p, api}
-	accounts.register(r)
+	(&notes{o.Service}).register(r, accounts)
 	(&connections{o.Service, o.Origin, o.Log}).register(r, p, api, accounts)
 	(&adminConnections{o.Service, o.Log}).register(r, p, api)
 	p.handlePublic(r, "/*", func(*http.Request, *service.Login) (page, error) {
@@ -116,14 +126,16 @@ func missing(w http.ResponseWriter, r *http.Request) {
 	http.NotFound(w, r)
 }
 
-func securityHeaders(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h := w.Header()
-		h.Set("Content-Security-Policy", contentSecurityPolicy)
-		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("Referrer-Policy", "same-origin")
-		next.ServeHTTP(w, r)
-	})
+func securityHeaders(policy string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			h := w.Header()
+			h.Set("Content-Security-Policy", policy)
+			h.Set("X-Content-Type-Options", "nosniff")
+			h.Set("Referrer-Policy", "same-origin")
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 // Serve answers requests on ln until ctx is done, then lets the running

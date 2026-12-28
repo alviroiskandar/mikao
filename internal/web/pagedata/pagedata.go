@@ -33,14 +33,16 @@ var Pages = []Data{
 	ConnectionSettings{},
 	MiAuthReturn{},
 	AdminConnections{},
-	AccountHome{},
+	Timeline{},
+	NoteThread{},
 	AccountUnusable{},
+	ServerProblem{},
 	NotFound{},
 	ServerError{},
 }
 
-// Parts lists types that components use but no page's data contains yet.
-var Parts = []any{Note{}}
+// Parts lists types that components use but no page's data contains.
+var Parts = []any{}
 
 // Data is what one kind of page shows.
 type Data interface {
@@ -182,9 +184,19 @@ type ManagedConnection struct {
 	CheckedAt  time.Time               `json:"checkedAt"`
 }
 
-// AccountHome is the first page of a Misskey account.
-type AccountHome struct {
-	Account Account `json:"account"`
+// Timeline is a part of a timeline of an account.
+type Timeline struct {
+	Name  service.TimelineName `json:"name"`
+	Notes api.NotePage         `json:"notes"`
+	// First is whether the timeline begins with this part.
+	First bool `json:"first"`
+}
+
+// NoteThread is the page of a note, with what surrounds it.
+type NoteThread struct {
+	Thread api.Thread `json:"thread"`
+	// First is whether the replies begin with these.
+	First bool `json:"first"`
 }
 
 // AccountUnusable is shown in place of every page of an account whose
@@ -193,6 +205,17 @@ type AccountUnusable struct {
 	Account Account `json:"account"`
 	// DisabledBy is nil if the key is what is wrong.
 	DisabledBy *service.Party `json:"disabledBy"`
+}
+
+// ServerProblem is shown in place of a page of an account if its Misskey
+// server failed or refused what the page needs.
+type ServerProblem struct {
+	// Code and Message are those of the JSON API for the same problem.
+	Code    string `json:"code"`
+	Message string `json:"message"`
+	// RetryAt is when the server allows it again, or nil if it did not
+	// say or if that is not the problem.
+	RetryAt *time.Time `json:"retryAt"`
 }
 
 // NotFound is shown for a URL that leads to nothing the reader may see.
@@ -238,10 +261,16 @@ func (MiAuthReturn) PageName() string { return "miauth-return" }
 func (AdminConnections) PageName() string { return "admin-connections" }
 
 // PageName implements Data.
-func (AccountHome) PageName() string { return "account-home" }
+func (Timeline) PageName() string { return "timeline" }
+
+// PageName implements Data.
+func (NoteThread) PageName() string { return "note" }
 
 // PageName implements Data.
 func (AccountUnusable) PageName() string { return "account-unusable" }
+
+// PageName implements Data.
+func (ServerProblem) PageName() string { return "server-problem" }
 
 // PageName implements Data.
 func (NotFound) PageName() string { return "not-found" }
