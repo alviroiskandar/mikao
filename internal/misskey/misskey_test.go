@@ -349,6 +349,9 @@ func TestMisskeyPoll(t *testing.T) {
 		if n = a.post(t, NewNote{Text: "?", Poll: &NewPoll{Choices: []string{"a", "b"}}}); n.Poll == nil || n.Poll.ExpiresAt != nil {
 			t.Errorf("got %+v, want a poll without an end", n.Poll)
 		}
+		if n = a.post(t, NewNote{RenoteID: n.ID, Poll: &NewPoll{Choices: []string{"a", "b"}}}); n.IsPureRenote() {
+			t.Error("a quote with nothing but a poll is taken for a renote")
+		}
 	})
 }
 

@@ -72,6 +72,7 @@ func TestNoteIsPureRenote(t *testing.T) {
 		`{"text":null,"renoteId":"a","cw":"x"}`: false,
 		`{"text":null,"renoteId":"a","replyId":"x"}`:   false,
 		`{"text":null,"renoteId":"a","hasPoll":true}`:  false,
+		`{"text":null,"renoteId":"a","poll":{}}`:       false,
 		`{"text":null,"renoteId":"a","fileIds":["x"]}`: false,
 		`{"text":null,"renoteId":"a","isHidden":true}`: false,
 	} {

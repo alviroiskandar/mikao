@@ -160,8 +160,9 @@ type Note struct {
 
 	FileIDs []string    `json:"fileIds"`
 	Files   []DriveFile `json:"files"`
-	HasPoll bool        `json:"hasPoll"`
-	Poll    *Poll       `json:"poll"`
+	// HasPoll is false for every note of some servers. A Poll counts too.
+	HasPoll bool  `json:"hasPoll"`
+	Poll    *Poll `json:"poll"`
 
 	RenoteCount  int `json:"renoteCount"`
 	RepliesCount int `json:"repliesCount"`
@@ -190,7 +191,7 @@ func (n Note) valid() bool {
 // adding anything of its own.
 func (n Note) IsPureRenote() bool {
 	return n.RenoteID != "" && n.ReplyID == "" && n.Text == nil && n.CW == nil &&
-		len(n.FileIDs) == 0 && !n.HasPoll && !n.IsHidden
+		len(n.FileIDs) == 0 && !n.HasPoll && n.Poll == nil && !n.IsHidden
 }
 
 // Channel is the channel a note was posted in.
