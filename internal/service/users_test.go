@@ -284,6 +284,35 @@ func TestInvalidInput(t *testing.T) {
 	}
 }
 
+// Whoever may get a user by id may find them by name, and nobody else.
+func TestFindUser(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	actors := map[string]service.Actor{"command line": commandLine}
+	var users []service.User
+	for _, role := range authz.Roles {
+		user := f.add("The-"+string(role), role)
+		users = append(users, user)
+		actors[string(role)] = service.AsUser(user.ID)
+	}
+	for name, actor := range actors {
+		for _, user := range users {
+			want, wantErr := f.GetUser(t.Context(), actor, user.ID)
+			for _, spelling := range []string{user.Name, strings.ToLower(user.Name), strings.ToUpper(user.Name)} {
+				got, err := f.FindUser(t.Context(), actor, spelling)
+				if got != want || !errors.Is(err, wantErr) {
+					t.Errorf("%s finds %s: got %+v, %v; want %+v, %v", name, spelling, got, err, want, wantErr)
+				}
+			}
+		}
+		for _, missing := range []string{"nobody", "", "the user", "nul\x00", "\xff", users[0].ID.String()} {
+			if _, err := f.FindUser(t.Context(), actor, missing); !errors.Is(err, service.ErrNotFound) {
+				t.Errorf("%s finds %q: got %v", name, missing, err)
+			}
+		}
+	}
+}
+
 func TestListUsers(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)

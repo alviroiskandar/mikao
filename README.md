@@ -8,7 +8,7 @@ does everything the web interface does.
 ## State
 
 mikao is being built and not usable yet: the server only shows a front
-page.
+page. The command line manages users and reads the audit log.
 
 ## Documentation
 
@@ -29,3 +29,9 @@ Development happens on the `dev` branch. With Docker, make and git:
     make test-misskey   run the tests that need them
 
 `docker compose ps` shows the ports the stack got on 127.0.0.1.
+The command line runs inside it:
+
+    docker compose exec mikao mikao bootstrap <name>
+                        create the first superadmin
+    docker compose exec mikao mikao --help
+                        list the commands

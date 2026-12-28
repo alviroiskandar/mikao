@@ -2,16 +2,17 @@ package service
 
 import "fmt"
 
+// How many items a page has, at most, by default and if asked for.
 const (
-	defaultLimit = 50
-	maxLimit     = 200
+	DefaultLimit = 50
+	MaxLimit     = 200
 )
 
 // PageRequest asks for a part of a list.
 type PageRequest struct {
 	// After is the Next of the page before, or empty for the first.
 	After string
-	// Limit is how many items to return at most; 0 means 50.
+	// Limit is how many items to return at most; 0 means DefaultLimit.
 	Limit int
 }
 
@@ -27,9 +28,9 @@ type Page[T any] struct {
 func (r PageRequest) rows() (int32, error) {
 	switch {
 	case r.Limit == 0:
-		return defaultLimit + 1, nil
-	case r.Limit < 0 || r.Limit > maxLimit:
-		return 0, &InputError{"limit", fmt.Sprintf("must be between 1 and %d", maxLimit)}
+		return DefaultLimit + 1, nil
+	case r.Limit < 0 || r.Limit > MaxLimit:
+		return 0, &InputError{"limit", fmt.Sprintf("must be between 1 and %d", MaxLimit)}
 	}
 	return int32(r.Limit) + 1, nil
 }

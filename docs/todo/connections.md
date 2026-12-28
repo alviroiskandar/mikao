@@ -20,7 +20,7 @@ The core of mikao: several accounts per user.
 
 ## Depends on
 
-- `cli-users`
+Nothing.
 
 ## Done when
 

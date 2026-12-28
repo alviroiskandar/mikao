@@ -1,0 +1,66 @@
+package main
+
+import (
+	"context"
+	"errors"
+
+	"mikao/internal/service"
+)
+
+// The exit codes. Scripts rely on them; docs/design/09-cli.md lists them.
+const (
+	exitOK          = 0
+	exitFailure     = 1
+	exitUsage       = 2
+	exitNotFound    = 3
+	exitRefused     = 4
+	exitInterrupted = 130 // what shells report for Ctrl-C
+)
+
+const exitCodesHelp = `Exit codes:
+  0    done
+  1    failure, such as a database that cannot be reached
+  2    the command line or a value in it or in the input is not valid
+  3    what the command names does not exist
+  4    refused, such as a name that is taken; nothing was changed
+  130  interrupted`
+
+// usageError is a mistake in how a command was called or answered.
+type usageError string
+
+func (e usageError) Error() string { return string(e) }
+
+var errDeclined = errors.New("not confirmed; nothing was changed")
+
+// explanations says what the errors with a meaning of their own lead to.
+// The hint follows the error's text.
+var explanations = []struct {
+	err  error
+	code int
+	hint string
+}{
+	{service.ErrNotFound, exitNotFound, ""},
+	{service.ErrNotAllowed, exitRefused, ""},
+	{service.ErrNameTaken, exitRefused, ""},
+	{service.ErrLastSuperadmin, exitRefused, "; create or enable another one first"},
+	{service.ErrSuperadminExists, exitRefused, `; "mikao user create --role superadmin" adds another`},
+	{errDeclined, exitRefused, ""},
+}
+
+// explain returns what to tell about an error, and the exit code.
+func explain(ctx context.Context, err error) (message string, code int) {
+	if ctx.Err() != nil && errors.Is(err, context.Canceled) {
+		return "interrupted", exitInterrupted
+	}
+	for _, e := range explanations {
+		if errors.Is(err, e.err) {
+			return err.Error() + e.hint, e.code
+		}
+	}
+	var usage usageError
+	var input *service.InputError
+	if errors.As(err, &usage) || errors.As(err, &input) {
+		return err.Error(), exitUsage
+	}
+	return err.Error(), exitFailure
+}

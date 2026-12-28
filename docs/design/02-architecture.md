@@ -24,6 +24,7 @@ TLS is ended by a reverse proxy in front of `mikao serve`.
     cmd/mikao           commands: flags, output, nothing else
     internal/config     environment variables
     internal/service    every operation, with its permission checks
+    internal/api        the data as JSON, for programs
     internal/authz      roles and what they may do
     internal/password   hashing passwords
     internal/db         queries (sqlc), transactions, migrating
