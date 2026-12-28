@@ -286,8 +286,8 @@ var connectionOperations = map[string]func(context.Context, *connected, service.
 		return err
 	},
 	"use": func(ctx context.Context, f *connected, a service.Actor, c service.Connection) error {
-		return service.UseConnection(f.Service, ctx, a, c.ID, "account.test", func(ctx context.Context, client *misskey.Client) error {
-			_, err := client.Me(ctx)
+		return service.UseConnection(f.Service, ctx, a, c.ID, "account.test", func(ctx context.Context, account *service.ActiveAccount) error {
+			_, err := account.Me(ctx)
 			return err
 		})
 	},

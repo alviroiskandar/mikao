@@ -14,13 +14,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
 
 	"mikao/internal/authz"
+	"mikao/internal/cache"
 	"mikao/internal/db"
+	"mikao/internal/misskey"
 	"mikao/internal/netguard"
 	"mikao/internal/password"
 	"mikao/internal/secret"
@@ -32,6 +36,11 @@ type Service struct {
 	passwords *password.Hasher
 	guard     *netguard.Guard
 	keys      *secret.Keyring
+
+	// What Misskey answered; see activeAccount.
+	answers *cache.Connections
+	metas   *cache.Servers[misskey.Meta]
+	emojis  *cache.Servers[map[string]string]
 }
 
 // Option is something New can do without.
@@ -43,10 +52,21 @@ func WithMisskey(guard *netguard.Guard, keys *secret.Keyring) Option {
 	return func(s *Service) { s.guard, s.keys = guard, keys }
 }
 
+// WithCache has a Service keep answers of Misskey in Redis. client may be
+// nil. Problems of the cache are only logged.
+func WithCache(client *redis.Client, log *slog.Logger) Option {
+	return func(s *Service) {
+		s.answers = cache.NewConnections(client, log)
+		s.metas = cache.NewServers("meta", metaLimits, log, s.loadMeta, metaSize)
+		s.emojis = cache.NewServers("emojis", emojiLimits, log, s.loadEmojis, emojiSize)
+	}
+}
+
 // New returns a Service on a migrated database. Without WithMisskey, it
 // refuses what needs an access token.
 func New(pool *pgxpool.Pool, passwords *password.Hasher, options ...Option) *Service {
 	s := &Service{pool: pool, passwords: passwords, keys: secret.NewKeyring("")}
+	WithCache(nil, slog.New(slog.DiscardHandler))(s)
 	for _, option := range options {
 		option(s)
 	}

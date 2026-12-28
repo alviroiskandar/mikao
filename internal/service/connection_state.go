@@ -79,7 +79,7 @@ func (s *Service) changeConnection(ctx context.Context, actor Actor, id uuid.UUI
 	return c.present(), nil
 }
 
-// useConnection calls use with a client for a connection. Whatever is
+// useConnection calls use with the account of a connection. Whatever is
 // done with a Misskey account goes through here: only its owner and the
 // command line may, and only while the connection is active. For others
 // it does not exist, even if they may manage it.
@@ -87,16 +87,16 @@ func (s *Service) changeConnection(ctx context.Context, actor Actor, id uuid.UUI
 // action says what is done, for the audit log. Only the command line's
 // use is recorded, before it happens. If Misskey refuses the key, the
 // connection becomes invalid.
-func (s *Service) useConnection(ctx context.Context, actor Actor, id uuid.UUID, action Action, use func(context.Context, *misskey.Client) error) error {
+func (s *Service) useConnection(ctx context.Context, actor Actor, id uuid.UUID, action Action, use func(context.Context, *activeAccount) error) error {
 	c, err := s.beginUse(ctx, actor, id, action, ownedConnection.usable)
 	if err != nil {
 		return err
 	}
-	client, err := s.client(c.Connection)
+	account, err := s.activeAccount(c.Connection)
 	if err != nil {
 		return err
 	}
-	err = use(ctx, client)
+	err = use(ctx, account)
 	if errors.Is(err, misskey.ErrKeyRefused) {
 		return errors.Join(err, s.markRefused(ctx, c.Connection))
 	}
