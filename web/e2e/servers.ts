@@ -61,13 +61,15 @@ export function migrate() {
   });
 }
 
+export type Role = "user" | "admin" | "superadmin";
+
 /** Creates a user, whose name nobody else has, with this password. */
-export function addUser(password: string): string {
+export function addUser(password: string, role: Role = "user"): string {
   const name = `u${randomUUID().slice(0, 8)}`;
-  execFileSync("../bin/adduser", [name], {
+  execFileSync("../bin/mikao", ["user", "create", name, "--role", role], {
     env: { ...process.env, ...database },
     input: password,
-    stdio: ["pipe", "inherit", "inherit"],
+    stdio: ["pipe", "ignore", "inherit"],
   });
   return name;
 }
