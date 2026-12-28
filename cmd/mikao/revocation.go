@@ -23,3 +23,16 @@ func warnUnrevoked(cmd *cobra.Command, results ...service.Revocation) (addresses
 	}
 	return addresses
 }
+
+// warnKeyEnd tells on standard error if a key stays valid when mikao gives
+// it up, or may do so. It is for before somebody hands over or gives up one.
+func warnKeyEnd(cmd *cobra.Command, end service.KeyEnd) {
+	switch end {
+	case service.KeyStays:
+		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "The server does not let mikao revoke access tokens. One that mikao gives up\n"+
+			"stays valid until its user deletes it in the settings of the server.")
+	case service.KeyEndUnsure:
+		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "The server does not say whether mikao can revoke access tokens there. One that\n"+
+			"mikao gives up may stay valid until its user deletes it in the settings of the\nserver.")
+	}
+}

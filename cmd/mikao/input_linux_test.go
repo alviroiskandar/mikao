@@ -203,3 +203,22 @@ func TestDeletingANoteWarns(t *testing.T) {
 	u.wait(exitRefused)
 	c.run(exitOK, "", "note", "show", id, "--account", connection.Account)
 }
+
+// Before a connection is removed, one learns that its key stays valid.
+func TestRemovingAsksOnTheTerminal(t *testing.T) {
+	c := newAccountCLI(t)
+	connection, key := c.connect("alice", c.server, "ali")
+	for _, stay := range []bool{true, false} {
+		c.server.SetKeysStay(stay)
+		u := startOnTerminal(t, "account", "remove", connection.Account)
+		u.waitFor("[y/N] ", true)
+		if got := strings.Contains(u.seen(), "does not let mikao revoke"); got != stay {
+			t.Errorf("the screen shows\n%s", u.seen())
+		}
+		u.enter("n\n")
+		u.wait(exitRefused)
+	}
+	if !c.server.Works(key) {
+		t.Error("the key was revoked")
+	}
+}

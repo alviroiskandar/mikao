@@ -18,7 +18,7 @@ the volume `keys`.
 
 Two Misskey instances run locally, because connecting to several servers
 is central to mikao: the current release and the
-[oldest one supported](decisions/2026-12-28-oldest-misskey.md). They do
+[oldest one supported](decisions/2026-12-29-optional-revocation.md). They do
 not federate with each other, so remote users and notes are not covered
 until that is added.
 

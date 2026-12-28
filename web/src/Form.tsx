@@ -173,7 +173,7 @@ export function ConfirmButton(props: ConfirmProps) {
  * escape key and then returns the focus. It begins at the first button,
  * which is therefore the harmless one.
  */
-function Confirmation({
+export function Confirmation({
   label,
   question,
   children,

@@ -22,7 +22,7 @@ that are older than the oldest one mikao supports.
   name or version, wherever that is possible.
 - What mikao promises must hold on every supported server: nothing is
   posted twice, or shown to more people than the author chose.
-- [Decision](../design/decisions/2026-12-28-oldest-misskey.md) on the
+- [Decision](../design/decisions/2026-12-29-optional-revocation.md) on the
   oldest release.
 
 ## Depends on

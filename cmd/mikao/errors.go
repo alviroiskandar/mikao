@@ -62,6 +62,7 @@ var explanations = []struct {
 	{service.ErrServerNotAllowed, exitRefused, `; "mikao settings get allowed-servers" shows which may be used`},
 	{service.ErrTooManyConnections, exitRefused, `; "mikao settings set connections-per-user" changes how many`},
 	{service.ErrSettingUnreadable, exitFailure, `; "mikao settings reset" gives it its default`},
+	{service.ErrServerLacks, exitRefused, ""},
 	{service.ErrTimelineOff, exitRefused, ""},
 	{service.ErrUserUnresolved, exitNotFound, ""},
 	{service.ErrListHidden, exitRefused, ""},

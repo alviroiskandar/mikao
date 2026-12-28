@@ -379,3 +379,19 @@ func TestAccountCheck(t *testing.T) {
 	}
 	checkError(t, "a stranger", s.browser().send("GET", accountsAPI+c.Address(), ""), http.StatusUnauthorized, "not_logged_in")
 }
+
+func TestCheckServer(t *testing.T) {
+	s := newConnectedSite(t)
+	const path = "/api/v1/me/connections/server"
+	body := object("server", s.server.URL)
+	checkError(t, "logged out", s.browser().send("POST", path, body), http.StatusUnauthorized, "not_logged_in")
+	b := s.browser().login()
+	for stay, want := range map[bool]string{false: "revocable", true: "stays"} {
+		s.server.SetKeysStay(stay)
+		if got := b.ask("POST", path, body, http.StatusOK); got["keyEnd"] != want {
+			t.Errorf("got %v, want %s", got, want)
+		}
+	}
+	s.server.SetLacking("emojis")
+	checkError(t, "without what is needed", b.send("POST", path, body), http.StatusUnprocessableEntity, "server_lacks")
+}

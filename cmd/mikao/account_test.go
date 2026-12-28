@@ -179,3 +179,42 @@ func TestAccountFailures(t *testing.T) {
 		t.Errorf("got %q", errOut)
 	}
 }
+
+// Where keys cannot be revoked, that is told before one is handed over or
+// given up.
+func TestKeysThatStay(t *testing.T) {
+	c := newAccountCLI(t)
+	const stays, unsure = "does not let mikao revoke", "does not say whether"
+	add := func(code int, says string) api.Connection {
+		t.Helper()
+		out, errOut := c.run(code, c.server.AddKey("ali")+"\n", "account", "add", c.server.URL, "--owner", "alice", "--json")
+		if (says == "") != (errOut == "") || !strings.Contains(errOut, says) {
+			t.Errorf("got %q, want %q", errOut, says)
+		}
+		if code != exitOK {
+			return api.Connection{}
+		}
+		return decode[api.Connection](t, out)
+	}
+	c.add("alice", authz.User)
+	connection := add(exitOK, "")
+	c.run(exitOK, "", "account", "remove", connection.ID, "--yes")
+
+	c.server.Fail("i/revoke-token", misskeytest.FakeFailure{Status: 403})
+	connection = add(exitOK, unsure)
+	c.run(exitOK, "", "account", "remove", connection.ID, "--yes")
+
+	c.server.Fail("i/revoke-token", misskeytest.FakeFailure{})
+	c.server.SetKeysStay(true)
+	connection = add(exitOK, stays)
+	_, errOut := c.run(exitOK, c.server.AddKey("ali")+"\n", "account", "set-key", connection.ID)
+	if !strings.Contains(errOut, stays) || !strings.Contains(errOut, "may still be valid") {
+		t.Errorf("set-key: got %q", errOut)
+	}
+
+	c.server.SetLacking("emojis")
+	_, errOut = c.run(exitRefused, c.server.AddKey("ben")+"\n", "account", "add", c.server.URL, "--owner", "alice")
+	if !strings.Contains(errOut, "works with Misskey from 2026.9.0 on and with Sharkey from 2025.4.7 on (missing: emojis)") {
+		t.Errorf("without what is needed: got %q", errOut)
+	}
+}

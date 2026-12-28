@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -580,6 +581,9 @@ func TestRequests(t *testing.T) {
 		{"notifications/mark-all-as-read", `{}`, "", func() error { return client.MarkNotificationsRead(ctx) }},
 		{"i/revoke-token", `{"token":"` + secret + `"}`, "", func() error { return client.RevokeKey(ctx) }},
 	} {
+		if !slices.Contains(needed, c.path) {
+			t.Errorf("%s is not among the endpoints that a server must have", c.path)
+		}
 		response = c.response
 		if err := c.call(); err != nil {
 			t.Errorf("%s: %v", c.path, err)
@@ -601,6 +605,71 @@ func TestRequests(t *testing.T) {
 	response = `[]`
 	if _, err := anonymous.LocalTimeline(ctx, Paging{}); err != nil || auth != "" {
 		t.Errorf("without a key: got Authorization %q, %v", auth, err)
+	}
+}
+
+func TestMissingEndpoints(t *testing.T) {
+	list := func(names ...string) string {
+		data, err := json.Marshal(names)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	for _, r := range probes {
+		if !slices.Contains(needed, r.endpoint) {
+			t.Errorf("%s is not among the endpoints that a server must have", r.endpoint)
+		}
+	}
+	all := append([]string{"endpoints", "admin/meta"}, needed...)
+	for name, c := range map[string]struct {
+		answer  http.HandlerFunc
+		missing []string
+		fails   bool
+	}{
+		"all":            {answer: answer(200, list(all...))},
+		"one is missing": {answer: answer(200, list(slices.DeleteFunc(slices.Clone(all), func(s string) bool { return s == "emojis" })...)), missing: []string{"emojis"}},
+		"empty":          {answer: answer(200, `[]`), fails: true},
+		"another list":   {answer: answer(200, `["a"]`), fails: true},
+		"another thing":  {answer: answer(200, `{"endpoints":[]}`), fails: true},
+		"unknown":        {answer: answer(404, misskeyError("UNKNOWN_API_ENDPOINT")), fails: true},
+		"refused":        {answer: answer(403, ``), fails: true},
+	} {
+		client, _ := fakeServer(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/api/endpoints" || r.Header.Get("Authorization") != "" {
+				t.Errorf("%s: got %s, %v", name, r.URL, r.Header)
+			}
+			c.answer(w, r)
+		})
+		missing, err := client.MissingEndpoints(t.Context())
+		if (err != nil) != c.fails || !slices.Equal(missing, c.missing) {
+			t.Errorf("%s: got %v, %v", name, missing, err)
+		}
+	}
+}
+
+func TestKeysRevokeThemselves(t *testing.T) {
+	for name, c := range map[string]struct {
+		answer http.HandlerFunc
+		want   bool
+		fails  bool
+	}{
+		"yes":           {answer: answer(400, misskeyError("INVALID_PARAM")), want: true},
+		"no":            {answer: answer(400, misskeyError("ACCESS_DENIED"))},
+		"another error": {answer: answer(401, misskeyError("CREDENTIAL_REQUIRED")), fails: true},
+		"a proxy":       {answer: answer(403, ``), fails: true},
+		"no error":      {answer: answer(204, ``), fails: true},
+	} {
+		client, _ := fakeServer(t, func(w http.ResponseWriter, r *http.Request) {
+			if body, _ := io.ReadAll(r.Body); r.URL.Path != "/api/i/revoke-token" || r.Header.Get("Authorization") != "" || string(body) != "{}" {
+				t.Errorf("%s: got %s, %v, %s", name, r.URL, r.Header, body)
+			}
+			c.answer(w, r)
+		})
+		got, err := client.KeysRevokeThemselves(t.Context())
+		if got != c.want || (err != nil) != c.fails {
+			t.Errorf("%s: got %v, %v", name, got, err)
+		}
 	}
 }
 

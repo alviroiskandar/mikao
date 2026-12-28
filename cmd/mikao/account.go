@@ -118,8 +118,10 @@ func accountAddCommand(owner *string) *cobra.Command {
 	return &cobra.Command{
 		Use:   "add <server> --owner <user>",
 		Short: "Connect an account to a user",
-		Long:  "Connect the account that an access token belongs to. <server> is a host name\nor a URL.\n\n" + accessTokenHelp,
-		Args:  cobra.ExactArgs(1),
+		Long: "Connect the account that an access token belongs to. <server> is a host name\n" +
+			"or a URL. It says beforehand if the server does not let mikao revoke the token\n" +
+			"later.\n\n" + accessTokenHelp,
+		Args: cobra.ExactArgs(1),
 		RunE: withService(func(cmd *cobra.Command, s session, args []string) error {
 			ownerID, err := s.findOwner(cmd.Context(), *owner)
 			if err != nil {
@@ -128,6 +130,11 @@ func accountAddCommand(owner *string) *cobra.Command {
 			if ownerID == nil {
 				return usageError("whose account is it? Name the user with --owner")
 			}
+			end, err := s.CheckNewServer(cmd.Context(), s.actor, *ownerID, args[0])
+			if err != nil {
+				return err
+			}
+			warnKeyEnd(cmd, end)
 			key, err := readNewSecret(cmd, "access token for "+args[0])
 			if err != nil {
 				return err
@@ -153,13 +160,19 @@ func accountSetKeyCommand(owner *string) *cobra.Command {
 		Use:   "set-key <account>",
 		Short: "Give a connection another access token",
 		Long: "Give a connection another access token of the same account. The old one is\n" +
-			"revoked; with --json, oldKeyRevoked tells whether that succeeded.\n\n" + accessTokenHelp,
+			"revoked if the server allows that. Otherwise it stays valid until its user\n" +
+			"deletes it there. With --json, oldKeyRevoked tells whether it was revoked.\n\n" + accessTokenHelp,
 		Args: cobra.ExactArgs(1),
 		RunE: withService(func(cmd *cobra.Command, s session, args []string) error {
 			c, err := s.findConnection(cmd.Context(), args[0], *owner)
 			if err != nil {
 				return err
 			}
+			end, err := s.ConnectionKeyEnd(cmd.Context(), s.actor, c.ID)
+			if err != nil {
+				return err
+			}
+			warnKeyEnd(cmd, end)
 			key, err := readNewSecret(cmd, "access token for "+c.Address())
 			if err != nil {
 				return err
@@ -181,7 +194,8 @@ func accountRemoveCommand(owner *string) *cobra.Command {
 		Short: "Remove a connection and revoke its key",
 		Long: "Remove a connection and revoke its key on the server. Its scheduled posts\n" +
 			"are deleted and never sent. The connection is removed even if the key cannot be\n" +
-			"revoked. It asks first; without a terminal it needs --yes.\n" +
+			"revoked, which some servers do not allow. The key then stays valid until its\n" +
+			"user deletes it there. It asks first; without a terminal it needs --yes.\n" +
 			"With --json it prints the connection that is gone, and in keyRevoked whether\n" +
 			"the key was revoked.",
 		Args: cobra.ExactArgs(1),
@@ -189,6 +203,13 @@ func accountRemoveCommand(owner *string) *cobra.Command {
 			c, err := s.findConnection(cmd.Context(), args[0], *owner)
 			if err != nil {
 				return err
+			}
+			if !yes {
+				end, err := s.ConnectionKeyEnd(cmd.Context(), s.actor, c.ID)
+				if err != nil {
+					return err
+				}
+				warnKeyEnd(cmd, end)
 			}
 			err = confirmUnless(yes, cmd, "to remove the connection",
 				fmt.Sprintf("Remove the connection of %s to %s?", c.OwnerName, c.Address()))

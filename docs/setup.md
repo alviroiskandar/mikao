@@ -261,10 +261,15 @@ A restore brings back what was true at the time of the backup:
 
 - Users who were deleted or disabled since are back, and so are old
   passwords and roles. Look through the list of users.
-- Connections that were removed since are back, but their access tokens
-  were revoked. They become invalid when they are used. Connections made
-  since are gone, while their access tokens stay valid until their owners
-  revoke them in Misskey.
+- Connections that were removed since are back. If the server let mikao
+  revoke their access tokens, they become invalid when they are used.
+  Misskey allows that since 2026.9.0; Sharkey does not. There, and wherever
+  revoking failed, a removed connection works again. The same goes for
+  access tokens that were replaced. Tell your users to look through their
+  connections, and to delete the tokens they do not want in the settings of
+  the server.
+- Connections made since are gone, while their access tokens stay valid
+  until their owners revoke them on the server.
 - Scheduled posts may have been sent, changed or cancelled since. mikao
   holds these back until their authors decide; every page shows them how
   many there are. On a fresh host it holds back all scheduled posts, as
@@ -292,8 +297,9 @@ need that one. Once you no longer need them, delete its line from
 `secrets/key/mikao.key`. Then replace your copy of the key file.
 
 If somebody may have seen the database **and** the key file, a new key
-does not help: they have the access tokens. The owners must revoke those
-in Misskey and connect their accounts again.
+does not help: they have the access tokens, also old ones that a server did
+not let mikao revoke. The owners must revoke those on their servers and
+connect their accounts again.
 
 ## Replacing the database password
 
