@@ -9,15 +9,40 @@
 
 ## Development stack
 
-`compose.yaml` runs mikao, the renderer, PostgreSQL, Redis and, on
-request, Misskey. Ports are published on 127.0.0.1 only and containers
-have memory limits, since the stack may share a host with others.
+`compose.yaml` runs mikao, the renderer, PostgreSQL and Redis. Ports are
+published on 127.0.0.1 only and containers have memory limits, since the
+stack may share a host with others.
+
+## Local Misskey
 
 Two Misskey instances run locally, because connecting to several servers
-is central to mikao: the current release and the oldest one supported. A
-script creates their accounts and access tokens. They do not federate
-with each other, so remote users and notes are not covered until that is
-added.
+is central to mikao: the current release and the
+[oldest one supported](decisions/2026-12-28-oldest-misskey.md). They do
+not federate with each other, so remote users and notes are not covered
+until that is added.
+
+    make misskey-up      start both; make missing accounts and notes
+    make test-misskey    run the tests that need them
+    make misskey-down    stop them, keep their data
+    make misskey-reset   remove them with their data
+
+They are a compose project of their own, `mikao-misskey` in
+`deploy/misskey/`: one pair serves all work trees of a host.
+
+- They answer at `http://misskey-current.localhost:4101` and
+  `http://misskey-oldest.localhost:4102`, in a browser on the host as
+  well as in containers on the network `mikao-misskey`. `docker network
+  connect mikao-misskey <container>` adds a running mikao to it.
+- Each has an administrator, `admin`, and the users `alice` and `bob`
+  with sample notes and access tokens. Names, passwords and tokens are
+  in `~/.local/state/mikao/misskey-credentials.json`, which only its
+  owner can read. `MIKAO_MISSKEY_CREDENTIALS` sets another path; it must
+  be the same in all work trees.
+- Tests have the build tag `misskey` and names beginning with
+  `TestMisskey`. `internal/misskeytest` gives them the instances and
+  makes accounts and tokens. A test that changes anything uses an
+  account of its own, since limits and content belong to an account and
+  other tests run at the same time.
 
 ## Tests
 

@@ -25,4 +25,7 @@ Development happens on the `dev` branch. With Docker, make and git:
     make up     start the development stack
     make down   stop it
 
+    make misskey-up     start two local Misskey instances
+    make test-misskey   run the tests that need them
+
 `docker compose ps` shows the ports the stack got on 127.0.0.1.
