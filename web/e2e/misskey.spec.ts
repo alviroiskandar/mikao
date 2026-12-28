@@ -16,9 +16,11 @@ interface Instance {
 }
 
 const file = process.env.MIKAO_MISSKEY_CREDENTIALS;
-const instances: Instance[] = file
-  ? JSON.parse(readFileSync(file, "utf8")).instances
-  : [];
+/** Those to test, or all. */
+const names = (process.env.MIKAO_MISSKEY_INSTANCES ?? "").split(" ");
+const instances: Instance[] = (
+  file ? JSON.parse(readFileSync(file, "utf8")).instances : []
+).filter(({ name }: Instance) => names[0] === "" || names.includes(name));
 
 // Chromium takes every name below localhost for its own machine.
 const addresses = await Promise.all(
@@ -87,7 +89,9 @@ async function addAccount(at: Instance, context: BrowserContext) {
   };
   await context.addInitScript(
     ([origin, value]) => {
-      if (location.origin === origin) localStorage.setItem("account", value);
+      if (location.origin !== origin) return;
+      localStorage.setItem("account", value);
+      localStorage.setItem("lang", "en-US"); // Not all ask the browser.
     },
     [new URL(at.url).origin, JSON.stringify(stored)] as const,
   );
@@ -288,7 +292,10 @@ test("approval on real servers, reading and writing with an account of each", as
   } finally {
     for (const [at, { id }] of made) {
       const token = at.admin.nativeToken;
-      await call(at, token, "admin/delete-account", { userId: id });
+      // Servers have the one or the other.
+      await call(at, token, "admin/delete-account", { userId: id }).catch(() =>
+        call(at, token, "admin/accounts/delete", { userId: id }),
+      );
     }
   }
 });

@@ -63,6 +63,45 @@ services:
     volumes:
       - sharkey-postgres:/var/lib/postgresql
 
+  # The variant that misskey.io runs.
+  misskeyio:
+    image: ghcr.io/misskeyio/misskey:2026.7.0-io.4a@sha256:fb9106d866b36980f4abc84f2b5de6d3ff74cb8feacb232e59f616b17ecd3d92
+    depends_on:
+      misskeyio-postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    security_opt: [no-new-privileges:true]
+    ports:
+      - "127.0.0.1:${MISSKEYIO_PORT:-4104}:${MISSKEYIO_PORT:-4104}"
+    networks:
+      data:
+      forks:
+        aliases: [misskeyio.localhost]
+    configs:
+      - source: misskeyio
+        target: /misskey/.config/default.yml
+    volumes:
+      - misskeyio-files:/misskey/files
+    # As in compose.yaml: Docker gives the volume to root.
+    post_start:
+      - command: [chown, "misskey:misskey", /misskey/files]
+        user: root
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, "http://127.0.0.1:${MISSKEYIO_PORT:-4104}/healthz"]
+      start_period: 10m
+      start_interval: 2s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    mem_limit: 1g
+    cpus: 1.5
+
+  misskeyio-postgres:
+    <<: *postgres
+    volumes:
+      - misskeyio-postgres:/var/lib/postgresql
+
   # One for all forks; each has a database and a prefix of its own.
   redis:
     image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
@@ -92,6 +131,15 @@ configs:
       db: {host: sharkey-postgres, port: 5432, db: misskey, user: misskey, pass: ""}
       redis: {host: redis, port: 6379, db: 0, prefix: sharkey}
       fulltextSearch: {provider: sqlLike}
+  misskeyio:
+    content: |
+      url: http://misskeyio.localhost:${MISSKEYIO_PORT:-4104}/
+      port: ${MISSKEYIO_PORT:-4104}
+      id: aidx
+      clusterLimit: 1
+      db: {host: misskeyio-postgres, port: 5432, db: misskey, user: misskey, pass: ""}
+      redis: {host: redis, port: 6379, db: 1, prefix: misskeyio}
+      fulltextSearch: {provider: sqlLike}
 
 networks:
   forks:
@@ -102,4 +150,6 @@ networks:
 volumes:
   sharkey-files:
   sharkey-postgres:
+  misskeyio-files:
+  misskeyio-postgres:
   redis:

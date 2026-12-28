@@ -5,12 +5,20 @@
 # Published on 127.0.0.1. The ports are part of the instances' addresses:
 # run "make forks-reset" before changing them.
 SHARKEY_PORT ?= 4103
-export SHARKEY_PORT
+MISSKEYIO_PORT ?= 4104
+export SHARKEY_PORT MISSKEYIO_PORT
+
+# The forks to start, seed and test, by the names of their services. For one
+# alone: "make forks-up test-forks FORKS=sharkey".
+FORKS ?= sharkey misskeyio
+sharkey_URL = http://sharkey.localhost:$(SHARKEY_PORT)
+misskeyio_URL = http://misskeyio.localhost:$(MISSKEYIO_PORT)
 
 FORKS_COMPOSE := docker compose --file deploy/misskey/forks.yaml
 # A file of their own keeps the forks out of the tests of the pair.
 FORKS_CREDENTIALS = $(dir $(MIKAO_MISSKEY_CREDENTIALS))forks-credentials.json
-FORKS_MAKE = $(MAKE) MISSKEY_NETWORK=mikao-forks MIKAO_MISSKEY_CREDENTIALS=$(FORKS_CREDENTIALS)
+FORKS_MAKE = $(MAKE) MISSKEY_NETWORK=mikao-forks MIKAO_MISSKEY_CREDENTIALS=$(FORKS_CREDENTIALS) \
+	MIKAO_MISSKEY_INSTANCES="$(FORKS)"
 
 .PHONY: forks-up forks-seed forks-down forks-reset test-forks test-forks-web
 
@@ -18,12 +26,12 @@ FORKS_MAKE = $(MAKE) MISSKEY_NETWORK=mikao-forks MIKAO_MISSKEY_CREDENTIALS=$(FOR
 # missing.
 forks-up: | $(CACHE)
 	mkdir -p -m 700 $(dir $(FORKS_CREDENTIALS))
-	$(FORKS_COMPOSE) up --detach --wait --wait-timeout 600
+	$(FORKS_COMPOSE) up --detach --wait --wait-timeout 600 $(FORKS)
 	$(FORKS_MAKE) forks-seed
 
 forks-seed:
 	$(MISSKEY_RUN) --network $(MISSKEY_NETWORK) $(GO_IMAGE) go run ./internal/misskeytest/seed \
-		sharkey=http://sharkey.localhost:$(SHARKEY_PORT)
+		$(foreach fork,$(FORKS),$(fork)=$($(fork)_URL))
 
 # Stops the forks and keeps their data.
 forks-down:

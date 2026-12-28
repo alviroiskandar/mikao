@@ -156,6 +156,9 @@ func TestMisskeyStreamedReplies(t *testing.T) {
 		hidden := author.post(t, NewNote{Text: "not for everybody"})
 		time.Sleep(2 * time.Second)
 		check(t, in.Call(t.Context(), author.NativeToken, "i/update", map[string]int{"makeNotesHiddenBefore": -1}, nil))
+		if me := must(reader.UserByID(t.Context(), author.ID))(t); me.HidesNotes == nil {
+			t.Skip("nobody can hide older notes on the server")
+		}
 		_, next := reader.openStream(t, ChannelLocalTimeline)
 		reply := author.post(t, NewNote{Text: "but this", ReplyID: hidden.ID})
 		m := next("the reply", func(m StreamMessage) bool { return m.Kind == StreamNote && m.Note.ID == reply.ID })
