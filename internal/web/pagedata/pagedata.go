@@ -19,7 +19,7 @@ var Pages = []Data{
 }
 
 // Parts lists types that components use but no page's data contains yet.
-var Parts = []any{}
+var Parts = []any{Note{}}
 
 // Data is what one kind of page shows.
 type Data interface {
