@@ -1,6 +1,11 @@
 package service
 
-import "errors"
+import (
+	"errors"
+	"slices"
+
+	"mikao/internal/misskey"
+)
 
 // The errors that callers turn into messages, besides InputError. Any
 // other error is a failure of mikao or its database.
@@ -56,6 +61,18 @@ var (
 	// ErrNoFollowRequest means that a user does not ask to follow the
 	// account, or not any more.
 	ErrNoFollowRequest = errors.New("the user does not ask to follow the account")
+	// ErrStillSending means that a note with this key is being posted.
+	ErrStillSending = errors.New("the note is being posted at this moment")
+	// ErrKeyUsed means that something else was posted with the key, or may
+	// have been.
+	ErrKeyUsed = errors.New("another note was sent with this key")
+	// ErrNoteHidden means that the account may not read a note.
+	ErrNoteHidden = errors.New("the author does not let the account see the note")
+	// ErrNotToPassOn means that a note is not for everybody, so that others
+	// than its author can neither renote nor quote it.
+	ErrNotToPassOn = errors.New("the author does not let the note be renoted or quoted")
+	// ErrNotOwnNote means that somebody else has written a note.
+	ErrNotOwnNote = errors.New("the note is by somebody else")
 	// ErrNotApproved means that a MiAuth request was not approved, or
 	// that its key was collected before.
 	ErrNotApproved = errors.New("the server knows of no approval")
@@ -101,3 +118,60 @@ func (e *UnrevokedKeyError) Error() string {
 }
 
 func (e *UnrevokedKeyError) Unwrap() error { return e.Err }
+
+// RefusalError means that a server refused for a reason that has an error
+// of this package.
+type RefusalError struct {
+	Reason error
+	Err    error // the server's own
+}
+
+func (e *RefusalError) Error() string { return e.Reason.Error() + ": " + e.Err.Error() }
+
+func (e *RefusalError) Unwrap() []error { return []error{e.Reason, e.Err} }
+
+// The reasons of a RefusalError.
+var (
+	ErrFileGone        = errors.New("a file is not in the account's drive any more")
+	ErrProhibitedWords = errors.New("the server does not allow some of the words")
+	ErrTooManyMentions = errors.New("the server does not allow so many mentions")
+	ErrDriveFull       = errors.New("the drive of the account is full")
+	ErrFileRefused     = errors.New("the server does not allow this file")
+	ErrFileTooLarge    = errors.New("the server does not allow files this large")
+	ErrAlreadyVoted    = errors.New("the account has voted already")
+	ErrPollEnded       = errors.New("the poll has ended")
+	ErrChannelOnly     = errors.New("the channel does not let its notes be passed on outside")
+)
+
+// refusals has Misskey's codes for them.
+var refusals = []struct {
+	reason error
+	codes  []string
+}{
+	{ErrFileGone, []string{"NO_SUCH_FILE"}},
+	{ErrBlocked, []string{"YOU_HAVE_BEEN_BLOCKED"}},
+	{ErrProhibitedWords, []string{"CONTAINS_PROHIBITED_WORDS"}},
+	{ErrTooManyMentions, []string{"CONTAINS_TOO_MANY_MENTIONS"}},
+	{ErrDriveFull, []string{"NO_FREE_SPACE"}},
+	{ErrFileRefused, []string{"INAPPROPRIATE", "UNALLOWED_FILE_TYPE"}},
+	{ErrFileTooLarge, []string{"MAX_FILE_SIZE_EXCEEDED"}},
+	{ErrAlreadyVoted, []string{"ALREADY_VOTED"}},
+	{ErrPollEnded, []string{"ALREADY_EXPIRED"}},
+	{ErrChannelOnly, []string{"CANNOT_RENOTE_OUTSIDE_OF_CHANNEL"}},
+	{ErrNotToPassOn, []string{"CANNOT_RENOTE_DUE_TO_VISIBILITY"}},
+}
+
+// explainRefusal gives refusals of Misskey that somebody can do something
+// about an error of their own.
+func explainRefusal(err error) error {
+	var refused *misskey.Error
+	if !errors.As(err, &refused) || errors.Is(err, misskey.ErrOutcomeUnknown) {
+		return err
+	}
+	for _, r := range refusals {
+		if slices.Contains(r.codes, refused.Code) {
+			return &RefusalError{r.reason, err}
+		}
+	}
+	return err
+}

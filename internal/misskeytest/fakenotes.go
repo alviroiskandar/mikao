@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -35,6 +36,9 @@ type FakeNote struct {
 type FakeFailure struct {
 	Status int
 	Code   string
+	// After is whether the endpoint first does what it was asked to. Only
+	// those that change something can.
+	After bool
 	// RetryAfter is in seconds, or 0 to say nothing.
 	RetryAfter int
 }
@@ -53,20 +57,19 @@ func (f *Fake) AddNotes(notes ...FakeNote) []string {
 	defer f.mu.Unlock()
 	var ids []string
 	for _, n := range notes {
-		if n.ID == "" {
-			f.made++
-			n.ID = fmt.Sprintf("n%05d", f.made)
-		}
-		f.notes = append(f.notes, n)
-		ids = append(ids, n.ID)
+		ids = append(ids, f.addNote(n))
 	}
-	slices.SortFunc(f.notes, func(a, b FakeNote) int {
-		if a.ID < b.ID {
-			return -1
-		}
-		return 1
-	})
 	return ids
+}
+
+func (f *Fake) addNote(n FakeNote) string {
+	if n.ID == "" {
+		f.made++
+		n.ID = fmt.Sprintf("n%05d", f.made)
+	}
+	f.notes = append(f.notes, n)
+	slices.SortFunc(f.notes, func(a, b FakeNote) int { return strings.Compare(a.ID, b.ID) })
+	return n.ID
 }
 
 // DeleteNote makes a note go away. Others may still refer to it.
@@ -232,6 +235,7 @@ func (f *Fake) note(n FakeNote, key *FakeKey, depth int) map[string]any {
 		}
 		maps.Copy(answer, n.More)
 	}
+	f.addWrites(answer, n, key)
 	refer := func(name, id string, depth int) {
 		if id == "" {
 			return

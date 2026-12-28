@@ -41,6 +41,11 @@ const sections: Section[] = [
     label: "Notifications",
     isShown: (page) => page.name === "notifications",
   },
+  {
+    path: "/compose",
+    label: "Write",
+    isShown: (page) => page.name === "compose",
+  },
 ];
 
 /** Leads to the parts of the account whose page is shown. */

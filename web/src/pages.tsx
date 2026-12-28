@@ -10,6 +10,7 @@ import { AdminConnections } from "./pages/AdminConnections";
 import { AdminNewUser } from "./pages/AdminNewUser";
 import { AdminUser } from "./pages/AdminUser";
 import { AdminUsers } from "./pages/AdminUsers";
+import { Compose, titleOfComposer } from "./pages/Compose";
 import { ConnectionSettings } from "./pages/ConnectionSettings";
 import { FollowRequests } from "./pages/FollowRequests";
 import { Front } from "./pages/Front";
@@ -120,6 +121,10 @@ const definitions: { [N in Page["name"]]: Definition<DataOf<N>> } = {
   notifications: {
     Component: Notifications,
     head: () => ({ title: "Notifications - mikao" }),
+  },
+  compose: {
+    Component: Compose,
+    head: ({ composer }) => ({ title: `${titleOfComposer(composer)} - mikao` }),
   },
   "account-unusable": {
     Component: AccountUnusable,

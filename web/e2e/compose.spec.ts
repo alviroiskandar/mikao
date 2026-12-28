@@ -1,0 +1,431 @@
+import { expect, type Page } from "@playwright/test";
+
+import { addUser, connect, type Misskey } from "./servers";
+import { test } from "./test";
+
+const password = "correct horse battery staple";
+const all = [
+  "read:account",
+  "write:notes",
+  "write:drive",
+  "write:reactions",
+  "write:votes",
+];
+
+/** Chromium also reports every answer with an error status. */
+const serious = (problems: string[]) =>
+  problems.filter((text) => !text.startsWith("Failed to load resource"));
+
+interface Account {
+  username: string;
+  address: string;
+  server: Misskey;
+  /** The path of its pages. */
+  base: string;
+}
+
+let accounts = 0;
+
+/** Logs in a new user with an account on each of the servers. */
+async function start(page: Page, ...servers: Misskey[]): Promise<Account[]> {
+  const user = addUser(password);
+  const made: Account[] = [];
+  for (const server of servers) {
+    const username = `w${++accounts}`;
+    connect(user, server.url, await server.addKey(username, ...all));
+    const address = `${username}@${server.host}`;
+    made.push({ username, address, server, base: `/a/${address}` });
+  }
+  await page.goto("/login");
+  await page.getByLabel("Name").fill(user);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("main").getByRole("button", { name: "Log in" }).click();
+  await page.waitForURL("/");
+  return made;
+}
+
+/** What an account has posted. */
+const postsBy = async ({ server, username }: Account) =>
+  (await server.written()).posts.filter(({ by }) => by === username);
+
+const text = (page: Page) => page.getByLabel("Text", { exact: true });
+const post = (page: Page, { address }: Account) =>
+  page.getByRole("button", { name: `Post as ${address}` });
+
+test("a reply with an attachment", async ({
+  page,
+  misskeys: [server],
+  problems,
+}) => {
+  const [account] = (await start(page, server)) as [Account];
+  const [id = ""] = await server.addNotes({
+    by: "uma",
+    onlyFor: account.username,
+    text: "What does the sun look like?",
+  });
+  await page.goto(`${account.base}/home`);
+  const note = page.locator("[data-anchor]").filter({ hasText: "the sun" });
+  await note.getByRole("button", { name: "Reply" }).click();
+  await expect(note.locator("form")).toContainText(
+    `Reply as ${account.address}`,
+  );
+  await expect(note.locator("form")).toContainText("Goes to @uma.");
+  await expect(text(page)).toBeFocused();
+  await text(page).fill("Like this.");
+  // Large enough to need several reads on the way.
+  const size = 3 << 20;
+  await page.getByLabel("Attach files").setInputFiles({
+    name: "太陽.png",
+    mimeType: "image/png",
+    buffer: Buffer.alloc(size, "a"),
+  });
+  await page.getByLabel("Description").fill("A sun");
+  await page.getByLabel("Sensitive").check();
+  await post(page, account).click();
+  await expect(note.getByRole("status")).toContainText(
+    `Posted as ${account.address}.`,
+  );
+
+  const [posted] = await postsBy(account);
+  const file = (await server.written()).files.find(
+    ({ by }) => by === account.username,
+  );
+  expect(posted).toMatchObject({
+    text: "Like this.",
+    replyId: id,
+    fileIds: [file?.id],
+    // Like the note that it replies to.
+    visibility: "specified",
+  });
+  expect(file).toMatchObject({
+    name: "太陽.png",
+    comment: "A sun",
+    sensitive: true,
+    size,
+  });
+  await note.getByRole("link", { name: "Show it" }).click();
+  await expect(page.locator(".thread-note")).toContainText("Like this.");
+  await expect(page.locator(".thread-note")).toContainText("sensitive", {
+    ignoreCase: true,
+  });
+  expect(serious(problems)).toEqual([]);
+});
+
+test("two accounts in two tabs post separately", async ({
+  page,
+  context,
+  misskeys,
+  problems,
+}) => {
+  const [alice, bob] = (await start(page, ...misskeys)) as [Account, Account];
+  const other = await context.newPage();
+  const tabs = [
+    [page, alice, bob],
+    [other, bob, alice],
+  ] as const;
+  for (const [tab, mine] of tabs) {
+    await tab.goto(`${mine.base}/compose`);
+    await text(tab).fill(`from ${mine.username}`);
+  }
+  // Each keeps a draft of its own.
+  for (const [tab, mine, theirs] of tabs) {
+    tab.on("dialog", (dialog) => dialog.accept());
+    await tab.reload();
+    await expect(text(tab)).toHaveValue(`from ${mine.username}`);
+    await expect(tab.getByRole("main")).not.toContainText(theirs.address);
+  }
+  for (const [tab, mine] of tabs) await post(tab, mine).click();
+  for (const [tab, mine] of tabs) {
+    await expect(tab.getByRole("main")).toContainText(
+      `Posted as ${mine.address}.`,
+    );
+    expect(await postsBy(mine)).toMatchObject([
+      { text: `from ${mine.username}` },
+    ]);
+  }
+  expect(serious(problems)).toEqual([]);
+});
+
+test("a double click posts once, and so does a repeated request", async ({
+  page,
+  misskeys: [server],
+}) => {
+  const [account] = (await start(page, server)) as [Account];
+  await page.goto(`${account.base}/compose`);
+  await text(page).fill("once");
+  const sent = page.waitForRequest((request) => request.method() === "POST");
+  await post(page, account).dblclick();
+  await expect(page.getByRole("main")).toContainText("Posted as");
+  const request = await sent;
+  // As a proxy might, or a browser after a lost connection.
+  const again = await page.evaluate(
+    async ([url, body]) => {
+      const headers = { "Content-Type": "application/json" };
+      const answers = [1, 2, 3].map(() =>
+        fetch(url, { method: "POST", headers, body }),
+      );
+      return (await Promise.all(answers)).map(({ status }) => status);
+    },
+    [request.url(), request.postData() ?? ""] as const,
+  );
+  expect(again).toEqual([201, 201, 201]);
+  expect(await postsBy(account)).toHaveLength(1);
+});
+
+test("nobody knows whether the note was posted", async ({
+  page,
+  misskeys: [server],
+}) => {
+  const [account] = (await start(page, server)) as [Account];
+  await page.goto(`${account.base}/compose`);
+  await text(page).fill("perhaps");
+  await server.fail("notes/create", {
+    status: 500,
+    code: "INTERNAL_ERROR",
+    after: true,
+  });
+  try {
+    await post(page, account).click();
+    await expect(page.getByRole("main")).toContainText(
+      "This may have been posted or not.",
+    );
+  } finally {
+    await server.fail("notes/create");
+  }
+  await expect(post(page, account)).toHaveCount(0);
+  await expect(text(page)).toHaveValue("perhaps");
+  // The way to look, in a tab of its own.
+  const opened = page.waitForEvent("popup");
+  await page.getByRole("link", { name: "your home timeline" }).click();
+  await expect((await opened).getByRole("main")).toContainText("perhaps");
+  await page.getByRole("button", { name: "It was posted" }).click();
+  await expect(text(page)).toHaveValue("");
+  expect(await postsBy(account)).toHaveLength(1);
+});
+
+test("the answer gets lost on the way to the browser", async ({
+  page,
+  misskeys: [server],
+}) => {
+  const [account] = (await start(page, server)) as [Account];
+  await page.goto(`${account.base}/compose`);
+  await text(page).fill("lost");
+  await page.route("**/notes", async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  await post(page, account).click();
+  await expect(page.getByRole("main")).toContainText("only once");
+  await page.unroute("**/notes");
+  await post(page, account).click();
+  await expect(page.getByRole("main")).toContainText("Posted as");
+  expect(await postsBy(account)).toHaveLength(1);
+});
+
+test("unsent text warns, and a logout deletes it", async ({
+  page,
+  context,
+  misskeys: [server],
+}) => {
+  const [account] = (await start(page, server)) as [Account];
+  await page.goto(`${account.base}/compose`);
+  await text(page).fill("a draft");
+  const asked: string[] = [];
+  let accept = false;
+  page.on("dialog", async (dialog) => {
+    asked.push(dialog.type());
+    await (accept ? dialog.accept() : dialog.dismiss());
+  });
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  expect(asked).toEqual(["confirm"]);
+  await expect(text(page)).toHaveValue("a draft");
+  // Going away for good.
+  await page.close({ runBeforeUnload: true });
+  await expect.poll(() => asked).toEqual(["confirm", "beforeunload"]);
+
+  accept = true;
+  const other = await context.newPage();
+  other.on("dialog", (dialog) => dialog.accept());
+  await other.goto("/");
+  await other.getByRole("button", { name: "Log out" }).click();
+  await expect(other.getByRole("link", { name: "Log in" })).toBeVisible();
+  const kept = () => other.evaluate(() => Object.keys(localStorage));
+  expect(await kept()).toEqual([]);
+  // The tab that still has the text does not write it down again.
+  await text(page).fill("a draft, and more");
+  expect(await kept()).toEqual([]);
+  await post(page, account).click();
+  await expect(page.getByRole("main")).toContainText("Nothing was posted.");
+  await expect(text(page)).toHaveValue("a draft, and more");
+  expect(await postsBy(account)).toEqual([]);
+});
+
+test("uploads show how far they are, and can be cancelled", async ({
+  page,
+  misskeys: [server],
+}) => {
+  const [account] = (await start(page, server)) as [Account];
+  await server.setLimits(3000, 8 << 20);
+  await page.goto(`${account.base}/compose`);
+  const file = (name: string, size: number) => ({
+    name,
+    mimeType: "image/png",
+    buffer: Buffer.alloc(size),
+  });
+  const files = page.getByRole("list", { name: "Attached files" });
+  // Slow enough to see it.
+  const browser = await page.context().newCDPSession(page);
+  const slow = (uploadThroughput: number) =>
+    browser.send("Network.emulateNetworkConditions", {
+      offline: false,
+      latency: 0,
+      downloadThroughput: -1,
+      uploadThroughput,
+    });
+  await slow(200_000);
+  await page
+    .getByLabel("Attach files")
+    .setInputFiles([file("slow.png", 4 << 20), file("next.png", 10)]);
+  await expect(files).toContainText("Waits for the files before it");
+  await expect(files).toContainText(/[1-9]\d?%/);
+  await page.getByRole("button", { name: "Cancel slow.png" }).click();
+  await slow(-1);
+  await expect(page.getByLabel("Description")).toHaveCount(1);
+  await expect(files).toHaveText(/next\.png/);
+  await server.fail("drive/files/create", {
+    status: 400,
+    code: "NO_FREE_SPACE",
+  });
+  await page
+    .getByLabel("Attach files")
+    .setInputFiles([file("full.png", 6 << 20)]);
+  await expect(files).toContainText("The drive of this account is full.");
+  await server.fail("drive/files/create");
+  await page.getByRole("button", { name: "Remove full.png" }).click();
+  await post(page, account).click();
+  await expect(page.getByRole("main")).toContainText("Posted as");
+  // Only the browser is slow here: the server may have the cancelled file
+  // already, but no note has it.
+  const next = (await server.written()).files.find(
+    ({ by, name }) => by === account.username && name === "next.png",
+  );
+  expect(await postsBy(account)).toMatchObject([{ fileIds: [next?.id] }]);
+});
+
+test("reacting with one of thousands of emoji", async ({
+  page,
+  misskeys: [, server],
+  problems,
+}) => {
+  const emojis: Record<string, object> = {};
+  for (let i = 0; i < 6000; i++) {
+    emojis[`e${i}`] = { category: `Group ${i % 40}`, aliases: [`alias${i}`] };
+  }
+  await server.setEmojis(emojis);
+  const [account] = (await start(page, server)) as [Account];
+  await server.addNotes({
+    by: "uma",
+    onlyFor: account.username,
+    text: "React to this",
+  });
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto(`${account.base}/home`);
+  const note = page
+    .locator("[data-anchor]")
+    .filter({ hasText: "React to this" });
+  await note.getByRole("button", { name: "React", exact: true }).click();
+  const picker = page.getByRole("group", { name: "Emoji" });
+  await picker.getByLabel("Category").selectOption("Group 7");
+  await expect(picker.getByRole("button", { name: ":e1007:" })).toBeVisible();
+  await picker.getByLabel("Category").selectOption("");
+  expect(await picker.getByRole("button").count()).toBeLessThan(150);
+  // The end of the list can be reached.
+  await picker
+    .locator(".emoji-list")
+    .evaluate((list) => list.scrollTo(0, list.scrollHeight));
+  await expect(picker.getByRole("button", { name: ":e5999:" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+  await picker.getByLabel("Search").fill("alias4321");
+  await picker.getByRole("button", { name: ":e4321:" }).click();
+  const mine = note.locator(".reactions .mine");
+  await expect(mine).toContainText("1");
+  await expect(mine.getByRole("img")).toHaveAttribute("alt", ":e4321:");
+  await page.getByRole("button", { name: "Take back your reaction" }).click();
+  await expect(mine).toHaveCount(0);
+  await server.setEmojis({});
+  expect(serious(problems)).toEqual([]);
+});
+
+test("renoting, taking it back, and deleting", async ({
+  page,
+  misskeys: [server],
+  problems,
+}) => {
+  const [account] = (await start(page, server)) as [Account];
+  const [id = ""] = await server.addNotes({ by: "uma", text: "To pass on" });
+  await page.goto(`${account.base}/notes/${id}`);
+  await page.getByRole("button", { name: "Renote" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText(`Renote as ${account.address}?`);
+  await dialog.getByRole("button", { name: "Renote" }).click();
+  await expect(page.locator(".thread-note")).toContainText("1 renote");
+  await page.getByRole("button", { name: "Take back the renote" }).click();
+  await expect(page.locator(".thread-note")).not.toContainText("1 renote");
+
+  await page.getByRole("button", { name: "Quote" }).click();
+  await text(page).fill("A quote");
+  await post(page, account).click();
+  await page.getByRole("link", { name: "Show it" }).click();
+  await expect(page.locator(".thread-note")).toContainText("A quote");
+  await page.locator(".thread-note").getByText("More", { exact: true }).click();
+  await page.getByRole("button", { name: "Delete" }).click();
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await expect(page.locator(".thread-note")).toHaveText("It was deleted.");
+  expect((await postsBy(account)).map(({ renoteId }) => renoteId)).toEqual([
+    id,
+    id,
+  ]);
+  expect(serious(problems)).toEqual([]);
+});
+test("the composer fits a small screen", async ({
+  page,
+  misskeys: [server],
+  problems,
+}) => {
+  const [account] = (await start(page, server)) as [Account];
+  await server.addNotes({
+    by: "uma",
+    onlyFor: account.username,
+    text: "To reply to",
+  });
+  await page.setViewportSize({ width: 320, height: 700 });
+  const check = async () => {
+    await page.getByLabel("Poll").check();
+    await page.getByLabel("Content warning").first().check();
+    await page.getByLabel("Attach files").setInputFiles([
+      {
+        name: `${"long".repeat(20)}.png`,
+        mimeType: "image/png",
+        buffer: Buffer.alloc(10),
+      },
+    ]);
+    await page.getByLabel("Description").fill("x");
+    await page.getByRole("button", { name: "Emoji", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: /grin/ }).first(),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(320);
+  };
+  await page.goto(`${account.base}/compose`);
+  await check();
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.goto(`${account.base}/home`);
+  const note = page.locator("[data-anchor]").filter({ hasText: "To reply to" });
+  await note.getByRole("button", { name: "Reply" }).click();
+  await check();
+  expect(serious(problems)).toEqual([]);
+});

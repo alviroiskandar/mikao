@@ -24,8 +24,8 @@ until that is added.
 
     make misskey-up      start both; make missing accounts and notes
     make test-misskey    run the tests that need them
-    make test-misskey-web  approve mikao on their pages and read notes,
-                         in a browser
+    make test-misskey-web  approve mikao on their pages, read and
+                         write notes, in a browser
     make misskey-down    stop them, keep their data
     make misskey-reset   remove them with their data
 
@@ -63,8 +63,10 @@ They are a compose project of their own, `mikao-misskey` in
   design assumes about its API. They have a PostgreSQL and Redis of their
   own, like the integration tests.
 - `misskeytest.Fake` answers like Misskey for connecting accounts,
-  reading notes, and users and following them. It can fail, lie, or let something else happen while it
-  is asked. For browser tests it runs as a command, with a page to
+  reading and writing notes, and users and following them. It can fail,
+  also after it has done what it was asked to, lie, or let something else
+  happen while it is asked. For browser tests it runs as a command, with
+  a page to
   approve MiAuth sessions.
 - Browser tests cover rendering with and without the renderer, and two
   accounts in two tabs. They fail on anything the browser complains

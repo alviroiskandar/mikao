@@ -5,7 +5,7 @@ import { Link, useNavigate } from "./Link";
 import type { Role } from "./pagedata.gen";
 
 /** False until the script runs, on the server too. */
-function useReady(): boolean {
+export function useReady(): boolean {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   return ready;
@@ -15,7 +15,7 @@ function useReady(): boolean {
  * Runs one action at a time and keeps the message of its failure. If the
  * session has ended, the document is loaded, which leads to the login.
  */
-function useAction(action: () => Promise<void>) {
+export function useAction(action: () => Promise<void>) {
   const { leave } = useNavigate();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -40,7 +40,7 @@ function useAction(action: () => Promise<void>) {
   return { run, busy, error };
 }
 
-function Problem({ text }: { text: string }) {
+export function Problem({ text }: { text: string }) {
   return (
     <p className="problem" role="alert">
       {text}
@@ -138,6 +138,8 @@ export function LoadLink({ href, load, children }: LoadLinkProps) {
 interface ConfirmProps {
   /** What the button says, and again the one that confirms. */
   label: string;
+  /** Says more than the label, where several buttons have the same. */
+  title?: string;
   question: string;
   /** What will happen. */
   children: ReactNode;
@@ -156,6 +158,7 @@ export function ConfirmButton(props: ConfirmProps) {
         type="button"
         disabled={!ready}
         aria-haspopup="dialog"
+        aria-label={props.title}
         onClick={() => setOpen(true)}
       >
         {props.label}

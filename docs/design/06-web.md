@@ -9,6 +9,7 @@
 | `/a/<user>@<host>/home`          | home timeline; `local`, `social` and `global` likewise. `?until=<id>` and `?since=<id>` show the notes before and after one |
 | `/a/<user>@<host>/notifications` | notifications                         |
 | `/a/<user>@<host>/notes/<id>`    | a note and its thread; `?after=<id>` goes on with the replies |
+| `/a/<user>@<host>/compose`       | writing a note; `?reply=<id>` and `?quote=<id>` for one about another |
 | `/a/<user>@<host>/users/<acct>`  | a profile with the user's notes; `.../with-replies`, `.../followers` and `.../following` |
 | `/a/<user>@<host>/follow-requests` | who asks to follow the account      |
 | `/a/<user>@<host>/scheduled`     | scheduled posts                       |
@@ -168,10 +169,11 @@ in `internal/api/note.go`. The URLs of custom emoji are part of
 it, also those of the account's server, for which Misskey refers to its
 list of emoji.
 
-Whatever shows notes on a page uses `NoteItem`. It adds the buttons, which
-are all in `NoteActions`, and shows the note as it is now: what
-`useReportNote` was told of a change or a deletion applies to every place
-where the page has the note, also inside others.
+Whatever shows notes on a page uses `NoteItem`. It adds the buttons,
+which are all in `NoteActions` and offer only what the note allows, and
+shows the note as it is now: what `useReportNote` was told of a change
+or a deletion applies to every place where the page has the note, also
+inside others.
 
 `PagedNotes` shows any list of notes that goes on in both directions. It
 takes the first part from the page's data, and more from an operation
@@ -196,6 +198,90 @@ account's server, since mikao has no search.
 
 `make web-samples` shows samples of notes in a browser. They are the
 ones the tests use, and not part of the build.
+
+### Writing notes
+
+`Composer` in `web/src/notes` writes notes, on a page of its own and, for
+replies and quotes, below the note. Its data comes from `ReadComposer`,
+which reads the other note again. Its heading and its button name the
+account that posts, and it says to whom a reply goes. It offers only the
+visibilities that the service allows, and begins with the widest of them.
+
+Each request that makes a note has
+
+- `key`, which belongs to the draft
+  ([section 5](05-misskey-access.md)), and
+- `connection`, the id of the connection that the page shows. If that is not
+  the one of the URL, nothing is posted. Somebody else may have logged in
+  since, in another tab, with an account of the same name.
+
+What the composer does depends on the answer:
+
+- It was refused: the draft stays and can be sent again.
+- No answer came, or the note is still being sent: the draft says so, and
+  can be sent again with the same key, also after a reload. For this, it is
+  stored as sent before the request goes out.
+- Nobody knows whether it was posted, or the key was used for another
+  text: there is no button to post any more. The composer says how to
+  look. The reader then discards the draft or makes it a new note.
+
+Before the page changes, the reader is asked if there is unsent text or an
+upload is running (`useUnsent`). Going back does not ask, as the draft is
+kept.
+
+Renoting, voting and deleting ask in a dialog that names the account.
+Reactions show at once and are undone if they fail; so should whatever
+else can be repeated without harm.
+
+### Drafts
+
+A draft is in `accountStorage`, one for each account and occasion: a new
+note, a reply to a certain note, a quote of one.
+
+All that is kept for accounts is deleted
+
+- at the logout, which asks first if there is anything,
+- when a page or an answer says that nobody is logged in, wherever the
+  session has ended, and
+- when somebody else is logged in.
+
+The page for a failure of mikao does not count, as mikao may not have found
+out who it is. `noticeReader` in `web/src/accounts.ts` does this for every
+view. It writes down the name of the reader, and a tab stores nothing once
+that is gone or another one: a composer that is still open would otherwise
+bring its draft back. The text stays in the open page, so that its author
+can copy it.
+
+### Uploads
+
+`POST /api/v1/accounts/<user>@<host>/files` takes a file as its body, with
+the type `application/octet-stream`, a `Content-Length` and the name in
+`Content-Disposition` ([decision](decisions/2026-12-28-uploads.md)). It is
+registered with `upload` of `accounts`, so it belongs to an account like
+every operation. The limits of the JSON API do not apply:
+
+- An upload may take 30 minutes. The browser may not pause for longer than
+  30 seconds; each read has a deadline of its own.
+- The size is limited as in [section 5](05-misskey-access.md).
+- If a file is refused, up to 16 MiB of the rest are read for up to 10
+  seconds. Many browsers look at the answer only after that.
+
+`PUT .../files/<id>` sets the description and the sensitive mark. The
+composer sends them right before the note. It uploads one file after
+another with `sendFile`, which tells how far it is. Leaving the page
+cancels what is on its way.
+
+A reverse proxy must allow bodies as large as the files, and should pass
+them on without storing them first: otherwise the progress is that of the
+way to the proxy. Caddy does both by default, and the example for nginx
+says so.
+
+### Choosing emoji
+
+`EmojiPicker` offers common emoji and those of the account's server. A list
+can have thousands and take megabytes, so the browser asks for it when the
+picker is opened for the first time, and keeps it as long as the document.
+Only the rows on the screen are in the page.
 
 The view of every page also says who is logged in, as `user`, or `null`,
 and which parts of the administration they may use. The header shows it. It comes with each navigation, so the header is
@@ -262,7 +348,7 @@ updates can do.
 The script sends all changes to the JSON API, and `send` in
 `web/src/api.ts` does that. Register the operation in `internal/web`
 with the `handle` of the API, which passes on the user as for pages, and
-read the body with `decode`: JSON of at most 64 KiB with the type
+read the body with `decode`, but for files: JSON of at most 64 KiB with the type
 `application/json`. The service decides what is allowed. A successful
 change without a result answers 204.
 

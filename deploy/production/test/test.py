@@ -151,8 +151,9 @@ class Client:
         if self.cookies:
             sent["Cookie"] = "; ".join(f"{k}={v}" for k, v in self.cookies.items())
         if body is not None:
-            body = json.dumps(body)
-            sent["Content-Type"] = "application/json"
+            if not isinstance(body, bytes):
+                body = json.dumps(body)
+                sent["Content-Type"] = "application/json"
         with contextlib.closing(connection):
             connection.request(method, path, body, sent)
             answer = connection.getresponse()
@@ -348,12 +349,21 @@ def connect_account(client):
     answer = client.request("POST", "/api/v1/me/miauth/complete", {"session": session})
     check(answer.status == 200, "complete:", answer.status, answer.data)
     check_connection()
+    answer = upload(client)
+    check(answer.status == 201, "upload:", answer.status, answer.data)
     return session
 
 
 def check_connection():
     shown = json.loads(mikao("account", "check", "bob@misskey.example:3000", "--json"))
     check(shown["state"] == "active", "the connection is", shown["state"])
+
+
+def upload(client):
+    """Attaches a file that is larger than many proxies allow."""
+    return client.request("POST", "/api/v1/accounts/bob@misskey.example:3000/files", bytes(3 << 20),
+                          {"Content-Type": "application/octet-stream",
+                           "Content-Disposition": "attachment; filename=zeros"})
 
 
 def check_bad_gateway(client):
@@ -619,6 +629,9 @@ def check_own_proxy():
     check(answer.getheader("Content-Encoding") == "gzip", "nginx does not compress")
     check(answer.getheader("Strict-Transport-Security"), "nginx sends no HSTS")
     check_bad_gateway(client)
+    # This fake server is new and knows no keys, but mikao has to say so.
+    answer = upload(client)
+    check(b"key_refused" in answer.data, "upload:", answer.status, answer.data)
     path = f"{RETURN_PAGE}?session={MARKER}"
     check(client.request("GET", path).status == 200, "return page")
     compose("stop", "mikao")

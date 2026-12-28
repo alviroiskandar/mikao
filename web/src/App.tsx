@@ -1,8 +1,14 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { AccountNavigation } from "./AccountNavigation";
 import { AccountSwitcher } from "./AccountSwitcher";
-import { AccountsContext, accountPath } from "./accounts";
+import {
+  AccountsContext,
+  accountPath,
+  forgetAccounts,
+  isAnythingKept,
+  noticeReader,
+} from "./accounts";
 import { send } from "./api";
 import { ActionButton } from "./Form";
 import { KeptContext } from "./kept";
@@ -14,6 +20,7 @@ import type { Reader, View } from "./pagedata.gen";
 import { type Head, headOf, PageContent } from "./pages";
 import { ThemePicker } from "./ThemePicker";
 import { UnreadContext, useUnreadCounts } from "./unread";
+import { forgetUnsent } from "./unsent";
 
 interface Props {
   view: View;
@@ -35,6 +42,8 @@ export function App({
   const unread = useUnreadCounts(view, counts);
   const main = useRef<HTMLElement>(null);
 
+  // Before the effects of the page, which may read what is kept.
+  useLayoutEffect(() => noticeReader(view), [view]);
   useEffect(() => applyHead(headOf(view)), [view]);
   useEffect(() => {
     if (view === initial) return;
@@ -88,7 +97,17 @@ function Account({
       <Link href="/settings/account">{user.name}</Link>
       <ActionButton
         action={async () => {
+          if (
+            isAnythingKept() &&
+            !confirm(
+              "Log out? The drafts of all your accounts in this browser will be deleted.",
+            )
+          ) {
+            return;
+          }
           await send("POST", "/logout");
+          forgetAccounts();
+          forgetUnsent();
           // A document, so that nothing private is left in this one.
           leave("/");
         }}

@@ -16,6 +16,7 @@ const (
 	exitUsage       = 2
 	exitNotFound    = 3
 	exitRefused     = 4
+	exitUnknown     = 5
 	exitInterrupted = 130 // what shells report for Ctrl-C
 )
 
@@ -25,6 +26,7 @@ const exitCodesHelp = `Exit codes:
   2    the command line or a value in it or in the input is not valid
   3    what the command names does not exist
   4    refused, such as a name that is taken; nothing was changed
+  5    a Misskey server gave no clear answer: it may have been done or not
   130  interrupted`
 
 // usageError is a mistake in how a command was called or answered.
@@ -67,6 +69,10 @@ var explanations = []struct {
 	{service.ErrBlocking, exitRefused, ""},
 	{service.ErrNoFollowRequest, exitNotFound, ""},
 	{errAcceptedMeanwhile, exitRefused, ""},
+	{service.ErrNoteHidden, exitRefused, ""},
+	{service.ErrNotToPassOn, exitRefused, ""},
+	{service.ErrNotOwnNote, exitRefused, ""},
+	{service.ErrFileGone, exitNotFound, ""},
 	{errDeclined, exitRefused, ""},
 	{errNewerNotifications, exitRefused, ""},
 
@@ -80,6 +86,11 @@ var explanations = []struct {
 
 // explain returns what to tell about an error, and the exit code.
 func explain(ctx context.Context, err error) (message string, code int) {
+	// Before the interruption that may have been the cause: whoever tries
+	// again has to know.
+	if errors.Is(err, misskey.ErrOutcomeUnknown) {
+		return err.Error() + "; it may have been done or not, so look before you try again", exitUnknown
+	}
 	if ctx.Err() != nil && errors.Is(err, context.Canceled) {
 		return "interrupted", exitInterrupted
 	}

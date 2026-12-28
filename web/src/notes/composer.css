@@ -1,0 +1,132 @@
+.composer {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: none;
+}
+
+.composer > fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.8rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.composer textarea,
+.composer input[type="text"] {
+  width: 100%;
+}
+
+.composer input[type="file"],
+.composer select {
+  max-width: 100%;
+}
+
+.composer .actions > * {
+  max-width: 100%;
+}
+
+/* A long name of a file or a wide input must not widen the page. */
+.composer .field,
+.composer .attachment {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.composer p {
+  margin: 0;
+}
+
+.composer-text {
+  min-height: 7rem;
+  resize: vertical;
+}
+
+.composer .too-long {
+  color: var(--problem);
+  font-weight: 700;
+}
+
+.composer ul {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.composer .recipients {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.composer .attachment {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.composer progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.emoji-picker {
+  min-width: 0;
+  margin: 0;
+  padding: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+/* EmojiPicker.tsx knows these heights. */
+.emoji-list {
+  height: 280px;
+  margin-top: 0.6rem;
+  overflow-y: auto;
+}
+
+.emoji-category {
+  height: 40px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 40px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.emoji-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  max-width: 25rem;
+  height: 40px;
+}
+
+.emoji-picker .emoji-row button {
+  height: 40px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.emoji-row .emoji {
+  max-width: 100%;
+  height: 1.8rem;
+  object-fit: contain;
+}
+
+.note footer .composer,
+.note footer .emoji-picker,
+.note footer .composer-place {
+  flex-basis: 100%;
+  min-width: 0;
+  color: var(--text);
+  font-size: 1rem;
+}

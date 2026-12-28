@@ -495,6 +495,8 @@ func TestRequests(t *testing.T) {
 		{"notes/reactions/create", `{"noteId":"n","reaction":":a:"}`, "", func() error { return client.React(ctx, "n", ":a:") }},
 		{"notes/reactions/delete", `{"noteId":"n"}`, "", func() error { return client.Unreact(ctx, "n") }},
 		{"notes/polls/vote", `{"noteId":"n","choice":0}`, "", func() error { return client.Vote(ctx, "n", 0) }},
+		{"drive/files/update", `{"fileId":"f","comment":"c","isSensitive":true}`, `{"id":"f"}`, func() error { _, err := client.DescribeFile(ctx, "f", "c", true); return err }},
+		{"drive/files/update", `{"fileId":"f","comment":null,"isSensitive":false}`, `{"id":"f"}`, func() error { _, err := client.DescribeFile(ctx, "f", "", false); return err }},
 		{"following/create", `{"userId":"a"}`, userJSON, func() error { return client.Follow(ctx, "a") }},
 		{"following/delete", `{"userId":"a"}`, userJSON, func() error { return client.Unfollow(ctx, "a") }},
 		{"following/requests/accept", `{"userId":"a"}`, "", func() error { return client.AcceptFollowRequest(ctx, "a") }},

@@ -9,9 +9,9 @@ does everything the web interface does.
 
 mikao is being built: users can log in, change their password, end their
 sessions, connect Misskey accounts, read timelines, threads, profiles
-and notifications with them and follow users, but not post yet.
-Administrators manage users and their connections, read the audit log
-and change the system
+and notifications with them, follow users, post, reply, renote, react
+and vote. Administrators manage users and their connections, read the
+audit log and change the system
 settings. All of this is possible on the command line too.
 
 ## Documentation

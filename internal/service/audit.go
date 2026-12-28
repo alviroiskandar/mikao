@@ -51,6 +51,15 @@ const (
 
 	ActionConnectionReadNotifications     Action = "connection.read_notifications"
 	ActionConnectionMarkNotificationsRead Action = "connection.mark_notifications_read"
+
+	ActionConnectionReadEmojis Action = "connection.read_emojis"
+	ActionConnectionPost       Action = "connection.post"
+	ActionConnectionRenote     Action = "connection.renote"
+	ActionConnectionDeleteNote Action = "connection.delete_note"
+	ActionConnectionReact      Action = "connection.react"
+	ActionConnectionUnreact    Action = "connection.unreact"
+	ActionConnectionVote       Action = "connection.vote"
+	ActionConnectionUpload     Action = "connection.upload"
 )
 
 // ActionSettingChange is recorded with the old and the new value, also

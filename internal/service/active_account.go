@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"uuid"
 
 	"mikao/internal/cache"
 	"mikao/internal/db"
@@ -95,7 +96,7 @@ const serverLifetime = 15 * time.Minute
 
 var (
 	metaLimits  = cache.Limits{Lifetime: serverLifetime, Total: 4 << 20, PerUser: 256 << 10}
-	emojiLimits = cache.Limits{Lifetime: serverLifetime, Total: 64 << 20, PerUser: 16 << 20}
+	emojiLimits = cache.Limits{Lifetime: serverLifetime, Total: 96 << 20, PerUser: 24 << 20}
 )
 
 const (
@@ -105,10 +106,12 @@ const (
 	serverCalls        = 8
 	serverCallsPerUser = 2
 	// maxEmojis is the size of the emoji of one server, in bytes as
-	// emojiSize counts them. That is enough for more than 20000.
-	maxEmojis = 4 << 20
-	// maxEmojiName is far beyond the length of any real name.
+	// emojiSize counts them. That is enough for about 20000.
+	maxEmojis = 8 << 20
+	// maxEmojiName is far beyond the length of any real name, category or
+	// alias, and maxAliases beyond their number.
 	maxEmojiName = 128
+	maxAliases   = 32
 	// emojiWait limits how long a page waits for the emoji.
 	emojiWait = 2 * time.Second
 )
@@ -118,6 +121,20 @@ const (
 // that long for details it can do without.
 func (a *activeAccount) server(ctx context.Context) (misskey.Meta, error) {
 	return a.service.metas.Get(ctx, a.connection.OwnerID, a.origin)
+}
+
+// detailsWait limits how long somebody waits for the limits of a server.
+const detailsWait = 2 * time.Second
+
+// limits returns the server's limits as far as it tells them soon.
+func (a *activeAccount) limits(ctx context.Context) misskey.Meta {
+	ctx, cancel := context.WithTimeout(ctx, detailsWait)
+	defer cancel()
+	meta, err := a.server(ctx)
+	if err != nil {
+		return misskey.Meta{} // The cache has logged it.
+	}
+	return meta
 }
 
 // emojiURLs returns the URLs of those of the names that are custom emoji
@@ -134,11 +151,20 @@ func (a *activeAccount) emojiURLs(ctx context.Context, names []string) map[strin
 		return found // The cache has logged it.
 	}
 	for _, name := range names {
-		if url, ok := all[name]; ok {
+		if url, ok := all.urls[name]; ok {
 			found[name] = url
 		}
 	}
 	return found
+}
+
+// lacksEmoji reports whether the account's server is known not to have a
+// custom emoji.
+func (a *activeAccount) lacksEmoji(ctx context.Context, name string) bool {
+	ctx, cancel := context.WithTimeout(ctx, emojiWait)
+	defer cancel()
+	all, err := a.service.emojis.Get(ctx, a.connection.OwnerID, a.origin)
+	return err == nil && !all.cut && all.urls[name] == ""
 }
 
 func (s *Service) loadMeta(ctx context.Context, server netguard.Origin) (misskey.Meta, error) {
@@ -157,36 +183,87 @@ func metaSize(m misskey.Meta) int {
 	return len(m.Version) + len(m.Name) + len(m.URI) + len(m.IconURL) + len(m.ThemeColor)
 }
 
-// loadEmojis returns the URLs of a server's emoji by name. Those beyond
-// maxEmojis are left out.
-func (s *Service) loadEmojis(ctx context.Context, server netguard.Origin) (map[string]string, error) {
-	urls := map[string]string{}
-	size := 0
-	_, err := misskey.New(s.guard, server, misskey.Key{}).Emojis(ctx, func(emoji misskey.Emoji) {
-		url := mediaURL(emoji.URL)
-		if url == "" || len(emoji.Name) > maxEmojiName || size > maxEmojis {
-			return
-		}
-		if size += oneEmojiSize(emoji.Name, url); size <= maxEmojis {
-			urls[emoji.Name] = url
-		}
-	})
-	if err != nil {
-		return nil, anonymousError(err)
-	}
-	return urls, nil
+// Emoji is a custom emoji of a server, which somebody can choose.
+type Emoji struct {
+	Name     string
+	URL      string
+	Category string // may be empty
+	Aliases  []string
+	// Sensitive ones are not accepted as reactions to some notes, and
+	// LocalOnly ones only for notes of the same server.
+	Sensitive bool
+	LocalOnly bool
+	// Restricted means that it takes a role to react with it.
+	Restricted bool
 }
 
-func emojiSize(urls map[string]string) int {
+// emojiList has the emoji of a server.
+type emojiList struct {
+	urls map[string]string // by name
+	list []Emoji           // in the server's order
+	cut  bool              // there are more
+}
+
+// ListEmojis returns the custom emoji of the account's server, which can be
+// thousands. Everybody gets the same list, so callers must not change it.
+func (s *Service) ListEmojis(ctx context.Context, actor Actor, id uuid.UUID) ([]Emoji, error) {
+	var all emojiList
+	err := s.useConnection(ctx, actor, id, ActionConnectionReadEmojis, func(ctx context.Context, a *activeAccount) (err error) {
+		all, err = s.emojis.Get(ctx, a.connection.OwnerID, a.origin)
+		return err
+	})
+	return all.list, err
+}
+
+// loadEmojis returns the emoji of a server. Those beyond maxEmojis are left
+// out.
+func (s *Service) loadEmojis(ctx context.Context, server netguard.Origin) (emojiList, error) {
+	all := emojiList{urls: map[string]string{}}
 	size := 0
-	for name, url := range urls {
-		size += oneEmojiSize(name, url)
+	_, err := misskey.New(s.guard, server, misskey.Key{}).Emojis(ctx, func(e misskey.Emoji) {
+		emoji := Emoji{
+			Name: e.Name, URL: mediaURL(e.URL), Sensitive: e.Sensitive, LocalOnly: e.LocalOnly, Restricted: len(e.ReactionRoleIDs) > 0,
+		}
+		if emoji.URL == "" || len(e.Name) > maxEmojiName || all.urls[e.Name] != "" || all.cut {
+			return
+		}
+		if len(e.Category) <= maxEmojiName {
+			emoji.Category = e.Category
+		}
+		for _, alias := range e.Aliases[:min(len(e.Aliases), maxAliases)] {
+			if alias != "" && len(alias) <= maxEmojiName {
+				emoji.Aliases = append(emoji.Aliases, alias)
+			}
+		}
+		if size += oneEmojiSize(emoji); size > maxEmojis {
+			all.cut = true
+			return
+		}
+		all.urls[emoji.Name] = emoji.URL
+		all.list = append(all.list, emoji)
+	})
+	if err != nil {
+		return emojiList{}, anonymousError(err)
+	}
+	return all, nil
+}
+
+func emojiSize(all emojiList) int {
+	size := 0
+	for _, emoji := range all.list {
+		size += oneEmojiSize(emoji)
 	}
 	return size
 }
 
-// oneEmojiSize includes what a map takes for an entry.
-func oneEmojiSize(name, url string) int { return len(name) + len(url) + 64 }
+// oneEmojiSize includes what the map and the list take for an entry.
+func oneEmojiSize(e Emoji) int {
+	size := len(e.Name) + len(e.URL) + len(e.Category) + 192
+	for _, alias := range e.Aliases {
+		size += len(alias) + 16
+	}
+	return size
+}
 
 // anonymousError makes sure that a call without a key says nothing about
 // the key of the connection it was made for.

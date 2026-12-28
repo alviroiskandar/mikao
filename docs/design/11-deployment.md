@@ -98,7 +98,7 @@ of Caddy's own. It changes nothing else about the stack. It logs in over
 HTTPS from the host and from another container, lets the renderer hang and
 a migration fail, loses the installation and restores it, and looks for
 secrets in the logs. The variant for another proxy runs behind the nginx
-example. The test needs Python on the host, and takes some minutes, so it
+example. Both proxies have to pass on a file of some megabytes. The test needs Python on the host, and takes some minutes, so it
 is not part of `make ci`.
 
 Not covered: a certificate from a public authority, clients over IPv6 from

@@ -102,6 +102,10 @@ in `.env` sets another port. Your proxy must:
   with it. Otherwise all users count as one client, and a stranger's
   failed logins keep everybody out;
 - let WebSockets through;
+- allow bodies of 1 GiB, or no larger files can be attached to notes than
+  it allows;
+- wait some minutes for an answer, as a Misskey server can take long to
+  store a large file;
 - leave the bodies of errors alone, above all with the status 502. mikao
   says in them what went wrong with a Misskey server;
 - keep the query of `/settings/connections/miauth` out of all its logs,
@@ -111,6 +115,8 @@ in `.env` sets another port. Your proxy must:
 It should also:
 
 - compress answers, since mikao does not;
+- pass on bodies without storing them first, since the progress of an
+  upload is otherwise that of the way to the proxy;
 - send `Strict-Transport-Security`.
 
 [nginx.conf.example](../deploy/production/nginx.conf.example) does all of

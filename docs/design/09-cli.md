@@ -24,6 +24,13 @@ decides who has it. It asks for no login.
                                     timeline of an account
     mikao note show <id>            show a note, what it replies to and
                                     the replies
+    mikao note post, reply <id>, quote <id>
+                                    write a note, with files or a poll
+    mikao note renote <id>, delete <id>
+                                    pass on a note; delete one, or take
+                                    back a renote
+    mikao note react <id>, unreact <id>, vote <id>
+                                    react to a note, vote in its poll
     mikao profile ...               read users: show, notes, followers,
                                     following
     mikao follow <user>             follow a user, or ask to
@@ -33,8 +40,7 @@ decides who has it. It asks for no login.
                                     list, accept, reject
     mikao notifications             show the notifications of an account;
                                     mark-read marks them as read
-    mikao note, react,
-          schedule ...              use a Misskey account in other ways
+    mikao schedule ...              write posts for later
 
 - Commands that use a Misskey account name it with
   `--account <user>@<host>`, and with `--owner <name>` if several mikao
@@ -42,6 +48,10 @@ decides who has it. It asks for no login.
 - Unlike administrators in the web interface, the command line can read
   and post through any connection. The audit log records each use with
   the operating system user.
+- Commands that write name the account in their result and in the errors of
+  its server. The audit log has no text of a note.
+- The text of a note is an argument, or `-` for standard input. Files are
+  uploaded once nothing else is wrong.
 - `--follow` on `timeline` and `notifications` shows new entries as they
   arrive.
 
@@ -120,8 +130,8 @@ help to remember and prove nothing.
   format, so programs read the original text.
 - What strangers wrote in a profile is indented below a title, so that it
   cannot pass for what mikao says.
-- `user delete`, `account remove`, `key abandon` and `unfollow` ask for
-  confirmation. Without a terminal they need `--yes`.
+- `user delete`, `account remove`, `key abandon`, `note delete` and
+  `unfollow` ask for confirmation. Without a terminal they need `--yes`.
 - `follow` and `unfollow` print how the account and the user stand
   afterwards. In JSON, `profile` is null if that could not be read, though
   the change was made.
@@ -139,6 +149,7 @@ help to remember and prove nothing.
 | 2    | The command line, or a value in it or in the input, is not valid. |
 | 3    | What the command names does not exist. |
 | 4    | Refused: not allowed, a name that is taken, the last superadmin, a limit or a missing permission on a Misskey server, or a question not answered with yes. Nothing was changed. |
+| 5    | A Misskey server gave no clear answer. It may have been done or not; look before trying again, as a note could be posted twice. |
 | 130  | Interrupted by a signal. A change may have been made if that came at its very end. |
 
 `cmd/mikao/errors.go` holds the codes and what is said about each error

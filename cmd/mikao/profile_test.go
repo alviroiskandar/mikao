@@ -232,7 +232,7 @@ func TestFollowCommandsFail(t *testing.T) {
 		t.Errorf("got %q", errOut)
 	}
 	c.server.Fail("following/create", misskeytest.FakeFailure{Status: http.StatusBadGateway})
-	if _, errOut := c.run(exitFailure, "", strings.Fields("follow uma"+account)...); !strings.Contains(errOut, "outcome unknown") {
+	if _, errOut := c.run(exitUnknown, "", strings.Fields("follow uma"+account)...); !strings.Contains(errOut, "outcome unknown") {
 		t.Errorf("got %q", errOut)
 	}
 }

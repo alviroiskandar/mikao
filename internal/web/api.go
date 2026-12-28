@@ -40,7 +40,12 @@ type api struct {
 // the status 401. h answers the request or returns an error, which
 // becomes the answer.
 func (a *api) handle(r chi.Router, method, pattern string, h func(http.ResponseWriter, *http.Request, service.Login) error) {
-	a.handlePublic(r, method, pattern, func(w http.ResponseWriter, r *http.Request, login *service.Login) error {
+	a.handleWithin(r, apiTimeout, method, pattern, h)
+}
+
+// handleWithin is handle for an operation that has another time limit.
+func (a *api) handleWithin(r chi.Router, timeout time.Duration, method, pattern string, h func(http.ResponseWriter, *http.Request, service.Login) error) {
+	a.serve(r, timeout, method, pattern, func(w http.ResponseWriter, r *http.Request, login *service.Login) error {
 		if login == nil {
 			return errNotLoggedIn
 		}
@@ -51,8 +56,12 @@ func (a *api) handle(r chi.Router, method, pattern string, h func(http.ResponseW
 // handlePublic registers an operation for everybody. login is nil if the
 // request has no valid session.
 func (a *api) handlePublic(r chi.Router, method, pattern string, h func(w http.ResponseWriter, r *http.Request, login *service.Login) error) {
+	a.serve(r, apiTimeout, method, pattern, h)
+}
+
+func (a *api) serve(r chi.Router, timeout time.Duration, method, pattern string, h func(w http.ResponseWriter, r *http.Request, login *service.Login) error) {
 	r.MethodFunc(method, pattern, func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), apiTimeout)
+		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
 		r = r.WithContext(ctx)
 		private(w)
@@ -80,6 +89,11 @@ var (
 	errNoJSON      = errors.New("the body is not JSON")
 	errMediaType   = errors.New("the body has another type than JSON")
 	errTooLarge    = errors.New("the body is too large")
+
+	errOtherConnection = errors.New("the page shows another connection")
+	errUploadType      = errors.New("the body is not sent as a file")
+	errNoLength        = errors.New("the size of the file is missing")
+	errUploadBroken    = errors.New("the upload broke off")
 )
 
 // errorAnswer is the body of every answer of the API with an error
@@ -112,6 +126,10 @@ var apiErrors = []struct {
 	{errTooLarge, http.StatusRequestEntityTooLarge, "too_large", "The request is too large."},
 	{errOriginUnknown, http.StatusBadRequest, "origin_unknown", "mikao does not know its own address. Whoever runs it has to set MIKAO_ORIGIN."},
 	{errMiAuthEnded, http.StatusConflict, "miauth_ended", "This approval is not valid any more, or another user of mikao asked for it. Please begin again."},
+	{errOtherConnection, http.StatusConflict, "other_connection", "This page does not belong to an account of yours any more, so nothing was sent now. Please load it again."},
+	{errUploadType, http.StatusUnsupportedMediaType, "media_type", "A file must be sent with the type application/octet-stream."},
+	{errNoLength, http.StatusLengthRequired, "length_required", "The size of the file must be sent with it."},
+	{errUploadBroken, http.StatusBadRequest, "upload_broken", "The upload broke off. Please try again."},
 	{errNotFound, http.StatusNotFound, "not_found", "This does not exist."},
 	{service.ErrNotFound, http.StatusNotFound, "not_found", "This does not exist."},
 	{service.ErrNotAllowed, http.StatusForbidden, "not_allowed", "You are not allowed to do this."},
@@ -133,6 +151,20 @@ var apiErrors = []struct {
 	{service.ErrBlocked, http.StatusForbidden, "blocked", "This user blocks the account."},
 	{service.ErrBlocking, http.StatusForbidden, "blocking", "The account blocks this user. Unblock them on the server first."},
 	{service.ErrNoFollowRequest, http.StatusNotFound, "no_follow_request", "This user does not ask to follow the account any more."},
+	{service.ErrStillSending, http.StatusConflict, "still_sending", "This note is just being posted. Please try again in a moment; it will not be posted twice."},
+	{service.ErrKeyUsed, http.StatusConflict, "key_used", "Another version of this draft has been sent already, perhaps from another tab."},
+	{service.ErrNoteHidden, http.StatusForbidden, "note_hidden", "The author does not let this account see the note."},
+	{service.ErrNotToPassOn, http.StatusForbidden, "not_to_pass_on", "The author does not let others pass this note on."},
+	{service.ErrNotOwnNote, http.StatusForbidden, "not_own_note", "This account has not written the note."},
+	{service.ErrFileGone, http.StatusConflict, "file_gone", "A file is no longer in the drive of this account. Remove it and attach it again."},
+	{service.ErrProhibitedWords, http.StatusConflict, "prohibited_words", "The server does not allow some of the words in this note."},
+	{service.ErrTooManyMentions, http.StatusConflict, "too_many_mentions", "The server does not allow so many mentions in a note."},
+	{service.ErrDriveFull, http.StatusConflict, "drive_full", "The drive of this account is full."},
+	{service.ErrFileRefused, http.StatusConflict, "file_refused", "The server does not allow this file."},
+	{service.ErrFileTooLarge, http.StatusRequestEntityTooLarge, "file_too_large", "The server does not allow files this large."},
+	{service.ErrAlreadyVoted, http.StatusConflict, "already_voted", "This account has voted already."},
+	{service.ErrPollEnded, http.StatusConflict, "poll_ended", "This poll has ended."},
+	{service.ErrChannelOnly, http.StatusForbidden, "channel_only", "Notes in this channel cannot be passed on outside of it."},
 	{service.ErrNotApproved, http.StatusConflict, "not_approved", "The server knows of no approval. Please begin again."},
 
 	// Of a Misskey server, in mikao's words: its own are untrusted. The
@@ -181,7 +213,7 @@ func describe(err error) (status int, detail errorDetail, known bool) {
 		}
 		if errors.Is(remote.Kind, misskey.ErrRateLimited) && remote.RetryAfter > 0 {
 			return http.StatusTooManyRequests, errorDetail{
-				Code: "rate_limited", Message: "The server does not allow this so often. Please try again in " + minutes(remote.RetryAfter) + ".",
+				Code: "rate_limited", Message: "The server does not allow this so often. Please try again in " + soon(remote.RetryAfter) + ".",
 			}, true
 		}
 	}
@@ -205,6 +237,14 @@ func describe(err error) (status int, detail errorDetail, known bool) {
 	return http.StatusInternalServerError, errorDetail{
 		Code: "internal", Message: "Something went wrong. Please try again in a moment.",
 	}, false
+}
+
+// soon is minutes for limits that can also be a matter of seconds.
+func soon(d time.Duration) string {
+	if d <= 10*time.Second {
+		return "a few seconds"
+	}
+	return minutes(d)
 }
 
 func minutes(d time.Duration) string {

@@ -76,8 +76,11 @@ afterEach(async () => {
 
 const main = () => document.querySelector("main") as HTMLElement;
 const text = () => main().textContent;
+/** Without those of the notes. */
 const labels = () =>
-  [...main().querySelectorAll("button")].map((b) => b.textContent);
+  [...main().querySelectorAll("button")]
+    .filter((b) => b.closest("article.note") === null)
+    .map((b) => b.textContent);
 
 async function click(label: string) {
   const found = [...main().querySelectorAll("a, button")].filter(

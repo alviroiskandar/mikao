@@ -39,6 +39,7 @@ var Pages = []Data{
 	UserList{},
 	FollowRequests{},
 	Notifications{},
+	Compose{},
 	AccountUnusable{},
 	ServerProblem{},
 	NotFound{},
@@ -50,6 +51,10 @@ var Parts = []any{
 	api.FollowChange{},
 	api.ReadMark{},
 	api.UnreadCounts{},
+	service.Post{},
+	api.Posted{},
+	api.ChangedNote{},
+	api.EmojiList{},
 }
 
 // Data is what one kind of page shows.
@@ -244,6 +249,11 @@ type Notifications struct {
 	First bool `json:"first"`
 }
 
+// Compose is the page for writing a note with an account.
+type Compose struct {
+	Composer api.Composer `json:"composer"`
+}
+
 // AccountUnusable is shown in place of every page of an account whose
 // connection is disabled or has no valid key.
 type AccountUnusable struct {
@@ -322,6 +332,9 @@ func (FollowRequests) PageName() string { return "follow-requests" }
 
 // PageName implements Data.
 func (Notifications) PageName() string { return "notifications" }
+
+// PageName implements Data.
+func (Compose) PageName() string { return "compose" }
 
 // PageName implements Data.
 func (AccountUnusable) PageName() string { return "account-unusable" }

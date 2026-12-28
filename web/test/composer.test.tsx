@@ -1,0 +1,554 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import { noteWith } from "../samples/notes";
+import { accountStorage } from "../src/accounts";
+import type {
+  Composer,
+  Page,
+  Posted,
+  Target,
+  Visibility,
+} from "../src/pagedata.gen";
+import { reader } from "./pages";
+import {
+  alice,
+  answers,
+  api,
+  asked,
+  click,
+  field,
+  find,
+  has,
+  json,
+  leave,
+  open,
+  refusal,
+  setUp,
+  tearDown,
+  text,
+  type,
+} from "./writing";
+
+const compose = (changes: Partial<Composer> = {}): Page => ({
+  name: "compose",
+  data: {
+    composer: { textLimit: 20, fileLimit: 1000, target: null, ...changes },
+  },
+});
+const about = (changes: Partial<Target>): Page =>
+  compose({
+    target: {
+      note: noteWith({ id: "n1", text: "other" }),
+      quote: false,
+      visibilities: ["home", "followers", "specified"] as Visibility[],
+      localOnly: false,
+      recipients: [],
+      omitted: 0,
+      ...changes,
+    },
+  });
+const posted: Posted = {
+  account: "alice@misskey.example",
+  id: "p1",
+  note: null,
+};
+const post = `POST ${api}/notes`;
+const button = "Post as alice@misskey.example";
+
+interface Sent {
+  key: string;
+  connection: string;
+  post: { text: string; [name: string]: unknown };
+}
+const sent = () =>
+  asked.filter(({ what }) => what === post).map(({ body }) => body as Sent);
+const draft = () => accountStorage(alice).get("draft");
+const leaving = () =>
+  !dispatchEvent(new Event("beforeunload", { cancelable: true }));
+
+beforeEach(setUp);
+afterEach(tearDown);
+
+test("a note is posted from the account that the composer names", async () => {
+  await open(compose());
+  expect(text()).toContain("New note as Alice <b> alice@misskey.example");
+  expect(find(button)).toHaveProperty("disabled", true);
+  expect(leaving()).toBe(false);
+  await type("Text", "hello");
+  expect(leaving()).toBe(true);
+  answers.set(post, json(posted, 201));
+  await click(button);
+  expect(sent()).toEqual([
+    {
+      key: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      connection: "1",
+      post: {
+        text: "hello",
+        cw: "",
+        visibility: "public",
+        recipientIds: [],
+        localOnly: false,
+        replyId: "",
+        quoteId: "",
+        fileIds: [],
+        poll: null,
+      },
+    },
+  ]);
+  expect(text()).toContain("Posted as alice@misskey.example.");
+  expect(find("Show it").getAttribute("href")).toBe(
+    "/a/alice@misskey.example/notes/p1",
+  );
+  expect(field("Text").value).toBe("");
+  expect(draft()).toBeNull();
+  expect(leaving()).toBe(false);
+
+  // The next one is another note.
+  await type("Text", "hello");
+  await click(button);
+  expect(sent()[1]?.key).not.toBe(sent()[0]?.key);
+});
+
+test("a double click sends once", async () => {
+  await open(compose());
+  await type("Text", "hello");
+  let answer: (response: Response) => void = () => {};
+  answers.set(post, () => new Promise((done) => (answer = done)));
+  await act(async () => {
+    const form = document.querySelector("form");
+    for (let i = 0; i < 3; i++) {
+      form?.dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true }),
+      );
+    }
+  });
+  expect(sent()).toHaveLength(1);
+  // The text cannot change while it is sent.
+  expect(field("Text").closest("fieldset")).toHaveProperty("disabled", true);
+  await act(async () => answer(Response.json(posted, { status: 201 })));
+  expect(text()).toContain("Posted as");
+});
+
+test.each([
+  ["no answer", () => Promise.reject(new TypeError("failed"))],
+  ["a proxy's answer", () => new Response("<h1>Bad gateway", { status: 502 })],
+  ["half an answer", () => new Response('{"account":', { status: 201 })],
+  ["still sending", refusal("still_sending")],
+])("%s: the same note is sent again, also after a reload", async (_, lost) => {
+  await open(compose());
+  await type("Text", "hello");
+  answers.set(post, lost as () => Response);
+  await click(button);
+  expect(text()).toContain("mikao posts this draft only once");
+  await open(compose());
+  expect(field("Text").value).toBe("hello");
+  expect(text()).toContain("mikao posts this draft only once");
+  answers.set(post, json(posted, 201));
+  await click(button);
+  expect(sent()).toHaveLength(2);
+  expect(sent()[1]).toEqual(sent()[0]);
+  expect(text()).toContain("Posted as");
+});
+
+test("the draft is marked before it is sent", async () => {
+  await open(compose());
+  await type("Text", "hello");
+  expect(JSON.parse(draft() ?? "")).toMatchObject({ sentAt: null });
+  let meanwhile = "";
+  answers.set(post, () => {
+    meanwhile = draft() ?? "";
+    return refusal("rate_limited", 429)();
+  });
+  await click(button);
+  expect(JSON.parse(meanwhile)).toMatchObject({ sentAt: expect.any(Number) });
+  // A clear refusal: it is as if nothing had been sent.
+  expect(JSON.parse(draft() ?? "")).toMatchObject({ sentAt: null });
+  expect(text()).toContain("Because of rate_limited.");
+  expect(text()).not.toContain("only once");
+});
+
+test.each(["outcome_unknown", "key_used"])(
+  "%s: the reader decides, and nothing is sent by itself",
+  async (code) => {
+    await open(compose());
+    await type("Text", "hello");
+    answers.set(post, refusal(code, 502));
+    await click(button);
+    await open(compose()); // It stays so after a reload.
+    expect(text()).toContain("This may have been posted or not.");
+    expect(has(button)).toBe(false);
+    expect(find("your home timeline").getAttribute("href")).toBe(
+      "/a/alice@misskey.example/home",
+    );
+    await act(async () => {
+      document
+        .querySelector("form")
+        ?.dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true }),
+        );
+    });
+    expect(sent()).toHaveLength(1);
+
+    await click("It was not posted: let me send it again");
+    expect(field("Text").value).toBe("hello");
+    answers.set(post, json(posted, 201));
+    await click(button);
+    expect(sent()).toHaveLength(2);
+    expect(sent()[1]?.key).not.toBe(sent()[0]?.key);
+  },
+);
+
+test("a draft that was posted after all can be discarded", async () => {
+  await open(compose());
+  await type("Text", "hello");
+  answers.set(post, refusal("outcome_unknown", 502));
+  await click(button);
+  await click("It was posted: discard the draft");
+  expect(field("Text").value).toBe("");
+  expect(draft()).toBeNull();
+});
+
+test("mikao forgets keys after some time, so an old draft is unknown", async () => {
+  await open(compose());
+  await type("Text", "hello");
+  answers.set(post, refusal("still_sending"));
+  await click(button);
+  const old = { ...JSON.parse(draft() ?? ""), sentAt: Date.now() - 7e8 };
+  accountStorage(alice).set("draft", JSON.stringify(old));
+  await open(compose());
+  expect(text()).toContain("This may have been posted or not.");
+});
+
+test("a text beyond the limit of the server cannot be sent", async () => {
+  await open(compose());
+  await type("Text", "\u{1f44d}".repeat(20));
+  expect(text()).toContain("20 of 20 characters");
+  expect(find(button)).toHaveProperty("disabled", false);
+  await type("Text", "a".repeat(21));
+  expect(find(button)).toHaveProperty("disabled", true);
+  await open(compose({ textLimit: 0 }));
+  expect(find(button)).toHaveProperty("disabled", false);
+});
+
+test("a reply offers nothing wider than the other note", async () => {
+  await open(about({}));
+  expect(text()).toContain("Goes to @alice.");
+  const options = [...field("Who can see it").querySelectorAll("option")];
+  expect(options.map(({ value }) => value)).toEqual([
+    "home",
+    "followers",
+    "specified",
+  ]);
+  await type("Text", "hello");
+  answers.set(post, json(posted, 201));
+  await click(button);
+  expect(sent()[0]?.post).toMatchObject({
+    visibility: "home",
+    replyId: "n1",
+    quoteId: "",
+  });
+});
+
+test("a draft of a reply does not get wider than the note is now", async () => {
+  await open(about({}));
+  await type("Text", "hello");
+  await open(about({ visibilities: ["followers", "specified"] }));
+  expect(field("Text").value).toBe("hello");
+  expect(field("Who can see it").value).toBe("followers");
+  // Each occasion has a draft of its own.
+  await open(about({ quote: true }));
+  expect(field("Text").value).toBe("");
+  await open(compose());
+  expect(field("Text").value).toBe("");
+});
+
+test("a direct reply names those who get it", async () => {
+  const user = (id: string) => ({
+    ...noteWith({}).author,
+    id,
+    username: `name${id}`,
+  });
+  const [author, vic] = [user("u1"), user("u9")];
+  await open(
+    about({
+      note: noteWith({ id: "n1", visibility: "specified", author }),
+      visibilities: ["specified"],
+      recipients: [author, vic],
+      omitted: 3,
+    }),
+  );
+  expect(text()).toContain("3 more who got the other note");
+  // Misskey sends it to the author whatever one does.
+  expect(has("Remove @nameu1")).toBe(false);
+  await click("Remove @nameu9");
+  answers.set(
+    `GET ${api}/recipients?name=%40bob%40b.example`,
+    json({ ...vic, id: "u5", username: "bob", host: "b.example" }),
+  );
+  await type("Add a user", "@bob@b.example");
+  await click("Add");
+  expect(text()).toContain("@bob@b.example");
+  await type("Text", "hello");
+  answers.set(post, json(posted, 201));
+  await click(button);
+  expect(sent()[0]?.post).toMatchObject({
+    visibility: "specified",
+    recipientIds: ["u1", "u5"],
+  });
+});
+
+test("a reply in a channel says that everybody can read it", async () => {
+  await open(
+    about({
+      note: noteWith({ id: "n1", channel: "Cooking" }),
+      visibilities: ["public"],
+      localOnly: true,
+    }),
+  );
+  expect(text()).toContain("in the channel Cooking, where everybody can");
+  expect(field("Only on this server")).toMatchObject({
+    checked: true,
+    disabled: true,
+  });
+});
+
+test("a poll and a content warning", async () => {
+  await open(compose());
+  await act(async () => field("Content warning").click());
+  await act(async () => field("Poll").click());
+  await type("Content warning", "careful");
+  await type("Choice 1", "a");
+  await type("Choice 2", "b");
+  await click("Add a choice"); // It stays empty.
+  await type("Open for", "86400");
+  answers.set(post, json(posted, 201));
+  await click(button);
+  expect(sent()[0]?.post).toMatchObject({
+    cw: "careful",
+    poll: { choices: ["a", "b"], multiple: false, openFor: 86400 },
+  });
+});
+
+test("a logout deletes all drafts, and asks before", async () => {
+  answers.set("POST /api/v1/logout", () => new Response(null, { status: 204 }));
+  await open(compose());
+  await type("Text", "hello");
+  accountStorage({ id: "2" }).set("draft:reply:n1", "{}");
+  vi.mocked(confirm).mockReturnValueOnce(false);
+  await click("Log out");
+  expect(asked).toEqual([]);
+  expect(draft()).toContain("hello");
+  await click("Log out");
+  expect(localStorage.length).toBe(0);
+  expect(leaving()).toBe(false);
+  expect(leave).toHaveBeenCalledWith("/");
+  // Not even by the composer, which is still there.
+  await type("Text", "hello again");
+  expect(localStorage.length).toBe(0);
+});
+
+test("a session that ended elsewhere takes the drafts with it", async () => {
+  await open(compose());
+  await type("Text", "hello");
+  // Another tab has logged out. This one must not save the draft again.
+  localStorage.clear();
+  await type("Text", "hello you");
+  expect(localStorage.length).toBe(0);
+
+  answers.set(post, refusal("not_logged_in", 401));
+  await click(button);
+  expect(text()).toContain("not logged in any more. Nothing was posted.");
+  expect(field("Text").value).toBe("hello you");
+  expect(localStorage.length).toBe(0);
+  expect(leave).not.toHaveBeenCalled();
+});
+
+test("a session that ends after a lost answer", async () => {
+  await open(compose());
+  await type("Text", "hello");
+  answers.set(post, () => Promise.reject(new TypeError("lost")));
+  await click(button);
+  answers.set(post, refusal("not_logged_in", 401));
+  await click(button);
+  expect(text()).not.toContain("othing was posted");
+  expect(text()).toContain("may have been posted when you sent it before");
+});
+
+test("drafts end with the session, but not with a failure of mikao", async () => {
+  const save = async () => {
+    await open(compose());
+    await type("Text", "hello");
+    expect(draft()).toContain("hello");
+  };
+  await save();
+  await open({ name: "server-error", data: {} }, null);
+  expect(draft()).toContain("hello");
+  await open({ name: "front", data: {} }, null);
+  expect(localStorage.length).toBe(0);
+  await save();
+  await open({ name: "not-found", data: {} }, reader("mallory"));
+  expect(draft()).toBeNull();
+});
+
+test("leaving the page with a text asks first", async () => {
+  await open(compose());
+  await type("Text", "hello");
+  vi.mocked(confirm).mockReturnValueOnce(false);
+  await click("Home");
+  expect(asked).toEqual([]);
+  expect(location.pathname).toBe("/a/alice@misskey.example/compose");
+  answers.set(
+    "GET /api/v1/pages/a/alice@misskey.example/home",
+    json({
+      theme: "system",
+      user: reader("carol"),
+      page: { name: "front", data: {} },
+      account: null,
+      accounts: [],
+    }),
+  );
+  await click("Home");
+  expect(location.pathname).toBe("/a/alice@misskey.example/home");
+  expect(draft()).toContain("hello");
+});
+
+/** Stands in for the browser's, which reports how far it is. */
+class FakeRequest {
+  static all: FakeRequest[] = [];
+  upload: { onprogress?: (event: object) => void } = {};
+  headers: Record<string, string> = {};
+  status = 0;
+  responseText = "";
+  aborted = false;
+  file: File | null = null;
+  url = "";
+  onload = () => {};
+  onerror = () => {};
+  onabort = () => {};
+  onloadend = () => {};
+  constructor() {
+    FakeRequest.all.push(this);
+  }
+  open(method: string, url: string) {
+    this.url = `${method} ${url}`;
+  }
+  setRequestHeader(name: string, value: string) {
+    this.headers[name] = value;
+  }
+  send(file: File) {
+    this.file = file;
+  }
+  abort() {
+    this.aborted = true;
+    this.onabort();
+    this.onloadend();
+  }
+  answer = (status: number, body: unknown) =>
+    act(async () => {
+      this.status = status;
+      this.responseText = JSON.stringify(body);
+      this.onload();
+      this.onloadend();
+    });
+}
+
+const choose = (...files: File[]) =>
+  act(async () => {
+    const input = field("Attach files");
+    Object.defineProperty(input, "files", { value: files, configurable: true });
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
+const stored = {
+  id: "f1",
+  name: "a.png",
+  type: "image/png",
+  size: 3,
+  url: "",
+  thumbnailUrl: "",
+  description: "",
+  sensitive: false,
+  width: 0,
+  height: 0,
+};
+
+test("files are uploaded one by one, described, and posted by their ids", async () => {
+  FakeRequest.all = [];
+  vi.stubGlobal("XMLHttpRequest", FakeRequest);
+  await open(compose());
+  await choose(
+    new File(["abc"], "写 'a'.png"),
+    new File(["d"], "b.png"),
+    new File([], "empty"),
+    new File(["x".repeat(1001)], "large"),
+  );
+  expect(text()).toContain("The file is empty.");
+  expect(text()).toContain("larger than");
+  await click("Remove empty");
+  await click("Remove large");
+  expect(FakeRequest.all).toHaveLength(1);
+  const [first] = FakeRequest.all as [FakeRequest];
+  expect(first.url).toBe(`POST ${api}/files`);
+  expect(first.headers).toEqual({
+    "Content-Type": "application/octet-stream",
+    "Content-Disposition":
+      "attachment; filename*=UTF-8''%E5%86%99%20%27a%27.png",
+  });
+  await act(async () => first.upload.onprogress?.({ loaded: 1, total: 4 }));
+  expect(text()).toContain("25%");
+  expect(find(button)).toHaveProperty("disabled", true);
+  expect(leaving()).toBe(true);
+  await first.answer(201, stored);
+
+  const second = FakeRequest.all[1] as FakeRequest;
+  await click("Cancel b.png");
+  expect(second.aborted).toBe(true);
+  await type("Description", "A sun");
+  answers.set(`PUT ${api}/files/f1`, json({ ...stored, description: "A sun" }));
+  answers.set(post, refusal("file_gone"));
+  await click(button);
+  expect(text()).toContain("Because of file_gone.");
+  answers.set(post, json(posted, 201));
+  await click(button);
+  // The description is sent once, and before the note.
+  expect(asked.map(({ what }) => what)).toEqual([
+    `PUT ${api}/files/f1`,
+    post,
+    post,
+  ]);
+  expect(asked[0]?.body).toEqual({ description: "A sun", sensitive: false });
+  expect(sent()[1]?.post.fileIds).toEqual(["f1"]);
+});
+
+test("a description without an answer says nothing about the note", async () => {
+  FakeRequest.all = [];
+  vi.stubGlobal("XMLHttpRequest", FakeRequest);
+  await open(compose());
+  await choose(new File(["a"], "a.png"));
+  await FakeRequest.all[0]?.answer(201, stored);
+  await type("Description", "A sun");
+  answers.set(`PUT ${api}/files/f1`, refusal("outcome_unknown", 502));
+  await click(button);
+  expect(sent()).toEqual([]);
+  expect(text()).toContain("The note was not sent");
+  expect(text()).not.toContain("may have been posted");
+  expect(text()).not.toContain("only once");
+  expect(find(button)).toHaveProperty("disabled", false);
+  expect(JSON.parse(draft() ?? "")).toMatchObject({ sentAt: null });
+});
+
+test("uploads end with the page, and a failed one can be removed", async () => {
+  FakeRequest.all = [];
+  vi.stubGlobal("XMLHttpRequest", FakeRequest);
+  await open(compose());
+  await choose(new File(["a"], "a"), new File(["b"], "b"));
+  await FakeRequest.all[0]?.answer(409, {
+    error: { code: "drive_full", message: "It is full." },
+  });
+  expect(text()).toContain("It is full.");
+  await click("Remove a");
+  await open({ name: "not-found", data: {} });
+  expect(FakeRequest.all[1]?.aborted).toBe(true);
+});

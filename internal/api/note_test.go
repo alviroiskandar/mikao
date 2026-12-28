@@ -29,7 +29,7 @@ func asJSON(t *testing.T, value any) string {
 }
 
 const emptyNoteJSON = `"cw":null,"text":"","emojis":{},"files":[],"hasPoll":false,"poll":null,"reply":null,"renote":null,` +
-	`"repliesCount":0,"renotesCount":0,"reactions":[]}`
+	`"repliesCount":0,"renotesCount":0,"reactions":[],"accepts":"all"}`
 
 func authorJSON(id string) string {
 	return `"author":{"id":"u` + id + `","username":"name` + id + `","host":"","name":"","avatarUrl":"","isBot":false,"emojis":{}},`
@@ -58,11 +58,12 @@ func TestNoteJSON(t *testing.T) {
 	full.ReactionEmojis = map[string]string{"cat@.": "https://media.example/cat.png", "b@remote.example": "https://media.example/b.png"}
 	full.MyReaction = ":cat@.:"
 	full.RepliesCount, full.RenoteCount = 3, -1
+	full.ReactionAcceptance = "nonSensitiveOnly"
 	head := authorJSON("a") + `"hidden":false,"visibility":"home","localOnly":true,"channel":"Cooking","url":"https://remote.example/n/1",`
 	reactions := `"repliesCount":3,"renotesCount":0,"reactions":[` +
 		`{"reaction":":cat@.:","url":"https://media.example/cat.png","count":7,"mine":true},` +
 		`{"reaction":":b@remote.example:","url":"https://media.example/b.png","count":2,"mine":false},` +
-		`{"reaction":"👍","url":"","count":2,"mine":false}]}`
+		`{"reaction":"👍","url":"","count":2,"mine":false}],"accepts":"nonSensitive"}`
 	want = start + head + `"cw":"","text":"hello","emojis":{"cat":"https://media.example/cat.png"},` +
 		`"files":[{"id":"f","name":"a.png","type":"image/png","size":5,"url":"https://media.example/a.png","thumbnailUrl":"",` +
 		`"description":"A sun","sensitive":true,"width":11,"height":0}],` +
@@ -85,6 +86,21 @@ func TestUnknownVisibilityIsTheNarrowest(t *testing.T) {
 	n.Visibility = "new"
 	if got := api.NewNote(n).Visibility; got != misskey.VisibilitySpecified {
 		t.Errorf("got %q", got)
+	}
+}
+
+func TestAcceptedReactions(t *testing.T) {
+	t.Parallel()
+	for acceptance, want := range map[string]api.Accepts{
+		"": api.AcceptsAll, "likeOnly": api.AcceptsLikes, "nonSensitiveOnly": api.AcceptsNonSensitive,
+		// These differ only for users of other servers.
+		"likeOnlyForRemote": api.AcceptsAll, "nonSensitiveOnlyForLocalLikeOnlyForRemote": api.AcceptsNonSensitive,
+	} {
+		n := misskeyNote("a")
+		n.ReactionAcceptance = acceptance
+		if got := api.NewNote(n).Accepts; got != want {
+			t.Errorf("%q: got %q", acceptance, got)
+		}
 	}
 }
 

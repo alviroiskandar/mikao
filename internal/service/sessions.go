@@ -254,8 +254,8 @@ func (s *Service) IsKnownBrowser(ctx context.Context, name string, browser confi
 	return known, nil
 }
 
-// CleanUp removes sessions that have ended and browsers that are no
-// longer known. Nothing depends on when it runs. It has no actor, since
+// CleanUp removes sessions that have ended, browsers that are no longer
+// known and old keys of posted notes. Nothing depends on when it runs. It has no actor, since
 // it changes nothing that anybody can see.
 func (s *Service) CleanUp(ctx context.Context) error {
 	queries := db.New(s.pool)
@@ -264,6 +264,9 @@ func (s *Service) CleanUp(ctx context.Context) error {
 	}
 	if err := queries.DeleteExpiredKnownBrowsers(ctx); err != nil {
 		return fmt.Errorf("remove expired browsers: %w", err)
+	}
+	if err := queries.DeleteOldSubmissions(ctx, submissionsKept); err != nil {
+		return fmt.Errorf("remove old keys of notes: %w", err)
 	}
 	return nil
 }

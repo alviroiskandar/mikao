@@ -121,7 +121,32 @@ func run(log *slog.Logger) error {
 	mux.HandleFunc("POST /test/fail", func(_ http.ResponseWriter, r *http.Request) {
 		status, _ := strconv.Atoi(r.FormValue("status"))
 		wait, _ := strconv.Atoi(r.FormValue("retryAfter"))
-		fake.Fail(r.FormValue("endpoint"), misskeytest.FakeFailure{Status: status, Code: r.FormValue("code"), RetryAfter: wait})
+		fake.Fail(r.FormValue("endpoint"), misskeytest.FakeFailure{
+			Status: status, Code: r.FormValue("code"), After: r.FormValue("after") == "true", RetryAfter: wait,
+		})
+	})
+	mux.HandleFunc("POST /test/written", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"posts": append([]misskeytest.FakePost{}, fake.Posts()...), "files": append([]misskeytest.FakeFile{}, fake.Files()...),
+		})
+	})
+	mux.HandleFunc("POST /test/emojis", func(w http.ResponseWriter, r *http.Request) {
+		var emojis map[string]map[string]any
+		if err := json.Unmarshal([]byte(r.FormValue("emojis")), &emojis); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		urls := map[string]string{}
+		for name, details := range emojis {
+			urls[name] = fake.URL + "/media/avatar.svg"
+			fake.SetEmojiDetails(name, details)
+		}
+		fake.SetEmojis(urls)
+	})
+	mux.HandleFunc("POST /test/limits", func(_ http.ResponseWriter, r *http.Request) {
+		text, _ := strconv.Atoi(r.FormValue("text"))
+		file, _ := strconv.Atoi(r.FormValue("file"))
+		fake.SetLimits(text, file)
 	})
 	mux.HandleFunc("POST /test/calls", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(append([]string{}, fake.Calls()...))

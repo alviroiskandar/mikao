@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -350,13 +351,36 @@ func TestEmojiDoNotHoldUpAPage(t *testing.T) {
 	}
 }
 
+func TestListEmojis(t *testing.T) {
+	t.Parallel()
+	f := newCached(t, nil)
+	alice := f.add("alice", authz.User)
+	c, _ := f.connect(alice, f.server, "ali")
+	f.server.SetEmojis(map[string]string{"a": "https://misskey.example/a.png", "b": "https://misskey.example/b.png", "c": "javascript:1"})
+	f.server.SetEmojiDetails("b", map[string]any{
+		"category": "Animals", "aliases": []string{"", "bee", strings.Repeat("x", 200)},
+		"isSensitive": true, "localOnly": true, "roleIdsThatCanBeUsedThisEmojiAsReaction": []string{"r"},
+	})
+	got, err := f.ListEmojis(t.Context(), service.AsUser(alice.ID), c.ID)
+	must(t, err)
+	want := []service.Emoji{
+		{Name: "a", URL: "https://misskey.example/a.png"},
+		{Name: "b", URL: "https://misskey.example/b.png", Category: "Animals", Aliases: []string{"bee"}, Sensitive: true, LocalOnly: true, Restricted: true},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+	_, err = f.ListEmojis(t.Context(), service.AsUser(f.add("bob", authz.User).ID), c.ID)
+	wantError(t, "somebody else", err, service.ErrNotFound)
+}
+
 func TestHugeEmojiListIsCut(t *testing.T) {
 	t.Parallel()
 	f := newCached(t, nil)
 	connection, _ := f.connect(f.add("alice", authz.User), f.server, "ali")
 	urls := map[string]string{}
-	for i := range 5_000 {
-		urls[fmt.Sprintf("e%05d", i)] = fmt.Sprintf("https://misskey.example/%05d?%s", i, strings.Repeat("a", 1000))
+	for i := range 45_000 {
+		urls[fmt.Sprintf("e%05d", i)] = fmt.Sprintf("https://misskey.example/%05d", i)
 	}
 	f.server.SetEmojis(urls)
 	must(t, f.with(connection, func(ctx context.Context, a *service.ActiveAccount) error {
@@ -365,7 +389,7 @@ func TestHugeEmojiListIsCut(t *testing.T) {
 		for deadline := time.Now().Add(20 * time.Second); len(got) == 0 && time.Now().Before(deadline); {
 			got = a.EmojiURLs(ctx, slices.Collect(maps.Keys(urls))...)
 		}
-		if len(got) < 3000 || len(got) > 4<<20/1000 || got["e00000"] != urls["e00000"] {
+		if len(got) < 30_000 || len(got) > 8<<20/220 || got["e00000"] != urls["e00000"] {
 			t.Errorf("got %d", len(got))
 		}
 		return nil

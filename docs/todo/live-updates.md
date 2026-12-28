@@ -42,7 +42,7 @@ The Misskey client updates live.
 
 ## Depends on
 
-- `note-actions`
+Nothing.
 
 ## Done when
 

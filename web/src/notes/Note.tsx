@@ -14,7 +14,7 @@ import { Media } from "./Media";
 import { PlainMfm } from "./Mfm";
 import "./notes.css";
 import { Time } from "../Time";
-import { count, Poll } from "./Poll";
+import { count, OpenPoll, Poll } from "./Poll";
 import { Reactions } from "./Reactions";
 import { webUrl } from "./url";
 
@@ -26,9 +26,10 @@ interface Props {
   withReply?: boolean;
   /**
    * Makes the buttons for a note. In a renote without a text of its own,
-   * it gets the original, which is what one replies or reacts to.
+   * it gets the original, which is what one replies or reacts to, and the
+   * renote. If the original is missing, it gets the renote as both.
    */
-  actions?: (note: NoteData) => ReactNode;
+  actions?: (note: NoteData, renote?: NoteData) => ReactNode;
 }
 
 /** A note, or a renote with its original. */
@@ -45,9 +46,12 @@ export function Note({ note, ...props }: Props) {
       </p>
       {/* A renote of a mere renote does not exist in Misskey. */}
       {renote.note !== null && !isPureRenote(renote.note) ? (
-        <Original note={renote.note} {...props} />
+        <Original note={renote.note} renotedBy={note} {...props} />
       ) : (
-        <Missing reference={renote} what="renoted note" />
+        <>
+          <Missing reference={renote} what="renoted note" />
+          <footer>{props.actions?.(note, note)}</footer>
+        </>
       )}
     </div>
   );
@@ -66,7 +70,18 @@ const isPureRenote = (note: NoteData) =>
 const startLength = 1500;
 const embeddedStartLength = 500;
 
-function Original({ note, open = false, withReply = true, actions }: Props) {
+interface OriginalProps extends Props {
+  /** The renote that has the note, if it has no text of its own. */
+  renotedBy?: NoteData;
+}
+
+function Original({
+  note,
+  open = false,
+  withReply = true,
+  actions,
+  renotedBy,
+}: OriginalProps) {
   const label = useId();
   const original = webUrl(note.url);
   return (
@@ -75,7 +90,7 @@ function Original({ note, open = false, withReply = true, actions }: Props) {
         <Reference reference={note.reply} what="note this replies to" />
       )}
       <Header note={note} label={label} />
-      <Body note={note} length={startLength} open={open}>
+      <Body note={note} length={startLength} open={open} votes>
         {note.renote && (
           <Reference reference={note.renote} what="quoted note" />
         )}
@@ -93,7 +108,7 @@ function Original({ note, open = false, withReply = true, actions }: Props) {
         {original && (
           <External url={original}>Open on {original.host}</External>
         )}
-        {actions?.(note)}
+        {actions?.(note, renotedBy)}
       </footer>
     </article>
   );
@@ -215,11 +230,13 @@ interface BodyProps {
   note: NoteData;
   length: number;
   open: boolean;
+  /** Whether one can vote in the poll of the note here. */
+  votes?: boolean;
   /** Belongs to the content that a content warning hides. */
   children: ReactNode;
 }
 
-function Body({ note, length, open, children }: BodyProps) {
+function Body({ note, length, open, votes, children }: BodyProps) {
   const [shown, setShown] = useState(false);
   const { cw, text, emojis, files, poll, author } = note;
   if (note.hidden) {
@@ -234,7 +251,12 @@ function Body({ note, length, open, children }: BodyProps) {
     <>
       {text !== "" && <Collapsible text={text} {...markup} />}
       <Media files={files} />
-      {poll && <Poll poll={poll} emojis={emojis} />}
+      {poll &&
+        (votes ? (
+          <OpenPoll note={note} poll={poll} />
+        ) : (
+          <Poll poll={poll} emojis={emojis} />
+        ))}
       {note.hasPoll && !poll && <p className="muted">It has a poll.</p>}
       {children}
     </>

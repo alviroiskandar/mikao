@@ -39,11 +39,12 @@ type Service struct {
 	keys      *secret.Keyring
 	calls     *limiter.PerUser // see clientFor
 	counting  *limiter.PerUser // see activeAccount.unread
+	uploads   *limiter.PerUser
 
 	// What Misskey answered; see activeAccount.
 	answers *cache.Connections
 	metas   *cache.Servers[misskey.Meta]
-	emojis  *cache.Servers[map[string]string]
+	emojis  *cache.Servers[emojiList]
 }
 
 // Option is something New can do without.
@@ -69,7 +70,11 @@ func WithCache(client *redis.Client, log *slog.Logger) Option {
 // New returns a Service on a migrated database. Without WithMisskey, it
 // refuses what needs an access token.
 func New(pool *pgxpool.Pool, passwords *password.Hasher, options ...Option) *Service {
-	s := &Service{pool: pool, passwords: passwords, keys: secret.NewKeyring(""), calls: limiter.NewPerUser(callsPerUser), counting: limiter.NewPerUser(countsPerUser)}
+	s := &Service{
+		pool: pool, passwords: passwords, keys: secret.NewKeyring(""),
+		calls: limiter.NewPerUser(callsPerUser), counting: limiter.NewPerUser(countsPerUser),
+		uploads: limiter.NewPerUser(uploadsPerUser),
+	}
 	WithCache(nil, slog.New(slog.DiscardHandler))(s)
 	for _, option := range options {
 		option(s)

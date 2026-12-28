@@ -394,7 +394,17 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
     note: [
       {
         thread: {
-          note: noteWith({ text: "Alone" }),
+          note: noteWith({
+            text: "Alone",
+            visibility: "followers",
+            reactions: [{ reaction: "👍", url: "", count: 1, mine: true }],
+            hasPoll: true,
+            poll: {
+              multiple: false,
+              expiresAt: null,
+              choices: [{ text: "yes", votes: 0, mine: false }],
+            },
+          }),
           ancestors: [],
           replies: { items: [], next: null },
         },
@@ -556,6 +566,37 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
           followRequests: null,
         },
         first: false,
+      },
+    ],
+    compose: [
+      { composer: { textLimit: 3000, fileLimit: 1000, target: null } },
+      {
+        composer: {
+          textLimit: 0,
+          fileLimit: 1000,
+          target: {
+            note: noteWith({ text: "Hello", channel: "Cooking" }),
+            quote: false,
+            visibilities: ["public"],
+            localOnly: true,
+            recipients: [],
+            omitted: 0,
+          },
+        },
+      },
+      {
+        composer: {
+          textLimit: 0,
+          fileLimit: 1000,
+          target: {
+            note: noteWith({ text: "Hello", visibility: "specified" }),
+            quote: false,
+            visibilities: ["specified"],
+            localOnly: false,
+            recipients: [noteWith({}).author],
+            omitted: 2,
+          },
+        },
       },
     ],
     "account-unusable": [

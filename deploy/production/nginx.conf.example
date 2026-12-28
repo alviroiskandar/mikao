@@ -47,7 +47,12 @@ server {
         # Lets WebSockets through, also when they are quiet for a while.
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $mikao_connection;
+        # Also gives a Misskey server time to store a large file.
         proxy_read_timeout 5m;
+        # mikao limits files itself, to this at most. Passed on at once, or
+        # the browser would show how fast they reach nginx.
+        client_max_body_size 1g;
+        proxy_request_buffering off;
         # The bodies of mikao's errors have a meaning to its script.
         proxy_intercept_errors off;
     }

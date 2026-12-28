@@ -1,0 +1,116 @@
+package api
+
+import (
+	"mikao/internal/misskey"
+	"mikao/internal/service"
+)
+
+// Posted is a note that was posted.
+type Posted struct {
+	// Account is <user>@<host> of the one that posted it.
+	Account string `json:"account"`
+	ID      string `json:"id"`
+	// Note is null if the server did not describe it. It exists all the
+	// same.
+	Note *Note `json:"note"`
+}
+
+// NewPosted presents a note that was posted with a connection.
+func NewPosted(c service.Connection, p service.Posted) Posted {
+	return Posted{Account: c.Address(), ID: p.ID, Note: optionalNote(p.Note)}
+}
+
+// ChangedNote is a note after a reaction or a vote.
+type ChangedNote struct {
+	Account string `json:"account"`
+	// Note is null if it could not be read afterwards. What was asked for
+	// is done all the same.
+	Note *Note `json:"note"`
+}
+
+// NewChangedNote presents a note that was changed with a connection.
+func NewChangedNote(c service.Connection, n *misskey.Note) ChangedNote {
+	return ChangedNote{Account: c.Address(), Note: optionalNote(n)}
+}
+
+func optionalNote(n *misskey.Note) *Note {
+	if n == nil {
+		return nil
+	}
+	note := NewNote(*n)
+	return &note
+}
+
+// Composer is what one has to know to write a note.
+type Composer struct {
+	// TextLimit is how many characters the text may have, or 0 if that is
+	// not known.
+	TextLimit int `json:"textLimit"`
+	// FileLimit is how many bytes a file may have.
+	FileLimit int64 `json:"fileLimit"`
+	// Target is the note to reply to or to quote, or null.
+	Target *Target `json:"target"`
+}
+
+// Target is a note to reply to or to quote.
+type Target struct {
+	Note  Note `json:"note"`
+	Quote bool `json:"quote"`
+	// Visibilities are the possible ones, the widest first.
+	Visibilities []misskey.Visibility `json:"visibilities"`
+	// LocalOnly means that it does not leave the server in any case.
+	LocalOnly bool `json:"localOnly"`
+	// Recipients are those who get a reply that is a direct note.
+	Recipients []MisskeyUser `json:"recipients"`
+	// Omitted counts further ones who do not get it by themselves.
+	Omitted int `json:"omitted"`
+}
+
+// NewComposer presents what one has to know to write a note.
+func NewComposer(c service.Composer) Composer {
+	result := Composer{TextLimit: c.TextLimit, FileLimit: c.FileLimit}
+	if t := c.Target; t != nil {
+		result.Target = &Target{
+			Note: NewNote(t.Note), Quote: t.Quote, Visibilities: t.Visibilities, LocalOnly: t.LocalOnly,
+			Recipients: []MisskeyUser{}, Omitted: t.Omitted,
+		}
+		for _, u := range t.Recipients {
+			result.Target.Recipients = append(result.Target.Recipients, NewMisskeyUser(u))
+		}
+	}
+	return result
+}
+
+// Emoji is a custom emoji of an account's server.
+type Emoji struct {
+	Name     string   `json:"name"`
+	URL      string   `json:"url"`
+	Category string   `json:"category,omitempty"`
+	Aliases  []string `json:"aliases,omitempty"`
+	// Sensitive ones are not accepted as reactions by some notes, and
+	// LocalOnly ones only by notes of the same server.
+	Sensitive bool `json:"sensitive,omitempty"`
+	LocalOnly bool `json:"localOnly,omitempty"`
+	// Restricted ones take a role to react with.
+	Restricted bool `json:"restricted,omitempty"`
+}
+
+// EmojiList has the custom emoji of a server.
+type EmojiList struct {
+	Items []Emoji `json:"items"`
+}
+
+// NewEmojiList presents the custom emoji of a server.
+func NewEmojiList(emojis []service.Emoji) EmojiList {
+	list := EmojiList{Items: make([]Emoji, 0, len(emojis))}
+	for _, e := range emojis {
+		list.Items = append(list.Items, Emoji(e))
+	}
+	return list
+}
+
+// DeletedNote is a note that was deleted.
+type DeletedNote struct {
+	Account string `json:"account"`
+	ID      string `json:"id"`
+}

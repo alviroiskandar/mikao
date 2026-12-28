@@ -186,9 +186,15 @@ test("the header shows the account of the page, and so does the tab", async () =
 
   const parts = [...document.querySelectorAll("#root > nav a")];
   expect(parts.map((link) => link.getAttribute("href"))).toEqual(
-    ["home", "local", "social", "global", "notifications", "users/alice"].map(
-      (name) => `/a/alice@misskey.example/${name}`,
-    ),
+    [
+      "home",
+      "local",
+      "social",
+      "global",
+      "notifications",
+      "compose",
+      "users/alice",
+    ].map((name) => `/a/alice@misskey.example/${name}`),
   );
   expect(parts[0]?.getAttribute("aria-current")).toBe("page");
 
