@@ -25,6 +25,10 @@ type NewFile struct {
 // reading it. If Content fails, its error is in the chain and nothing was
 // stored. After a failure, a Read of Content that had begun may still be
 // running.
+//
+// A server may take a file for one that it has got a moment ago, and answer
+// with that. It gets Comment then, if there is one: without one, it keeps
+// what a note may need that has it already.
 func (c *Client) Upload(ctx context.Context, f NewFile) (DriveFile, error) {
 	body, err := newUploadBody(f)
 	if err != nil {
@@ -35,6 +39,9 @@ func (c *Client) Upload(ctx context.Context, f NewFile) (DriveFile, error) {
 	err = c.do(ctx, request{endpoint: uploadEndpoint, file: body, write: true, decode: func(data []byte) error {
 		return created(data, &file, &file.ID)
 	}})
+	if err == nil && f.Comment != "" && file.Comment != f.Comment {
+		return c.DescribeFile(ctx, file.ID, f.Comment, file.Sensitive)
+	}
 	return file, err
 }
 

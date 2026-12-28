@@ -767,7 +767,7 @@ func TestUpload(t *testing.T) {
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("got %q, want %q", got, want)
 			}
-			_, _ = io.WriteString(w, `{"id":"f1","name":"x"}`)
+			_, _ = io.WriteString(w, `{"id":"f1","name":"x","comment":"c"}`)
 		})
 		// One byte at a time, to pass every state of the reader.
 		f, err := client.Upload(t.Context(), NewFile{
@@ -780,6 +780,40 @@ func TestUpload(t *testing.T) {
 }
 
 // Misskey must see the beginning of a file before the end is there.
+// A server may answer with a file that it has already.
+func TestUploadDescribesTheFile(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		comment, answered string
+		described         bool
+	}{
+		"as sent":             {"c", "c", false},
+		"another description": {"c", "other", true},
+		"none was given":      {"", "other", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var described atomic.Bool
+			client, _ := fakeServer(t, func(w http.ResponseWriter, r *http.Request) {
+				body, _ := io.ReadAll(r.Body)
+				if r.URL.Path == "/api/drive/files/update" {
+					described.Store(strings.Contains(string(body), `"comment":"c"`))
+					_, _ = io.WriteString(w, `{"id":"f","comment":"c"}`)
+					return
+				}
+				_, _ = fmt.Fprintf(w, `{"id":"f","comment":%q}`, c.answered)
+			})
+			f, err := client.Upload(t.Context(), NewFile{Name: "a", Comment: c.comment, Content: strings.NewReader("some bytes")})
+			if err != nil || f.ID != "f" || c.comment != "" && f.Comment != c.comment {
+				t.Errorf("got %+v, %v", f, err)
+			}
+			if described.Load() != c.described {
+				t.Errorf("described again: %v", described.Load())
+			}
+		})
+	}
+}
+
 func TestUploadStreams(t *testing.T) {
 	arrived := make(chan struct{})
 	client, _ := fakeServer(t, func(w http.ResponseWriter, r *http.Request) {

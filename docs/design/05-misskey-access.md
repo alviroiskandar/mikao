@@ -305,6 +305,10 @@ server says, and to 1 GiB. A user uploads three files at once; further
 ones wait for up to 30 seconds. Misskey accepts 120 files an hour. A file
 that is not used in the end stays in the account's drive.
 
+A server may take a file for one that it has got a moment ago, and answer
+with that. Then the file gets the description that was given last, also in
+the notes that have it already.
+
 The limits of a server for texts and files come from its details, for
 which nobody waits longer than two seconds. Without them, Misskey decides.
 
