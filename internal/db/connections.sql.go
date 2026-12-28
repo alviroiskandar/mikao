@@ -25,6 +25,17 @@ func (q *Queries) AbandonEncryptionKey(ctx context.Context, encryptionKeyID stri
 	return result.RowsAffected(), nil
 }
 
+const countConnectionsOf = `-- name: CountConnectionsOf :one
+SELECT count(*) FROM connections WHERE owner_id = $1
+`
+
+func (q *Queries) CountConnectionsOf(ctx context.Context, ownerID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countConnectionsOf, ownerID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countEncryptionKeys = `-- name: CountEncryptionKeys :many
 SELECT encryption_key_id,
     count(*) AS connections,
@@ -478,6 +489,18 @@ SELECT FROM connections WHERE owner_id = $1 ORDER BY id FOR UPDATE
 // two cannot block each other.
 func (q *Queries) LockConnectionsOf(ctx context.Context, ownerID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, lockConnectionsOf, ownerID)
+	return err
+}
+
+const lockNewConnections = `-- name: LockNewConnections :exec
+SELECT pg_advisory_xact_lock(hashtextextended('new connection of ' || $1::uuid, 0))
+`
+
+// Makes an owner's new connections happen one after the other, until the
+// end of the transaction. Locking the user would not do: the acting user
+// is locked for sharing already, so that two would block each other.
+func (q *Queries) LockNewConnections(ctx context.Context, ownerID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockNewConnections, ownerID)
 	return err
 }
 

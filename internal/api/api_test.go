@@ -74,6 +74,10 @@ func TestJSON(t *testing.T) {
 			}),
 			`{"name":"open","kind":"switch","value":false,"default":true,"description":"About."}`,
 		},
+		"setting that is a number": {
+			api.NewSetting(service.Setting{Name: "most", Kind: service.SettingNumber, Default: "20", Value: "3"}),
+			`{"name":"most","kind":"number","value":3,"default":20,"description":""}`,
+		},
 		"settings": {
 			api.NewSettings([]service.Setting{{Name: "hosts", Kind: service.SettingServers, Default: "any", Value: "https://a.example https://b.example"}}),
 			`{"items":[{"name":"hosts","kind":"servers","value":["https://a.example","https://b.example"],"default":[],"description":""}]}`,

@@ -12,7 +12,11 @@ var UseConnection = (*Service).useConnection
 
 type ActiveAccount = activeAccount
 
-const EmojiWait = emojiWait
+const (
+	EmojiWait          = emojiWait
+	ServerCallsPerUser = serverCallsPerUser
+	CallsPerUser       = callsPerUser
+)
 
 func (a *activeAccount) Profile(ctx context.Context, id string) (misskey.UserDetail, error) {
 	return a.profile(ctx, id)

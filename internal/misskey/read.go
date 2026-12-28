@@ -16,7 +16,7 @@ func readOne[T element](ctx context.Context, c *Client, endpoint string, params 
 
 func readPage[T element](ctx context.Context, c *Client, endpoint string, params any) (Page[T], error) {
 	var p Page[T]
-	err := c.do(ctx, request{endpoint: endpoint, params: params, decode: func(data []byte) (err error) {
+	err := c.do(ctx, request{endpoint: endpoint, params: params, list: true, decode: func(data []byte) (err error) {
 		p, err = decodePage[T](data)
 		return err
 	}})
@@ -28,21 +28,22 @@ func (c *Client) Meta(ctx context.Context) (Meta, error) {
 	return readOne[Meta](ctx, c, "meta", map[string]bool{"detail": false})
 }
 
-// Emojis lists the server's custom emoji. It needs no key. Big servers
-// have thousands.
-func (c *Client) Emojis(ctx context.Context) (Page[Emoji], error) {
-	var p Page[Emoji]
-	err := c.do(ctx, request{endpoint: "emojis", decode: func(data []byte) (err error) {
+// Emojis calls use with each of the server's custom emoji, and returns how
+// many it could not understand. If there is an error, those that use has
+// got mean nothing. It needs no key. Big servers have thousands.
+func (c *Client) Emojis(ctx context.Context, use func(Emoji)) (dropped int, err error) {
+	err = c.do(ctx, request{endpoint: "emojis", list: true, decode: func(data []byte) error {
 		var answer struct {
 			Emojis json.RawMessage `json:"emojis"`
 		}
-		if err := json.Unmarshal(data, &answer); err != nil {
+		err := json.Unmarshal(data, &answer)
+		if err != nil {
 			return decodeError(err)
 		}
-		p, err = decodePage[Emoji](answer.Emojis)
+		_, dropped, err = eachElement(answer.Emojis, use)
 		return err
 	}})
-	return p, err
+	return dropped, err
 }
 
 // Me returns the account the key belongs to.

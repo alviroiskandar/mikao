@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -27,6 +28,8 @@ const (
 	// SettingServers is AnyServer, or the URLs of servers in order,
 	// separated by spaces.
 	SettingServers SettingKind = "servers"
+	// SettingNumber is a whole number.
+	SettingNumber SettingKind = "number"
 )
 
 // AnyServer is the value of a SettingServers that lists none. It is a
@@ -72,7 +75,17 @@ var (
 		clean: cleanSwitch,
 	}
 
-	definitions = []definition{newConnections, allowedServers}
+	// What a connection may have in Redis is limited, so this also limits
+	// what a user may have there.
+	connectionsPerUser = numberSetting(1, 1000, Setting{
+		Name:    "connections-per-user",
+		Title:   "Connections per user",
+		Default: "20",
+		Description: "How many Misskey accounts a user may connect. " +
+			"Those who have more keep them.",
+	})
+
+	definitions = []definition{newConnections, allowedServers, connectionsPerUser}
 )
 
 // setting is a setting whose values are of type T in Go.
@@ -271,14 +284,16 @@ func (s *Service) storeSetting(ctx context.Context, actor Actor, d definition, v
 	return change, nil
 }
 
-// checkNewConnection returns ErrConnectionsClosed or ErrServerNotAllowed
-// unless an account on the server may be connected. Superadmins and the
-// command line are no exception, as they can change the settings.
+// checkNewConnection returns ErrConnectionsClosed, ErrServerNotAllowed or
+// ErrTooManyConnections unless the owner may get a connection to an
+// account on the server. Superadmins and the command line are no
+// exception, as they can change the settings.
 //
 // Whatever connects an account calls it twice: before it asks the server
-// for anything, and in the transaction that stores the connection. It is
-// not for connections that exist, not even when they get another key.
-func (op *operation) checkNewConnection(ctx context.Context, origin netguard.Origin) error {
+// for anything, and in the transaction that stores the connection, after
+// LockNewConnections. It is not for connections that exist, not even when
+// they get another key.
+func (op *operation) checkNewConnection(ctx context.Context, ownerID uuid.UUID, origin netguard.Origin) error {
 	open, err := newConnections.read(ctx, op)
 	if err != nil {
 		return err
@@ -293,7 +308,36 @@ func (op *operation) checkNewConnection(ctx context.Context, origin netguard.Ori
 	if len(servers) > 0 && !slices.Contains(servers, origin.String()) {
 		return ErrServerNotAllowed
 	}
+	_, reached, err := op.connectionLimit(ctx, ownerID)
+	if err != nil {
+		return err
+	}
+	if reached {
+		return ErrTooManyConnections
+	}
 	return nil
+}
+
+func (op *operation) connectionLimit(ctx context.Context, ownerID uuid.UUID) (limit int, reached bool, err error) {
+	limit, err = connectionsPerUser.read(ctx, op)
+	if err != nil {
+		return 0, false, err
+	}
+	n, err := op.CountConnectionsOf(ctx, ownerID)
+	if err != nil {
+		return 0, false, fmt.Errorf("count the connections: %w", err)
+	}
+	return limit, n >= int64(limit), nil
+}
+
+// ConnectionLimit returns how many accounts a user may connect, and
+// whether the acting user has that many or more.
+func (s *Service) ConnectionLimit(ctx context.Context, actor Actor) (limit int, reached bool, err error) {
+	err = s.read(ctx, actor, func(op *operation) error {
+		limit, reached, err = op.connectionLimit(ctx, actor.userID)
+		return err
+	})
+	return limit, reached, err
 }
 
 // NewConnectionsOpen reports whether further accounts may be connected at
@@ -320,6 +364,28 @@ func cleanSwitch(_ *netguard.Guard, text string) (string, error) {
 		return "", &InputError{"value", "must be true or false"}
 	}
 	return strconv.FormatBool(on), nil
+}
+
+func numberSetting(lowest, highest int, about Setting) setting[int] {
+	about.Kind = SettingNumber
+	parse := func(text string) (int, error) {
+		n, err := strconv.Atoi(text)
+		if err != nil || n < lowest || n > highest {
+			return 0, fmt.Errorf("%q is not a number from %d to %d", text, lowest, highest)
+		}
+		return n, nil
+	}
+	return setting[int]{
+		Setting: about,
+		parse:   parse,
+		clean: func(_ *netguard.Guard, text string) (string, error) {
+			n, err := parse(strings.TrimSpace(text))
+			if err != nil {
+				return "", &InputError{"value", fmt.Sprintf("must be a whole number from %d to %d", lowest, highest)}
+			}
+			return strconv.Itoa(n), nil
+		},
+	}
 }
 
 // parseServers returns the URLs of servers, or none for AnyServer. It

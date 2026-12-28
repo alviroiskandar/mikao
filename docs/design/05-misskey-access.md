@@ -18,6 +18,19 @@
 - Only Misskey's own error codes say that a key is refused or lacks a
   permission. A proxy in front of the server may send the same status for
   other reasons.
+- An answer may have 1 MiB, or 8 MiB if it is a list. In a sample of
+  eight public servers the largest list of emoji had 3.8 MB, for 14700 of
+  them, and the largest server details 8 kB.
+- At most 16 calls run at once for a user, whatever they are for:
+  connecting and checking accounts, MiAuth, timelines, writing. Further
+  ones wait, and fail as "busy" if the request ends first. This bounds
+  the memory that the answers of a user's own servers can take, also for
+  reads that go on when nobody waits for them. Three things are apart:
+  server details and emoji have limits of their own (below); uploads can
+  take long, so they would hold up everything else; and access tokens
+  must be revoked whatever else goes on. The last two have short answers.
+- There is no such limit for all users together, as only administrators
+  create users.
 - Elements of a list that cannot be understood are left out, and paging
   continues after them.
 - Misskey counts most limits per account and endpoint, across all of an
@@ -70,11 +83,22 @@ new call.
 - Users choose the servers. An entry is counted for the user who caused
   it. Someone who brings in too much loses their own entries first, and
   the emoji of one server are cut at a fixed size.
+- At most 2 of these calls run at once for a user, and 8 in all, for
+  details and emoji together. A call counts until its answer has been
+  read and decoded, also when nobody waits for it any more. So slow
+  servers with long answers cannot fill the memory. The numbers are those
+  of one process.
+- Further calls wait: first for the user's own, then for those of
+  everybody, up to 30 seconds each. A call ends after 30 seconds. A user
+  whose servers are slow thus waits for themselves, and others wait only
+  while all 8 places are taken, which takes four such users. A server
+  that was not asked for lack of time is not marked as failed.
 - A failure is kept for 30 seconds, so that not every page waits for a
   server that is down.
 - Notes name custom emoji of the account's server, and `emojiURLs` finds
   their URLs in memory. It waits two seconds at most for the list. The
-  page is then shown without the emoji, and the next one has them.
+  page is then shown without the emoji, and the next one has them. That
+  holds while the call waits for others, too.
 
 Within a process, the same question asked several times at once makes one
 call. It goes on if whoever asked first gives up.

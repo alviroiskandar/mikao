@@ -91,21 +91,25 @@ before it looks at the permission.
 
 ### What the installation allows
 
-Two system settings ([section 8](08-data.md)) limit what may be
+Three system settings ([section 8](08-data.md)) limit what may be
 connected:
 
 - `allowed-servers` lists the servers. By default any is allowed.
 - `new-connections` can be switched off, so that no further account can
   be connected.
+- `connections-per-user` is how many connections a user may have.
+  Disabled and invalid ones count.
 
 They hold for everybody, superadmins and the command line included.
 `checkNewConnection` in `internal/service` decides. It is called before
 the server is asked for anything, and again in the transaction that
 stores the connection, since minutes can pass between the two with
-MiAuth.
+MiAuth. Two connections made for one user at the same time wait for each
+other there, so that the second counts the first. The page for
+connections does not offer what would be refused.
 
-Neither touches a connection that exists: it goes on working, and can be
-enabled again and get a new key
+None of them touches a connection that exists: it goes on working, and
+can be enabled again and get a new key
 ([decision](decisions/2026-12-28-settings-for-new-connections.md)). An
 administrator who wants it gone disables or removes it.
 
@@ -222,7 +226,8 @@ Misskey goes through `internal/netguard`:
 - Redirects are errors, and proxies named in the environment are
   ignored.
 - The time to connect and to receive the header is always limited, and
-  so is the size of the answer after decompression. Calls also have a
+  so is the size of the answer after decompression
+  ([section 5](05-misskey-access.md)). Calls also have a
   limit on their total time, WebSockets do not; their client limits the
   size of messages and notices a silent peer.
 - Errors have a type for each reason that a user can be told. A refused

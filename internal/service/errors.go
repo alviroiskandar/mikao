@@ -57,6 +57,9 @@ var (
 	ErrConnectionsClosed = errors.New("no further accounts may be connected")
 	// ErrServerNotAllowed means that the settings do not list the server.
 	ErrServerNotAllowed = errors.New("accounts on this server may not be connected")
+	// ErrTooManyConnections means that the owner has as many connections
+	// as the settings allow.
+	ErrTooManyConnections = errors.New("the user has as many connections as allowed")
 )
 
 // InputError means that a value cannot be accepted.

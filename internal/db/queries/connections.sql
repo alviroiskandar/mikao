@@ -6,6 +6,15 @@ INSERT INTO connections (
 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 RETURNING *;
 
+-- name: LockNewConnections :exec
+-- Makes an owner's new connections happen one after the other, until the
+-- end of the transaction. Locking the user would not do: the acting user
+-- is locked for sharing already, so that two would block each other.
+SELECT pg_advisory_xact_lock(hashtextextended('new connection of ' || @owner_id::uuid, 0));
+
+-- name: CountConnectionsOf :one
+SELECT count(*) FROM connections WHERE owner_id = $1;
+
 -- name: GetConnection :one
 SELECT * FROM connections WHERE id = $1;
 

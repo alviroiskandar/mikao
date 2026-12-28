@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"unicode/utf8"
+	"uuid"
 
 	"mikao/internal/config"
 	"mikao/internal/db"
@@ -69,8 +70,8 @@ func (s *Service) parseServer(text string) (netguard.Origin, error) {
 // name for itself. A server can often be reached in other ways, such as
 // another port of a proxy. Then one account could be connected twice, the
 // second time around an administrator who has disabled the first.
-func (s *Service) checkServer(ctx context.Context, origin netguard.Origin) error {
-	meta, err := misskey.New(s.guard, origin, misskey.Key{}).Meta(ctx)
+func (s *Service) checkServer(ctx context.Context, ownerID uuid.UUID, origin netguard.Origin) error {
+	meta, err := s.clientFor(ownerID, origin, misskey.Key{}).Meta(ctx)
 	if err != nil {
 		return err
 	}
@@ -172,5 +173,19 @@ func (s *Service) client(c db.Connection) (*misskey.Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return misskey.New(s.guard, origin, key), nil
+	return s.clientFor(c.OwnerID, origin, key), nil
+}
+
+// callsPerUser is how many calls to servers run at once for a user, apart
+// from those that internal/cache makes for everybody. One check of a key
+// makes nine, and should not hold up the user's other accounts.
+const callsPerUser = 16
+
+// clientFor returns a client for calls on behalf of a user. Whatever a user
+// can cause to be sent to a server goes through one, so that servers with
+// slow and long answers cannot fill the memory.
+func (s *Service) clientFor(userID uuid.UUID, origin netguard.Origin, key misskey.Key) *misskey.Client {
+	return misskey.New(s.guard, origin, key).InTurn(func(ctx context.Context) (func(), error) {
+		return s.calls.Enter(ctx, userID)
+	})
 }

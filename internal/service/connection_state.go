@@ -227,7 +227,7 @@ func (s *Service) ReplaceKey(ctx context.Context, actor Actor, id uuid.UUID, key
 	if err != nil {
 		return Revocation{}, err
 	}
-	account, err := s.inspect(ctx, misskey.New(s.guard, origin, token))
+	account, err := s.inspect(ctx, s.clientFor(c.OwnerID, origin, token))
 	if err != nil {
 		return Revocation{}, keyError(err)
 	}

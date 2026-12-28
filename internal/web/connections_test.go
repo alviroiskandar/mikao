@@ -100,6 +100,25 @@ func TestConnectingIsClosed(t *testing.T) {
 	b.ask("POST", accountsAPI+c.Address()+"/miauth", "", http.StatusOK)
 }
 
+func TestTooManyConnections(t *testing.T) {
+	s := newConnectedSite(t)
+	s.connect(s.alice, s.server, "ali")
+	b := s.browser().login()
+	limit := func(n string) {
+		if _, err := s.service.ChangeSetting(t.Context(), service.AsCommandLine("test"), "connections-per-user", n, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	limit("2")
+	contains(t, string(b.view("/settings/connections", http.StatusOK).Page.Data), `"limitReached":null`)
+	limit("1")
+	contains(t, string(b.view("/settings/connections", http.StatusOK).Page.Data), `"limitReached":1`)
+	body := object("server", s.server.URL, "key", s.server.AddKey("bob"))
+	for _, path := range []string{"/api/v1/me/connections", "/api/v1/me/miauth"} {
+		checkError(t, path, b.send("POST", path, body), http.StatusConflict, "too_many_connections")
+	}
+}
+
 func TestOwnConnection(t *testing.T) {
 	s := newConnectedSite(t)
 	c, key := s.connect(s.alice, s.server, "ali")

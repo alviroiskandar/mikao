@@ -149,7 +149,9 @@ func (c *Client) MarkNotificationsRead(ctx context.Context) error {
 // RevokeKey makes the client's key invalid. ErrKeyRefused means that it
 // was already.
 func (c *Client) RevokeKey(ctx context.Context) error {
-	return c.write(ctx, "i/revoke-token", map[string]string{"token": c.key.Reveal()})
+	return c.do(ctx, request{
+		endpoint: "i/revoke-token", params: map[string]string{"token": c.key.Reveal()}, write: true, urgent: true,
+	})
 }
 
 // Approval is the answer to a MiAuth request.

@@ -1,9 +1,11 @@
 package misskey
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 )
 
 // Paging selects a part of a list. Misskey orders a list from new to
@@ -43,29 +45,53 @@ func decodeOne[T element](data []byte) (T, error) {
 }
 
 func decodePage[T element](data []byte) (Page[T], error) {
-	var raw []json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return Page[T]{}, decodeError(err)
+	p := Page[T]{Items: []T{}}
+	var err error
+	p.Last, p.Dropped, err = eachElement(data, func(v T) { p.Items = append(p.Items, v) })
+	if err != nil {
+		return Page[T]{}, err
 	}
-	if raw == nil {
-		return Page[T]{}, errors.New("the answer is not a list")
+	return p, nil
+}
+
+// eachElement calls use with the elements of a list that can be
+// understood. After an error the whole list is bad. It keeps none of the
+// elements: space for all of them would take many times the size of a
+// list that has nothing but zeros.
+func eachElement[T element](data []byte, use func(T)) (last string, dropped int, err error) {
+	list := json.NewDecoder(bytes.NewReader(data))
+	begin, err := list.Token()
+	if err != nil {
+		return "", 0, decodeError(err)
 	}
-	p := Page[T]{Items: make([]T, 0, len(raw))}
-	for _, r := range raw {
+	if begin != json.Delim('[') {
+		return "", 0, errors.New("the answer is not a list")
+	}
+	var raw json.RawMessage
+	for list.More() {
+		if err := list.Decode(&raw); err != nil {
+			return "", 0, decodeError(err)
+		}
 		var id struct {
 			ID string `json:"id"`
 		}
-		if json.Unmarshal(r, &id) == nil && id.ID != "" {
-			p.Last = id.ID
+		if json.Unmarshal(raw, &id) == nil && id.ID != "" {
+			last = id.ID
 		}
-		v, err := decodeOne[T](r)
+		v, err := decodeOne[T](raw)
 		if err != nil {
-			p.Dropped++
+			dropped++
 			continue
 		}
-		p.Items = append(p.Items, v)
+		use(v)
 	}
-	return p, nil
+	if _, err := list.Token(); err != nil { // the end of the list
+		return "", 0, decodeError(err)
+	}
+	if _, err := list.Token(); !errors.Is(err, io.EOF) {
+		return "", 0, errors.New("something follows the list")
+	}
+	return last, dropped, nil
 }
 
 // decodeError describes err without quoting the answer.

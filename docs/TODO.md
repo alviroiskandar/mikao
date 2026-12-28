@@ -39,5 +39,4 @@ and each decision it makes is a new file under
 ## Finishing
 
 - [`production-stack`](todo/production-stack.md): Add the production compose file, image, secrets in files and a setup guide.
-- [`limits-per-user`](todo/limits-per-user.md): Limit how many connections a user can have, and how many servers mikao asks at the same time.
 - [`totp-login`](todo/totp-login.md): Add TOTP as a second login step (optional).

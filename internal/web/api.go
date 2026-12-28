@@ -14,6 +14,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"mikao/internal/cache"
 	"mikao/internal/misskey"
 	"mikao/internal/netguard"
 	"mikao/internal/service"
@@ -120,6 +121,7 @@ var apiErrors = []struct {
 	{service.ErrSettingChanged, http.StatusConflict, "setting_changed", "The setting has been changed in the meantime."},
 	{service.ErrConnectionsClosed, http.StatusForbidden, "connections_closed", "No further accounts may be connected at the moment."},
 	{service.ErrServerNotAllowed, http.StatusForbidden, "server_not_allowed", "Accounts on this server may not be connected here."},
+	{service.ErrTooManyConnections, http.StatusConflict, "too_many_connections", "You have connected as many accounts as you may. Remove one to connect another."},
 	{service.ErrAlreadyConnected, http.StatusConflict, "already_connected", "You have connected this account already."},
 	{service.ErrOtherAccount, http.StatusConflict, "other_account", "The access token belongs to another account than this connection."},
 	{service.ErrDisabledByAdministrator, http.StatusForbidden, "disabled_by_administrator", "An administrator has disabled this connection. Only an administrator can enable it again."},
@@ -146,6 +148,8 @@ var apiErrors = []struct {
 	{misskey.ErrNotMisskey, http.StatusBadGateway, "not_misskey", "The server does not answer like a Misskey that mikao supports."},
 	{misskey.ErrUnavailable, http.StatusBadGateway, "server_unavailable", "The server does not answer properly at the moment."},
 
+	{misskey.ErrBusy, http.StatusServiceUnavailable, "busy", "mikao is busy. Please try again in a moment."},
+	{cache.ErrBusy, http.StatusServiceUnavailable, "busy", "mikao is busy. Please try again in a moment."},
 	{context.DeadlineExceeded, http.StatusServiceUnavailable, "busy", "mikao is busy. Please try again in a moment."},
 }
 

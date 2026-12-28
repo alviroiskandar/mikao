@@ -63,8 +63,16 @@ func (c *connections) page(r *http.Request, login service.Login) (page, error) {
 	if err != nil {
 		return page{}, err
 	}
+	limit, reached, err := c.service.ConnectionLimit(r.Context(), login.Actor())
+	if err != nil {
+		return page{}, err
+	}
 	shown := apitypes.NewPage(list, apitypes.NewConnection)
-	return page{data: pagedata.ConnectionSettings{Connections: shown.Items, Next: shown.Next, Open: open}}, nil
+	data := pagedata.ConnectionSettings{Connections: shown.Items, Next: shown.Next, Open: open}
+	if reached {
+		data.LimitReached = &limit
+	}
+	return page{data: data}, nil
 }
 
 // returnPage does nothing with the session in the URL, since a GET must

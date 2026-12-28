@@ -38,10 +38,16 @@ export function ConnectionSettings({ data }: { data: Data }) {
           </Link>
         </p>
       )}
-      {data.open ? (
-        <Connect tell={tell} />
-      ) : (
+      {!data.open ? (
         <p>No further accounts may be connected at the moment.</p>
+      ) : data.limitReached !== null ? (
+        <p>
+          Each user may connect {data.limitReached}{" "}
+          {data.limitReached === 1 ? "account" : "accounts"} here. Remove one to
+          connect another.
+        </p>
+      ) : (
+        <Connect tell={tell} />
       )}
     </>
   );

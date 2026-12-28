@@ -105,6 +105,11 @@ var (
 )
 
 const (
+	// serverCalls is how many calls for what is kept here may run at once,
+	// and serverCallsPerUser how many of them for one user. While it runs,
+	// each can take several times the size of an answer.
+	serverCalls        = 8
+	serverCallsPerUser = 2
 	// maxEmojis is the size of the emoji of one server, in bytes as
 	// emojiSize counts them. That is enough for more than 20000.
 	maxEmojis = 4 << 20
@@ -114,7 +119,9 @@ const (
 	emojiWait = 2 * time.Second
 )
 
-// server describes the account's server.
+// server describes the account's server. It can take as long as the
+// context allows, if the server or others are slow. A page should not wait
+// that long for details it can do without.
 func (a *activeAccount) server(ctx context.Context) (misskey.Meta, error) {
 	return a.service.metas.Get(ctx, a.connection.OwnerID, a.origin)
 }
@@ -159,22 +166,19 @@ func metaSize(m misskey.Meta) int {
 // loadEmojis returns the URLs of a server's emoji by name. Those beyond
 // maxEmojis are left out.
 func (s *Service) loadEmojis(ctx context.Context, server netguard.Origin) (map[string]string, error) {
-	list, err := misskey.New(s.guard, server, misskey.Key{}).Emojis(ctx)
-	if err != nil {
-		return nil, anonymousError(err)
-	}
 	urls := map[string]string{}
 	size := 0
-	for _, emoji := range list.Items {
+	_, err := misskey.New(s.guard, server, misskey.Key{}).Emojis(ctx, func(emoji misskey.Emoji) {
 		url := mediaURL(emoji.URL)
-		if url == "" || len(emoji.Name) > maxEmojiName {
-			continue
+		if url == "" || len(emoji.Name) > maxEmojiName || size > maxEmojis {
+			return
 		}
-		size += oneEmojiSize(emoji.Name, url)
-		if size > maxEmojis {
-			break
+		if size += oneEmojiSize(emoji.Name, url); size <= maxEmojis {
+			urls[emoji.Name] = url
 		}
-		urls[emoji.Name] = url
+	})
+	if err != nil {
+		return nil, anonymousError(err)
 	}
 	return urls, nil
 }

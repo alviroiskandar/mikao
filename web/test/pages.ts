@@ -116,6 +116,13 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
             description: "Where accounts may be.",
             value: "https://a.example.com https://b.example.com",
           },
+          {
+            name: "connections-per-user",
+            kind: "number",
+            title: "Connections per user",
+            description: "How many accounts a user may connect.",
+            value: "20",
+          },
         ],
       },
     ],
@@ -191,7 +198,8 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
       { entries: { items: [], next: null }, first: true },
     ],
     "connection-settings": [
-      { connections: [], next: null, open: true },
+      { connections: [], next: null, open: true, limitReached: null },
+      { connections: [connection], next: null, open: true, limitReached: 1 },
       {
         connections: [
           connection,
@@ -223,6 +231,7 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
         ],
         next: "4",
         open: false,
+        limitReached: null,
       },
     ],
     "miauth-return": [{ user: "alice" }, { user: "" }],

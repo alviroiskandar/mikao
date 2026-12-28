@@ -83,7 +83,7 @@ test("saving shows the value as mikao stores it", async () => {
   ]);
   expect(textarea().value).toBe("https://c.example.com");
   expect(alerts()).toEqual([]);
-  expect(statuses()).toEqual(["", "Saved."]);
+  expect(statuses()).toEqual(["", "Saved.", ""]);
 });
 
 test("an empty list means any server, a box without a tick off", async () => {
@@ -141,4 +141,18 @@ test("saving one setting reveals a change of another", async () => {
   await save(checkbox());
   expect(alerts()).toEqual([expect.stringContaining("any server")]);
   expect(textarea().value).toBe("https://mine.example.com");
+});
+
+test("a number is sent as it was typed", async () => {
+  const input = document.querySelector("[type=number]") as HTMLInputElement;
+  expect(input.value).toBe("20");
+  input.value = "5";
+  fetched.mockResolvedValueOnce(done());
+  fetched.mockResolvedValueOnce(
+    Response.json(viewWith({ "connections-per-user": "5" })),
+  );
+  await save(input);
+  expect(sent()).toEqual([
+    ["/api/v1/admin/settings/connections-per-user", { value: "5", seen: "20" }],
+  ]);
 });

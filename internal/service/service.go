@@ -24,6 +24,7 @@ import (
 	"mikao/internal/authz"
 	"mikao/internal/cache"
 	"mikao/internal/db"
+	"mikao/internal/limiter"
 	"mikao/internal/misskey"
 	"mikao/internal/netguard"
 	"mikao/internal/password"
@@ -36,6 +37,7 @@ type Service struct {
 	passwords *password.Hasher
 	guard     *netguard.Guard
 	keys      *secret.Keyring
+	calls     *limiter.PerUser // see clientFor
 
 	// What Misskey answered; see activeAccount.
 	answers *cache.Connections
@@ -57,15 +59,16 @@ func WithMisskey(guard *netguard.Guard, keys *secret.Keyring) Option {
 func WithCache(client *redis.Client, log *slog.Logger) Option {
 	return func(s *Service) {
 		s.answers = cache.NewConnections(client, log)
-		s.metas = cache.NewServers("meta", metaLimits, log, s.loadMeta, metaSize)
-		s.emojis = cache.NewServers("emojis", emojiLimits, log, s.loadEmojis, emojiSize)
+		calls := cache.NewCalls(serverCallsPerUser, serverCalls)
+		s.metas = cache.NewServers("meta", metaLimits, calls, log, s.loadMeta, metaSize)
+		s.emojis = cache.NewServers("emojis", emojiLimits, calls, log, s.loadEmojis, emojiSize)
 	}
 }
 
 // New returns a Service on a migrated database. Without WithMisskey, it
 // refuses what needs an access token.
 func New(pool *pgxpool.Pool, passwords *password.Hasher, options ...Option) *Service {
-	s := &Service{pool: pool, passwords: passwords, keys: secret.NewKeyring("")}
+	s := &Service{pool: pool, passwords: passwords, keys: secret.NewKeyring(""), calls: limiter.NewPerUser(callsPerUser)}
 	WithCache(nil, slog.New(slog.DiscardHandler))(s)
 	for _, option := range options {
 		option(s)

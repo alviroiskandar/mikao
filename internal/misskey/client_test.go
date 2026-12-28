@@ -411,11 +411,34 @@ func TestSwitchingProtocolsIsNoAnswer(t *testing.T) {
 
 func TestTooLargeAnswer(t *testing.T) {
 	t.Parallel()
-	client, _ := fakeServer(t, answer(200, strings.Repeat(" ", 17<<20)))
-	err := read(client)
-	checkError(t, err, ErrUnavailable)
-	if !errors.Is(err, netguard.ErrTooLarge) {
-		t.Errorf("got %v", err)
+	calls := map[string]func(*Client) error{
+		"meta": func(c *Client) error { _, err := c.Meta(t.Context()); return err },
+		"list": func(c *Client) error { _, err := c.HomeTimeline(t.Context(), Paging{}); return err },
+		"emojis": func(c *Client) error {
+			_, err := c.Emojis(t.Context(), func(Emoji) {})
+			return err
+		},
+	}
+	for _, test := range []struct {
+		call     string
+		size     int
+		tooLarge bool
+	}{
+		{"meta", 1 << 20, false},
+		{"meta", 1<<20 + 1, true},
+		{"list", 8 << 20, false},
+		{"list", 8<<20 + 1, true},
+		{"emojis", 8 << 20, false},
+		{"emojis", 8<<20 + 1, true},
+	} {
+		client, _ := fakeServer(t, answer(200, strings.Repeat(" ", test.size)))
+		err := calls[test.call](client)
+		if errors.Is(err, netguard.ErrTooLarge) != test.tooLarge {
+			t.Errorf("%s of %d bytes: got %v", test.call, test.size, err)
+		}
+		if test.tooLarge {
+			checkError(t, err, ErrUnavailable)
+		}
 	}
 }
 
@@ -447,7 +470,7 @@ func TestRequests(t *testing.T) {
 		call                 func() error
 	}{
 		{"meta", `{"detail":false}`, `{"version":"1","uri":"u"}`, func() error { _, err := client.Meta(ctx); return err }},
-		{"emojis", `{}`, `{"emojis":[]}`, func() error { _, err := client.Emojis(ctx); return err }},
+		{"emojis", `{}`, `{"emojis":[]}`, func() error { _, err := client.Emojis(ctx, func(Emoji) {}); return err }},
 		{"i", `{}`, userJSON, func() error { _, err := client.Me(ctx); return err }},
 		{"notes/timeline", `{"untilId":"u","limit":3}`, `[]`, func() error { _, err := client.HomeTimeline(ctx, p); return err }},
 		{"notes/local-timeline", `{"sinceId":"s"}`, `[]`, func() error { _, err := client.LocalTimeline(ctx, Paging{SinceID: "s"}); return err }},
