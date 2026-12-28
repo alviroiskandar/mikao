@@ -8,10 +8,10 @@ does everything the web interface does.
 ## State
 
 mikao is being built and not usable yet: users can log in, change their
-password and end their sessions, but not connect Misskey accounts. The
-command line manages users and their Misskey connections, and reads the
-audit log. Superadmins can change the system settings, there or in the
-browser.
+password, end their sessions and connect Misskey accounts, but not read
+or post with them. The command line manages users and their Misskey
+connections, and reads the audit log. Superadmins can change the system
+settings, there or in the browser.
 
 ## Documentation
 
@@ -30,6 +30,8 @@ Development happens on the `dev` branch. With Docker, make and git:
 
     make misskey-up     start two local Misskey instances
     make test-misskey   run the tests that need them
+    make test-misskey-web
+                        the same for those in a browser
 
 `docker compose ps` shows the ports the stack got on 127.0.0.1.
 The command line runs inside it:

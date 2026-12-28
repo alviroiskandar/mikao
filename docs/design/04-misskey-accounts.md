@@ -15,6 +15,39 @@ has its own key and settings.
 - **Pasted key**: the user makes an access token in Misskey's settings
   and enters it with the server's URL.
 
+### Coming back from the server
+
+The server sends the browser to `/settings/connections/miauth` with the
+MiAuth session in the URL. Until the key has been collected, the session
+is as good as the key.
+
+- That page shows itself and does nothing, since every site can open it.
+  A button on it, which names the user of mikao who gets the account,
+  completes the connection with a request of its own
+  ([decision](decisions/2026-12-28-miauth-button.md)).
+- Its script takes the session out of the URL before anything else, so
+  it does not stay in the history of the tab. The tab keeps it in its
+  `sessionStorage` until it is used. It is not in the page's data, so the
+  renderer does not get it.
+- The page is sent with `Referrer-Policy: no-referrer`, or the requests
+  for its files would name the URL.
+- It is the one page about one's own data that does not redirect to the
+  login: the redirect would write the session into another URL. It links
+  to the login instead, and goes on afterwards.
+- mikao never logs the query of a URL. A reverse proxy might, so it
+  should not for this page.
+
+The address of that page begins with `MIKAO_ORIGIN`. Without it, mikao
+takes the `Origin` which the browser sends with the request that begins
+MiAuth. The browser sets it to where it sees mikao, with the scheme, and
+no other site can choose it. It must be HTTPS, or HTTP on localhost. The
+`Host` of the request and the `X-Forwarded-` headers are not used: a
+proxy may change the one, and anybody can send the others.
+
+MiAuth itself does not protect somebody who approves a request that
+another person began and sent to them. The server's page shows the
+address to come back to, but not who began.
+
 Misskey also has native login tokens, exactly 16 characters long, which
 can change the password and delete the account. mikao refuses them before
 it sends anything, and so whatever has other characters than letters and
@@ -79,7 +112,7 @@ administrator who wants it gone disables or removes it.
 ### Missing permissions
 
 Missing permissions are shown to the user, who may keep the connection
-with fewer functions.
+with fewer functions. The page says in words what each is for.
 
 ## States
 

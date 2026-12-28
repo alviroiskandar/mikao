@@ -13,6 +13,8 @@ Reading alone is not a client.
 
 ## Design notes
 
+- Drafts belong into `accountStorage`. It is not cleared at the logout, so
+  decide whether that should delete them: others may use the browser.
 - The composer shows its account. A write with unknown outcome is
   reported, not retried.
 - Upload the token in the header; Misskey expects form tokens before the

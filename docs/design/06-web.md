@@ -12,24 +12,34 @@
 | `/a/<user>@<host>/users/<acct>`  | a profile, with followers and following |
 | `/a/<user>@<host>/scheduled`     | scheduled posts                       |
 | `/settings/account`              | one's password and sessions           |
+| `/settings/connections`          | one's connections; `.../miauth` is where servers send the browser back |
 | `/settings/...`                  | one's own user and connections        |
+| `/admin/connections`             | connections of the users one may manage, or with `?owner=<id>` of one user |
 | `/admin/settings`                | system settings, for superadmins      |
 | `/admin/...`                     | administration                        |
 | `/api/v1/pages/<path>`           | the view of the page at `/<path>`, as JSON |
 | `/api/v1/accounts/<user>@<host>/...` | JSON API and event stream         |
 | `/api/v1/login`, `/api/v1/logout` | begin and end a session              |
 | `/api/v1/me/...`                 | JSON API for one's own user           |
+| `/api/v1/admin/connections/<id>` | disable, enable and remove connections of others |
 | `/api/v1/admin/settings/<name>`  | change a system setting               |
 
 The account is always part of the URL. The session holds no "current
 account", so tabs with different accounts cannot affect each other. An
 account that is not the session user's own answers 404, the same as one
-that does not exist.
+that does not exist. That holds for administrators too.
+
+An account can be spelled in several ways: with capitals, escapes, the
+default port or Unicode in the host. A page redirects to the one that
+mikao writes itself, so that tabs, history and bookmarks agree. The JSON
+API accepts them all.
 
 Note and user ids are local to a Misskey server and are only ever used
 together with the account they were read through. State kept in the
-browser, such as drafts, is keyed by account too. The composer always
-shows which account it posts from.
+browser, such as drafts, is keyed by account too: `accountStorage` in
+`web/src/accounts.ts` stores it under the id of the connection, as two
+users of mikao may have connected the same account in one browser. The
+composer always shows which account it posts from.
 
 ## Rendering
 
@@ -79,6 +89,27 @@ takes over the page. It does not block what scripts set, so values that
 no class can name, such as a colour from a note, go through
 `useBrowserStyle` and apply once React runs.
 
+### Pages of an account
+
+Whatever has an account in its URL is registered with `page` or
+`operation` of `accounts` in `internal/web/accounts.go`, and not with the
+`handle` of pages or the API. They find the connection, which must be the
+reader's own, and pass it on. A test asks every such route for somebody
+else's account.
+
+- If the connection is disabled or has no valid key, every page of the
+  account says so and leads to `/settings/connections`. The function that
+  loads the page is not called then. If it returns the service's or
+  Misskey's error for this, that has the same effect.
+- An operation is called in every state, because some repair it.
+- The view says as `account` whose page it is. The header shows it, the
+  title begins with it, and `AccountPath` and `useAccounts` give it to
+  components.
+
+The view of every page also has the reader's `accounts`, up to 200, for
+the switcher in the header. The switcher consists of plain links to the
+home page of each account, which can be opened in tabs.
+
 ### Notes
 
 `web/src/notes/` has the components for notes; whatever shows them
@@ -120,6 +151,11 @@ logged. The status 401 always means that there is no session, never a
 wrong password. The script then loads the document, which leads to the
 login. 429 has a `Retry-After`.
 
+What a Misskey server answers is untrusted, so the message is mikao's own
+for each kind of error of `internal/misskey` and `internal/netguard`. The
+error itself goes to the log. If the server failed or cannot be reached,
+the status is 502.
+
 In components, `Form` and `ActionButton` show the messages and do these
 steps. Their buttons are disabled until the script runs. A browser that
 sent a login form by itself would put the password into the URL. Forms
@@ -132,6 +168,13 @@ The page shows whatever settings the service defines, each in a form of
 its own. A change names the value the page showed. If that is outdated,
 the answer is 409 `setting_changed`, and the form shows the current value
 beside what was typed; saving again replaces it.
+
+### Administrators and connections
+
+`/admin/connections` shows to whom a connection belongs, its account and
+its state. It leaves out the name and picture of the account and what its
+key allows, as they are not needed to manage it. One's own connections
+are only listed there; one manages them as their owner.
 
 ## Search engines
 
@@ -169,7 +212,8 @@ Everything from Misskey is written by strangers.
 - Images and videos load directly from their servers without a referrer.
   Those servers thus see the reader's address, as with Misskey's own
   client when it loads from another server. Proxying would hide it but
-  make mikao carry all media. The policy allows `https` only; without
+  make mikao carry all media. The pictures of one's own accounts load in
+  the same way. The policy allows `https` only; without
   its image, a custom emoji shows as its name.
 
 The frontend of Misskey is licensed under the AGPL. No code is copied
