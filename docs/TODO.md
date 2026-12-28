@@ -36,7 +36,6 @@ and each decision it makes is a new file under
 
 ## Misskey access
 
-- [`netguard`](todo/netguard.md): Add the guarded HTTP and WebSocket dialer for hosts named by users.
 - [`misskey-client`](todo/misskey-client.md): Add the Misskey API client with typed answers, errors and rate limit handling.
 - [`connections`](todo/connections.md): Add connecting, checking, disabling and removing Misskey accounts in the service and on the command line.
 - [`web-connections`](todo/web-connections.md): Add the pages for one's connections, MiAuth, the account switcher and the administrators' view.

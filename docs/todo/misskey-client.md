@@ -21,7 +21,7 @@ All features use it.
 
 ## Depends on
 
-- `netguard`
+Nothing.
 
 ## Done when
 

@@ -69,12 +69,31 @@ account. The two must not be backed up together.
 Users choose which hosts mikao connects to, so every connection to
 Misskey goes through `internal/netguard`:
 
-- HTTPS only, with certificates verified.
-- The address is checked when connecting, after name resolution, so a
-  name cannot be changed between check and use. Loopback, private,
-  link-local and other special-purpose ranges are refused.
-- Redirects are not followed.
-- Time and response size are limited.
+- A server is a public DNS name with an optional port, over HTTPS with
+  certificates verified. IP addresses and names such as `postgres` or
+  `*.internal` are refused without a lookup
+  ([reasons](decisions/2026-12-28-server-addresses.md)). The address is
+  stored in one normalized form, so the same server is always equal.
+- The IP address is checked when connecting, after name resolution, so a
+  name cannot be changed between check and use. Every block in IANA's
+  special-purpose registries is refused, as is all IPv6 outside
+  2000::/3, which includes NAT64 addresses: a host that reaches IPv4
+  only through NAT64 cannot use servers without IPv6.
+- Redirects are errors, and proxies named in the environment are
+  ignored.
+- The time to connect and to receive the header is always limited, and
+  so is the size of the answer after decompression. Calls also have a
+  limit on their total time, WebSockets do not; their client limits the
+  size of messages and notices a silent peer.
+- Errors have a type for each reason that a user can be told. A refused
+  address is kept for the log and never shown, as it describes the
+  internal network.
 
-`MIKAO_DEV_MISSKEY_HOSTS` exempts listed hosts from the HTTPS and
-address rules, for local development instances. It is empty by default.
+The check cannot recognize internal services on public addresses, such
+as the host's own. There, the server must present a valid certificate
+for the name before mikao sends a request.
+
+`MIKAO_DEV_MISSKEY_HOSTS`, a comma-separated list of `host:port`, exempts
+exactly these from the HTTPS, name and address rules, for local
+development instances. It is empty by default. When it is set,
+`mikao serve` logs a warning with the list at every start.
