@@ -72,8 +72,16 @@ Only what may be lost at any time: cached Misskey answers, login
 throttling counters, and messages by which the command line tells the
 server about a change, such as a disabled connection. The command line
 uses the same cache as the server, so that each drops what the other has
-made invalid. The server also rereads that state periodically, since
-such a message can be lost.
+made invalid.
+
+The messages go through the channel `mikao:access`. Each has only the id of
+a user, or 0 for all, and means that a session of theirs may have ended or a
+connection may not be usable any more. Whoever holds a stream for that user
+then asks the database, so a forged message does no harm. Messages can be
+lost. So the server asks for all its streams whenever it has connected to
+Redis anew, and for each every 30 seconds in any case. Redis sends messages
+to all its databases, so installations that share one hear those of each
+other, to no effect.
 
 Whoever can read Redis sees the profiles that users have looked at in
 the last minute, with the relation between the two, such as following,
@@ -93,7 +101,8 @@ setting `connections-per-user` thus also limits what a user can have
 there. A full Redis drops login counters too, but those in memory
 remain.
 
-If Redis is down, mikao works without the cached profiles. Login
+If Redis is down, mikao works without the cached profiles, and open streams
+notice after up to 30 seconds what another process has ended. Login
 failures are always counted in memory too, and the higher count is used,
 so neither the loss of Redis nor a restart of mikao alone forgets any.
 Commands get half a second. After several failures only one request

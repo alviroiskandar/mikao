@@ -64,6 +64,10 @@ disabled or demoted before it ends. One that changes a connection locks
 the actor first, then the owner, then the connection; in another order,
 two operations could block each other.
 
+An operation that can end a session or the use of a connection calls
+`endsAccess`. Once it is committed, open streams of that user look again
+whether they may go on (sections 5 and 8).
+
 No transaction is open while Misskey is asked. The operation checks
 beforehand whether it is allowed, and decides again afterwards, with what
 is true then. An answer about a key says nothing if the key has been

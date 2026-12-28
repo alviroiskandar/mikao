@@ -67,7 +67,8 @@ They are a compose project of their own, `mikao-misskey` in
   also after it has done what it was asked to, lie, or let something else
   happen while it is asked. For browser tests it runs as a command, with
   a page to
-  approve MiAuth sessions.
+  approve MiAuth sessions. It opens streams only after `SetStreaming`, so
+  that other tests show how mikao works without them.
 - Browser tests cover rendering with and without the renderer, and two
   accounts in two tabs. They fail on anything the browser complains
   about, such as blocked content or differing renderings. Each worker has

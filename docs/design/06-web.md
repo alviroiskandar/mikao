@@ -22,7 +22,7 @@
 | `/admin/settings`                | system settings, for superadmins      |
 | `/admin/...`                     | further parts of the administration   |
 | `/api/v1/pages/<path>`           | the view of the page at `/<path>`, as JSON |
-| `/api/v1/accounts/<user>@<host>/...` | JSON API and event stream         |
+| `/api/v1/accounts/<user>@<host>/...` | JSON API; `.../stream` is a WebSocket |
 | `/api/v1/login`, `/api/v1/logout` | begin and end a session              |
 | `/api/v1/me/...`                 | JSON API for one's own user           |
 | `/api/v1/admin/...`              | JSON API for the administration       |
@@ -128,6 +128,9 @@ Whatever has an account in its URL is registered with `page` or
 reader's own, and pass it on. A test asks every such route for somebody
 else's account.
 
+- The WebSocket of live updates is registered apart, in
+  `internal/web/stream.go`, as it can answer only after it was accepted. It
+  finds the connection in the same way.
 - If the connection is disabled or has no valid key, every page of the
   account says so and leads to `/settings/connections`. The function that
   loads the page is not called then. If it returns the service's or
@@ -241,8 +244,8 @@ note, a reply to a certain note, a quote of one.
 All that is kept for accounts is deleted
 
 - at the logout, which asks first if there is anything,
-- when a page or an answer says that nobody is logged in, wherever the
-  session has ended, and
+- when a page, an answer or the stream says that nobody is logged in,
+  wherever the session has ended, and
 - when somebody else is logged in.
 
 The page for a failure of mikao does not count, as mikao may not have found
@@ -340,8 +343,63 @@ session, so one does not end for lack of use (section 3) while a tab
 shows; its longest time stays. The navigation shows the number of the account, the switcher
 those of the others. While somebody waits for an answer
 to a follow request, which the same request tells, the navigation has a
-link "Follow requests". A page that knows better calls `report`, as live
-updates can do.
+link "Follow requests". A page that knows better calls `report`, and so
+does the stream. As long as that tells the numbers of the account whose page
+is shown, they are not asked for.
+
+### Live updates
+
+An open page of an account has a WebSocket to mikao, through which it hears
+what happens there ([section 5](05-misskey-access.md)). Without one, pages
+work as if there were none.
+
+- `Stream` in `web/src/live/stream.ts` holds it for the document. It goes on
+  when the reader goes to another page of the account, and another account
+  gets another one.
+- The page says which timeline it shows and which notes, with `follow` and
+  `watch`. `NoteItem` does the latter, so changes and deletions show on
+  every page that uses it.
+- The address has the id of the connection that the page shows. mikao
+  refuses it if that is not the one of the URL, as somebody else may have
+  logged in since.
+- A browser does not tell scripts why a WebSocket was refused. So mikao
+  accepts it and then closes it, with one of these codes:
+
+| Code | Meaning                                | The browser              |
+|------|----------------------------------------|--------------------------|
+| 4401 | the session has ended                  | tries once more, as a change of the password in another tab gives it a new one; then it deletes what is kept for accounts |
+| 4403 | the connection cannot be used, or is not the one of the page | gives up |
+| 4429 | too many streams                       | comes back after minutes |
+| 4503 | the reader was too slow, the key was replaced, or mikao ends | comes back soon |
+
+- It comes back after a random time between 1.5 and 3 seconds, which
+  doubles each time up to 2 minutes, so that a restart of mikao does not
+  bring all at once.
+- A tab that has been in the background for a minute closes its stream, and
+  opens another one when it shows again
+  ([decision](decisions/2026-12-28-background-tabs.md)).
+- mikao sends a ping and a message every 25 seconds. They tell both sides
+  that the other one is there, and keep proxies from closing the connection.
+
+`useNewest` in `web/src/live/useNewest.ts` adds to a list what is new. When
+the stream becomes live, also for the first time, it first asks for what
+follows the newest entry of the list, and keeps what arrives meanwhile. So
+there is no gap, and nothing shows twice.
+
+- After three parts it gives up. The page then says that there are more new
+  ones, and adds none until the reader asks for them.
+- What one reads stays where it is (`useStill`). A button at the top of the
+  screen tells how many new ones are above, and leads there.
+- A list of notes holds 200. If one would have to go that is on the screen
+  or above, no more are added, as after too large a gap. So it is with more
+  than 200 notifications.
+- A late note from another server takes its place among the others.
+- Only the newest part of a timeline and of notifications gets new ones.
+  Pages that the document has kept for going back do not, until one asks
+  for newer notes there.
+- Threads and profiles get changes of their notes but no new ones.
+- The reader's own reactions and votes show at once. For two seconds after
+  one, what the stream says of the note is ignored, as it may be older.
 
 ### Changing something
 

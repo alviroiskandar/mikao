@@ -52,8 +52,13 @@ decides who has it. It asks for no login.
   its server. The audit log has no text of a note.
 - The text of a note is an argument, or `-` for standard input. Files are
   uploaded once nothing else is wrong.
-- `--follow` on `timeline` and `notifications` shows new entries as they
-  arrive.
+- `--follow` on `timeline` and `notifications` prints new entries as they
+  arrive, the oldest first. With `--since`, a timeline begins after that
+  note. It connects again by itself and prints what it has missed. If that
+  is too much, it says on standard error that some are left out, with
+  `--json` too. It ends when the account cannot be used any more. The audit
+  log has one entry for all of it. Meanwhile, others can see the account as
+  online (section 5).
 
 In the commands that use an account, `<user>` is a user of Misskey: a
 name, or `<name>@<host>` for one of another server than the account's.
@@ -113,6 +118,7 @@ help to remember and prove nothing.
 - A list is printed one page at a time (`--limit`, `--after`). If there
   is more, a hint tells how to continue; in JSON, `next` is the value for
   `--after`, or null.
+- With `--follow --json`, each entry is an object on a line of its own.
 - Timelines go to older notes with `--after` and to newer ones with
   `--since`, which JSON has as `next` and `newer`. `note show` continues
   the replies with `--after`.
@@ -144,7 +150,7 @@ help to remember and prove nothing.
 
 | Code | Meaning |
 |------|---------|
-| 0    | Done. |
+| 0    | Done. That includes Ctrl-C during `--follow`, which is how it is meant to end. |
 | 1    | Failure, such as a database that cannot be reached. |
 | 2    | The command line, or a value in it or in the input, is not valid. |
 | 3    | What the command names does not exist. |

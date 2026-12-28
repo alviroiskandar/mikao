@@ -144,10 +144,9 @@ command line, only while the connection is active; for anybody else the
 connection does not exist. It records the use by the command line before
 it happens, and makes the connection invalid if Misskey refuses the key.
 
-A running server may hold a WebSocket open with a key. After
-`DisableConnection`, `RemoveConnection`, `DeleteUser`, `ReplaceKey` and
-`markRefused` have committed is the place to tell it through Redis; that
-comes with live updates.
+A running server may hold a WebSocket open with a key (section 5).
+Whatever can make a connection unusable, or give it another key, calls
+`endsAccess`, which has the server look again whether it still may.
 
 ## The end of a key
 
