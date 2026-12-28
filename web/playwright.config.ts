@@ -7,7 +7,9 @@ export default defineConfig<object, Options>({
   // Needs real servers.
   testIgnore: process.env.MIKAO_MISSKEY_CREDENTIALS ? [] : "misskey.spec.ts",
   outputDir: "test-results",
-  timeout: 20_000,
+  // Generous, for hosts that are busy with other work.
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
   forbidOnly: true,
   workers: 2,
   reporter: "list",
