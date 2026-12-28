@@ -23,6 +23,7 @@ export type Page =
   | { name: "admin-connections"; data: AdminConnections }
   | { name: "timeline"; data: Timeline }
   | { name: "note"; data: NoteThread }
+  | { name: "notifications"; data: Notifications }
   | { name: "account-unusable"; data: AccountUnusable }
   | { name: "server-problem"; data: ServerProblem }
   | { name: "not-found"; data: NotFound }
@@ -297,6 +298,38 @@ export interface NoteThread {
   first: boolean;
 }
 
+export type NotificationType = "note" | "follow" | "mention" | "reply" | "renote" | "quote" | "reaction" | "pollEnded" | "scheduledNotePosted" | "scheduledNotePostFailed" | "receiveFollowRequest" | "followRequestAccepted" | "roleAssigned" | "chatRoomInvitationReceived" | "achievementEarned" | "exportCompleted" | "login" | "createToken" | "app" | "test" | "other";
+
+export interface NotificationUser {
+  user: MisskeyUser;
+  reaction: string;
+  reactionUrl: string;
+}
+
+export interface Notification {
+  id: string;
+  createdAt: string;
+  type: NotificationType;
+  misskeyType: string;
+  by: Array<NotificationUser>;
+  note: Note | null;
+  subject: string;
+  text: string;
+}
+
+export interface NotificationPage {
+  items: Array<Notification>;
+  next: string | null;
+  newest: string | null;
+  unread: number | null;
+  followRequests: boolean | null;
+}
+
+export interface Notifications {
+  notifications: NotificationPage;
+  first: boolean;
+}
+
 export interface Account {
   id: string;
   address: string;
@@ -330,4 +363,21 @@ export interface AdminSection {
 export interface Reader {
   name: string;
   administration: Array<AdminSection>;
+}
+
+export interface ReadMark {
+  marked: boolean;
+  newer: NotificationPage;
+  unchecked: boolean;
+}
+
+export interface UnreadCount {
+  id: string;
+  account: string;
+  unread: number | null;
+  followRequests: boolean | null;
+}
+
+export interface UnreadCounts {
+  accounts: Array<UnreadCount>;
 }

@@ -35,6 +35,7 @@ var Pages = []Data{
 	AdminConnections{},
 	Timeline{},
 	NoteThread{},
+	Notifications{},
 	AccountUnusable{},
 	ServerProblem{},
 	NotFound{},
@@ -42,7 +43,7 @@ var Pages = []Data{
 }
 
 // Parts lists types that components use but no page's data contains.
-var Parts = []any{}
+var Parts = []any{api.ReadMark{}, api.UnreadCounts{}}
 
 // Data is what one kind of page shows.
 type Data interface {
@@ -199,6 +200,14 @@ type NoteThread struct {
 	First bool `json:"first"`
 }
 
+// Notifications is a part of the notifications of an account. Loading it
+// marks none as read.
+type Notifications struct {
+	Notifications api.NotificationPage `json:"notifications"`
+	// First is whether they begin with this part.
+	First bool `json:"first"`
+}
+
 // AccountUnusable is shown in place of every page of an account whose
 // connection is disabled or has no valid key.
 type AccountUnusable struct {
@@ -265,6 +274,9 @@ func (Timeline) PageName() string { return "timeline" }
 
 // PageName implements Data.
 func (NoteThread) PageName() string { return "note" }
+
+// PageName implements Data.
+func (Notifications) PageName() string { return "notifications" }
 
 // PageName implements Data.
 func (AccountUnusable) PageName() string { return "account-unusable" }

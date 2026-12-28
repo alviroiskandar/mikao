@@ -3,6 +3,9 @@ import type {
   Account,
   Connection,
   ManagedConnection,
+  MisskeyUser,
+  Notification,
+  NotificationType,
   Page,
   Reader,
   User,
@@ -69,6 +72,71 @@ export const managed: ManagedConnection = {
   disabledBy: null,
   createdAt: "2026-12-01T08:00:00.123Z",
   checkedAt: "2026-12-28T08:00:00Z",
+};
+
+const uma: MisskeyUser = {
+  id: "u1",
+  username: "uma",
+  host: "remote.example",
+  name: "Uma <b> :cat:",
+  avatarUrl: "https://media.example/uma.png",
+  isBot: false,
+  emojis: { cat: "https://media.example/cat.png" },
+};
+const notification = (
+  type: NotificationType,
+  more: Partial<Notification> = {},
+): Notification => ({
+  id: `m-${type}`,
+  createdAt: "2026-12-28T08:00:00Z",
+  type,
+  misskeyType: type,
+  by: [],
+  note: null,
+  subject: "",
+  text: "",
+  ...more,
+});
+const by = [{ user: uma, reaction: "", reactionUrl: "" }];
+const about = { by, note: noteWith({ text: "Hello" }) };
+// The type check fails if a type is missing.
+const everyType: Record<NotificationType, Notification> = {
+  note: notification("note", about),
+  follow: notification("follow", { by }),
+  mention: notification("mention", about),
+  reply: notification("reply", about),
+  renote: notification("renote", { ...about, by: [...by, ...by, ...by] }),
+  quote: notification("quote", about),
+  reaction: notification("reaction", {
+    ...about,
+    by: Array.from({ length: 12 }, (_, i) => ({
+      user: uma,
+      reaction: i % 2 ? ":cat@.:" : "\u{1f44d}",
+      reactionUrl: i % 2 ? "https://media.example/cat.png" : "",
+    })),
+  }),
+  pollEnded: notification("pollEnded", { note: about.note }),
+  scheduledNotePosted: notification("scheduledNotePosted", {
+    note: about.note,
+  }),
+  scheduledNotePostFailed: notification("scheduledNotePostFailed"),
+  receiveFollowRequest: notification("receiveFollowRequest", { by }),
+  followRequestAccepted: notification("followRequestAccepted", {
+    by,
+    text: "Welcome\n<b>",
+  }),
+  roleAssigned: notification("roleAssigned", { subject: "Helper" }),
+  chatRoomInvitationReceived: notification("chatRoomInvitationReceived", {
+    by,
+    subject: "Tea",
+  }),
+  achievementEarned: notification("achievementEarned", { subject: "notes1" }),
+  exportCompleted: notification("exportCompleted", { subject: "note" }),
+  login: notification("login"),
+  createToken: notification("createToken"),
+  app: notification("app", { subject: "Backup", text: "It is done." }),
+  test: notification("test"),
+  other: notification("other", { misskeyType: "inventedTomorrow" }),
 };
 
 /** At least one example of every page; the tests render each of them. */
@@ -308,6 +376,49 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
             ],
             next: "n9",
           },
+        },
+        first: false,
+      },
+    ],
+    notifications: [
+      {
+        notifications: {
+          items: [],
+          next: null,
+          newest: null,
+          unread: 0,
+          followRequests: false,
+        },
+        first: true,
+      },
+      {
+        notifications: {
+          items: Object.values(everyType),
+          next: "m1",
+          newest: "m-note",
+          unread: 3,
+          followRequests: false,
+        },
+        first: true,
+      },
+      {
+        // Nobody knows who it was.
+        notifications: {
+          items: Object.values(everyType).map((item) => ({ ...item, by: [] })),
+          next: null,
+          newest: "m-note",
+          unread: null,
+          followRequests: null,
+        },
+        first: false,
+      },
+      {
+        notifications: {
+          items: [],
+          next: "m2",
+          newest: null,
+          unread: null,
+          followRequests: null,
         },
         first: false,
       },

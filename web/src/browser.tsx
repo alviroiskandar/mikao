@@ -14,7 +14,7 @@ const view: View = JSON.parse(element("view").textContent);
 const root = element("root");
 // Go leaves the root empty if the renderer gave no answer.
 if (root.hasChildNodes()) {
-  hydrateRoot(root, <App view={view} />);
+  hydrateRoot(root, <App view={view} counts />);
 } else {
-  createRoot(root).render(<App view={view} />);
+  createRoot(root).render(<App view={view} counts />);
 }

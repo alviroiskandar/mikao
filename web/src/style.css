@@ -266,6 +266,25 @@ dialog h2 {
   list-style: none;
 }
 
+/* How many notifications are unread. */
+.unread {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 0 0.4em;
+  border-radius: 1em;
+  background: var(--accent);
+  color: var(--background);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* So that it does not look like that of the account beside it. */
+.elsewhere {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 .accounts [aria-current] {
   color: var(--text);
   text-decoration: none;

@@ -7,15 +7,26 @@ import (
 
 	apitypes "mikao/internal/api"
 	"mikao/internal/service"
+	"mikao/internal/web/pagedata"
 )
 
-// notifications has the operations for notifications. Nothing
+// notifications has the page and the operations for notifications. Nothing
 // but the operation for it marks any as read.
 type notifications struct {
 	service *service.Service
 }
 
 func (n *notifications) register(r chi.Router, api *api, accounts *accounts) {
+	accounts.page(r, "/notifications", func(r *http.Request, login service.Login, c service.Connection) (page, error) {
+		request := notificationsRequest(r)
+		found, err := n.service.ReadNotifications(r.Context(), login.Actor(), c.ID, request)
+		if err != nil {
+			return page{}, err
+		}
+		return page{data: pagedata.Notifications{
+			Notifications: apitypes.NewNotificationPage(found), First: request.Until == "",
+		}}, nil
+	})
 	accounts.operation(r, http.MethodGet, "/notifications", func(w http.ResponseWriter, r *http.Request, login service.Login, c service.Connection) error {
 		found, err := n.service.ReadNotifications(r.Context(), login.Actor(), c.ID, notificationsRequest(r))
 		if err != nil {

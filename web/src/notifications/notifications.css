@@ -1,0 +1,24 @@
+.notification-what {
+  display: flex;
+  align-items: start;
+  gap: 0.6rem;
+  margin: 0 0 0.4rem;
+}
+
+.notification-what .name {
+  font-weight: 700;
+}
+
+.notification-text {
+  margin: 0.4rem 0;
+  padding-left: 0.8rem;
+  border-left: 3px solid var(--border);
+  white-space: pre-wrap;
+}
+
+/* The note it is about stands back behind what happened. */
+.notification > .note,
+.notification > .renote {
+  padding-left: 0.8rem;
+  border-left: 3px solid var(--border);
+}

@@ -1,8 +1,10 @@
 import { useContext } from "react";
 
+import { useAccounts } from "./accounts";
 import { Link } from "./Link";
 import { AccountPath } from "./notes/account";
 import type { Page, TimelineName } from "./pagedata.gen";
+import { UnreadMark, useUnread, useUnreadOf } from "./unread";
 
 interface Section {
   /** Below the path of the account. */
@@ -18,6 +20,10 @@ export const timelineLabels: Record<TimelineName, string> = {
   global: "Global",
 };
 
+const notifications = "/notifications";
+/** Only shown while somebody waits for an answer. */
+const followRequests = "/follow-requests";
+
 /**
  * The parts of an account. A timeline that its server turns off is there
  * too, and its page says so: to know before would take another call for
@@ -30,11 +36,19 @@ const sections: Section[] = [
     isShown: (page: Page) =>
       page.name === "timeline" && page.data.name === name,
   })),
+  {
+    path: notifications,
+    label: "Notifications",
+    isShown: (page) => page.name === "notifications",
+  },
 ];
 
 /** Leads to the parts of the account whose page is shown. */
 export function AccountNavigation({ page }: { page: Page }) {
   const base = useContext(AccountPath);
+  const { current } = useAccounts();
+  const unread = useUnreadOf(current === null ? [] : [current]);
+  const { counts } = useUnread();
   return (
     <nav className="sections" aria-label="This account">
       {sections.map(({ path, label, isShown }) => (
@@ -44,8 +58,25 @@ export function AccountNavigation({ page }: { page: Page }) {
           aria-current={isShown(page) ? "page" : undefined}
         >
           {label}
+          {path === notifications && (
+            <>
+              {" "}
+              <UnreadMark count={unread} />
+            </>
+          )}
         </Link>
       ))}
+      {current !== null && counts[current.id]?.followRequests && (
+        <Link
+          href={base + followRequests}
+          aria-current={
+            // As text, since not every version has this page.
+            `/${page.name}` === followRequests ? "page" : undefined
+          }
+        >
+          Follow requests
+        </Link>
+      )}
     </nav>
   );
 }

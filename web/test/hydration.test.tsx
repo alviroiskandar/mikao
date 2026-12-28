@@ -16,10 +16,17 @@ const views = pages.flatMap((page) =>
   })),
 );
 
+/** jsdom has none, as nothing is on a screen there. */
+class NothingSeen {
+  observe() {}
+  disconnect() {}
+}
+
 test.each(views)(
   "$page.name for $user.name is the same on the server and in the browser",
   async ({ page, user }) => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal("IntersectionObserver", NothingSeen);
     const consoleError = vi.spyOn(console, "error");
     const recovered = vi.fn();
     const view = {
