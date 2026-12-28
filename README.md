@@ -13,6 +13,8 @@ mikao is being designed and built; nothing is usable yet.
 
 - [docs/design.md](docs/design.md): the design, its decisions and
   their reasons.
+- [docs/TODO.md](docs/TODO.md): the open work, one item per file
+  under docs/todo/.
 
 ## Contributing
 

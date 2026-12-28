@@ -1,0 +1,28 @@
+# note-actions
+
+Add posting, replying, renoting, quoting, deleting, reacting and voting,
+with attachments and visibility.
+
+## Why
+
+Reading alone is not a client.
+
+## Scope
+
+- Composer, emoji picker, upload streamed through mikao, commands.
+
+## Design notes
+
+- The composer shows its account. A write with unknown outcome is
+  reported, not retried.
+- Upload the token in the header; Misskey expects form tokens before the
+  file.
+
+## Depends on
+
+- `timelines`
+
+## Done when
+
+- Integration tests of each action, and browser test of a reply with an
+  attachment.
