@@ -216,7 +216,7 @@ call for each account.
 | older notifications                   | 1                             |
 | an open page, for all tabs of an account together | 1 WebSocket, and 1 to `i` when it opens and every 5 minutes |
 | each time the stream becomes live     | 1 for each tab that shows a timeline or notifications, and up to 2 more after a gap |
-| a new note that replies to another one | 1                            |
+| a new note that replies to another one, or passes on one that may be hidden | 1 |
 | other reactions to a note, or votes   | 1, at most once in 10 seconds for a note |
 
 The list of emoji comes on top, once in 15 minutes for each server.
@@ -407,9 +407,11 @@ asks for:
   not find it then.
 - 2026.12.1 watches at most 1536 notes for a WebSocket and allows 32
   channels. 2026.9.0 has no limit on notes.
-- 2026.9.0 sends the note that a new one replies to even if the account
-  may not read that. So mikao reads every note again that comes with one
-  it replies to. If that fails, or if more arrive than there is time for, it
+- What a stream sends was not checked for this reader: a note can come with
+  another one inside that the account may not read. So mikao asks for the
+  note again if it replies to another one, or if it passes on or quotes one
+  that is not for everybody, or whose author does not show all notes to
+  everybody. If that fails, or if more arrive than there is time for, it
   hides the inner one.
 
 ### Who may have a stream

@@ -148,8 +148,8 @@ func TestMisskeyStreamShowsAsOnline(t *testing.T) {
 	})
 }
 
-// 2026.9.0 streams a note with the one that it replies to, although the
-// account may not read that. HasReplyInside is for this.
+// What a stream sends was not checked for this reader, so mikao asks for the
+// note again. The answer to that is checked.
 func TestMisskeyStreamedReplies(t *testing.T) {
 	misskeytest.Each(t, func(t *testing.T, in *misskeytest.Instance) {
 		reader, author := newAccount(t, in), newAccount(t, in)
@@ -159,7 +159,7 @@ func TestMisskeyStreamedReplies(t *testing.T) {
 		_, next := reader.openStream(t, ChannelLocalTimeline)
 		reply := author.post(t, NewNote{Text: "but this", ReplyID: hidden.ID})
 		m := next("the reply", func(m StreamMessage) bool { return m.Kind == StreamNote && m.Note.ID == reply.ID })
-		if !m.Note.HasReplyInside() {
+		if !m.Note.IsUnchecked() {
 			t.Fatalf("got %+v", m.Note)
 		}
 		t.Logf("%s: the stream hides it: %v", in.Name, m.Note.Reply.IsHidden)

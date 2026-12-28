@@ -53,6 +53,8 @@ type User struct {
 	// Emojis has the URLs of the custom emoji in the name and profile of
 	// a remote user. Those of local users are in the server's list.
 	Emojis map[string]string `json:"emojis"`
+	// HidesNotes is set if the user does not show all notes to everybody.
+	HidesNotes *int64 `json:"makeNotesHiddenBefore"`
 	// MandatoryCW is a content warning that moderators have put on all
 	// notes of the user, and that of Instance on all of the user's server.
 	// Some servers have this. The notes themselves do not tell of it; see

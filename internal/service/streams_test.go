@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -505,8 +506,8 @@ func TestStreamedNotesAreComplete(t *testing.T) {
 	}
 }
 
-// Misskey 2026.9.0 streams a note with the one it replies to, whether or not
-// the account may see that.
+// What a stream sends was not checked for the reader, so a reply is asked for
+// again.
 func TestStreamedReplies(t *testing.T) {
 	t.Parallel()
 	f := newStreaming(t, patient)
@@ -540,6 +541,50 @@ func TestStreamedReplies(t *testing.T) {
 	f.server.DeleteNote(reply)
 	streamed(reply)
 	r.nothing(service.StreamNote)
+}
+
+// What a stream sends was not checked for the reader, so a renote is asked
+// for again where the original may be hidden from the account.
+func TestStreamedRenotes(t *testing.T) {
+	t.Parallel()
+	f := newStreaming(t, patient)
+	c, _ := f.connect(f.alice, f.server, "ali")
+	r := f.home(c.ID)
+	hidden := f.server.AddNotes(misskeytest.FakeNote{By: "uma", Text: "secret", OnlyFor: "bob"})[0]
+	for what, quote := range map[string]string{"a renote": "", "a quote": "see this"} {
+		text := "null"
+		if quote != "" {
+			text = strconv.Quote(quote)
+		}
+		id := f.server.AddNotes(misskeytest.FakeNote{By: "vic", Text: quote, RenoteID: hidden})[0]
+		streamed := func() {
+			f.server.SendToStreams(fmt.Sprintf(`{"type":"channel","body":{"id":"homeTimeline1","type":"note","body":{
+				"id":%q,"user":{"id":"idvic","username":"vic"},"text":%s,"visibility":"public","renoteId":%q,
+				"renote":{"id":%q,"user":{"id":"iduma","username":"uma"},"text":"secret","visibility":"followers"}}}}`, id, text, hidden, hidden))
+		}
+		check := func(when string) {
+			t.Helper()
+			e := r.next(service.StreamNote)
+			note := api.NewNote(*e.Note)
+			if note.ID != id || note.Text != quote || note.Renote == nil || note.Renote.Note == nil || !note.Renote.Note.Hidden {
+				t.Errorf("%s, %s: got %+v", what, when, note)
+			}
+			if text := e.Note.Renote.Text; text != nil {
+				t.Errorf("%s, %s: it has the text %q", what, when, *text)
+			}
+		}
+		check("hidden already") // This one was sent when it was added.
+		f.server.Calls()
+		streamed()
+		check("read again")
+		if calls := f.server.Calls(); !slices.Contains(calls, "notes/show") {
+			t.Errorf("%s: the server was asked %v", what, calls)
+		}
+		f.server.Fail("notes/show", misskeytest.FakeFailure{Status: 500})
+		streamed()
+		check("the server fails")
+		f.server.Fail("notes/show", misskeytest.FakeFailure{})
+	}
 }
 
 func TestChangesOfNotes(t *testing.T) {

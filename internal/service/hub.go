@@ -569,7 +569,8 @@ func (up *upstream) timelineOf(id string) TimelineName {
 	return ""
 }
 
-// replyWait limits how long the notes after one wait for it to be read.
+// replyWait limits how long the notes after one wait for it to be read
+// again.
 const replyWait = 5 * time.Second
 
 func (up *upstream) passNote(ctx context.Context, m misskey.StreamMessage) error {
@@ -579,10 +580,10 @@ func (up *upstream) passNote(ctx context.Context, m misskey.StreamMessage) error
 	}
 	note := *m.Note
 	switch {
-	case !note.HasReplyInside():
+	case !note.IsUnchecked():
 	case up.received.isHalfFull():
 		// There is no time to ask. It would end with the WebSocket closed.
-		hideReplies(&note)
+		note = note.WithoutUnchecked()
 	default:
 		// The server may not have looked whether the account may see that.
 		limited, cancel := context.WithTimeout(ctx, replyWait)
@@ -596,7 +597,7 @@ func (up *upstream) passNote(ctx context.Context, m misskey.StreamMessage) error
 		case errors.Is(err, misskey.ErrNotFound):
 			return nil // It is deleted already.
 		default:
-			hideReplies(&note)
+			note = note.WithoutUnchecked()
 		}
 	}
 	notes := []misskey.Note{note}
@@ -607,19 +608,6 @@ func (up *upstream) passNote(ctx context.Context, m misskey.StreamMessage) error
 		return st.timeline == timeline
 	})
 	return nil
-}
-
-// hideReplies leaves nothing of the notes that a note, or one inside it,
-// replies to, but who wrote them.
-func hideReplies(n *misskey.Note) {
-	if r := n.Reply; r != nil {
-		n.Reply = &misskey.Note{ID: r.ID, CreatedAt: r.CreatedAt, User: r.User, Visibility: r.Visibility, IsHidden: true}
-	}
-	if n.Renote != nil {
-		renote := *n.Renote
-		hideReplies(&renote)
-		n.Renote = &renote
-	}
 }
 
 // setWaiting changes what waits for the user, if that is known.
