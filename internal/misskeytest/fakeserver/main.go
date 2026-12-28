@@ -93,6 +93,9 @@ func run(log *slog.Logger) error {
 		}
 		_ = json.NewEncoder(w).Encode(fake.AddNotes(notes...))
 	})
+	mux.HandleFunc("POST /test/forget-notes", func(_ http.ResponseWriter, _ *http.Request) {
+		fake.ForgetNotes()
+	})
 	mux.HandleFunc("POST /test/users", func(w http.ResponseWriter, r *http.Request) {
 		var users []misskeytest.FakeUser
 		if err := json.Unmarshal([]byte(r.FormValue("users")), &users); err != nil {

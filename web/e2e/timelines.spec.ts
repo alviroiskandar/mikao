@@ -24,6 +24,7 @@ async function start(page: Page, ...servers: Misskey[]): Promise<Account[]> {
   const user = addUser(password);
   const username = `u${++accounts}`;
   const made = servers.map(async (server) => {
+    await server.forgetNotes();
     connect(user, server.url, await server.addKey(username, "read:account"));
     return { username, server, base: `/a/${username}@${server.host}` };
   });

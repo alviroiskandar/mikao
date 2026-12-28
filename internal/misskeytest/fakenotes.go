@@ -85,6 +85,14 @@ func (f *Fake) deleteNote(id string) {
 	f.streamChange(id, "deleted", nil)
 }
 
+// ForgetNotes removes all notes without a word, so that timelines have only
+// what a test adds.
+func (f *Fake) ForgetNotes() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.notes = nil
+}
+
 // inTimeline reports whether a timeline has a note, as an account sees it.
 func inTimeline(n FakeNote, endpoint string, key *FakeKey) bool {
 	return n.ReplyID == "" && (n.OnlyFor == "" || n.OnlyFor == key.Username && endpoint == "notes/timeline")
