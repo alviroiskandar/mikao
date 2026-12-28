@@ -4,6 +4,8 @@ export interface View {
   theme: Theme;
   user: User | null;
   page: Page;
+  account: Account | null;
+  accounts: Array<Account>;
 }
 
 export type Page =
@@ -12,12 +14,16 @@ export type Page =
   | { name: "login"; data: Login }
   | { name: "account-settings"; data: AccountSettings }
   | { name: "system-settings"; data: SystemSettings }
+  | { name: "account-home"; data: AccountHome }
+  | { name: "account-unusable"; data: AccountUnusable }
   | { name: "not-found"; data: NotFound }
   | { name: "server-error"; data: ServerError };
 
 export type Front = Record<string, never>;
 
-export type Start = Record<string, never>;
+export interface Start {
+  open: boolean;
+}
 
 export interface Login {
   next: string;
@@ -49,6 +55,27 @@ export interface Setting {
 
 export interface SystemSettings {
   settings: Array<Setting>;
+}
+
+export type ConnectionState = "disabled" | "invalid" | "active";
+
+export interface Account {
+  id: string;
+  address: string;
+  displayName: string;
+  avatarUrl: string;
+  state: ConnectionState;
+}
+
+export interface AccountHome {
+  account: Account;
+}
+
+export type Party = "owner" | "administrator";
+
+export interface AccountUnusable {
+  account: Account;
+  disabledBy: Party | null;
 }
 
 export type NotFound = Record<string, never>;

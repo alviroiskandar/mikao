@@ -1,10 +1,29 @@
-import type { Page } from "../src/pagedata.gen";
+import type { Account, Page } from "../src/pagedata.gen";
+
+export const accounts: Account[] = [
+  {
+    id: "1",
+    address: "alice@misskey.example",
+    displayName: "Alice <b>",
+    avatarUrl: "https://media.example/alice.png",
+    state: "active",
+  },
+  {
+    id: "2",
+    address: "bob@localhost:3000",
+    displayName: "",
+    avatarUrl: "http://localhost:3000/bob.png",
+    state: "invalid",
+  },
+];
+export const noAccounts = { account: null, accounts: [] };
+const [alice, bob] = accounts as [Account, Account];
 
 /** At least one example of every page; the tests render each of them. */
 const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
   {
     front: [{}],
-    start: [{}],
+    start: [{ open: true }, { open: false }],
     login: [{ next: "/" }],
     "account-settings": [
       {
@@ -48,6 +67,12 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
           },
         ],
       },
+    ],
+    "account-home": [{ account: alice }],
+    "account-unusable": [
+      { account: bob, disabledBy: null },
+      { account: { ...bob, state: "disabled" }, disabledBy: "owner" },
+      { account: { ...bob, state: "disabled" }, disabledBy: "administrator" },
     ],
     "not-found": [{}],
     "server-error": [{}],

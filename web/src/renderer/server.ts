@@ -70,6 +70,8 @@ function check(response: ServerResponse, renderView: typeof render) {
       theme: "system",
       user: null,
       page: { name: "front", data: {} },
+      account: null,
+      accounts: [],
     });
     send(response, 200, {});
   } catch {

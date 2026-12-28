@@ -14,6 +14,6 @@ export interface Rendered {
 export function render(view: View): Rendered {
   return {
     html: renderToString(<App view={view} />),
-    head: headOf(view.page),
+    head: headOf(view),
   };
 }

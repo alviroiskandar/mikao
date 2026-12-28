@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { App } from "../src/App";
 import type { View } from "../src/pagedata.gen";
-import { pages } from "./pages";
+import { noAccounts, pages } from "./pages";
 
 let root: Root;
 const fetched = vi.fn<typeof fetch>();
@@ -22,6 +22,7 @@ function viewWith(values: Record<string, string> = {}): View {
     theme: "system",
     user: { name: "root" },
     page: { ...page, data: { settings } },
+    ...noAccounts,
   };
 }
 

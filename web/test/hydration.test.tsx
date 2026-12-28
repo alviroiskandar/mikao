@@ -5,7 +5,7 @@ import { expect, test, vi } from "vitest";
 
 import { App } from "../src/App";
 import { render } from "../src/renderer/render";
-import { pages } from "./pages";
+import { accounts, noAccounts, pages } from "./pages";
 
 // React's development build, used here, reports every difference between
 // the two renderings; the production build in a browser only some.
@@ -19,7 +19,12 @@ test.each(views)(
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     const consoleError = vi.spyOn(console, "error");
     const recovered = vi.fn();
-    const view = { theme: "dark", user, page } as const;
+    const view = {
+      theme: "dark",
+      user,
+      page,
+      ...(user ? { account: accounts[0] ?? null, accounts } : noAccounts),
+    } as const;
 
     const { html, head } = render(view);
     // The content security policy blocks style attributes in documents.

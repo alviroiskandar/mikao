@@ -24,6 +24,8 @@ var Pages = []Data{
 	Login{},
 	AccountSettings{},
 	SystemSettings{},
+	AccountHome{},
+	AccountUnusable{},
 	NotFound{},
 	ServerError{},
 }
@@ -40,8 +42,12 @@ type Data interface {
 // Front is the public front page.
 type Front struct{}
 
-// Start is the front page for a user who is logged in.
-type Start struct{}
+// Start is the front page for a user who is logged in. Their accounts are
+// part of every view.
+type Start struct {
+	// Open is whether further accounts may be connected.
+	Open bool `json:"open"`
+}
 
 // Login is the login page.
 type Login struct {
@@ -89,6 +95,19 @@ func (SettingKind) Values() []string {
 	return []string{string(service.SettingSwitch), string(service.SettingServers)}
 }
 
+// AccountHome is the first page of a Misskey account.
+type AccountHome struct {
+	Account Account `json:"account"`
+}
+
+// AccountUnusable is shown in place of every page of an account whose
+// connection is disabled or has no valid key.
+type AccountUnusable struct {
+	Account Account `json:"account"`
+	// DisabledBy is nil if the key is what is wrong.
+	DisabledBy *service.Party `json:"disabledBy"`
+}
+
 // NotFound is shown for a URL that leads to nothing the reader may see.
 type NotFound struct{}
 
@@ -111,6 +130,12 @@ func (AccountSettings) PageName() string { return "account-settings" }
 func (SystemSettings) PageName() string { return "system-settings" }
 
 // PageName implements Data.
+func (AccountHome) PageName() string { return "account-home" }
+
+// PageName implements Data.
+func (AccountUnusable) PageName() string { return "account-unusable" }
+
+// PageName implements Data.
 func (NotFound) PageName() string { return "not-found" }
 
 // PageName implements Data.
@@ -123,6 +148,22 @@ type View struct {
 	// User is who is logged in, or nil. The header shows it.
 	User *User `json:"user"`
 	Page Page  `json:"page"`
+	// Account is the one whose page it is, or nil.
+	Account *Account `json:"account"`
+	// Accounts are those of the user, the oldest first.
+	Accounts []Account `json:"accounts"`
+}
+
+// Account is a Misskey account that the reader has connected.
+type Account struct {
+	// ID is that of the connection. What the browser keeps for an account
+	// is stored under it.
+	ID string `json:"id"`
+	// Address is <user>@<host>.
+	Address     string                  `json:"address"`
+	DisplayName string                  `json:"displayName"` // may be empty
+	AvatarURL   string                  `json:"avatarUrl"`   // may be empty
+	State       service.ConnectionState `json:"state"`
 }
 
 // User is what every page knows about its reader.
@@ -136,9 +177,9 @@ type Page struct {
 	Data Data   `json:"data"`
 }
 
-// NewView returns the view showing data.
+// NewView returns the view showing data, without accounts.
 func NewView(theme Theme, user *User, data Data) View {
-	return View{Theme: theme, User: user, Page: Page{Name: data.PageName(), Data: data}}
+	return View{Theme: theme, User: user, Page: Page{Name: data.PageName(), Data: data}, Accounts: []Account{}}
 }
 
 // Theme is the reader's choice of colours.

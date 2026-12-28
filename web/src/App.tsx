@@ -1,9 +1,12 @@
 import { useEffect, useRef } from "react";
 
+import { AccountSwitcher } from "./AccountSwitcher";
+import { AccountsContext, accountPath } from "./accounts";
 import { send } from "./api";
 import { ActionButton } from "./Form";
 import { Link, NavigationProvider } from "./Link";
 import { useNavigation } from "./navigation";
+import { AccountPath } from "./notes/account";
 import type { User, View } from "./pagedata.gen";
 import { type Head, headOf, PageContent } from "./pages";
 import { ThemePicker } from "./ThemePicker";
@@ -15,10 +18,13 @@ interface Props {
 }
 
 export function App({ view: initial, leave = loadDocument }: Props) {
-  const { view, loading, navigate, reload } = useNavigation(initial, leave);
+  const { view, visit, loading, navigate, reload } = useNavigation(
+    initial,
+    leave,
+  );
   const main = useRef<HTMLElement>(null);
 
-  useEffect(() => applyHead(headOf(view.page)), [view]);
+  useEffect(() => applyHead(headOf(view)), [view]);
   useEffect(() => {
     if (view === initial) return;
     // It named the page the document was loaded for.
@@ -29,16 +35,21 @@ export function App({ view: initial, leave = loadDocument }: Props) {
 
   return (
     <NavigationProvider value={{ navigate, reload, leave }}>
-      <header>
-        <Link className="brand" href="/">
-          mikao
-        </Link>
-        <Account user={view.user} leave={leave} />
-        <ThemePicker initial={initial.theme} />
-      </header>
-      <main ref={main} tabIndex={-1} aria-busy={loading}>
-        <PageContent page={view.page} />
-      </main>
+      <AccountsContext value={{ current: view.account, all: view.accounts }}>
+        <header>
+          <Link className="brand" href="/">
+            mikao
+          </Link>
+          <AccountSwitcher />
+          <Account user={view.user} leave={leave} />
+          <ThemePicker initial={initial.theme} />
+        </header>
+        <main ref={main} tabIndex={-1} aria-busy={loading}>
+          <AccountPath value={view.account ? accountPath(view.account) : ""}>
+            <PageContent key={visit} page={view.page} />
+          </AccountPath>
+        </main>
+      </AccountsContext>
     </NavigationProvider>
   );
 }
