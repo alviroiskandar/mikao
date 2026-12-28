@@ -53,8 +53,8 @@ load() {
 	mikao_on "$2" migrate
 }
 
-# Prints the ids of the keys that connections in a database need and the
-# key file lacks.
+# Prints the ids of the keys that connections or second login steps in a
+# database need and the key file lacks.
 missing_keys() {
 	listed=$(mikao_on "$1" key list)
 	echo "$listed" | awk '$2 == "missing" { print $1 }'

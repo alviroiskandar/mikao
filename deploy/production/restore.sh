@@ -7,7 +7,8 @@
 # under another name until the next restore, in case this was a mistake.
 #
 # --yes does not ask first. --abandon-keys is for a key file that is lost:
-# the accounts that need it have to be connected again.
+# the accounts that need it have to be connected again, and users with a
+# second login step need a recovery code to log in.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/lib.sh"

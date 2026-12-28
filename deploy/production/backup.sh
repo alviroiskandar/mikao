@@ -5,7 +5,8 @@
 # running or not.
 #
 # The file has all that mikao stores but the key file, without which the
-# access tokens in it are of no use. Never keep the two in one place.
+# access tokens and the secrets of authenticator apps in it are of no use.
+# Never keep the two in one place.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/lib.sh"
