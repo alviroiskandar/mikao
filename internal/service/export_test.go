@@ -16,6 +16,8 @@ const (
 	EmojiWait          = emojiWait
 	ServerCallsPerUser = serverCallsPerUser
 	CallsPerUser       = callsPerUser
+	CountsPerUser      = countsPerUser
+	CountWait          = countWait
 )
 
 func (a *activeAccount) Profile(ctx context.Context, id string) (misskey.UserDetail, error) {

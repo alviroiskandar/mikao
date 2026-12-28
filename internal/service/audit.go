@@ -40,6 +40,9 @@ const (
 
 	ActionConnectionReadTimeline Action = "connection.read_timeline"
 	ActionConnectionReadNote     Action = "connection.read_note"
+
+	ActionConnectionReadNotifications     Action = "connection.read_notifications"
+	ActionConnectionMarkNotificationsRead Action = "connection.mark_notifications_read"
 )
 
 // ActionSettingChange is recorded with the old and the new value, also
