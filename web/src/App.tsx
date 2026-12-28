@@ -1,8 +1,10 @@
 import { useEffect, useRef } from "react";
 
-import { Link, NavigateProvider } from "./Link";
+import { send } from "./api";
+import { ActionButton } from "./Form";
+import { Link, NavigationProvider } from "./Link";
 import { useNavigation } from "./navigation";
-import type { View } from "./pagedata.gen";
+import type { User, View } from "./pagedata.gen";
 import { type Head, headOf, PageContent } from "./pages";
 import { ThemePicker } from "./ThemePicker";
 
@@ -13,7 +15,7 @@ interface Props {
 }
 
 export function App({ view: initial, leave = loadDocument }: Props) {
-  const { view, loading, navigate } = useNavigation(initial, leave);
+  const { view, loading, navigate, reload } = useNavigation(initial, leave);
   const main = useRef<HTMLElement>(null);
 
   useEffect(() => applyHead(headOf(view.page)), [view]);
@@ -26,17 +28,39 @@ export function App({ view: initial, leave = loadDocument }: Props) {
   }, [view, initial]);
 
   return (
-    <NavigateProvider value={navigate}>
+    <NavigationProvider value={{ navigate, reload, leave }}>
       <header>
         <Link className="brand" href="/">
           mikao
         </Link>
+        <Account user={view.user} leave={leave} />
         <ThemePicker initial={initial.theme} />
       </header>
       <main ref={main} tabIndex={-1} aria-busy={loading}>
         <PageContent page={view.page} />
       </main>
-    </NavigateProvider>
+    </NavigationProvider>
+  );
+}
+
+function Account({
+  user,
+  leave,
+}: { user: User | null } & Required<Pick<Props, "leave">>) {
+  if (user === null) return <Link href="/login">Log in</Link>;
+  return (
+    <>
+      <Link href="/settings/account">{user.name}</Link>
+      <ActionButton
+        action={async () => {
+          await send("POST", "/logout");
+          // A document, so that nothing private is left in this one.
+          leave("/");
+        }}
+      >
+        Log out
+      </ActionButton>
+    </>
   );
 }
 

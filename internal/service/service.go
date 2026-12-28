@@ -4,14 +4,10 @@
 //
 // An operation takes the actor first. It checks its input, does what
 // takes long, such as hashing a password, and only then begins its
-// transaction with read or changeUsers. These find out who acts and in
-// which role, from the database and not from the caller. Everything it
-// decides and writes, the audit entry included, happens in there.
-//
-// An operation that writes something other than users fits neither. It
-// needs a transaction that reads the acting user FOR SHARE, so that they
-// are not disabled or demoted before it ends. The first such operation
-// adds it.
+// transaction with read, change or changeUsers. These find out who acts
+// and in which role, from the database and not from the caller.
+// Everything it decides and writes, the audit entry included, happens in
+// there.
 package service
 
 import (
@@ -82,7 +78,17 @@ func (op *operation) allowed(action authz.Action, subject authz.Role) bool {
 
 // read runs an operation that changes nothing.
 func (s *Service) read(ctx context.Context, actor Actor, run func(*operation) error) error {
-	return s.transaction(ctx, actor, pgx.ReadOnly, run)
+	return s.transaction(ctx, pgx.ReadOnly, func(q *db.Queries) error {
+		return identified(ctx, q, actor, q.GetUser, run)
+	})
+}
+
+// change runs an operation that changes something other than users. The
+// acting user is not disabled, demoted or deleted before it ends.
+func (s *Service) change(ctx context.Context, actor Actor, run func(*operation) error) error {
+	return s.transaction(ctx, pgx.ReadWrite, func(q *db.Queries) error {
+		return identified(ctx, q, actor, q.GetUserForShare, run)
+	})
 }
 
 // changeUsers runs an operation that changes users. Only one runs at a
@@ -90,32 +96,29 @@ func (s *Service) read(ctx context.Context, actor Actor, run func(*operation) er
 // superadmins cannot remove each other, and what one operation has read
 // is still true when it writes.
 func (s *Service) changeUsers(ctx context.Context, actor Actor, run func(*operation) error) error {
-	return s.transaction(ctx, actor, pgx.ReadWrite, run)
-}
-
-func (s *Service) transaction(ctx context.Context, actor Actor, mode pgx.TxAccessMode, run func(*operation) error) error {
-	// Each statement must see what was committed while it waited for
-	// the lock, whatever the server's default is.
-	options := pgx.TxOptions{IsoLevel: pgx.ReadCommitted, AccessMode: mode}
-	return pgx.BeginTxFunc(ctx, s.pool, options, func(tx pgx.Tx) error {
-		op := &operation{Queries: db.New(tx), actor: actor}
-		if mode == pgx.ReadWrite {
-			if err := op.LockUsers(ctx); err != nil {
-				return fmt.Errorf("lock the users: %w", err)
-			}
+	return s.transaction(ctx, pgx.ReadWrite, func(q *db.Queries) error {
+		if err := q.LockUsers(ctx); err != nil {
+			return fmt.Errorf("lock the users: %w", err)
 		}
-		if err := op.identify(ctx); err != nil {
-			return err
-		}
-		return run(op)
+		return identified(ctx, q, actor, q.GetUser, run)
 	})
 }
 
-// identify fills in the actor's name and role.
-func (op *operation) identify(ctx context.Context) error {
-	switch op.actor.kind {
+func (s *Service) transaction(ctx context.Context, mode pgx.TxAccessMode, run func(*db.Queries) error) error {
+	// Each statement must see what was committed while it waited for a
+	// lock, whatever the server's default is.
+	options := pgx.TxOptions{IsoLevel: pgx.ReadCommitted, AccessMode: mode}
+	return pgx.BeginTxFunc(ctx, s.pool, options, func(tx pgx.Tx) error {
+		return run(db.New(tx))
+	})
+}
+
+// identified runs an operation once it knows the actor's name and role.
+func identified(ctx context.Context, q *db.Queries, actor Actor, getUser func(context.Context, uuid.UUID) (db.User, error), run func(*operation) error) error {
+	op := &operation{Queries: q, actor: actor}
+	switch actor.kind {
 	case KindUser:
-		user, err := op.GetUser(ctx, op.actor.userID)
+		user, err := getUser(ctx, actor.userID)
 		if errors.Is(err, pgx.ErrNoRows) || err == nil && user.Disabled {
 			return ErrNotAllowed
 		}
@@ -123,13 +126,13 @@ func (op *operation) identify(ctx context.Context) error {
 			return fmt.Errorf("read the acting user: %w", err)
 		}
 		op.name, op.role = user.Name, user.Role
-		return nil
 	case KindCommandLine:
-		if op.actor.osUser == "" {
+		if actor.osUser == "" {
 			return errors.New("the command line's actor has no operating system user")
 		}
-		op.name, op.role = op.actor.osUser, authz.Superadmin
-		return nil
+		op.name, op.role = actor.osUser, authz.Superadmin
+	default:
+		return ErrNotAllowed
 	}
-	return ErrNotAllowed
+	return run(op)
 }

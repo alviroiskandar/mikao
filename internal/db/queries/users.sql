@@ -6,6 +6,11 @@ LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE;
 -- name: GetUser :one
 SELECT * FROM users WHERE id = $1;
 
+-- name: GetUserForShare :one
+-- Changes to this user wait until the end of the transaction, and this
+-- waits for one that is under way.
+SELECT * FROM users WHERE id = $1 FOR SHARE;
+
 -- name: GetUserByName :one
 SELECT * FROM users
 WHERE lower(name COLLATE "C") = lower(@name::text COLLATE "C");

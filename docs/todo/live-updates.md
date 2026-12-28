@@ -15,7 +15,9 @@ The Misskey client updates live.
 ## Design notes
 
 - design.md section 5. Disabling a connection or ending a session closes
-  its streams.
+  its streams: an open one calls `Authenticate` again from time to time,
+  which also counts as use of the session.
+- Upgrades from other origins are refused for all routes already.
 
 ## Depends on
 

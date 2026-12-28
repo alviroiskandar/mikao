@@ -6,6 +6,7 @@
   --muted: light-dark(#6a625c, #a9a099);
   --border: light-dark(#ddd6cf, #3b3734);
   --accent: light-dark(#a33d25, #f0907a);
+  --problem: light-dark(#b3261e, #f2b8b5);
   --space: 1rem;
   --radius: 0.4rem;
 }
@@ -41,8 +42,8 @@ body {
 header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space);
+  flex-wrap: wrap;
+  gap: 0.4rem var(--space);
   padding: var(--space) 0;
   border-bottom: 1px solid var(--border);
 }
@@ -66,6 +67,11 @@ main[aria-busy="true"] {
   opacity: 0.6;
 }
 
+h2 {
+  margin: calc(2 * var(--space)) 0 0.5rem;
+  font-size: 1.25rem;
+}
+
 h1 {
   margin: 0 0 var(--space);
   font-size: 1.8rem;
@@ -81,19 +87,72 @@ a {
 }
 
 .brand {
+  margin-right: auto;
   color: var(--text);
   font-size: 1.2rem;
   font-weight: 700;
   text-decoration: none;
 }
 
-select {
+select,
+input,
+button {
   padding: 0.25rem 0.4rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
   font: inherit;
+}
+
+button {
+  padding: 0.25rem 0.8rem;
+  cursor: pointer;
+}
+
+small {
+  color: var(--muted);
+}
+
+form {
+  display: grid;
+  gap: var(--space);
+  max-width: 24rem;
+}
+
+form button {
+  justify-self: start;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+.field {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.field input {
+  padding: 0.4rem 0.6rem;
+}
+
+.problem {
+  margin: 0;
+  color: var(--problem);
+}
+
+.sessions {
+  padding: 0;
+  list-style: none;
+}
+
+.sessions li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem var(--space);
 }
 
 :focus-visible {

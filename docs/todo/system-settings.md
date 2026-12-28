@@ -18,7 +18,7 @@ Superadmins control installation-wide behaviour without a restart.
 
 ## Depends on
 
-- `web-login`
+Nothing.
 
 ## Done when
 

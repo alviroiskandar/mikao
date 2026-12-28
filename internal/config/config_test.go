@@ -2,6 +2,7 @@ package config
 
 import (
 	"log/slog"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -20,7 +21,7 @@ func TestLoadDefaults(t *testing.T) {
 		LogLevel: slog.LevelInfo,
 		Database: Database{URL: "postgres://db/mikao"},
 	}
-	if cfg != want {
+	if !reflect.DeepEqual(cfg, want) {
 		t.Errorf("got %+v, want %+v", cfg, want)
 	}
 }
@@ -44,7 +45,7 @@ func TestLoad(t *testing.T) {
 		Origin:      "https://mikao.example",
 		RendererURL: "http://renderer:3000",
 	}
-	if cfg != want {
+	if !reflect.DeepEqual(cfg, want) {
 		t.Errorf("got %+v, want %+v", cfg, want)
 	}
 }
@@ -75,6 +76,19 @@ func TestOriginIsOnlySchemeAndHost(t *testing.T) {
 		_, err := Load(env(map[string]string{"MIKAO_ORIGIN": v}))
 		if err == nil || !strings.Contains(err.Error(), "MIKAO_ORIGIN") {
 			t.Errorf("%s: got error %v, want one naming MIKAO_ORIGIN", v, err)
+		}
+	}
+}
+
+func TestOriginIsSecure(t *testing.T) {
+	for v, ok := range map[string]bool{
+		"https://mikao.example": true, "http://localhost:8080": true, "http://a.localhost": true,
+		"http://127.0.0.1:8080": true, "http://[::1]:8080": true,
+		"http://mikao.example": false, "http://192.168.0.2:8080": false, "http://notlocalhost": false,
+	} {
+		_, err := Load(env(map[string]string{"MIKAO_DATABASE_URL": "postgres://db/mikao", "MIKAO_ORIGIN": v}))
+		if (err == nil) != ok {
+			t.Errorf("%s: got %v", v, err)
 		}
 	}
 }

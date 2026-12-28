@@ -26,7 +26,10 @@ const post = (url: string, body: string) =>
 
 test.each(pages)("renders $name", async (page) => {
   const url = await start();
-  const response = await post(url, JSON.stringify({ theme: "dark", page }));
+  const response = await post(
+    url,
+    JSON.stringify({ theme: "dark", user: null, page }),
+  );
   expect(response.status).toBe(200);
   const { html, head } = (await response.json()) as Rendered;
   expect(html).toContain("<h1>");

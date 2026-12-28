@@ -16,7 +16,7 @@ Admins work in the web interface, not on the command line.
 
 ## Depends on
 
-- `web-login`
+Nothing.
 
 ## Done when
 

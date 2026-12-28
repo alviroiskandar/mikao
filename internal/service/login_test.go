@@ -64,7 +64,7 @@ func TestLongPasswords(t *testing.T) {
 	if _, err := f.VerifyLogin(ctx, "alice", huge); !errors.Is(err, service.ErrWrongPassword) {
 		t.Errorf("login: got %v", err)
 	}
-	if _, err := f.ChangeOwnPassword(ctx, service.AsUser(alice.ID), huge, newSecret); !errors.Is(err, service.ErrWrongPassword) {
+	if _, err := f.ChangeOwnPassword(ctx, service.AsUser(alice.ID), huge, newSecret, laptop); !errors.Is(err, service.ErrWrongPassword) {
 		t.Errorf("change: got %v", err)
 	}
 }
@@ -164,15 +164,15 @@ func TestChangeOwnPassword(t *testing.T) {
 	for _, role := range authz.Roles {
 		user := f.add(string(role), role)
 		actor := service.AsUser(user.ID)
-		if _, err := f.ChangeOwnPassword(t.Context(), actor, newSecret, newSecret); !errors.Is(err, service.ErrWrongPassword) {
+		if _, err := f.ChangeOwnPassword(t.Context(), actor, newSecret, newSecret, laptop); !errors.Is(err, service.ErrWrongPassword) {
 			t.Errorf("%s, wrong password: got %v", role, err)
 		}
-		changed, err := f.ChangeOwnPassword(t.Context(), actor, goodSecret, newSecret)
+		changed, err := f.ChangeOwnPassword(t.Context(), actor, goodSecret, newSecret, laptop)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, err := f.VerifyLogin(t.Context(), user.Name, newSecret); err != nil || got != changed {
-			t.Errorf("%s: got %+v, %v, want %+v", role, got, err, changed)
+		if got, err := f.VerifyLogin(t.Context(), user.Name, newSecret); err != nil || got != changed.User {
+			t.Errorf("%s: got %+v, %v, want %+v", role, got, err, changed.User)
 		}
 		if _, err := f.VerifyLogin(t.Context(), user.Name, goodSecret); !errors.Is(err, service.ErrWrongPassword) {
 			t.Errorf("%s, old password: got %v", role, err)
@@ -181,7 +181,7 @@ func TestChangeOwnPassword(t *testing.T) {
 	for name, actor := range map[string]service.Actor{
 		"command line": commandLine, "deleted user": service.AsUser(uuid.NewV7()),
 	} {
-		if _, err := f.ChangeOwnPassword(t.Context(), actor, goodSecret, newSecret); !errors.Is(err, service.ErrNotAllowed) {
+		if _, err := f.ChangeOwnPassword(t.Context(), actor, goodSecret, newSecret, laptop); !errors.Is(err, service.ErrNotAllowed) {
 			t.Errorf("%s: got %v", name, err)
 		}
 	}
@@ -198,7 +198,7 @@ func TestResetDuringAChangeOfOnesOwn(t *testing.T) {
 			return err
 		},
 		func() error {
-			_, err := f.ChangeOwnPassword(t.Context(), service.AsUser(alice.ID), goodSecret, config.NewSecret("a third long password"))
+			_, err := f.ChangeOwnPassword(t.Context(), service.AsUser(alice.ID), goodSecret, config.NewSecret("a third long password"), laptop)
 			return err
 		},
 	)
@@ -210,7 +210,7 @@ func TestResetDuringAChangeOfOnesOwn(t *testing.T) {
 	}
 }
 
-// What a session has to check, and which operations end it.
+// Which operations end a session.
 func TestEndOfSessions(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
@@ -219,20 +219,16 @@ func TestEndOfSessions(t *testing.T) {
 		"get": false, "rename": false, "enable": false,
 		"disable": true, "delete": true, "change role": true, "reset password": true,
 	}
-	valid := func(session service.User) (ok bool) {
-		f.scan(&ok, `SELECT EXISTS (SELECT FROM users
-			WHERE id = $1 AND session_generation = $2 AND NOT disabled)`,
-			session.ID, session.SessionGeneration)
-		return ok
-	}
-	login := func(name string) service.User {
-		session, err := f.VerifyLogin(t.Context(), name, goodSecret)
-		if err != nil {
+	valid := func(session service.NewSession) bool {
+		t.Helper()
+		_, err := f.Authenticate(t.Context(), session.Token, laptop)
+		if err != nil && !errors.Is(err, service.ErrNoSession) {
 			t.Fatal(err)
 		}
-		if !valid(session) {
-			t.Fatal("a new session is not valid")
-		}
+		return err == nil
+	}
+	login := func(name string) service.NewSession {
+		session, _ := f.login(name, laptop)
 		return session
 	}
 	for name, run := range userOperations {
@@ -242,7 +238,7 @@ func TestEndOfSessions(t *testing.T) {
 		}
 		f.add("alice", authz.User)
 		session := login("alice")
-		if err := run(t.Context(), f.Service, commandLine, session.ID); err != nil {
+		if err := run(t.Context(), f.Service, commandLine, session.User.ID); err != nil {
 			t.Fatal(err)
 		}
 		if got := !valid(session); got != want {
@@ -280,11 +276,15 @@ func TestEndOfSessions(t *testing.T) {
 			t.Errorf("%s: ended the session without a change", name)
 		}
 	}
-	changed, err := f.ChangeOwnPassword(t.Context(), service.AsUser(alice.ID), goodSecret, newSecret)
+	entries := f.countAudit()
+	changed, err := f.ChangeOwnPassword(t.Context(), service.AsUser(alice.ID), goodSecret, newSecret, laptop)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if valid(session) || !valid(changed) {
 		t.Error("after a change of the password only the session it returns may be valid")
+	}
+	if got := f.countAudit() - entries; got != 1 {
+		t.Errorf("the change has %d audit entries, want one and no login", got)
 	}
 }

@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"html/template"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"mikao/internal/service"
 	"mikao/internal/web/pagedata"
 )
 
@@ -22,62 +24,122 @@ type page struct {
 	canonical string
 }
 
-// loader gets a page's data. It returns errNotFound for what does not
-// exist or is not the reader's to see; any other error answers 500.
-type loader func(*http.Request) (page, error)
+// loader gets a page's data for a user who is logged in. It returns
+// errNotFound for what does not exist or is not the reader's to see. The
+// service's errors for that, for what is not allowed and for input, here
+// from the URL, have the same answer. Any other error answers 500.
+type loader func(*http.Request, service.Login) (page, error)
 
-var errNotFound = errors.New("not found")
+// publicLoader is a loader for everybody. login is nil if nobody is
+// logged in.
+type publicLoader func(r *http.Request, login *service.Login) (page, error)
+
+// redirectError is what a loader returns to show another page instead.
+type redirectError struct{ to string }
+
+func (e *redirectError) Error() string { return "shown elsewhere: " + e.to }
 
 // pagesAPI is the prefix under which each page's view is found as JSON.
 const pagesAPI = "/api/v1/pages"
 
 // pages answers with documents and views.
 type pages struct {
+	auth     *auth
 	origin   string
 	assets   assets
 	renderer *renderer // nil if there is none
 	log      *slog.Logger
 }
 
-// handle serves a page as a document, for loading it, and as JSON, for
-// navigating to it.
+// handle serves a page to users who are logged in. Others are sent to
+// the login, which leads back to it.
 func (p *pages) handle(r chi.Router, pattern string, load loader) {
+	p.handlePublic(r, pattern, func(r *http.Request, login *service.Login) (page, error) {
+		if login == nil {
+			return page{}, errNotLoggedIn
+		}
+		return load(r, *login)
+	})
+}
+
+// handlePublic serves a page to everybody. Every page is served as a
+// document, for loading it, and as JSON, for navigating to it.
+func (p *pages) handlePublic(r chi.Router, pattern string, load publicLoader) {
 	r.Get(pattern, func(w http.ResponseWriter, r *http.Request) { p.document(w, r, load) })
 	r.Get(pagesAPI+pattern, func(w http.ResponseWriter, r *http.Request) { p.view(w, r, load) })
 }
 
-// load returns the page to show, whatever happens, and its status.
-func (p *pages) load(r *http.Request, load loader) (page, int) {
-	found, err := load(r)
-	switch {
-	case errors.Is(err, errNotFound):
-		return page{data: pagedata.NotFound{}}, http.StatusNotFound
-	case err != nil:
-		p.log.Error("page not loaded", "path", r.URL.Path, "error", err)
-		return page{data: pagedata.ServerError{}}, http.StatusInternalServerError
-	}
-	return found, http.StatusOK
+// shown is the page that answers a request.
+type shown struct {
+	view      pagedata.View
+	status    int
+	canonical string // of page
 }
 
-func (p *pages) view(w http.ResponseWriter, r *http.Request, load loader) {
-	found, status := p.load(r, load)
-	view, err := json.Marshal(pagedata.NewView(theme(r), found.data))
+// load returns the page to show. Its only errors are errNotLoggedIn and
+// a redirectError; for others there is a page.
+func (p *pages) load(r *http.Request, load publicLoader) (shown, error) {
+	var user *pagedata.User
+	var found page
+	login, err := p.auth.login(r)
+	if err == nil {
+		if login != nil {
+			user = &pagedata.User{Name: login.User.Name}
+		}
+		found, err = load(r, login)
+	}
+	status := http.StatusOK
+	var elsewhere *redirectError
+	var input *service.InputError
+	switch {
+	case errors.Is(err, errNotLoggedIn) || errors.As(err, &elsewhere):
+		return shown{}, err
+	case errors.Is(err, errNotFound) || errors.Is(err, service.ErrNotFound) ||
+		errors.Is(err, service.ErrNotAllowed) || errors.As(err, &input):
+		found, status = page{data: pagedata.NotFound{}}, http.StatusNotFound
+	case err != nil:
+		// The script gives up a page when the reader goes on to another.
+		if !errors.Is(err, context.Canceled) {
+			p.log.Error("page not loaded", "path", r.URL.Path, "error", err)
+		}
+		found, status = page{data: pagedata.ServerError{}}, http.StatusInternalServerError
+	}
+	return shown{pagedata.NewView(theme(r), user, found.data), status, found.canonical}, nil
+}
+
+func (p *pages) view(w http.ResponseWriter, r *http.Request, load publicLoader) {
+	found, err := p.load(r, load)
+	if err != nil {
+		// The browser then loads the document, and is redirected.
+		writeError(w, r, p.log, err)
+		return
+	}
+	view, err := json.Marshal(found.view)
 	if err != nil {
 		p.fail(w, r, err)
 		return
 	}
 	private(w)
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
+	w.WriteHeader(found.status)
 	_, _ = w.Write(view)
 }
 
-func (p *pages) document(w http.ResponseWriter, r *http.Request, load loader) {
-	found, status := p.load(r, load)
-	view := pagedata.NewView(theme(r), found.data)
+func (p *pages) document(w http.ResponseWriter, r *http.Request, load publicLoader) {
+	found, err := p.load(r, load)
+	if err != nil {
+		to := loginURL(r)
+		var elsewhere *redirectError
+		if errors.As(err, &elsewhere) {
+			to = elsewhere.to
+		}
+		private(w)
+		http.Redirect(w, r, to, http.StatusSeeOther)
+		return
+	}
 	// Marshal escapes <, >, & and U+2028 and U+2029, so that no text in
 	// the data can end the script element that holds it.
-	encoded, err := json.Marshal(view)
+	encoded, err := json.Marshal(found.view)
 	if err != nil {
 		p.fail(w, r, err)
 		return
@@ -87,7 +149,7 @@ func (p *pages) document(w http.ResponseWriter, r *http.Request, load loader) {
 	// render from the same data.
 	out := rendered{Head: head{Title: "mikao"}}
 	if p.renderer != nil {
-		if answer, ok := p.renderer.render(r.Context(), view.Page.Name, encoded); ok {
+		if answer, ok := p.renderer.render(r.Context(), found.view.Page.Name, encoded); ok {
 			out = answer
 		}
 	}
@@ -98,7 +160,7 @@ func (p *pages) document(w http.ResponseWriter, r *http.Request, load loader) {
 
 	var body bytes.Buffer
 	err = documentTemplate.Execute(&body, map[string]any{
-		"Theme":     view.Theme,
+		"Theme":     found.view.Theme,
 		"Head":      out.Head,
 		"Canonical": canonical,
 		"Assets":    p.assets,
@@ -116,7 +178,7 @@ func (p *pages) document(w http.ResponseWriter, r *http.Request, load loader) {
 		w.Header().Set("Cache-Control", "private, no-cache")
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.WriteHeader(status)
+	w.WriteHeader(found.status)
 	_, _ = w.Write(body.Bytes())
 }
 

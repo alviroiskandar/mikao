@@ -30,6 +30,7 @@ TLS is ended by a reverse proxy in front of `mikao serve`.
     internal/db         queries (sqlc), transactions, migrating
     internal/dbtest     a database of its own for each test
     internal/misskey    client for the Misskey API and streaming
+    internal/redisconn  the client for Redis
     internal/netguard   outgoing connections to user-supplied hosts
     internal/secret     encryption of stored keys
     internal/web        HTTP handlers, sessions, rendering
@@ -57,9 +58,15 @@ them from reasoning about the others. An operation that changes something
 else reads its acting user `FOR SHARE` instead, so that the user is not
 disabled or demoted before it ends.
 
+`internal/web` limits how often passwords are tried, since only there
+strangers can. Finding the user of a session and removing expired ones
+have no actor: the first finds out who that is, and nobody can see the
+second.
+
 ## A page request
 
-1. Go authenticates the session and resolves the account in the URL.
+1. Go refuses requests from other sites, authenticates the session and
+   resolves the account in the URL.
 2. It loads the page's data through the service layer. The result, a
    view, holds the page's name and data.
 3. It sends the view to the renderer, which returns the HTML, the title

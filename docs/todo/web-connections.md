@@ -21,7 +21,6 @@ Users connect their accounts in the browser.
 ## Depends on
 
 - `connections`
-- `web-login`
 - `system-settings`
 
 ## Done when

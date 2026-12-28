@@ -1,8 +1,11 @@
 package web
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -13,6 +16,8 @@ import (
 	"testing/fstest"
 
 	"github.com/go-chi/chi/v5"
+
+	"mikao/internal/service"
 )
 
 var testAssets = fstest.MapFS{
@@ -71,7 +76,7 @@ func TestFrontPage(t *testing.T) {
 	w := httptest.NewRecorder()
 	testHandler(t, srv.URL).ServeHTTP(w, r)
 
-	view := `{"theme":"system","page":{"name":"front","data":{}}}`
+	view := `{"theme":"system","user":null,"page":{"name":"front","data":{}}}`
 	if received != view {
 		t.Errorf("renderer received %s", received)
 	}
@@ -133,7 +138,7 @@ func TestNotFound(t *testing.T) {
 
 func TestViewOfAPage(t *testing.T) {
 	w := get(testHandler(t, ""), pagesAPI+"/", "theme=dark")
-	if got, want := w.Body.String(), `{"theme":"dark","page":{"name":"front","data":{}}}`; got != want {
+	if got, want := w.Body.String(), `{"theme":"dark","user":null,"page":{"name":"front","data":{}}}`; got != want {
 		t.Errorf("got %s", got)
 	}
 	if got := w.Header().Get("Content-Type"); got != "application/json" {
@@ -162,7 +167,7 @@ func (note) PageName() string { return "note" }
 
 func TestTextCannotEndTheData(t *testing.T) {
 	text := "</script><script>alert(1)</script><!-- <SCRIPT ]]> & \u2028 \u2029 \xff"
-	w := servePage(func(*http.Request) (page, error) { return page{data: note{text}}, nil })
+	w := servePage(func(*http.Request, *service.Login) (page, error) { return page{data: note{text}}, nil })
 	_, rest, _ := strings.Cut(w.Body.String(), `<script type="application/json" id="view">`)
 	data, _, _ := strings.Cut(rest, "</script>")
 	if strings.ContainsAny(data, "<>&\u2028\u2029") {
@@ -177,8 +182,36 @@ func TestTextCannotEndTheData(t *testing.T) {
 	}
 }
 
+func TestLoaderErrorsOfTheService(t *testing.T) {
+	var log bytes.Buffer
+	p := &pages{auth: &auth{}, log: slog.New(slog.NewTextHandler(&log, nil))}
+	for _, test := range []struct {
+		err    error
+		status int
+		name   string
+	}{
+		{fmt.Errorf("x: %w", service.ErrNotFound), http.StatusNotFound, "not-found"},
+		{service.ErrNotAllowed, http.StatusNotFound, "not-found"},
+		{&service.InputError{Field: "after", Problem: "does not name a page"}, http.StatusNotFound, "not-found"},
+		{fmt.Errorf("query: %w", context.Canceled), http.StatusInternalServerError, "server-error"},
+	} {
+		r := chi.NewRouter()
+		p.handlePublic(r, "/", func(*http.Request, *service.Login) (page, error) { return page{}, test.err })
+		for _, path := range []string{"/", pagesAPI + "/"} {
+			w := get(r, path)
+			if w.Code != test.status {
+				t.Errorf("%v: status %d", test.err, w.Code)
+			}
+			contains(t, w.Body.String(), `"name":"`+test.name+`"`)
+		}
+	}
+	if log.Len() != 0 {
+		t.Errorf("logged as failures of mikao:\n%s", &log)
+	}
+}
+
 func TestLoaderErrors(t *testing.T) {
-	w := servePage(func(*http.Request) (page, error) { return page{}, errors.New("secret detail") })
+	w := servePage(func(*http.Request, *service.Login) (page, error) { return page{}, errors.New("secret detail") })
 	if w.Code != http.StatusInternalServerError {
 		t.Errorf("status %d", w.Code)
 	}
@@ -189,10 +222,10 @@ func TestLoaderErrors(t *testing.T) {
 }
 
 // servePage serves a page of which load is the loader.
-func servePage(load loader) *httptest.ResponseRecorder {
-	p := &pages{log: slog.New(slog.DiscardHandler)}
+func servePage(load publicLoader) *httptest.ResponseRecorder {
+	p := &pages{auth: &auth{}, log: slog.New(slog.DiscardHandler)}
 	r := chi.NewRouter()
-	p.handle(r, "/", load)
+	p.handlePublic(r, "/", load)
 	return get(r, "/")
 }
 
@@ -224,7 +257,7 @@ func TestBrokenAssets(t *testing.T) {
 		{".vite/manifest.json": {Data: []byte("{")}},
 		{".vite/manifest.json": {Data: []byte("{}")}},
 	} {
-		if _, err := Handler(Options{Assets: files}); err == nil {
+		if _, err := Handler(Options{Assets: files, Log: slog.New(slog.DiscardHandler)}); err == nil {
 			t.Errorf("accepted %v", files)
 		}
 	}

@@ -11,10 +11,13 @@
 | `/a/<user>@<host>/notes/<id>`    | a note and its thread                 |
 | `/a/<user>@<host>/users/<acct>`  | a profile, with followers and following |
 | `/a/<user>@<host>/scheduled`     | scheduled posts                       |
+| `/settings/account`              | one's password and sessions           |
 | `/settings/...`                  | one's own user and connections        |
 | `/admin/...`                     | administration                        |
 | `/api/v1/pages/<path>`           | the view of the page at `/<path>`, as JSON |
 | `/api/v1/accounts/<user>@<host>/...` | JSON API and event stream         |
+| `/api/v1/login`, `/api/v1/logout` | begin and end a session              |
+| `/api/v1/me/...`                 | JSON API for one's own user           |
 
 The account is always part of the URL. The session holds no "current
 account", so tabs with different accounts cannot affect each other. An
@@ -30,7 +33,8 @@ shows which account it posts from.
 
 - One React application in TypeScript, built by Vite for the browser
   and for the renderer.
-- The renderer receives page data and never a key or a session. It does
+- The renderer receives page data and never a key or the token of a
+  session. It does
   not log request bodies, nor error messages, which may quote them.
 - Times are rendered absolutely in UTC and become relative after React
   has taken over the page, so that both renderings agree.
@@ -53,8 +57,14 @@ shows which account it posts from.
 3. Add examples of its data to `web/test/pages.ts`. The tests render
    each on the server and in the browser and compare the two.
 4. Register its URL with `handle` in `internal/web`, with a function
-   that loads the data. It returns `errNotFound` for what doesn't exist
-   or isn't the reader's to see. This serves the document and the JSON.
+   that loads the data. It gets the user who is logged in; others are
+   sent to `/login?next=<path>` and come back afterwards. It returns
+   `errNotFound` for what doesn't exist or isn't the reader's to see.
+   The service's errors can be returned as they are: not found, not
+   allowed and bad input all show the page for "not found".
+   This serves the document and the JSON. `handlePublic` is for the few
+   pages that everybody may see; its function gets no user if there is
+   none.
 
 A page is private, that is not indexed and not stored, unless the
 function gives it a canonical path. Components link to other pages with
@@ -80,6 +90,39 @@ account's server, since mikao has no search.
 
 `make web-samples` shows samples of notes in a browser. They are the
 ones the tests use, and not part of the build.
+
+The view of every page also says who is logged in, as `user`, or `null`.
+The header shows it. It comes with each navigation, so the header is
+right even if the session has ended in the meantime.
+
+### Changing something
+
+The script sends all changes to the JSON API, and `send` in
+`web/src/api.ts` does that. Register the operation in `internal/web`
+with the `handle` of the API, which passes on the user as for pages, and
+read the body with `decode`: JSON of at most 64 KiB with the type
+`application/json`. The service decides what is allowed. A successful
+change without a result answers 204.
+
+Every error has a status that fits and this body:
+
+    {"error": {"code": "invalid", "message": "The name ...", "field": "name"}}
+
+- `code` is for programs and stays the same.
+- `message` is a sentence to show to the reader.
+- `field` is the input to blame, and missing if there is none.
+
+`apiErrors` in `internal/web/api.go` maps all errors, those of the
+service included; whatever it lacks becomes a 500 without details and is
+logged. The status 401 always means that there is no session, never a
+wrong password. The script then loads the document, which leads to the
+login. 429 has a `Retry-After`.
+
+In components, `Form` and `ActionButton` show the messages and do these
+steps. Their buttons are disabled until the script runs. A browser that
+sent a login form by itself would put the password into the URL. Forms
+thus need the script, but not the renderer. After a login or logout the
+browser loads a document, so that nothing private stays in memory.
 
 ## Search engines
 

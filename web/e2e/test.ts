@@ -16,9 +16,9 @@ export const test = base.extend<
 >({
   rendered: [true, { option: true, scope: "worker" }],
   mikao: [
-    async ({ rendered }, use) => {
+    async ({ rendered }, use, { workerIndex }) => {
       const renderer = await startRenderer();
-      const mikao = await startMikao(renderer.port);
+      const mikao = await startMikao(renderer.port, workerIndex);
       if (!rendered) await renderer.stop();
       await use(mikao);
       await mikao.stop();

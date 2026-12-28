@@ -20,9 +20,9 @@ const maxVerifiedBytes = 4 * maxPasswordBytes
 // no such user, if they are disabled, or if the password is wrong, it
 // returns ErrWrongPassword, always after the same work.
 //
-// It records nothing: the login happens when the caller creates the
-// session. That session gets the SessionGeneration of the user returned
-// here, so it is void if the password was changed in between.
+// It records nothing: the login happens when the caller passes the user
+// to StartSession, which refuses if the password was changed in between.
+// The caller also limits how often strangers can try.
 func (s *Service) VerifyLogin(ctx context.Context, name string, password config.Secret) (User, error) {
 	if len(password.Reveal()) > maxVerifiedBytes {
 		return User{}, ErrWrongPassword
@@ -66,14 +66,14 @@ func (s *Service) VerifyLogin(ctx context.Context, name string, password config.
 }
 
 // ChangeOwnPassword changes the password of the acting user, who must
-// know the current one, and ends their sessions. The user it returns has
-// the SessionGeneration for a new session in place of the one in use.
-func (s *Service) ChangeOwnPassword(ctx context.Context, actor Actor, current, password config.Secret) (User, error) {
+// know the current one, and ends their sessions. The session it returns
+// takes the place of the one in use.
+func (s *Service) ChangeOwnPassword(ctx context.Context, actor Actor, current, password config.Secret, client Client) (NewSession, error) {
 	if actor.kind != KindUser {
-		return User{}, ErrNotAllowed
+		return NewSession{}, ErrNotAllowed
 	}
 	if len(current.Reveal()) > maxVerifiedBytes {
-		return User{}, ErrWrongPassword
+		return NewSession{}, ErrWrongPassword
 	}
 	var before db.User
 	err := s.read(ctx, actor, func(op *operation) (err error) {
@@ -81,21 +81,21 @@ func (s *Service) ChangeOwnPassword(ctx context.Context, actor Actor, current, p
 		return err
 	})
 	if err != nil {
-		return User{}, err
+		return NewSession{}, err
 	}
 	ok, err := s.passwords.Verify(ctx, before.PasswordHash, current)
 	if err != nil {
-		return User{}, fmt.Errorf("verify the password: %w", err)
+		return NewSession{}, fmt.Errorf("verify the password: %w", err)
 	}
 	if !ok {
-		return User{}, ErrWrongPassword
+		return NewSession{}, ErrWrongPassword
 	}
 	hash, err := s.hashNew(ctx, password)
 	if err != nil {
-		return User{}, err
+		return NewSession{}, err
 	}
 
-	var after db.User
+	var started NewSession
 	err = s.changeUsers(ctx, actor, func(op *operation) error {
 		user, err := op.visibleUser(ctx, actor.userID)
 		if err != nil {
@@ -106,14 +106,18 @@ func (s *Service) ChangeOwnPassword(ctx context.Context, actor Actor, current, p
 		if user.SessionGeneration != before.SessionGeneration {
 			return ErrWrongPassword
 		}
-		after, err = op.ChangeUserPassword(ctx, db.ChangeUserPasswordParams{ID: user.ID, PasswordHash: hash})
+		user, err = op.ChangeUserPassword(ctx, db.ChangeUserPasswordParams{ID: user.ID, PasswordHash: hash})
 		if err != nil {
 			return writeError(err)
+		}
+		started.User = newUser(user)
+		if started.Token, err = op.startSession(ctx, user, client); err != nil {
+			return err
 		}
 		return op.record(ctx, ActionUserChangePassword, &user.ID, user.Name, nil)
 	})
 	if err != nil {
-		return User{}, err
+		return NewSession{}, err
 	}
-	return newUser(after), nil
+	return started, nil
 }

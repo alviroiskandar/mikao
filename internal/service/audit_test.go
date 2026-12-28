@@ -32,7 +32,7 @@ func TestAuditLog(t *testing.T) {
 	_, enableErr := f.EnableUser(ctx, actor, alice.ID)
 	_, roleErr := f.ChangeRole(ctx, actor, alice.ID, authz.Admin)
 	_, resetErr := f.ResetPassword(ctx, actor, alice.ID, newSecret)
-	_, changeErr := f.ChangeOwnPassword(ctx, service.AsUser(alice.ID), newSecret, goodSecret)
+	_, changeErr := f.ChangeOwnPassword(ctx, service.AsUser(alice.ID), newSecret, goodSecret, laptop)
 	err = errors.Join(renameErr, disableErr, disableAgainErr, enableErr, roleErr, resetErr, changeErr,
 		f.DeleteUser(ctx, actor, alice.ID), f.DeleteUser(ctx, commandLine, boss.ID))
 	if err != nil {

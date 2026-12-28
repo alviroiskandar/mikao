@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { type Navigate, pathOf } from "./Link";
+import { type Navigation, pathOf } from "./Link";
 import type { View } from "./pagedata.gen";
 import { isKnown } from "./pages";
 
@@ -12,6 +12,10 @@ async function fetchView(href: string, signal: AbortSignal): Promise<View> {
   const response = await fetch(`/api/v1/pages${url.pathname}${url.search}`, {
     signal,
   });
+  // The document redirects to the login, or wherever the page is.
+  if (response.status === 401 || response.status === 409) {
+    throw new Error("page needs a document");
+  }
   // Pages such as "not found" come with an error status.
   const view: View = await response.json();
   if (!isKnown(view.page)) {
@@ -24,7 +28,7 @@ async function fetchView(href: string, signal: AbortSignal): Promise<View> {
  * Holds the current view and changes it on navigation. Where that fails,
  * the browser loads the document itself, through leave.
  */
-export function useNavigation(initial: View, leave: Navigate) {
+export function useNavigation(initial: View, leave: Navigation["leave"]) {
   const [view, setView] = useState(initial);
   const [loading, setLoading] = useState(false);
   const running = useRef<AbortController>(null);
@@ -72,5 +76,10 @@ export function useNavigation(initial: View, leave: Navigate) {
     };
   }, []);
 
-  return { view, loading, navigate: (href: string) => void show(href, true) };
+  return {
+    view,
+    loading,
+    navigate: (href: string) => void show(href, true),
+    reload: () => void show(location.href, false),
+  };
 }

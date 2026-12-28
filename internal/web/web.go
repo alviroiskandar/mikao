@@ -9,11 +9,14 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/redis/go-redis/v9"
 
+	"mikao/internal/service"
 	"mikao/internal/web/pagedata"
 )
 
@@ -33,8 +36,16 @@ const contentSecurityPolicy = "default-src 'none'; " +
 // Options is what Handler needs.
 type Options struct {
 	// Origin is the public scheme and host, for canonical URLs. They are
-	// left out if it is empty.
+	// left out if it is empty. Requests from it are never taken for
+	// ones from another site.
 	Origin string
+	// Service runs the operations.
+	Service *service.Service
+	// Redis counts failed logins, or is nil to count only in memory.
+	Redis *redis.Client
+	// TrustedProxies may say in X-Forwarded-For where a request came
+	// from.
+	TrustedProxies []netip.Prefix
 	// RendererURL is where the renderer listens. If it is empty, browsers
 	// render every page.
 	RendererURL string
@@ -52,13 +63,19 @@ func Handler(o Options) (http.Handler, error) {
 	if o.Assets == nil {
 		o.Log.Warn("built without the files for the browser, pages have no script or style")
 	}
-	p := &pages{origin: o.Origin, assets: built, log: o.Log}
+	checkOrigin, err := sameOrigin(o.Origin, o.Log)
+	if err != nil {
+		return nil, err
+	}
+	auth := &auth{o.Service, &addresses{proxies: o.TrustedProxies, log: o.Log}}
+	api := &api{auth, o.Log}
+	p := &pages{auth: auth, origin: o.Origin, assets: built, log: o.Log}
 	if o.RendererURL != "" {
 		p.renderer = newRenderer(o.RendererURL, o.Log)
 	}
 
 	r := chi.NewRouter()
-	r.Use(middleware.GetHead, securityHeaders)
+	r.Use(middleware.GetHead, securityHeaders, checkOrigin)
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("ok\n"))
@@ -69,12 +86,19 @@ func Handler(o Options) (http.Handler, error) {
 	// An older page may ask for a file that is gone; a script needs no
 	// document for an answer.
 	r.Get("/assets/*", missing)
-	r.Get("/api/*", missing)
+	r.HandleFunc("/api/*", func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, r, o.Log, errNotFound)
+	})
 
-	p.handle(r, "/", func(*http.Request) (page, error) {
+	p.handlePublic(r, "/", func(_ *http.Request, login *service.Login) (page, error) {
+		if login != nil {
+			return page{data: pagedata.Start{}}, nil
+		}
 		return page{data: pagedata.Front{}, canonical: "/"}, nil
 	})
-	p.handle(r, "/*", func(*http.Request) (page, error) {
+	account := &account{auth, newThrottle(o.Redis, o.Log)}
+	account.register(r, p, api)
+	p.handlePublic(r, "/*", func(*http.Request, *service.Login) (page, error) {
 		return page{}, errNotFound
 	})
 	return r, nil

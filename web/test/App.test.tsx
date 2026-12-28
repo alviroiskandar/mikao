@@ -8,6 +8,7 @@ import type { Page, View } from "../src/pagedata.gen";
 
 const viewOf = (name: Page["name"]): View => ({
   theme: "system",
+  user: null,
   page: { name, data: {} } as Page,
 });
 
@@ -98,6 +99,11 @@ test.each([
   ["the network fails", () => Promise.reject(new TypeError("offline"))],
   ["the answer is not JSON", async () => new Response("bad gateway")],
   [
+    "the reader has to log in",
+    async () =>
+      Response.json({ error: { code: "not_logged_in" } }, { status: 401 }),
+  ],
+  [
     "the page is unknown",
     async () => Response.json({ theme: "system", page: { name: "new" } }),
   ],
@@ -106,6 +112,16 @@ test.each([
   await click();
   expect(leave).toHaveBeenCalledWith(new URL("/", location.href).href);
   expect(location.pathname).toBe("/missing");
+});
+
+test("the header follows the view", async () => {
+  const header = () => document.querySelector("header")?.textContent;
+  expect(header()).toContain("Log in");
+  const user = { name: "alice" };
+  fetched.mockResolvedValue(Response.json({ ...viewOf("start"), user }));
+  await click();
+  expect(header()).toContain("alice");
+  expect(header()).not.toContain("Log in");
 });
 
 test("clicks that open a tab are left to the browser", async () => {

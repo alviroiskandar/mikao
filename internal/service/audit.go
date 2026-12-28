@@ -17,6 +17,7 @@ type Action string
 
 // The actions on users.
 const (
+	ActionUserLogin          Action = "user.login"
 	ActionUserCreate         Action = "user.create"
 	ActionUserRename         Action = "user.rename"
 	ActionUserDisable        Action = "user.disable"

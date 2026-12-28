@@ -2,8 +2,8 @@
 
 ## PostgreSQL
 
-Everything that must survive: users, sessions, connections, scheduled
-posts, system settings and the audit log. Rows are identified by UUIDv7.
+Everything that must survive: users, sessions, known browsers,
+connections, scheduled posts, system settings and the audit log. Rows are identified by UUIDv7.
 
 Misskey content is not stored. The exceptions are the user name, display
 name and avatar URL of connected accounts, and the text of posts that
@@ -23,6 +23,9 @@ is a backup. `mikao serve` refuses to start on a schema it does not
 match, whether older or newer. The first migration only checks that the
 database uses UTF-8.
 
+`mikao serve` removes ended sessions and expired browsers when it starts
+and every hour. Nothing depends on that: queries leave them out.
+
 Queries are written in SQL in `internal/db/queries` and turned into Go
 by sqlc: `make generate` after changing one or the schema. The type
 `uuid` becomes the standard library's, whose `NewV7` makes the ids.
@@ -34,5 +37,12 @@ throttling counters, and messages by which the command line tells the
 server about a change, such as a disabled connection. The server also
 rereads that state periodically, since such a message can be lost.
 
-If Redis is down, mikao works without its cache and counts login
-failures in memory.
+If Redis is down, mikao works without its cache. Login failures are
+always counted in memory too, and the higher count is used, so neither
+the loss of Redis nor a restart of mikao alone forgets any. Commands get
+half a second. After several failures only one request every few seconds
+tries Redis, like with the renderer.
+
+`MIKAO_REDIS_URL` names the server, and may be left out to do without.
+The password is given apart from it, like that of PostgreSQL, in
+`MIKAO_REDIS_PASSWORD` or `MIKAO_REDIS_PASSWORD_FILE`.

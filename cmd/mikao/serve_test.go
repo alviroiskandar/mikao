@@ -14,6 +14,8 @@ import (
 	"mikao/internal/config"
 	"mikao/internal/db"
 	"mikao/internal/dbtest"
+	"mikao/internal/password"
+	"mikao/internal/service"
 )
 
 // serve runs "mikao serve" until it logs that it listens, stops it, and
@@ -52,6 +54,43 @@ func TestServe(t *testing.T) {
 	}
 }
 
+// Redis holds nothing that mikao could not do without.
+func TestServeWhileRedisIsDown(t *testing.T) {
+	useDatabase(t, dbtest.Migrated(t))
+	t.Setenv("MIKAO_REDIS_URL", "redis://127.0.0.1:1")
+	if logged, err := serve(t); err != nil || !strings.Contains(logged, "listening") {
+		t.Errorf("got error %v and the log:\n%s", err, logged)
+	}
+}
+
+func TestCleanUpRunsAtOnceAndStops(t *testing.T) {
+	pool := dbtest.New(t)
+	_, err := pool.Exec(t.Context(), `
+		WITH u AS (
+			INSERT INTO users (id, name, role, password_hash)
+			VALUES (gen_random_uuid(), 'alice', 'user', '') RETURNING id
+		)
+		INSERT INTO sessions (id, user_id, token_hash, generation, address, user_agent, expires_at)
+		SELECT gen_random_uuid(), id, '', 1, '::1', '', now() FROM u`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop := cleanUp(t.Context(), service.New(pool, password.Default()), slog.New(slog.DiscardHandler))
+	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		var left int
+		if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM sessions").Scan(&left); err != nil {
+			t.Fatal(err)
+		}
+		if left == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the ended session is still there")
+		}
+	}
+	stop()
+}
+
 func TestServeRefusesAnOutdatedSchema(t *testing.T) {
 	useDatabase(t, dbtest.Empty(t, ""))
 	logged, err := serve(t)
@@ -64,14 +103,14 @@ func TestServeRefusesAnOutdatedSchema(t *testing.T) {
 }
 
 func TestServeHidesAWrongPassword(t *testing.T) {
-	const password = "hunter2"
+	const wrong = "hunter2"
 	useDatabase(t, dbtest.Empty(t, ""))
-	t.Setenv("MIKAO_DATABASE_PASSWORD", password)
+	t.Setenv("MIKAO_DATABASE_PASSWORD", wrong)
 	logged, err := serve(t)
 	if err == nil {
 		t.Fatal("got no error")
 	}
-	if strings.Contains(err.Error()+logged, password) {
+	if strings.Contains(err.Error()+logged, wrong) {
 		t.Errorf("the password shows in %q or the log:\n%s", err, logged)
 	}
 }
