@@ -34,7 +34,6 @@ The Misskey client updates live.
 ## Depends on
 
 - `notifications`
-- `note-actions`
 
 ## Done when
 

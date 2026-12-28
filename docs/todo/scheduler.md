@@ -21,7 +21,7 @@ Scheduling is part of the first version.
 
 ## Depends on
 
-- `note-actions`
+Nothing.
 
 ## Done when
 

@@ -8,10 +8,10 @@ does everything the web interface does.
 ## State
 
 mikao is being built: users can log in, change their password, end their
-sessions, connect Misskey accounts and read timelines and threads with
-them, but not post yet. Administrators manage users and their
-connections, read the audit log and change the system settings. All of
-this is possible on the command line too.
+sessions, connect Misskey accounts, read timelines and threads with
+them, post, reply, renote, react and vote. Administrators manage users
+and their connections, read the audit log and change the system
+settings. All of this is possible on the command line too.
 
 ## Documentation
 
