@@ -1,0 +1,34 @@
+.scheduled {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scheduled > li {
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.scheduled p {
+  margin: 0 0 0.4rem;
+}
+
+/* Only the start; the page for changing it has all of it. */
+.scheduled-text {
+  max-height: 9.6rem;
+  overflow: hidden;
+  white-space: pre-wrap;
+}
+
+.composer .twice {
+  min-width: 0;
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.composer input[type="datetime-local"] {
+  justify-self: start;
+  max-width: 100%;
+}

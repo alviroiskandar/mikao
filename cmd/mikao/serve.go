@@ -88,6 +88,7 @@ func serveCommand() *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("listen: %w", err)
 			}
+			defer runScheduler(cmd.Context(), svc, log)()
 			return web.Serve(cmd.Context(), ln, handler, log)
 		},
 	}
@@ -112,6 +113,22 @@ func cleanUp(ctx context.Context, svc *service.Service, log *slog.Logger) (stop 
 			}
 		}
 	})
+	return func() {
+		cancel()
+		running.Wait()
+	}
+}
+
+// schedulerInterval is how often mikao looks for scheduled posts that are
+// due, and so how late they are at most if nothing is in the way.
+const schedulerInterval = 5 * time.Second
+
+// runScheduler sends scheduled posts until ctx ends or the function it
+// returns is called, which waits for those that are being sent.
+func runScheduler(ctx context.Context, svc *service.Service, log *slog.Logger) (stop func()) {
+	ctx, cancel := context.WithCancel(ctx)
+	var running sync.WaitGroup
+	running.Go(func() { svc.RunScheduler(ctx, schedulerInterval, log) })
 	return func() {
 		cancel()
 		running.Wait()

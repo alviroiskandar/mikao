@@ -45,8 +45,8 @@ TLS is ended by a reverse proxy in front of `mikao serve`
 one operation in `internal/service` and presents the result. Neither
 touches the database or Misskey itself.
 
-Every operation takes an actor: a logged-in user, the command line, or
-the scheduler. The service decides from the actor what is allowed, and
+Every operation takes an actor: a logged-in user or the command line. The
+scheduler acts as the owner of each post. The service decides from the actor what is allowed, and
 the audit log records it. Automation will be one more kind of actor.
 
 An operation checks its input and does what takes long, such as hashing

@@ -179,8 +179,9 @@ func accountRemoveCommand(owner *string) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "remove <account>",
 		Short: "Remove a connection and revoke its key",
-		Long: "Remove a connection and revoke its key on the server. The connection is\n" +
-			"removed even if that fails. It asks first; without a terminal it needs --yes.\n" +
+		Long: "Remove a connection and revoke its key on the server. Its scheduled posts\n" +
+			"are deleted and never sent. The connection is removed even if the key cannot be\n" +
+			"revoked. It asks first; without a terminal it needs --yes.\n" +
 			"With --json it prints the connection that is gone, and in keyRevoked whether\n" +
 			"the key was revoked.",
 		Args: cobra.ExactArgs(1),

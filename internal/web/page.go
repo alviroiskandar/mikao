@@ -135,6 +135,11 @@ func (p *pages) load(r *http.Request, load publicLoader) (shown, error) {
 	view := pagedata.NewView(theme(r), user, found.data)
 	if account != nil {
 		current := newAccount(*account)
+		for _, other := range accounts {
+			if other.ID == current.ID {
+				current.ScheduledProblems = other.ScheduledProblems
+			}
+		}
 		view.Account = &current
 	}
 	view.Accounts = accounts

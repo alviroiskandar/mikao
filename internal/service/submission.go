@@ -57,7 +57,8 @@ type Posted struct {
 // returns that one. content is what makes the note another one. prepare
 // checks it and says what to send; as long as it fails, nothing is sent.
 //
-// The error is ErrStillSending or ErrKeyUsed if the key is taken, or
+// The error is ErrStillSending, ErrKeyUsed or ErrAlreadyScheduled if the key
+// is taken, or
 // misskey.ErrOutcomeUnknown if nobody knows whether the note was posted.
 // After any other error it was not, and the key can be used again.
 //
@@ -142,6 +143,10 @@ func (a *activeAccount) submitted(ctx context.Context, keyHash, contentHash []by
 	case err != nil:
 		return Posted{}, fmt.Errorf("look for an earlier request: %w", err)
 	case !bytes.Equal(earlier.ContentHash, contentHash):
+		_, err := db.New(a.service.pool).FindScheduledPostByKey(ctx, db.FindScheduledPostByKeyParams{ConnectionID: a.connection.ID, KeyHash: keyHash})
+		if err == nil {
+			return Posted{}, ErrAlreadyScheduled
+		}
 		return Posted{}, ErrKeyUsed
 	case earlier.NoteID != "":
 		n, err := a.Note(ctx, earlier.NoteID)

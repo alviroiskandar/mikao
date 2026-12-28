@@ -10,9 +10,12 @@ import type {
   MisskeyUser,
   NoteFile,
   Posted,
+  ScheduledPost,
   Target,
   Visibility,
 } from "../pagedata.gen";
+import { TimeField } from "../scheduled/TimeField";
+import { chosen, nextHour, scheduleOf } from "../scheduled/time";
 import { useUnsent } from "../unsent";
 import { AttachmentList } from "./Attachments";
 import { acct, useAccountPages } from "./account";
@@ -21,10 +24,12 @@ import {
   asAnother,
   type Draft,
   type DraftFile,
+  draftOf,
   draftStorage,
   isEmpty,
   lengthOf,
   newDraft,
+  planOf,
   postOf,
 } from "./draft";
 import { EmojiPicker } from "./EmojiPicker";
@@ -47,6 +52,10 @@ interface Props {
   composer: ComposerData;
   /** Runs once the note is posted. The composer is empty again then. */
   posted: (posted: Posted) => void;
+  /** Runs once the note is scheduled or, if there is an edited, saved. */
+  scheduled: (post: ScheduledPost) => void;
+  /** The scheduled post to change, if it is no new note. */
+  edited?: ScheduledPost;
   /** Closes the composer. The draft is kept. */
   close?: () => void;
 }
@@ -63,11 +72,18 @@ function Fields({
   account,
   composer,
   posted,
+  scheduled,
+  edited,
   close,
 }: Props & { account: Account }) {
   const { target, textLimit, fileLimit } = composer;
   const ready = useReady();
-  const [draft, setDraft] = useState(() => newDraft(target));
+  const storage = draftStorage(account, composer, edited);
+  const [draft, setDraft] = useState(() =>
+    edited ? draftOf(edited) : newDraft(target),
+  );
+  /** The post that is changed, as it is. */
+  const [before, setBefore] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -79,10 +95,18 @@ function Fields({
   const change = (changes: Partial<Draft>) =>
     setDraft((last) => ({ ...last, ...changes }));
 
+  const changed = edited
+    ? before !== "" && JSON.stringify(draft) !== before
+    : !isEmpty(draft);
   // biome-ignore lint/correctness/useExhaustiveDependencies: once; the account and the target never change
   useEffect(() => {
-    const stored = draftStorage(account, composer).load();
-    if (stored) setDraft(stored);
+    const stored = storage.load();
+    if (edited) {
+      // The server does not know the time zone.
+      const now = { ...draft, schedule: scheduleOf(new Date(edited.at)) };
+      setBefore(JSON.stringify(now));
+      setDraft(stored ?? now);
+    } else if (stored) setDraft(stored);
   }, []);
   useEffect(() => {
     if (ready && inPlace) textarea.current?.focus();
@@ -90,7 +114,10 @@ function Fields({
   // biome-ignore lint/correctness/useExhaustiveDependencies: only the draft changes
   useEffect(() => {
     // The first time, the draft that is stored has not been read yet.
-    if (loaded.current) draftStorage(account, composer).save(draft);
+    if (loaded.current) {
+      if (edited && !changed) storage.remove(draft);
+      else storage.save(draft);
+    }
     loaded.current = true;
   }, [draft]);
 
@@ -108,7 +135,7 @@ function Fields({
       ],
     })),
   );
-  useUnsent(uploading || !isEmpty(draft));
+  useUnsent(uploading || changed);
 
   function attach(files: File[]) {
     const room = maxFiles - draft.files.length - uploads.length;
@@ -150,8 +177,41 @@ function Fields({
     return files;
   }
 
+  /** Asks mikao to do with the draft what its author wants. */
+  async function ask(sending: Draft, at: Date | null) {
+    const base = accountApi(account);
+    if (edited && at) {
+      const { id, version } = edited;
+      const plan = planOf(sending, target, at);
+      const answer = await send<ScheduledPost>(
+        "PUT",
+        `${base}/scheduled/${id}`,
+        { version, ...plan },
+      );
+      return () => scheduled(answer);
+    }
+    const which = { key: sending.key, connection: account.id };
+    if (at) {
+      const answer = await send<ScheduledPost>("POST", `${base}/scheduled`, {
+        ...which,
+        ...planOf(sending, target, at),
+      });
+      return () => scheduled(answer);
+    }
+    const answer = await send<Posted>("POST", `${base}/notes`, {
+      ...which,
+      post: postOf(sending, target),
+    });
+    return () => posted(answer);
+  }
+
   async function submit() {
     if (running.current) return;
+    const time = draft.schedule && chosen(draft.schedule);
+    if (time?.problem) {
+      setError(time.problem);
+      return;
+    }
     running.current = true;
     setBusy(true);
     setError("");
@@ -162,28 +222,25 @@ function Fields({
       sending = { ...draft, files: await describeFiles() };
       // Written down first: if the page goes now, the draft must not look
       // as if it had never been sent.
-      sending.sentAt ??= Date.now();
-      draftStorage(account, composer).save(sending);
+      // Changing a post twice does no harm.
+      if (!edited) sending.sentAt ??= Date.now();
+      storage.save(sending);
       setDraft(sending);
       asked = true;
-      const answer = await send<Posted>(
-        "POST",
-        `${accountApi(account)}/notes`,
-        {
-          key: sending.key,
-          connection: account.id,
-          post: postOf(sending, target),
-        },
-      );
-      draftStorage(account, composer).remove(sending);
-      setDraft(newDraft(target));
+      const done = await ask(sending, time?.at ?? null);
+      storage.remove(sending);
+      if (edited) {
+        // It is as it was before for the question whether to leave.
+        setBefore(JSON.stringify(sending));
+      } else setDraft(newDraft(target));
       setPicking(false);
-      posted(answer);
+      done();
     } catch (caught) {
       const code = caught instanceof ApiError ? caught.code : "";
-      if (asked) {
+      if (asked && !edited) {
         setDraft({
           ...sending,
+          scheduled: code === "already_scheduled",
           unknown: code === "outcome_unknown" || code === "key_used",
           // Another answer says that this time nothing was posted. It says
           // nothing about an earlier time that had no answer.
@@ -195,7 +252,9 @@ function Fields({
         code === "not_logged_in"
           ? `You are not logged in any more. ${
               draft.sentAt === null
-                ? "Nothing was posted."
+                ? edited
+                  ? "Nothing was changed."
+                  : "Nothing was posted."
                 : "This may have been posted when you sent it before: look at your notes first."
             } Your text is still on this page, but no longer kept as a draft: copy it if you need it, then log in again.`
           : asked
@@ -208,23 +267,33 @@ function Fields({
     }
   }
 
-  const { visibility, cw, poll, localOnly, sentAt, unknown } = draft;
+  const { visibility, cw, poll, localOnly, schedule, sentAt, unknown } = draft;
   const length = lengthOf(draft.text);
   const tooLong = textLimit > 0 && length > textLimit;
   const id = target?.note.id ?? "new";
+  const label = edited ? "Scheduled post" : labelOf(target);
+  const discard = () => {
+    storage.remove(draft);
+    setDraft(newDraft(target));
+    setError("");
+  };
+  const again = () => {
+    setDraft(asAnother(draft));
+    setError("");
+  };
   return (
     <form
       className="composer"
       method="post"
-      aria-label={labelOf(target)}
+      aria-label={label}
       aria-busy={busy}
       onSubmit={(event) => {
         event.preventDefault();
-        if (!unknown) void submit();
+        if (!unknown && !draft.scheduled) void submit();
       }}
     >
       <p>
-        {labelOf(target)} as <Name account={account} />
+        {label} as <Name account={account} />
       </p>
       <fieldset disabled={!ready || busy}>
         {target && <About target={target} />}
@@ -337,27 +406,31 @@ function Fields({
           disabled={target?.localOnly === true}
           change={(localOnly) => change({ localOnly })}
         />
+        {!edited && (
+          <Switch
+            label="Post it later"
+            checked={schedule !== null}
+            change={(on) => change({ schedule: on ? nextHour() : null })}
+          />
+        )}
+        {schedule && (
+          <TimeField
+            schedule={schedule}
+            change={(schedule) => change({ schedule })}
+          />
+        )}
         {error && <Problem text={error} />}
         {unknown ? (
-          <Unknown
-            target={target}
-            discard={() => {
-              draftStorage(account, composer).remove(draft);
-              setDraft(newDraft(target));
-              setError("");
-            }}
-            again={() => {
-              setDraft(asAnother(draft));
-              setError("");
-            }}
-          />
+          <Unknown target={target} discard={discard} again={again} />
+        ) : draft.scheduled ? (
+          <AlreadyScheduled discard={discard} again={again} />
         ) : (
           <>
             {sentAt !== null && !busy && (
               <p>
-                There was no answer when this was sent, so it may be posted
-                already. You can safely send it again: mikao posts this draft
-                only once.
+                There was no answer when this was sent, so it may be posted or
+                scheduled already. You can safely send it again: mikao posts
+                this draft only once.
               </p>
             )}
             <div className="actions">
@@ -365,7 +438,8 @@ function Fields({
                 type="submit"
                 disabled={uploading || tooLong || isEmpty(draft)}
               >
-                Post as {account.address}
+                {edited ? "Save" : schedule ? "Schedule" : "Post"} as{" "}
+                {account.address}
               </button>
               {close && (
                 <button type="button" onClick={close}>
@@ -514,10 +588,37 @@ function Recipients({ account, target, chosen, change }: RecipientsProps) {
   );
 }
 
-interface UnknownProps {
-  target: Target | null;
+interface AgainProps {
   discard: () => void;
   again: () => void;
+}
+
+/** The draft was scheduled before, and has perhaps been changed since. */
+function AlreadyScheduled({ discard, again }: AgainProps) {
+  const pages = useAccountPages();
+  return (
+    <div className="notice">
+      <p>
+        You can change it among{" "}
+        <a href={pages.scheduled} target="_blank" rel="noreferrer">
+          the scheduled posts
+        </a>
+        . What is written here is not saved there.
+      </p>
+      <div className="actions">
+        <button type="button" onClick={discard}>
+          Discard this draft
+        </button>
+        <button type="button" onClick={again}>
+          Make it another note
+        </button>
+      </div>
+    </div>
+  );
+}
+
+interface UnknownProps extends AgainProps {
+  target: Target | null;
 }
 
 /** Leaves it to the reader to find out whether a note was posted. */

@@ -279,6 +279,11 @@ dialog h2 {
   text-align: center;
 }
 
+/* How many scheduled posts were not posted as planned. */
+.unread.problems {
+  background: var(--problem);
+}
+
 /* So that it does not look like that of the account beside it. */
 .elsewhere {
   color: var(--muted);

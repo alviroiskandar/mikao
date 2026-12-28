@@ -4,6 +4,7 @@ import { useAccounts } from "./accounts";
 import { Link } from "./Link";
 import { AccountPath, useAccountPages } from "./notes/account";
 import type { Page, TimelineName } from "./pagedata.gen";
+import { ProblemMark } from "./scheduled/ProblemMark";
 import { UnreadMark, useUnread, useUnreadOf } from "./unread";
 
 interface Section {
@@ -21,6 +22,7 @@ export const timelineLabels: Record<TimelineName, string> = {
 };
 
 const notifications = "/notifications";
+const scheduled = "/scheduled";
 /** Only shown while somebody waits for an answer. */
 const followRequests = "/follow-requests";
 
@@ -46,6 +48,11 @@ const sections: Section[] = [
     label: "Write",
     isShown: (page) => page.name === "compose",
   },
+  {
+    path: scheduled,
+    label: "Scheduled",
+    isShown: (page) => ["scheduled", "edit-scheduled"].includes(page.name),
+  },
 ];
 
 /** Leads to the parts of the account whose page is shown. */
@@ -69,6 +76,12 @@ export function AccountNavigation({ page }: { page: Page }) {
             <>
               {" "}
               <UnreadMark count={unread} />
+            </>
+          )}
+          {path === scheduled && current !== null && (
+            <>
+              {" "}
+              <ProblemMark count={current.scheduledProblems} />
             </>
           )}
         </Link>

@@ -151,15 +151,15 @@ comes with live updates.
 
 ## The end of a key
 
-- **Removing a connection** cancels its scheduled posts, asks Misskey to
-  revoke the key, and then deletes the connection whether or not that
+- **Removing a connection** asks Misskey to revoke the key, and then
+  deletes the connection with its scheduled posts, whether or not that
   succeeded. This goes on if the browser is closed meanwhile. If an
   administrator disables the connection during that time, it stays, with
   a key that no longer works.
 - **Replacing a key** revokes the old one afterwards, unless it is the
   same.
-- **Deleting a user** deletes their connections with them and then asks
-  the servers to revoke the keys
+- **Deleting a user** deletes their connections and scheduled posts with
+  them and then asks the servers to revoke the keys
   ([decision](decisions/2026-12-28-keys-of-deleted-users.md)).
 
 Whoever asked for it is told which keys may still be valid; their user

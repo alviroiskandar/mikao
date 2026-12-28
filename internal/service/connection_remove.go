@@ -52,10 +52,14 @@ func (s *Service) RemoveConnection(ctx context.Context, actor Actor, id uuid.UUI
 		if err := op.checkRemovable(c); err != nil {
 			return err
 		}
+		details := c.details()
+		// They are deleted with it.
+		if err := op.addScheduled(deleting, id, details); err != nil {
+			return err
+		}
 		if err := op.DeleteConnection(deleting, id); err != nil {
 			return connectionWriteError(err)
 		}
-		details := c.details()
 		details["revoked"] = "yes"
 		if result.Err != nil || c.KeyGeneration != before.KeyGeneration {
 			details["revoked"] = "no"

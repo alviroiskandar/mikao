@@ -348,6 +348,38 @@ func (q *Queries) GetConnection(ctx context.Context, id uuid.UUID) (Connection, 
 	return i, err
 }
 
+const getConnectionForShare = `-- name: GetConnectionForShare :one
+SELECT id, owner_id, origin, host, remote_id, username, display_name, avatar_url, encrypted_key, encryption_key_id, key_generation, permissions_granted, permissions_missing, permissions_unknown, disabled_by_owner, disabled_by_administrator, key_refused, created_at, checked_at FROM connections WHERE id = $1 FOR SHARE
+`
+
+// It does not change before the end of the transaction.
+func (q *Queries) GetConnectionForShare(ctx context.Context, id uuid.UUID) (Connection, error) {
+	row := q.db.QueryRow(ctx, getConnectionForShare, id)
+	var i Connection
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.Origin,
+		&i.Host,
+		&i.RemoteID,
+		&i.Username,
+		&i.DisplayName,
+		&i.AvatarUrl,
+		&i.EncryptedKey,
+		&i.EncryptionKeyID,
+		&i.KeyGeneration,
+		&i.PermissionsGranted,
+		&i.PermissionsMissing,
+		&i.PermissionsUnknown,
+		&i.DisabledByOwner,
+		&i.DisabledByAdministrator,
+		&i.KeyRefused,
+		&i.CreatedAt,
+		&i.CheckedAt,
+	)
+	return i, err
+}
+
 const getConnectionForUpdate = `-- name: GetConnectionForUpdate :one
 SELECT id, owner_id, origin, host, remote_id, username, display_name, avatar_url, encrypted_key, encryption_key_id, key_generation, permissions_granted, permissions_missing, permissions_unknown, disabled_by_owner, disabled_by_administrator, key_refused, created_at, checked_at FROM connections WHERE id = $1 FOR UPDATE
 `

@@ -54,6 +54,25 @@ type MiauthSession struct {
 	ExpiresAt    time.Time
 }
 
+type ScheduledPost struct {
+	ID            uuid.UUID
+	ConnectionID  uuid.UUID
+	KeyHash       []byte
+	State         string
+	Content       []byte
+	DueAt         time.Time
+	NextTryAt     time.Time
+	Attempts      int32
+	Version       int64
+	Claim         *uuid.UUID
+	ClaimedAt     time.Time
+	Problem       string
+	ProblemDetail string
+	NoteID        string
+	CreatedAt     time.Time
+	ChangedAt     time.Time
+}
+
 type Session struct {
 	ID         uuid.UUID
 	UserID     uuid.UUID

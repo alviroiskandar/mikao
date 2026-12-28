@@ -3,13 +3,18 @@ import { useEffect, useState } from "react";
 import { accountApi, useAccounts } from "../accounts";
 import { ApiError, send } from "../api";
 import { Problem } from "../Form";
-import type { Composer as ComposerData, Posted } from "../pagedata.gen";
+import type {
+  Composer as ComposerData,
+  Posted,
+  ScheduledPost,
+} from "../pagedata.gen";
 import { Composer } from "./Composer";
 
 interface Props {
   noteId: string;
   quote: boolean;
   posted: (posted: Posted) => void;
+  scheduled: (post: ScheduledPost) => void;
   close: () => void;
 }
 
@@ -17,7 +22,13 @@ interface Props {
  * A composer for a reply or a quote below the note. It asks for the note
  * again, so that its visibility is the current one.
  */
-export function ComposeHere({ noteId, quote, posted, close }: Props) {
+export function ComposeHere({
+  noteId,
+  quote,
+  posted,
+  scheduled,
+  close,
+}: Props) {
   const { current } = useAccounts();
   const [composer, setComposer] = useState<ComposerData | null>(null);
   const [error, setError] = useState("");
@@ -45,7 +56,12 @@ export function ComposeHere({ noteId, quote, posted, close }: Props) {
   return (
     <div className="composer-place">
       {composer && (
-        <Composer composer={composer} posted={posted} close={close} />
+        <Composer
+          composer={composer}
+          posted={posted}
+          scheduled={scheduled}
+          close={close}
+        />
       )}
       {composer === null && !error && <p role="status">Loading...</p>}
       {error && (

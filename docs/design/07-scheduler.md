@@ -1,28 +1,121 @@
 # 7. Scheduled posts
 
-mikao schedules posts itself. Misskey can too, but its default policy
-allows an account one scheduled note, and automation will need a
-scheduler in any case. In exchange, posts scheduled here do not appear
-in Misskey's own list, and they are sent late if mikao was not running.
+mikao schedules posts itself
+([decision](decisions/2026-12-28-own-scheduler.md)). Misskey can too, but
+its default policy allows an account one scheduled note, and automation
+will need a scheduler in any case. In exchange, posts scheduled here do not
+appear in Misskey's own list, and they are sent late if mikao was not
+running.
 
 A post is in one of these states:
 
-- **pending**: waiting for its time; can be edited or cancelled
-- **sending**: claimed by the scheduler
-- **posted**: with the id of the note
-- **failed**: Misskey refused it; the reason is shown
-- **unknown**: sent, but no answer came
-- **cancelled**
+| State       | Meaning                                     | What its owner can do |
+|-------------|---------------------------------------------|-----------------------|
+| `pending`   | waits for its time                          | change, cancel        |
+| `sending`   | the server is being asked                   | wait                  |
+| `posted`    | with the id of the note                     |                       |
+| `failed`    | it was not posted, and will not be by itself | change, send now, discard |
+| `unknown`   | it may have been posted or not              | say which, discard    |
+| `cancelled` |                                             |                       |
 
-The scheduler claims due posts with `FOR UPDATE SKIP LOCKED` and commits
-the `sending` state before calling Misskey. A post found in `sending`
-after a restart becomes `unknown`: it may or may not have been posted.
-It is never sent again by itself. The user looks and decides.
+- `internal/service/scheduled.go` has the operations, and `scheduler.go`
+  what sends the posts.
+- What is posted is a `service.Post` ([section 5](05-misskey-access.md)).
+  The end of a poll counts from the time of posting.
+- The text is deleted once the post is posted or cancelled. What is left
+  is forgotten after a week.
+- What the server would refuse is refused when the post is scheduled or
+  changed, such as a text that is too long. It is checked again before the
+  post is sent.
 
-- What is posted is a `service.Post`
-  ([section 5](05-misskey-access.md)), with files by their ids.
-- A 429 returns the post to `pending` for the time Misskey gives.
-- Attachments are uploaded to the account's drive when the post is
-  scheduled, not when it is sent.
-- The time is stored in UTC and entered in the browser's time zone.
-- The text is deleted once the post is posted or cancelled.
+## Sending once
+
+`mikao serve` looks every 5 seconds for posts that are due. Any number of
+them may run, and each may end at any moment.
+
+1. It reserves a post, for two minutes. The post stays `pending`, and its
+   owner notices nothing.
+2. It reads what it takes to send it: the limits of the server, and the
+   note that it replies to or quotes.
+3. One transaction locks the owner, the connection and the post. It looks
+   whether the owner is enabled, the connection can be used and still has
+   the same key, and the reservation stands. Then it writes `sending`.
+4. Once that is committed, the server is asked, once.
+5. The outcome is written down.
+
+Whatever forbids a post, such as changing or cancelling it, or disabling
+the user or the connection, is committed either before step 3, and nothing
+is sent, or after it. Then a change or cancellation is refused, and says
+that it is too late.
+
+If mikao ends in the first two steps, another one takes the post after two
+minutes. If it ends later, the post stays `sending`. After two minutes that
+counts as `unknown`, whether or not a scheduler has written it down.
+Asking the server takes 45 seconds at most.
+
+A sender that was only slow may find its post given up. It can still turn
+`unknown` into `posted` or `failed`, which is what the owner wants to know,
+but only as long as the owner has not decided. It cannot make it `pending`.
+
+What is left: if a process stands still for more than two minutes between
+the last look at the clock and the first byte to the server, and the owner
+says meanwhile that the post was not posted, it is posted twice. Only
+Misskey could prevent that.
+
+The scheduler acts as the owner of the post, through `useConnection` like
+everything else. So it may do nothing that the owner may not.
+The table `submissions` is not used for sending
+([decision](decisions/2026-12-28-record-of-scheduled-posts.md)), but for
+scheduling: a draft is scheduled once, however often it is sent, and never
+both scheduled and posted.
+
+## What becomes of a post
+
+| What happens                                | The post                      |
+|---------------------------------------------|-------------------------------|
+| The server cannot be reached, or fails before the post is sent | is tried again after 30 seconds, then after twice as long each time, up to 10 minutes |
+| The server does not allow so many (429)     | waits as long as the server says, and so do the others of the account |
+| The connection or its owner is disabled, or the key is refused | waits until that is repaired |
+| Any of these lasts for more than an hour    | fails                         |
+| The note it replies to or quotes is gone, or a file, or the server refuses it | fails |
+| No clear answer                             | is unknown                    |
+| The connection or its owner is deleted      | is deleted; the audit log has the number |
+
+A post is sent up to an hour after its time, and never later by itself
+([decision](decisions/2026-12-28-late-posts.md)).
+
+Every page shows how many posts of each account have failed or are
+unknown. The page of the scheduled posts is there in every state of the
+connection, and so are the operations that need no server.
+
+An unknown post goes back to its own time if the owner says that it was
+not posted, or is sent now if that is over.
+
+After a backup was restored, posts wait for their owners if they may have
+been sent or changed since ([section 11](11-deployment.md)).
+
+## Limits
+
+- A user can have 200 posts that were neither posted nor cancelled, over
+  all accounts, and up to a year ahead.
+- One process sends 32 posts at once, but at most 4 of one user, 4 to one
+  server and one of an account. The query for the next post leaves out
+  those who have that many. A server that does not answer thus holds up
+  only posts to itself. It takes eight such servers, of at least eight
+  users, to hold up all others, for 45 seconds at a time.
+- The posts of an account go out in the order of their times, if one
+  process runs.
+
+## Times
+
+A time is stored in UTC. It stays the same moment if its author travels or
+the rules of a time zone change.
+
+- In the browser it is entered by the clocks of the browser, whose time
+  zone the page names. If clocks are put forward over it, it is refused. If
+  they are put back and it comes twice, the author chooses.
+- On the command line it has an offset, or the time zone of the system
+  counts, and the command says how it took it.
+- A time in the past is refused, but for the last five minutes: whoever
+  chooses the current minute needs a while to send it. Such a post goes out
+  at once.

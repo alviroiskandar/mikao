@@ -34,7 +34,7 @@ test.use({
   misskeyHosts: instances.map(({ url }) => new URL(url).host),
   launchOptions: { args: [`--host-resolver-rules=${addresses.join()}`] },
 });
-test.setTimeout(60_000);
+test.setTimeout(120_000);
 
 /** A picture of one pixel. */
 const dot =
@@ -203,6 +203,25 @@ test("approval on real servers, reading and writing with an account of each", as
       await tab.getByLabel("Search").fill("tada");
       await tab.getByRole("button", { name: /tada/ }).click();
       await expect(written.locator(".mine")).toContainText("1");
+
+      // The minute that has begun, by the clocks of the browser.
+      const now = await tab.evaluate(() => {
+        const at = new Date();
+        at.setMinutes(at.getMinutes() - at.getTimezoneOffset());
+        return at.toISOString().slice(0, 16);
+      });
+      await tab.getByRole("link", { name: "Write" }).click();
+      await tab.getByLabel("Text", { exact: true }).fill(`Later. ${text}`);
+      await tab.getByLabel("Post it later").check();
+      await tab.getByLabel("Time", { exact: true }).fill(now);
+      await tab
+        .getByRole("button", { name: `Schedule as ${addresses[i]}` })
+        .click();
+      await tab.getByRole("link", { name: "Show all scheduled posts" }).click();
+      await tab
+        .getByRole("link", { name: "Show the note" })
+        .click({ timeout: 45_000 });
+      await expect(written).toContainText(`Later. ${text}`);
     }
     expect(problems).toEqual([]);
   } finally {

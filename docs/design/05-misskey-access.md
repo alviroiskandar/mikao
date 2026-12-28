@@ -227,6 +227,7 @@ has a row for it before Misskey is asked.
 | it is being sent         | `ErrStillSending`                          |
 | nobody knows             | `ErrOutcomeUnknown`, without asking Misskey |
 | the content was another  | `ErrKeyUsed`, whatever became of it        |
+| it was scheduled         | `ErrAlreadyScheduled`                      |
 
 - A row that says for two minutes that it is being sent is from a process
   that has ended, so nobody knows. Posting itself takes a minute at most.
@@ -235,6 +236,8 @@ has a row for it before Misskey is asked.
 - Once Misskey has made a note, nothing is an error any more. If it
   describes the note in a way that cannot be shown, the answer has only its
   id.
+- `Schedule` takes the key of a draft too. Sending a scheduled post does
+  not use the table ([section 7](07-scheduler.md)).
 - Rows are removed after a week. They have hashes of the key and of the
   content and the id of the note, but no text.
 

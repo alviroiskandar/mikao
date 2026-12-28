@@ -255,8 +255,9 @@ func (s *Service) IsKnownBrowser(ctx context.Context, name string, browser confi
 }
 
 // CleanUp removes sessions that have ended, browsers that are no longer
-// known and old keys of posted notes. Nothing depends on when it runs. It has no actor, since
-// it changes nothing that anybody can see.
+// known, old keys of posted notes, and what is left of scheduled posts some
+// time after they were posted or cancelled. Nothing depends on when it runs.
+// It has no actor, since nobody misses any of this.
 func (s *Service) CleanUp(ctx context.Context) error {
 	queries := db.New(s.pool)
 	if err := queries.DeleteEndedSessions(ctx); err != nil {
@@ -267,6 +268,9 @@ func (s *Service) CleanUp(ctx context.Context) error {
 	}
 	if err := queries.DeleteOldSubmissions(ctx, submissionsKept); err != nil {
 		return fmt.Errorf("remove old keys of notes: %w", err)
+	}
+	if err := queries.DeleteOldScheduledPosts(ctx, scheduledKept); err != nil {
+		return fmt.Errorf("remove old scheduled posts: %w", err)
 	}
 	return nil
 }

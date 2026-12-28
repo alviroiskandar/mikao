@@ -5,9 +5,11 @@ import type {
   MisskeyUser,
   NoteFile,
   Post,
+  ScheduledPost,
   Target,
   Visibility,
 } from "../pagedata.gen";
+import type { Schedule } from "../scheduled/time";
 
 /** What is written in a composer and was not posted yet. */
 export interface Draft {
@@ -23,6 +25,8 @@ export interface Draft {
   sentAt: number | null;
   /** The answer was that nobody knows whether it was posted. */
   unknown: boolean;
+  /** The answer was that it is scheduled already, perhaps differently. */
+  scheduled: boolean;
   text: string;
   /** The content warning, or null without one. */
   cw: string | null;
@@ -31,6 +35,8 @@ export interface Draft {
   localOnly: boolean;
   files: DraftFile[];
   poll: DraftPoll | null;
+  /** When to post it, or null for at once. */
+  schedule: Schedule | null;
 }
 
 export type Recipient = Pick<MisskeyUser, "id" | "username" | "host">;
@@ -38,7 +44,7 @@ export type Recipient = Pick<MisskeyUser, "id" | "username" | "host">;
 /** A file that was uploaded, with what is written about it since. */
 export interface DraftFile {
   /** As the server has it. */
-  file: NoteFile;
+  file: Pick<NoteFile, "id" | "name" | "description" | "sensitive">;
   description: string;
   sensitive: boolean;
 }
@@ -60,6 +66,7 @@ export function newDraft(target: Target | null): Draft {
     key: newKey(),
     sentAt: null,
     unknown: false,
+    scheduled: false,
     text: "",
     cw: null,
     // The first is the widest that the other note allows.
@@ -72,6 +79,35 @@ export function newDraft(target: Target | null): Draft {
     localOnly: target?.localOnly ?? false,
     files: [],
     poll: null,
+    schedule: null,
+  };
+}
+
+/** Makes a draft for changing a scheduled post, but without its time. */
+export function draftOf({
+  id,
+  version,
+  post,
+  files,
+  recipients,
+}: ScheduledPost): Draft {
+  return {
+    ...newDraft(null),
+    // One of an older version must not replace what is there now.
+    key: `${id}:${version}`,
+    ...(post && {
+      text: post.text,
+      cw: post.cw || null,
+      visibility: post.visibility,
+      localOnly: post.localOnly,
+      poll: post.poll,
+    }),
+    recipients,
+    files: files.map((file) => ({
+      file,
+      description: file.description,
+      sensitive: file.sensitive,
+    })),
   };
 }
 
@@ -81,6 +117,7 @@ export const asAnother = (draft: Draft): Draft => ({
   key: newKey(),
   sentAt: null,
   unknown: false,
+  scheduled: false,
 });
 
 /** Whether there is nothing in it that somebody would miss. */
@@ -95,13 +132,17 @@ const nameOf = (target: Target | null) =>
     ? "draft"
     : `draft:${target.quote ? "quote" : "reply"}:${target.note.id}`;
 
-/** The drafts of an account in this browser, one for each occasion. */
+/**
+ * The drafts of an account in this browser, one for each occasion. Those
+ * for changing a scheduled post have it as edited.
+ */
 export function draftStorage(
   account: Pick<Account, "id">,
   { target }: Composer,
+  edited?: ScheduledPost,
 ) {
   const storage = accountStorage(account);
-  const name = nameOf(target);
+  const name = edited ? `draft:scheduled:${edited.id}` : nameOf(target);
   const load = (): Draft | null => {
     const stored = storage.get(name);
     if (stored === null) return null;
@@ -112,6 +153,7 @@ export function draftStorage(
     } catch {
       return null;
     }
+    if (edited && draft.key !== draftOf(edited).key) return null;
     const allowed = target?.visibilities;
     if (allowed?.[0] && !allowed.includes(draft.visibility)) {
       draft.visibility = allowed[0];
@@ -155,6 +197,20 @@ export function postOf(draft: Draft, target: Target | null): Post {
     },
   };
 }
+
+/** What mikao is asked to post later, or to change a scheduled post to. */
+export const planOf = (draft: Draft, target: Target | null, at: Date) => ({
+  at: at.toISOString(),
+  post: postOf(draft, target),
+  // Their names are for whoever looks at it or changes it.
+  files: draft.files.map(({ file: { id, name }, description, sensitive }) => ({
+    id,
+    name,
+    description,
+    sensitive,
+  })),
+  recipients: draft.visibility === "specified" ? draft.recipients : [],
+});
 
 /** Counts characters as Misskey does, for which an emoji can be several. */
 export const lengthOf = (text: string) => Array.from(text).length;

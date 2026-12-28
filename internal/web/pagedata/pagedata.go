@@ -40,6 +40,8 @@ var Pages = []Data{
 	FollowRequests{},
 	Notifications{},
 	Compose{},
+	Scheduled{},
+	EditScheduled{},
 	AccountUnusable{},
 	ServerProblem{},
 	NotFound{},
@@ -254,6 +256,22 @@ type Compose struct {
 	Composer api.Composer `json:"composer"`
 }
 
+// Scheduled is the page of an account's scheduled posts. It is there in
+// every state of the connection.
+type Scheduled struct {
+	Posts api.ScheduledPosts `json:"posts"`
+}
+
+// EditScheduled is the page for changing a scheduled post.
+type EditScheduled struct {
+	Post api.ScheduledPost `json:"post"`
+	// Composer is nil if the post is in a state that does not allow it.
+	Composer *api.Composer `json:"composer"`
+	// Gone means that the note that it replies to or quotes cannot be read
+	// any more, and the composer has none.
+	Gone bool `json:"gone"`
+}
+
 // AccountUnusable is shown in place of every page of an account whose
 // connection is disabled or has no valid key.
 type AccountUnusable struct {
@@ -337,6 +355,12 @@ func (Notifications) PageName() string { return "notifications" }
 func (Compose) PageName() string { return "compose" }
 
 // PageName implements Data.
+func (Scheduled) PageName() string { return "scheduled" }
+
+// PageName implements Data.
+func (EditScheduled) PageName() string { return "edit-scheduled" }
+
+// PageName implements Data.
 func (AccountUnusable) PageName() string { return "account-unusable" }
 
 // PageName implements Data.
@@ -367,10 +391,13 @@ type Account struct {
 	// is stored under it.
 	ID string `json:"id"`
 	// Address is <user>@<host>.
-	Address     string                  `json:"address"`
-	DisplayName string                  `json:"displayName"` // may be empty
-	AvatarURL   string                  `json:"avatarUrl"`   // may be empty
-	State       service.ConnectionState `json:"state"`
+	Address     string `json:"address"`
+	DisplayName string `json:"displayName"` // may be empty
+	AvatarURL   string `json:"avatarUrl"`   // may be empty
+	// ScheduledProblems is how many scheduled posts have failed or are
+	// unknown, and wait for the reader's decision.
+	ScheduledProblems int                     `json:"scheduledProblems"`
+	State             service.ConnectionState `json:"state"`
 }
 
 // Reader is what every page knows about the user who looks at it.

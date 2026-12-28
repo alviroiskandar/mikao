@@ -12,6 +12,7 @@ import { AdminUser } from "./pages/AdminUser";
 import { AdminUsers } from "./pages/AdminUsers";
 import { Compose, titleOfComposer } from "./pages/Compose";
 import { ConnectionSettings } from "./pages/ConnectionSettings";
+import { EditScheduled } from "./pages/EditScheduled";
 import { FollowRequests } from "./pages/FollowRequests";
 import { Front } from "./pages/Front";
 import { Login } from "./pages/Login";
@@ -19,6 +20,7 @@ import { MiAuthReturn } from "./pages/MiAuthReturn";
 import { NoteThread } from "./pages/NoteThread";
 import { NotFound } from "./pages/NotFound";
 import { Notifications } from "./pages/Notifications";
+import { Scheduled } from "./pages/Scheduled";
 import { ServerError } from "./pages/ServerError";
 import { ServerProblem, titleOf } from "./pages/ServerProblem";
 import { Start } from "./pages/Start";
@@ -125,6 +127,14 @@ const definitions: { [N in Page["name"]]: Definition<DataOf<N>> } = {
   compose: {
     Component: Compose,
     head: ({ composer }) => ({ title: `${titleOfComposer(composer)} - mikao` }),
+  },
+  scheduled: {
+    Component: Scheduled,
+    head: () => ({ title: "Scheduled posts - mikao" }),
+  },
+  "edit-scheduled": {
+    Component: EditScheduled,
+    head: () => ({ title: "Change a scheduled post - mikao" }),
   },
   "account-unusable": {
     Component: AccountUnusable,

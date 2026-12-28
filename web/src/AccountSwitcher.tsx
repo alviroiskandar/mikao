@@ -2,6 +2,7 @@ import { Avatar } from "./Avatar";
 import { accountPath, problemOf, useAccounts } from "./accounts";
 import { Link } from "./Link";
 import type { Account } from "./pagedata.gen";
+import { ProblemMark } from "./scheduled/ProblemMark";
 import { UnreadMark, useUnreadOf } from "./unread";
 
 /**
@@ -13,16 +14,19 @@ export function AccountSwitcher() {
   const { current, all } = useAccounts();
   // The navigation of the current one has its own mark.
   const elsewhere = useUnreadOf(all.filter(({ id }) => id !== current?.id));
+  const problems = all
+    .filter(({ id }) => id !== current?.id)
+    .reduce((sum, { scheduledProblems }) => sum + scheduledProblems, 0);
   if (all.length === 0) return null;
   return (
     // The key closes it when another account is shown.
     <details key={current?.id} className="switcher">
       <summary>
         {current === null ? "Your accounts" : <Name account={current} />}{" "}
-        {elsewhere > 0 && (
+        {elsewhere + problems > 0 && (
           <span className="elsewhere">
             {current !== null && "others: "}
-            <UnreadMark count={elsewhere} />
+            <UnreadMark count={elsewhere} /> <ProblemMark count={problems} />
           </span>
         )}
       </summary>
@@ -36,7 +40,15 @@ export function AccountSwitcher() {
               >
                 <Name account={account} />
               </Link>{" "}
-              <UnreadLink account={account} />
+              <UnreadLink account={account} />{" "}
+              {account.scheduledProblems > 0 && (
+                <Link
+                  href={`${accountPath(account)}/scheduled`}
+                  aria-label={`${account.scheduledProblems} scheduled posts of ${account.address} were not posted as planned`}
+                >
+                  <ProblemMark count={account.scheduledProblems} />
+                </Link>
+              )}
             </li>
           ))}
         </ul>

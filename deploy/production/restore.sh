@@ -75,6 +75,8 @@ sql mikao_restore --command="DELETE FROM sessions"
 # From here on it takes a moment only.
 stopped=$(docker compose ps --quiet --status running mikao)
 docker compose stop mikao
+# Now that nothing is sent any more.
+held=$(hold_scheduled_posts mikao mikao_restore)
 # From the restore before this one.
 sql postgres --command="DROP DATABASE IF EXISTS mikao_replaced" 2>/dev/null
 # Fails while somebody else uses the database, such as a backup.
@@ -87,6 +89,7 @@ docker compose rm --stop --force redis
 docker compose up --detach --wait --force-recreate
 cat <<-END
 	restore: done; everybody has to log in again
+	restore: scheduled posts that wait until their authors decide: $held
 	restore: The database from before is kept as mikao_replaced until the next
 	restore: restore. docs/setup.md says how to go back to it or delete it.
 END

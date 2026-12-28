@@ -193,6 +193,7 @@ test("the header shows the account of the page, and so does the tab", async () =
       "global",
       "notifications",
       "compose",
+      "scheduled",
       "users/alice",
     ].map((name) => `/a/alice@misskey.example/${name}`),
   );
@@ -202,10 +203,12 @@ test("the header shows the account of the page, and so does the tab", async () =
   expect(links.map((link) => link.getAttribute("href"))).toEqual([
     "/a/alice@misskey.example/home",
     "/a/bob@localhost:3000/home",
+    "/a/bob@localhost:3000/scheduled",
     "/settings/connections",
   ]);
   expect(links.map((link) => link.getAttribute("aria-current"))).toEqual([
     "true",
+    null,
     null,
     null,
   ]);

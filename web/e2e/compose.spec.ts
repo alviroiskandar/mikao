@@ -1,54 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 
-import { addUser, connect, type Misskey } from "./servers";
 import { test } from "./test";
+import { type Account, postsBy, serious, start, text } from "./writing";
 
-const password = "correct horse battery staple";
-const all = [
-  "read:account",
-  "write:notes",
-  "write:drive",
-  "write:reactions",
-  "write:votes",
-];
-
-/** Chromium also reports every answer with an error status. */
-const serious = (problems: string[]) =>
-  problems.filter((text) => !text.startsWith("Failed to load resource"));
-
-interface Account {
-  username: string;
-  address: string;
-  server: Misskey;
-  /** The path of its pages. */
-  base: string;
-}
-
-let accounts = 0;
-
-/** Logs in a new user with an account on each of the servers. */
-async function start(page: Page, ...servers: Misskey[]): Promise<Account[]> {
-  const user = addUser(password);
-  const made: Account[] = [];
-  for (const server of servers) {
-    const username = `w${++accounts}`;
-    connect(user, server.url, await server.addKey(username, ...all));
-    const address = `${username}@${server.host}`;
-    made.push({ username, address, server, base: `/a/${address}` });
-  }
-  await page.goto("/login");
-  await page.getByLabel("Name").fill(user);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("main").getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL("/");
-  return made;
-}
-
-/** What an account has posted. */
-const postsBy = async ({ server, username }: Account) =>
-  (await server.written()).posts.filter(({ by }) => by === username);
-
-const text = (page: Page) => page.getByLabel("Text", { exact: true });
 const post = (page: Page, { address }: Account) =>
   page.getByRole("button", { name: `Post as ${address}` });
 
@@ -364,7 +318,12 @@ test("renoting, taking it back, and deleting", async ({
   problems,
 }) => {
   const [account] = (await start(page, server)) as [Account];
-  const [id = ""] = await server.addNotes({ by: "uma", text: "To pass on" });
+  const [id = ""] = await server.addNotes({
+    by: "uma",
+    text: "To pass on",
+    onlyFor: account.username,
+    more: { visibility: "public" },
+  });
   await page.goto(`${account.base}/notes/${id}`);
   await page.getByRole("button", { name: "Renote" }).click();
   const dialog = page.getByRole("alertdialog");
