@@ -27,6 +27,8 @@ type keyClient interface {
 type remoteServer interface {
 	keyClient
 
+	// The timelines and UserNotes answer what follows a note with the same
+	// notes that the newest part of the list has.
 	HomeTimeline(context.Context, misskey.Paging) (misskey.Page[misskey.Note], error)
 	LocalTimeline(context.Context, misskey.Paging) (misskey.Page[misskey.Note], error)
 	SocialTimeline(context.Context, misskey.Paging) (misskey.Page[misskey.Note], error)
@@ -44,6 +46,7 @@ type remoteServer interface {
 
 	UserByID(ctx context.Context, id string) (misskey.UserDetail, error)
 	UserByName(ctx context.Context, username, host string) (misskey.UserDetail, error)
+	// UserNotes without withReplies leaves out replies to others.
 	UserNotes(ctx context.Context, id string, withReplies bool, p misskey.Paging) (misskey.Page[misskey.Note], error)
 	Followers(ctx context.Context, id string, p misskey.Paging) (misskey.Page[misskey.Following], error)
 	Following(ctx context.Context, id string, p misskey.Paging) (misskey.Page[misskey.Following], error)
