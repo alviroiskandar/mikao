@@ -12,6 +12,9 @@ type Config struct {
 	Listen string
 	// LogLevel is the least severe level that is logged.
 	LogLevel slog.Level
+	// DevMisskeyHosts lists Misskey servers for development, which may
+	// use plain HTTP and private addresses: host:port, comma-separated.
+	DevMisskeyHosts string
 }
 
 // Load reads the configuration through getenv, normally os.Getenv.
@@ -25,5 +28,6 @@ func Load(getenv func(string) string) (Config, error) {
 			return Config{}, fmt.Errorf("MIKAO_LOG_LEVEL: %w", err)
 		}
 	}
+	cfg.DevMisskeyHosts = getenv("MIKAO_DEV_MISSKEY_HOSTS")
 	return cfg, nil
 }

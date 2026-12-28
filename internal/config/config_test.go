@@ -41,3 +41,10 @@ func TestLoadNamesTheBadVariable(t *testing.T) {
 		t.Errorf("got error %v, want one naming MIKAO_LOG_LEVEL", err)
 	}
 }
+
+func TestLoadDevMisskeyHosts(t *testing.T) {
+	cfg, err := Load(env(map[string]string{"MIKAO_DEV_MISSKEY_HOSTS": "a:1,b:2"}))
+	if err != nil || cfg.DevMisskeyHosts != "a:1,b:2" {
+		t.Errorf("got %q, %v", cfg.DevMisskeyHosts, err)
+	}
+}
