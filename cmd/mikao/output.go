@@ -95,11 +95,16 @@ func textWidth(s string) (columns int) {
 }
 
 // writeJSON prints value as JSON that a terminal can show, too.
-func writeJSON(w io.Writer, value any) error {
+func writeJSON(w io.Writer, value any) error { return encodeJSON(w, value, "  ") }
+
+// writeJSONLine is writeJSON on one line.
+func writeJSONLine(w io.Writer, value any) error { return encodeJSON(w, value, "") }
+
+func encodeJSON(w io.Writer, value any, indent string) error {
 	var encoded bytes.Buffer
 	encoder := json.NewEncoder(&encoded)
 	encoder.SetEscapeHTML(false)
-	encoder.SetIndent("", "  ")
+	encoder.SetIndent("", indent)
 	if err := encoder.Encode(value); err != nil {
 		return err
 	}

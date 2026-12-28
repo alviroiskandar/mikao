@@ -60,16 +60,20 @@ func withService(run func(cmd *cobra.Command, s session, args []string) error) f
 		if redis != nil {
 			defer func() { _ = redis.Close() }()
 		}
-		return run(cmd, session{newService(cfg, pool, guard, redis, quiet), service.AsCommandLine(name)}, args)
+		// Whoever follows something wants to know why nothing comes.
+		ofStreams := slog.New(slog.NewTextHandler(cmd.ErrOrStderr(), nil))
+		svc := newService(cfg, pool, guard, redis, quiet, ofStreams)
+		defer svc.CloseStreams() // They use the database.
+		return run(cmd, session{svc, service.AsCommandLine(name)}, args)
 	}
 }
 
-func newService(cfg config.Config, pool *pgxpool.Pool, guard *netguard.Guard, client *redis.Client, log *slog.Logger) *service.Service {
+func newService(cfg config.Config, pool *pgxpool.Pool, guard *netguard.Guard, client *redis.Client, log, ofStreams *slog.Logger) *service.Service {
 	return service.New(pool, password.Default(),
 		service.WithMisskey(guard, secret.NewKeyring(cfg.KeyFile)),
 		service.WithCache(client, log),
 		service.WithRedis(client, log),
-		service.WithStreams(log, service.DefaultStreamTimes))
+		service.WithStreams(ofStreams, service.DefaultStreamTimes))
 }
 
 // newGuard returns the guard for connections to Misskey.

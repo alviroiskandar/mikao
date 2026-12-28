@@ -58,7 +58,7 @@ func serveCommand() *cobra.Command {
 			}
 
 			// A wrong key file is noticed now and not by the users.
-			svc := newService(cfg, pool, guard, redis, log)
+			svc := newService(cfg, pool, guard, redis, log, log)
 			if err := svc.CheckEncryptionKeys(cmd.Context()); err != nil {
 				var missing *service.MissingKeyError
 				if errors.As(err, &missing) {
