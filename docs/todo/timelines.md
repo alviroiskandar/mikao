@@ -10,15 +10,19 @@ The home page is the centre of the client.
 ## Scope
 
 - Paging in both directions, service, API, pages and commands.
-- The page of a hashtag, which hashtags in notes link to.
 
 ## Design notes
 
 - Servers can turn off the local and global timelines.
+- Converting Misskey's notes to `internal/web/pagedata/note.go` fills in
+  the URLs of the server's own emoji from its list, sorts the reactions
+  and leaves no slice or map nil. A remote note without `url` has `uri`.
+- The policy blocks media over plain HTTP, so those of the local
+  instances do not show. Allowing the hosts in `MIKAO_DEV_MISSKEY_HOSTS`
+  would change that.
 
 ## Depends on
 
-- `note-display`
 - `web-connections`
 - `cache`
 
