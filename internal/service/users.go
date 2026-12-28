@@ -30,6 +30,8 @@ type User struct {
 	// A session keeps the one it began with, and is valid only while
 	// the user exists, is enabled and still has the same.
 	SessionGeneration int64
+	// TOTP is whether a login needs a second step.
+	TOTP bool
 }
 
 func newUser(row db.User) User {
@@ -40,6 +42,7 @@ func newUser(row db.User) User {
 		Disabled:          row.Disabled,
 		CreatedAt:         row.CreatedAt,
 		SessionGeneration: row.SessionGeneration,
+		TOTP:              row.Totp,
 	}
 }
 
@@ -289,7 +292,8 @@ func (s *Service) ChangeRole(ctx context.Context, actor Actor, id uuid.UUID, rol
 
 // ResetPassword gives a user another password and ends their sessions.
 // It does not work on oneself: whoever finds an open session must not be
-// able to take the user over without knowing the password.
+// able to take the user over without knowing the password. The second login
+// step stays: whoever resets a password need not know that it is needed.
 func (s *Service) ResetPassword(ctx context.Context, actor Actor, id uuid.UUID, password config.Secret) (User, error) {
 	if actor.isUser(id) {
 		return User{}, ErrNotAllowed

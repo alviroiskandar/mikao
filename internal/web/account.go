@@ -76,7 +76,7 @@ func (a *account) logIn(w http.ResponseWriter, r *http.Request, previous *servic
 		if err != nil {
 			return err
 		}
-		started, err = a.service.StartSession(ctx, user, client, browser)
+		started, err = a.service.StartSession(ctx, user, config.Secret{}, client, browser)
 		return err
 	})
 	if errors.Is(err, service.ErrWrongPassword) {
@@ -129,7 +129,7 @@ func (a *account) changePassword(w http.ResponseWriter, r *http.Request, login s
 	var started service.NewSession
 	err := a.throttle.try(r.Context(), passwordLimits(login.User.ID, client.Address), func() (err error) {
 		started, err = a.service.ChangeOwnPassword(r.Context(), login.Actor(),
-			config.NewSecret(input.Current), config.NewSecret(input.Password), client)
+			service.Proof{Password: config.NewSecret(input.Current)}, config.NewSecret(input.Password), client)
 		return err
 	})
 	if err != nil {

@@ -21,8 +21,9 @@ const maxVerifiedBytes = 4 * maxPasswordBytes
 // returns ErrWrongPassword, always after the same work.
 //
 // It records nothing: the login happens when the caller passes the user
-// to StartSession, which refuses if the password was changed in between.
-// The caller also limits how often strangers can try.
+// to StartSession, which refuses if the password was changed in between, and
+// asks for a code if the user has a second login step. The caller also limits
+// how often strangers can try.
 func (s *Service) VerifyLogin(ctx context.Context, name string, password config.Secret) (User, error) {
 	if len(password.Reveal()) > maxVerifiedBytes {
 		return User{}, ErrWrongPassword
@@ -108,10 +109,11 @@ func (op *operation) stillVerified(ctx context.Context, before db.User) (db.User
 }
 
 // ChangeOwnPassword changes the password of the acting user, who must
-// know the current one, and ends their sessions. The session it returns
-// takes the place of the one in use.
-func (s *Service) ChangeOwnPassword(ctx context.Context, actor Actor, current, password config.Secret, client Client) (NewSession, error) {
-	before, err := s.verifyOwnPassword(ctx, actor, current)
+// know the current one and pass the second login step if they have one, and
+// ends their sessions. The session it returns takes the place of the one in
+// use.
+func (s *Service) ChangeOwnPassword(ctx context.Context, actor Actor, proof Proof, password config.Secret, client Client) (NewSession, error) {
+	before, err := s.verifyOwnPassword(ctx, actor, proof.Password)
 	if err != nil {
 		return NewSession{}, err
 	}
@@ -126,6 +128,10 @@ func (s *Service) ChangeOwnPassword(ctx context.Context, actor Actor, current, p
 		if err != nil {
 			return err
 		}
+		step, err := s.passSecondStep(ctx, op, user, proof.Code)
+		if err != nil {
+			return err
+		}
 		user, err = op.ChangeUserPassword(ctx, db.ChangeUserPasswordParams{ID: user.ID, PasswordHash: hash})
 		if err != nil {
 			return writeError(err)
@@ -134,7 +140,7 @@ func (s *Service) ChangeOwnPassword(ctx context.Context, actor Actor, current, p
 		if started.Token, err = op.startSession(ctx, user, client); err != nil {
 			return err
 		}
-		return op.record(ctx, ActionUserChangePassword, &user.ID, user.Name, nil)
+		return op.record(ctx, ActionUserChangePassword, &user.ID, user.Name, step.addTo(Details{}))
 	})
 	if err != nil {
 		return NewSession{}, err

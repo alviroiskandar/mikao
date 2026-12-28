@@ -46,6 +46,7 @@ func manageableRoles(actor authz.Role) []authz.Role {
 type UserActions struct {
 	Manage        bool // Rename, disable, enable and delete.
 	ResetPassword bool
+	DisableTOTP   bool
 	ChangeRole    bool
 }
 
@@ -56,6 +57,7 @@ func ActionsOn(actor, subject User) UserActions {
 	return UserActions{
 		Manage:        manage,
 		ResetPassword: manage && actor.ID != subject.ID,
+		DisableTOTP:   manage && actor.ID != subject.ID && subject.TOTP,
 		ChangeRole:    authz.Allowed(actor.Role, authz.ChangeRole, subject.Role),
 	}
 }

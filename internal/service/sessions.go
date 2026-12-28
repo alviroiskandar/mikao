@@ -19,7 +19,8 @@ import (
 
 const (
 	// SessionMaxAge is when a session ends however much it is used.
-	// NIST SP 800-63B-4 recommends 30 days for a login with one factor.
+	// NIST SP 800-63B-4 recommends 30 days for a login with one factor. The
+	// second step does not make it shorter.
 	SessionMaxAge = 30 * 24 * time.Hour
 	// SessionMaxIdle is when a session ends that is not used.
 	SessionMaxIdle = 7 * 24 * time.Hour
@@ -66,6 +67,8 @@ type NewSession struct {
 	// Browser makes the browser known for later logins. It is empty if
 	// the session did not begin with a login.
 	Browser config.Secret
+	// RecoveryCodesLeft is set if the login took a recovery code.
+	RecoveryCodesLeft *int64
 }
 
 // Session is one of a user's sessions.
@@ -81,9 +84,13 @@ type Session struct {
 // who acts here, and records the login. If the password has been changed
 // or the user disabled since, it returns ErrWrongPassword.
 //
+// code is from the user's app or a recovery code. If they have a second login
+// step, nothing begins without a right one: the errors are ErrCodeRequired
+// and ErrWrongCode. Otherwise it does not matter.
+//
 // browser is the secret of an earlier login that the browser still has,
 // or empty. The new one replaces it.
-func (s *Service) StartSession(ctx context.Context, user User, client Client, browser config.Secret) (NewSession, error) {
+func (s *Service) StartSession(ctx context.Context, user User, code config.Secret, client Client, browser config.Secret) (NewSession, error) {
 	started := NewSession{Browser: newToken()}
 	err := s.change(ctx, AsUser(user.ID), func(op *operation) error {
 		now, err := op.visibleUser(ctx, user.ID)
@@ -93,6 +100,17 @@ func (s *Service) StartSession(ctx context.Context, user User, client Client, br
 		if now.SessionGeneration != user.SessionGeneration {
 			return ErrWrongPassword
 		}
+		step, err := s.passSecondStep(ctx, op, now, code)
+		if err != nil {
+			return err
+		}
+		if step == byRecoveryCode {
+			left, err := op.CountRecoveryCodes(ctx, now.ID)
+			if err != nil {
+				return fmt.Errorf("count the recovery codes: %w", err)
+			}
+			started.RecoveryCodesLeft = &left
+		}
 		started.User = newUser(now)
 		if started.Token, err = op.startSession(ctx, now, client); err != nil {
 			return err
@@ -101,7 +119,7 @@ func (s *Service) StartSession(ctx context.Context, user User, client Client, br
 			return fmt.Errorf("remember the browser: %w", err)
 		}
 		return op.record(ctx, ActionUserLogin, &now.ID, now.Name,
-			Details{"address": client.Address.String()})
+			step.addTo(Details{"address": client.Address.String()}))
 	})
 	if errors.Is(err, ErrNotAllowed) { // Disabled or deleted.
 		err = ErrWrongPassword

@@ -28,6 +28,16 @@ var (
 	// is wrong. For a login it also stands for an unknown name and a
 	// disabled user.
 	ErrWrongPassword = errors.New("wrong password")
+	// ErrCodeRequired means that the password is right, but that the user
+	// has a second login step and gave no code.
+	ErrCodeRequired = errors.New("a code is needed as well")
+	// ErrWrongCode means that a code of the second login step is wrong or
+	// was used before.
+	ErrWrongCode = errors.New("wrong code")
+	// ErrTOTPOn and ErrTOTPOff say why something about the second login
+	// step of a user is not possible.
+	ErrTOTPOn  = errors.New("the second login step is on already")
+	ErrTOTPOff = errors.New("the second login step is off")
 	// ErrAlreadyConnected means that the owner has a connection to the
 	// account, or one with the same name on the same server.
 	ErrAlreadyConnected = errors.New("the account is already connected")

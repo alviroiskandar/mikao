@@ -26,6 +26,10 @@ const (
 	ActionUserChangeRole     Action = "user.change_role"
 	ActionUserResetPassword  Action = "user.reset_password"
 	ActionUserChangePassword Action = "user.change_password"
+
+	ActionUserEnableTOTP         Action = "user.enable_totp"
+	ActionUserDisableTOTP        Action = "user.disable_totp"
+	ActionUserRenewRecoveryCodes Action = "user.renew_recovery_codes"
 )
 
 // The actions on connections. ActionConnectionCheck and those that read or

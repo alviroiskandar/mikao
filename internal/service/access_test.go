@@ -137,7 +137,7 @@ func TestWhatEndsAccess(t *testing.T) {
 
 	login := func() service.NewSession {
 		t.Helper()
-		s, err := f.StartSession(t.Context(), f.get(alice.ID), laptop, config.Secret{})
+		s, err := f.StartSession(t.Context(), f.get(alice.ID), none, laptop, config.Secret{})
 		must(t, err)
 		return s
 	}
@@ -152,7 +152,7 @@ func TestWhatEndsAccess(t *testing.T) {
 		{"EndOtherSessions", func() error { return f.EndOtherSessions(t.Context(), as, session.SessionID) }},
 		{"EndSession", func() error { return f.EndSession(t.Context(), as, session.SessionID) }},
 		{"ChangeOwnPassword", func() error {
-			_, err := f.ChangeOwnPassword(t.Context(), as, goodSecret, newSecret, laptop)
+			_, err := f.ChangeOwnPassword(t.Context(), as, service.Proof{Password: goodSecret}, newSecret, laptop)
 			return err
 		}},
 		{"ResetPassword", func() error {
