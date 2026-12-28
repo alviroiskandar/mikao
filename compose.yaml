@@ -1,5 +1,8 @@
 # The development stack; "make up" starts it. Nothing here has a fixed
 # name or port, so each work tree can run its own.
+#
+# The Makefile uses the same images of PostgreSQL and Redis for the
+# tests; change both together.
 
 services:
   mikao:

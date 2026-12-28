@@ -7,6 +7,10 @@ CACHE ?= $(CURDIR)/.cache
 GO_IMAGE := golang:1.27.4-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28
 LINT_IMAGE := golangci/golangci-lint:v2.16.0@sha256:8e228091f8898f4c47250baee41ec2a45efe3a4e8d34872a3d041b05ce86ff93
 
+# compose.yaml uses the same images; change both together.
+POSTGRES_IMAGE := postgres:18.7-trixie@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+REDIS_IMAGE := redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+
 VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X mikao/internal/version.Version=$(VERSION)
 
@@ -31,8 +35,11 @@ RUN := docker run --rm --init \
 build: | $(CACHE)
 	$(RUN) --env CGO_ENABLED=0 $(GO_IMAGE) go build -trimpath -ldflags '$(LDFLAGS)' -o bin/mikao ./cmd/mikao
 
+# The tests have no internet access, so download the modules first.
 test: | $(CACHE)
-	$(RUN) $(GO_IMAGE) go test -race ./...
+	$(RUN) $(GO_IMAGE) go mod download
+	POSTGRES_IMAGE=$(POSTGRES_IMAGE) REDIS_IMAGE=$(REDIS_IMAGE) \
+		scripts/with-test-servers.sh $(RUN) -- $(GO_IMAGE) go test -race ./...
 
 vet: | $(CACHE)
 	$(RUN) $(GO_IMAGE) go vet ./...
