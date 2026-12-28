@@ -29,18 +29,45 @@ export const listOf = (data: Notifications): NotificationList => ({
   unread: data.first && data.notifications.unread !== 0,
 });
 
-/** Adds those that followed the newest one. */
+/**
+ * Adds all that followed the one asked for, which list.newest was. Others
+ * can have arrived since, one by one. Those that the page has too take
+ * their place, as it may have grouped them.
+ */
 export function withNewer(
   list: NotificationList,
-  { items, next, newest }: NotificationPage,
+  { items, next, newest }: Omit<NotificationPage, "unread" | "followRequests">,
+  asked: string | null,
 ): NotificationList {
-  const known = new Set(list.items.map(({ id }) => id));
+  // Their ids are in the order in which they arrived.
+  const before = list.items.filter(({ id }) => asked !== null && id <= asked);
+  const after = list.items
+    .slice(0, list.items.length - before.length)
+    .filter(({ id }) => newest === null || id > newest);
   return {
     ...list,
-    items: [...items.filter(({ id }) => !known.has(id)), ...list.items],
+    items: [...after, ...items, ...before],
     // An empty list does not know what precedes those it gets.
     older: list.items.length === 0 ? next : list.older,
-    newest: newest ?? list.newest,
+    newest: after.length > 0 ? list.newest : (newest ?? list.newest),
+  };
+}
+
+/** Adds some that have just arrived, the oldest first. */
+export function withArrived(
+  list: NotificationList,
+  arrived: Notification[],
+): NotificationList {
+  const { newest } = list;
+  const fresh = arrived
+    .filter(({ id }) => newest === null || id > newest)
+    .reverse();
+  if (fresh.length === 0) return list;
+  return {
+    ...list,
+    items: [...fresh, ...list.items],
+    newest: fresh[0]?.id ?? newest,
+    unread: true,
   };
 }
 

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 
 import { currentPosition, type Position, restorePosition } from "./position";
 
@@ -13,7 +13,7 @@ export function useStill() {
     restorePosition(before.current);
     before.current = null;
   });
-  return () => {
+  return useCallback(() => {
     before.current = currentPosition();
-  };
+  }, []);
 }

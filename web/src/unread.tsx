@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 import { ApiError, send } from "./api";
+import type { Stream } from "./live/stream";
 import type { Account, UnreadCounts, View } from "./pagedata.gen";
 
 interface Waiting {
@@ -36,17 +37,24 @@ const step = 5_000;
  * Asks for the numbers of all accounts at once: when a document has been
  * loaded, and then once a minute while the reader sees it, but not for
  * each page. They are no part of a view, which would have to wait for the
- * servers. Live updates can call report instead.
+ * servers. The stream tells the numbers of the account whose page is shown,
+ * and those are not asked for as long as it does.
  */
 export function useUnreadCounts(
-  { user, accounts }: View,
+  { user, account, accounts }: View,
   asks: boolean,
+  stream: Stream,
 ): Unread {
   const [counts, setCounts] = useState<Counts>({});
   // When each number was reported. What was asked for before is older.
   const reported = useRef(new Map<string, number>());
+  /** The account whose numbers the stream tells. */
+  const [streamed, setStreamed] = useState<string | null>(null);
+  const isStreamed = useRef(streamed);
   const wanted =
-    asks && user !== null && accounts.some(({ state }) => state === "active");
+    asks &&
+    user !== null &&
+    accounts.some(({ id, state }) => state === "active" && id !== streamed);
 
   useEffect(() => {
     if (!wanted) return;
@@ -66,7 +74,10 @@ export function useUnreadCounts(
         if (ended) return;
         const found = answer.accounts.flatMap(
           ({ id, unread, followRequests }) =>
-            unread === null || (reported.current.get(id) ?? 0) > now
+            unread === null ||
+            // It may be older than what the stream has told.
+            id === isStreamed.current ||
+            (reported.current.get(id) ?? 0) > now
               ? []
               : [
                   [
@@ -101,6 +112,24 @@ export function useUnreadCounts(
       [id]: { ...(known[id] ?? nothing), ...now },
     }));
   });
+  const shown = account?.id ?? null;
+  useEffect(() => {
+    if (shown === null) return;
+    const tell = (id: string | null) => {
+      isStreamed.current = id;
+      setStreamed(id);
+    };
+    const unlisten = stream.listen(({ type, unread, followRequests }) => {
+      if (type === "down") tell(null);
+      if (type !== "unread" || unread === null) return;
+      tell(shown);
+      report(shown, { unread, followRequests: followRequests === true });
+    });
+    return () => {
+      unlisten();
+      tell(null);
+    };
+  }, [stream, shown, report]);
   return { counts, report };
 }
 

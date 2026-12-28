@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 
-import { useChanged } from "./changes";
+import { useChanged, useWatched } from "./changes";
 import { Note } from "./Note";
 import { NoteActions } from "./NoteActions";
 
@@ -13,6 +13,7 @@ export function NoteItem({
   ...props
 }: Omit<ComponentProps<typeof Note>, "actions">) {
   const now = useChanged(note);
+  useWatched(note);
   if (now === null) return <p className="note-context">It was deleted.</p>;
   return (
     <Note
