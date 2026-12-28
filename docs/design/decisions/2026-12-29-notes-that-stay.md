@@ -16,7 +16,7 @@ stay only if the server has just listed `localOnly`.
   also kept for 15 minutes for the composer. An answer of ten minutes ago can
   be wrong if the server was upgraded or replaced by a fork since, and what
   has left cannot be called back. It costs one short call for a kind of note
-  that is rare. Other notes cost none.
+  that is rare. Other notes do without it.
 - **A server that does not say is taken for one that may ignore it.** All
   supported releases say it, so nobody loses anything today. A server that
   hides this is one that mikao knows nothing about.

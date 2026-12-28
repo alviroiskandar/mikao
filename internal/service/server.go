@@ -58,6 +58,9 @@ type remoteServer interface {
 	// is false, the answer can be some minutes old. An error means that the
 	// server did not answer, and LocalNotesUnsure that it does not say.
 	LocalNotes(ctx context.Context, latest bool) (LocalNotes, error)
+	// Searchability says who may find the account's next note by searching,
+	// for CreateNote. It is empty where the server does not ask for that.
+	Searchability(context.Context) misskey.Searchability
 	// Limits says what a note may have. It waits a little for the server at
 	// most; what is not known then is zero.
 	Limits(context.Context) Limits

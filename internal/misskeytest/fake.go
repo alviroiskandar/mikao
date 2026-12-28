@@ -39,6 +39,7 @@ type Fake struct {
 	lacking  []string
 	ignoring []string
 	untold   bool
+	taking   []string
 	making   map[string]any
 	fakeNotes
 	fakeUsers
@@ -56,6 +57,8 @@ type FakeKey struct {
 	Permissions []string
 	// Follows has the ids of users.
 	Follows []string
+	// SearchableBy is a setting that only some servers have.
+	SearchableBy string
 	// FollowRequests is whether somebody asks to follow the account.
 	FollowRequests bool
 }
@@ -191,6 +194,13 @@ func (f *Fake) SetIgnoring(parameters ...string) {
 	f.ignoring = parameters
 }
 
+// SetTaking makes a server that knows further parameters of notes/create.
+func (f *Fake) SetTaking(parameters ...string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.taking = parameters
+}
+
 // SetUntold has the server not say which parameters it knows, or say it.
 func (f *Fake) SetUntold(untold bool) {
 	f.mu.Lock()
@@ -217,6 +227,9 @@ func (f *Fake) parameters(body []byte) any {
 		if !slices.Contains(f.ignoring, name) {
 			list = append(list, map[string]string{"name": name, "type": "String"})
 		}
+	}
+	for _, name := range f.taking {
+		list = append(list, map[string]string{"name": name, "type": "String"})
 	}
 	return map[string]any{"params": list}
 }
@@ -349,6 +362,7 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		answer(map[string]any{
 			"id": key.ID, "username": key.Username, "name": key.Name, "avatarUrl": key.AvatarURL,
+			"searchableBy":                    key.SearchableBy,
 			"unreadNotificationsCount":        f.unread(key.Username),
 			"hasPendingReceivedFollowRequest": key.FollowRequests || f.isAsked(key.ID),
 		})

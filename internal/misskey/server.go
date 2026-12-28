@@ -97,8 +97,9 @@ func (c *Client) KeysRevokeThemselves(ctx context.Context) (bool, error) {
 // those that not all have. It ignores the others without a word.
 type NoteParameters struct {
 	// Known is false if the server does not say. Then the rest is false too.
-	Known     bool
-	LocalOnly bool
+	Known        bool
+	LocalOnly    bool
+	SearchableBy bool
 }
 
 // NoteParameters asks the server for them. It needs no key. An error means
@@ -140,5 +141,5 @@ func (c *Client) NoteParameters(ctx context.Context) (NoteParameters, error) {
 	if !takes("text") || !takes("visibility") {
 		return NoteParameters{}, nil
 	}
-	return NoteParameters{Known: true, LocalOnly: takes("localOnly")}, nil
+	return NoteParameters{Known: true, LocalOnly: takes("localOnly"), SearchableBy: takes("searchableBy")}, nil
 }

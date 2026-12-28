@@ -27,6 +27,7 @@ type FakePost struct {
 	// VisibleUserIDs are the recipients of a direct note.
 	VisibleUserIDs []string  `json:"visibleUserIds"`
 	LocalOnly      bool      `json:"localOnly"`
+	SearchableBy   string    `json:"searchableBy,omitempty"`
 	ReplyID        string    `json:"replyId"`
 	RenoteID       string    `json:"renoteId"`
 	FileIDs        []string  `json:"fileIds"`

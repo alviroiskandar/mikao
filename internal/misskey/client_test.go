@@ -684,6 +684,7 @@ func TestNoteParameters(t *testing.T) {
 		fails  bool
 	}{
 		"takes it":          {answer: answer(200, `{"params":[`+others+`,{"name":"localOnly","type":"Boolean"}]}`), want: yes},
+		"has more":          {answer: answer(200, `{"params":[`+others+`,{"name":"searchableBy"}]}`), want: NoteParameters{Known: true, SearchableBy: true}},
 		"does not":          {answer: answer(200, `{"params":[`+others+`]}`), want: no},
 		"no such endpoint":  {answer: answer(204, ``)},
 		"null":              {answer: answer(200, `null`)},

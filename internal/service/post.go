@@ -181,7 +181,16 @@ func (a *activeAccount) newNote(ctx context.Context, p Post) (misskey.NewNote, e
 			note.Poll.ExpiresAt = time.Now().Add(time.Duration(p.Poll.OpenFor) * time.Second)
 		}
 	}
-	return note, a.checkLocal(ctx, note)
+	return a.ready(ctx, note)
+}
+
+// ready checks and completes a note that is sent next.
+func (a *activeAccount) ready(ctx context.Context, note misskey.NewNote) (misskey.NewNote, error) {
+	if err := a.checkLocal(ctx, note); err != nil {
+		return misskey.NewNote{}, err
+	}
+	note.SearchableBy = a.Searchability(ctx)
+	return note, nil
 }
 
 // Renote passes on a note, to those who may see the original if no
@@ -214,8 +223,7 @@ func (s *Service) Renote(ctx context.Context, actor Actor, id uuid.UUID, key, no
 			if !slices.Contains(allowed.visibilities, visibility) {
 				return misskey.NewNote{}, &InputError{"visibility", allowed.why}
 			}
-			note := misskey.NewNote{RenoteID: noteID, Visibility: visibility, LocalOnly: allowed.localOnly}
-			return note, a.checkLocal(ctx, note)
+			return a.ready(ctx, misskey.NewNote{RenoteID: noteID, Visibility: visibility, LocalOnly: allowed.localOnly})
 		})
 		return err
 	})

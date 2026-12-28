@@ -105,7 +105,7 @@ func TestLocalNotes(t *testing.T) {
 	}
 }
 
-// Whoever does not ask for it causes no call.
+// Whoever does not ask for it causes no call, but for the answer that is kept.
 func TestLocalNotesAreAskedForOnlyIfNeeded(t *testing.T) {
 	t.Parallel()
 	f := newCached(t, nil)
@@ -113,19 +113,16 @@ func TestLocalNotesAreAskedForOnlyIfNeeded(t *testing.T) {
 	actor := service.AsUser(alice.ID)
 	c, _ := f.connect(alice, f.server, "ali")
 	f.server.Calls()
-	_, err := f.Post(t.Context(), actor, c.ID, service.NewSubmissionKey(), public("x"))
-	must(t, err)
-	if n := count(f.server.Calls(), "endpoint"); n != 0 {
-		t.Errorf("a note for all took %d calls", n)
-	}
 	for range 3 {
 		_, err := f.ReadComposer(t.Context(), actor, c.ID, "", "")
 		must(t, err)
+		_, err = f.Post(t.Context(), actor, c.ID, service.NewSubmissionKey(), public("x"))
+		must(t, err)
 	}
 	if n := count(f.server.Calls(), "endpoint"); n != 1 {
-		t.Errorf("three composers took %d calls", n)
+		t.Errorf("three notes for all took %d calls", n)
 	}
-	_, err = f.Post(t.Context(), actor, c.ID, service.NewSubmissionKey(), local("x"))
+	_, err := f.Post(t.Context(), actor, c.ID, service.NewSubmissionKey(), local("x"))
 	must(t, err)
 	if calls := f.server.Calls(); count(calls, "endpoint") != 1 || calls[len(calls)-1] != createNote {
 		t.Errorf("a note that stays took %v", calls)

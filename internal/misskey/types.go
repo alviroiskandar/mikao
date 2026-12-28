@@ -115,13 +115,29 @@ type ProfileField struct {
 // Me is the account the key belongs to.
 type Me struct {
 	UserDetail
-	UnreadNotifications int `json:"unreadNotificationsCount"`
+	// SearchableBy says who finds the account's notes by searching, where a
+	// server has such a setting. It is empty without one, or if the owner has
+	// not chosen.
+	SearchableBy        Searchability `json:"searchableBy"`
+	UnreadNotifications int           `json:"unreadNotificationsCount"`
 	Policies            struct {
 		LocalTimeline  bool `json:"ltlAvailable"` // the social one too
 		GlobalTimeline bool `json:"gtlAvailable"`
 		PublicNotes    bool `json:"canPublicNote"`
 	} `json:"policies"`
 }
+
+// Searchability says who finds a note by searching, of those who can read it.
+// Only some servers have it.
+type Searchability string
+
+// The searchabilities, from the widest on.
+const (
+	SearchablePublic    Searchability = "public"
+	SearchableFollowers Searchability = "followersAndReacted" // and who has reacted
+	SearchableReacted   Searchability = "reactedOnly"
+	SearchablePrivate   Searchability = "private" // only the author
+)
 
 // Visibility says who can read a note.
 type Visibility string
