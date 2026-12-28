@@ -3,6 +3,8 @@
 package service_test
 
 import (
+	"context"
+	"log/slog"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -13,6 +15,7 @@ import (
 	"mikao/internal/misskey"
 	"mikao/internal/misskeytest"
 	"mikao/internal/netguard"
+	"mikao/internal/redistest"
 	"mikao/internal/secret"
 	"mikao/internal/service"
 )
@@ -115,6 +118,50 @@ func TestMisskeyRevokedKey(t *testing.T) {
 			t.Errorf("got %+v", result)
 		}
 		must(t, m.use(m.actor, c))
+	})
+}
+
+// Two accounts see the relation of their own to a user, and a follow
+// shows as soon as mikao has made it.
+func TestMisskeyCachedProfiles(t *testing.T) {
+	eachMisskey(t, func(t *testing.T, m *onMisskey) {
+		m.cache(redistest.New(t), slog.New(slog.DiscardHandler))
+		user, other := m.in.NewAccount(t), m.in.NewAccount(t)
+		first, err := m.connectKey(m.account.Token)
+		must(t, err)
+		second, err := m.connectKey(other.Token)
+		must(t, err)
+		follows := func(what string, connection service.Connection, want bool) {
+			t.Helper()
+			must(t, m.with(connection, func(ctx context.Context, a *service.ActiveAccount) error {
+				byID, err := a.Profile(ctx, user.ID)
+				must(t, err)
+				byName, err := a.ProfileByName(ctx, user.Username, "")
+				must(t, err)
+				if byID.ID != user.ID || byName.ID != user.ID || byID.IsFollowing == nil || byName.IsFollowing == nil ||
+					*byID.IsFollowing != want || *byName.IsFollowing != want {
+					t.Errorf("%s: got %+v and %+v", what, byID, byName)
+				}
+				return nil
+			}))
+		}
+		follows("before", first, false)
+		follows("before, the other", second, false)
+		must(t, m.with(first, func(ctx context.Context, a *service.ActiveAccount) error {
+			err := a.Follow(ctx, user.ID)
+			a.Changed(ctx)
+			return err
+		}))
+		follows("after", first, true)
+		follows("after, the other", second, false)
+
+		must(t, m.with(first, func(ctx context.Context, a *service.ActiveAccount) error {
+			meta, err := a.Server(ctx)
+			if err != nil || meta.URI != m.in.URL || meta.Version != m.in.Version {
+				t.Errorf("got %+v, %v", meta, err)
+			}
+			return nil
+		}))
 	})
 }
 
