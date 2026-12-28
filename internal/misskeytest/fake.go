@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"io"
-	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -16,8 +15,9 @@ import (
 )
 
 // Fake is a server that answers like Misskey what connecting an account
-// needs, what mikao caches, and what reads notes. Its errors repeat the key it was sent, which no real server
-// does, so that a test notices if they are passed on.
+// needs, what mikao caches, and what reads and writes notes. Its errors
+// repeat the key it was sent, which no real server does, so that a test
+// notices if they are passed on.
 type Fake struct {
 	// URL is what the server calls itself.
 	URL  string
@@ -34,6 +34,7 @@ type Fake struct {
 	calls    []string
 	emojis   map[string]string
 	fakeNotes
+	fakeWrites
 }
 
 // FakeKey is a key of the server, and the account it belongs to.
@@ -182,11 +183,14 @@ var probed = map[string]string{
 
 // ServeHTTP implements http.Handler.
 func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	endpoint := strings.TrimPrefix(r.URL.Path, "/api/")
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
+		if endpoint == uploadEndpoint {
+			return // Misskey stores nothing of a file that was cut short.
+		}
 		f.problem("read a request: %v", err)
 	}
-	endpoint := strings.TrimPrefix(r.URL.Path, "/api/")
 	session, isMiAuth := strings.CutSuffix(strings.TrimPrefix(endpoint, "miauth/"), "/check")
 	if isMiAuth {
 		endpoint = "miauth/check"
@@ -214,19 +218,15 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case f.down:
 		w.WriteHeader(http.StatusServiceUnavailable)
-	case fails:
+	case fails && !failure.After:
 		fail(failure.Status, failure.Code)
 	case (endpoint == "meta" || endpoint == "emojis") && token != "":
 		f.problem("%s was called with a key", endpoint)
 		fail(http.StatusForbidden, "PERMISSION_DENIED")
 	case endpoint == "emojis":
-		list := []map[string]string{}
-		for _, name := range slices.Sorted(maps.Keys(f.emojis)) {
-			list = append(list, map[string]string{"name": name, "url": f.emojis[name]})
-		}
-		answer(map[string]any{"emojis": list})
+		answer(map[string]any{"emojis": f.emojiList()})
 	case endpoint == "meta":
-		answer(map[string]string{"version": "2026.12.1", "uri": f.URL})
+		answer(f.meta())
 	case isMiAuth:
 		collected, ok := f.sessions[session]
 		if !ok {
@@ -267,6 +267,18 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"description": key.Name,
 			"isFollowing": slices.Contains(key.Follows, params.UserID),
 		})
+	case writePermissions[endpoint] != "":
+		result, status, code := f.write(endpoint, r, body, key)
+		switch {
+		case fails:
+			fail(failure.Status, failure.Code)
+		case code != "" || status >= 300:
+			fail(status, code)
+		case result == nil:
+			w.WriteHeader(status)
+		default:
+			answer(result)
+		}
 	case strings.HasPrefix(endpoint, "notes/") && probed[endpoint] == "":
 		notes, code, known := f.answerNotes(endpoint, body, key)
 		switch {
