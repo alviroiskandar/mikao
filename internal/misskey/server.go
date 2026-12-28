@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"slices"
 )
 
@@ -90,4 +91,54 @@ func (c *Client) KeysRevokeThemselves(ctx context.Context) (bool, error) {
 		err = &Error{Endpoint: "i/revoke-token", Kind: ErrNotMisskey, Detail: "it accepts a call without parameters"}
 	}
 	return false, err
+}
+
+// NoteParameters says which parameters a server takes with a new note, of
+// those that not all have. It ignores the others without a word.
+type NoteParameters struct {
+	// Known is false if the server does not say. Then the rest is false too.
+	Known     bool
+	LocalOnly bool
+}
+
+// NoteParameters asks the server for them. It needs no key. An error means
+// that there was no answer, so that asking again may help.
+func (c *Client) NoteParameters(ctx context.Context) (NoteParameters, error) {
+	var answer struct {
+		Params []struct {
+			Name string `json:"name"`
+		} `json:"params"`
+	}
+	params := map[string]string{"endpoint": "notes/create"}
+	err := c.do(ctx, request{endpoint: "endpoint", params: params, anonymous: true, decode: func(data []byte) error {
+		if len(data) == 0 {
+			return nil // It does not know the endpoint.
+		}
+		if !json.Valid(data) {
+			return decodeError(errors.New("no JSON"))
+		}
+		_ = json.Unmarshal(data, &answer) // Another form says nothing.
+		return nil
+	}})
+	var refused *Error
+	if errors.As(err, &refused) && refused.Code != "" && refused.Status < http.StatusInternalServerError &&
+		!errors.Is(refused.Kind, ErrRateLimited) && !errors.Is(refused.Kind, ErrUnavailable) {
+		return NoteParameters{}, nil // It does not have "endpoint", or not for everybody.
+	}
+	if err != nil {
+		return NoteParameters{}, err
+	}
+	takes := func(name string) bool {
+		for _, p := range answer.Params {
+			if p.Name == name {
+				return true
+			}
+		}
+		return false
+	}
+	// A list without what every server takes is not the one asked for.
+	if !takes("text") || !takes("visibility") {
+		return NoteParameters{}, nil
+	}
+	return NoteParameters{Known: true, LocalOnly: takes("localOnly")}, nil
 }

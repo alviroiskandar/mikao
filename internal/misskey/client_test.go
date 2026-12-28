@@ -675,6 +675,41 @@ func TestKeysRevokeThemselves(t *testing.T) {
 	}
 }
 
+func TestNoteParameters(t *testing.T) {
+	const others = `{"name":"text","type":"String"},{"name":"visibility","type":"String"}`
+	yes, no := NoteParameters{Known: true, LocalOnly: true}, NoteParameters{Known: true}
+	for name, c := range map[string]struct {
+		answer http.HandlerFunc
+		want   NoteParameters
+		fails  bool
+	}{
+		"takes it":          {answer: answer(200, `{"params":[`+others+`,{"name":"localOnly","type":"Boolean"}]}`), want: yes},
+		"does not":          {answer: answer(200, `{"params":[`+others+`]}`), want: no},
+		"no such endpoint":  {answer: answer(204, ``)},
+		"null":              {answer: answer(200, `null`)},
+		"empty list":        {answer: answer(200, `{"params":[]}`)},
+		"another list":      {answer: answer(200, `{"params":[{"name":"localOnly"}]}`)},
+		"another thing":     {answer: answer(200, `["localOnly"]`)},
+		"cannot be asked":   {answer: answer(404, misskeyError("UNKNOWN_API_ENDPOINT"))},
+		"only with a key":   {answer: answer(401, misskeyError("CREDENTIAL_REQUIRED"))},
+		"too often":         {answer: answer(429, misskeyError("RATE_LIMIT_EXCEEDED")), fails: true},
+		"failure":           {answer: answer(500, misskeyError("INTERNAL_ERROR")), fails: true},
+		"a proxy":           {answer: answer(502, ``), fails: true},
+		"a page of a proxy": {answer: answer(200, `<html>`), fails: true},
+	} {
+		client, _ := fakeServer(t, func(w http.ResponseWriter, r *http.Request) {
+			if body, _ := io.ReadAll(r.Body); r.URL.Path != "/api/endpoint" || r.Header.Get("Authorization") != "" || string(body) != `{"endpoint":"notes/create"}` {
+				t.Errorf("%s: got %s, %v, %s", name, r.URL, r.Header, body)
+			}
+			c.answer(w, r)
+		})
+		got, err := client.NoteParameters(t.Context())
+		if got != c.want || (err != nil) != c.fails {
+			t.Errorf("%s: got %+v, %v", name, got, err)
+		}
+	}
+}
+
 func TestCreateNoteNeedsVisibility(t *testing.T) {
 	client, count := fakeServer(t, answer(200, `{}`))
 	if _, err := client.CreateNote(t.Context(), NewNote{Text: "secret plans"}); err == nil || count.Load() != 0 {
