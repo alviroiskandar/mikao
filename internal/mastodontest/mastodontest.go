@@ -12,8 +12,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	"image/png"
 	"io"
 	"io/fs"
+	"mime/multipart"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -29,9 +32,10 @@ const (
 	credentialsFile = "credentials.json"
 )
 
-// Scopes are what mikao will ask for, all steps included.
+// Scopes are what mikao will ask for, all steps included, and what the samples
+// need.
 const Scopes = "read:accounts read:statuses read:notifications read:follows read:search " +
-	"write:statuses write:media write:favourites write:follows"
+	"write:statuses write:media write:favourites write:follows read:filters write:filters"
 
 // Credentials has the instances. Password is that of all their accounts.
 type Credentials struct {
@@ -46,9 +50,11 @@ type Instance struct {
 	Version string `json:"version"`
 	// AccountDomain is what follows the names of its accounts, which can be
 	// another one than in URL.
-	AccountDomain string    `json:"accountDomain"`
-	App           App       `json:"app"`
-	Users         []Account `json:"users"`
+	AccountDomain string `json:"accountDomain"`
+	App           App    `json:"app"`
+	// Scopes are those of App and of the tokens.
+	Scopes string    `json:"scopes"`
+	Users  []Account `json:"users"`
 
 	password string
 }
@@ -141,12 +147,38 @@ func (in *Instance) Call(ctx context.Context, token, method, path string, params
 		}
 		body = bytes.NewReader(data)
 	}
+	return in.send(ctx, token, method, path, "application/json", body, out)
+}
+
+// Upload uploads a picture with a description, and returns its id.
+func (in *Instance) Upload(ctx context.Context, token, description string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+	picture := image.NewRGBA(image.Rect(0, 0, 640, 400))
+	for i := range picture.Pix {
+		picture.Pix[i] = uint8(i/2560 | 0x40) //nolint:gosec // some colours
+	}
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	file, err := form.CreateFormFile("file", "sample.png")
+	err = errors.Join(err, png.Encode(file, picture), form.WriteField("description", description), form.Close())
+	if err != nil {
+		return "", err
+	}
+	var made struct {
+		ID string `json:"id"`
+	}
+	err = in.send(ctx, token, http.MethodPost, "/api/v2/media", form.FormDataContentType(), &body, &made)
+	return made.ID, err
+}
+
+func (in *Instance) send(ctx context.Context, token, method, path, contentType string, body io.Reader, out any) error {
 	req, err := http.NewRequestWithContext(ctx, method, in.URL+path, body)
 	if err != nil {
 		return err
 	}
-	if params != nil {
-		req.Header.Set("Content-Type", "application/json")
+	if body != nil {
+		req.Header.Set("Content-Type", contentType)
 	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
