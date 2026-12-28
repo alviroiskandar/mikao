@@ -10,6 +10,7 @@ import type {
   Profile,
   Reader,
   Relation,
+  ScheduledPost,
   User,
 } from "../src/pagedata.gen";
 
@@ -36,6 +37,7 @@ export const accounts: Account[] = [
     displayName: "Alice <b>",
     avatarUrl: "https://media.example/alice.png",
     state: "active",
+    scheduledProblems: 0,
   },
   {
     id: "2",
@@ -43,6 +45,7 @@ export const accounts: Account[] = [
     displayName: "",
     avatarUrl: "http://localhost:3000/bob.png",
     state: "invalid",
+    scheduledProblems: 2,
   },
 ];
 export const noAccounts = { account: null, accounts: [] };
@@ -187,6 +190,53 @@ const everyType: Record<NotificationType, Notification> = {
   test: notification("test"),
   other: notification("other", { misskeyType: "inventedTomorrow" }),
 };
+
+export const scheduledWith = (
+  changes: Partial<ScheduledPost> = {},
+): ScheduledPost => ({
+  id: "s1",
+  account: "alice@misskey.example",
+  state: "pending",
+  at: "2026-12-31T11:00:00Z",
+  version: 1,
+  post: {
+    text: "Happy\nnew <b>year</b>",
+    cw: "",
+    visibility: "public",
+    recipientIds: [],
+    localOnly: false,
+    replyId: "",
+    quoteId: "",
+    fileIds: [],
+    poll: null,
+  },
+  files: [],
+  recipients: [],
+  problem: null,
+  retryAt: null,
+  noteId: "",
+  createdAt: "2026-12-28T08:00:00Z",
+  changedAt: "2026-12-28T08:00:00Z",
+  ...changes,
+});
+const fullPost: ScheduledPost = scheduledWith({
+  id: "s2",
+  state: "unknown",
+  problem: { code: "no_answer", message: "The server gave no clear answer." },
+  post: {
+    text: "",
+    cw: "careful",
+    visibility: "specified",
+    recipientIds: ["u1"],
+    localOnly: true,
+    replyId: "n1",
+    quoteId: "",
+    fileIds: ["f1"],
+    poll: { choices: ["a", "b"], multiple: false, openFor: 60 },
+  },
+  files: [{ id: "f1", name: "sun.png", description: "A sun", sensitive: true }],
+  recipients: [{ id: "u1", username: "uma", host: "remote.example" }],
+});
 
 /** At least one example of every page; the tests render each of them. */
 const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
@@ -597,6 +647,66 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
             omitted: 2,
           },
         },
+      },
+    ],
+    scheduled: [
+      { posts: { waiting: [], posted: [] } },
+      {
+        posts: {
+          waiting: [
+            scheduledWith(),
+            fullPost,
+            scheduledWith({ id: "s3", state: "sending" }),
+            scheduledWith({
+              id: "s4",
+              state: "failed",
+              at: "2020-02-29T11:00:00Z",
+              problem: { code: "file_gone", message: "A file is gone." },
+            }),
+            scheduledWith({
+              id: "s5",
+              problem: { code: "rate_limited", message: "Too many notes." },
+              retryAt: "2026-12-31T11:05:00Z",
+            }),
+          ],
+          posted: [
+            scheduledWith({
+              id: "s6",
+              state: "posted",
+              post: null,
+              noteId: "n9",
+            }),
+            scheduledWith({ id: "s7", state: "posted", post: null }),
+          ],
+        },
+      },
+    ],
+    "edit-scheduled": [
+      {
+        post: fullPost,
+        composer: null,
+        gone: false,
+      },
+      {
+        post: { ...fullPost, state: "failed" },
+        composer: { textLimit: 3000, fileLimit: 1000, target: null },
+        gone: true,
+      },
+      {
+        post: scheduledWith(),
+        composer: {
+          textLimit: 3000,
+          fileLimit: 1000,
+          target: {
+            note: noteWith({ text: "Hello" }),
+            quote: true,
+            visibilities: ["public", "home"],
+            localOnly: false,
+            recipients: [],
+            omitted: 0,
+          },
+        },
+        gone: false,
       },
     ],
     "account-unusable": [

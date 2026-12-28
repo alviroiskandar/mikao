@@ -28,6 +28,8 @@ export type Page =
   | { name: "follow-requests"; data: FollowRequests }
   | { name: "notifications"; data: Notifications }
   | { name: "compose"; data: Compose }
+  | { name: "scheduled"; data: Scheduled }
+  | { name: "edit-scheduled"; data: EditScheduled }
   | { name: "account-unusable"; data: AccountUnusable }
   | { name: "server-problem"; data: ServerProblem }
   | { name: "not-found"; data: NotFound }
@@ -435,11 +437,81 @@ export interface Compose {
   composer: Composer;
 }
 
+export type ScheduledState = "pending" | "sending" | "posted" | "failed" | "unknown" | "cancelled";
+
+export interface PostPoll {
+  choices: Array<string>;
+  multiple: boolean;
+  openFor: number;
+}
+
+export interface Post {
+  text: string;
+  cw: string;
+  visibility: Visibility;
+  recipientIds: Array<string>;
+  localOnly: boolean;
+  replyId: string;
+  quoteId: string;
+  fileIds: Array<string>;
+  poll: PostPoll | null;
+}
+
+export interface ScheduledFile {
+  id: string;
+  name: string;
+  description: string;
+  sensitive: boolean;
+}
+
+export interface ScheduledRecipient {
+  id: string;
+  username: string;
+  host: string;
+}
+
+export interface ScheduleProblem {
+  code: string;
+  message: string;
+}
+
+export interface ScheduledPost {
+  id: string;
+  account: string;
+  state: ScheduledState;
+  at: string;
+  version: number;
+  post: Post | null;
+  files: Array<ScheduledFile>;
+  recipients: Array<ScheduledRecipient>;
+  problem: ScheduleProblem | null;
+  retryAt: string | null;
+  noteId: string;
+  createdAt: string;
+  changedAt: string;
+}
+
+export interface ScheduledPosts {
+  waiting: Array<ScheduledPost>;
+  posted: Array<ScheduledPost>;
+}
+
+export interface Scheduled {
+  posts: ScheduledPosts;
+}
+
+export interface EditScheduled {
+  post: ScheduledPost;
+  composer: Composer | null;
+  gone: boolean;
+}
+
 export interface Account {
   id: string;
   address: string;
   displayName: string;
   avatarUrl: string;
+  scheduledProblems: number;
   state: ConnectionState;
 }
 
@@ -489,24 +561,6 @@ export interface UnreadCount {
 
 export interface UnreadCounts {
   accounts: Array<UnreadCount>;
-}
-
-export interface PostPoll {
-  choices: Array<string>;
-  multiple: boolean;
-  openFor: number;
-}
-
-export interface Post {
-  text: string;
-  cw: string;
-  visibility: Visibility;
-  recipientIds: Array<string>;
-  localOnly: boolean;
-  replyId: string;
-  quoteId: string;
-  fileIds: Array<string>;
-  poll: PostPoll | null;
 }
 
 export interface Posted {

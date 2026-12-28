@@ -8,7 +8,10 @@ import (
 	"time"
 
 	apitypes "mikao/internal/api"
+	"mikao/internal/authz"
+	"mikao/internal/misskeytest"
 	"mikao/internal/service"
+	"mikao/internal/web/pagedata"
 )
 
 func TestScheduledByTheAPI(t *testing.T) {
@@ -60,4 +63,74 @@ func TestScheduledByTheAPI(t *testing.T) {
 		t.Errorf("got %d %s", w.Code, w.Body)
 	}
 	checkError(t, "too late", b.send("PUT", one, `{"version":3,`+planned("new")+"}"), http.StatusConflict, "scheduled_cancelled")
+}
+
+func TestScheduledPages(t *testing.T) {
+	s := newConnectedSite(t)
+	c, _ := s.connect(s.alice, s.server, "ali")
+	owner := service.AsUser(s.alice.ID)
+	target := s.server.AddNotes(misskeytest.FakeNote{By: "uma", Text: "a question"})[0]
+	made, err := s.service.Schedule(t.Context(), owner, c.ID, service.NewSubmissionKey(), time.Now().Add(time.Hour),
+		service.ScheduledContent{Post: service.Post{Text: "an answer", Visibility: "home", ReplyID: target}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := s.browser().login()
+	list := accountPages + c.Address() + "/scheduled"
+	page := readAs[pagedata.Scheduled](t, b.view(list, http.StatusOK).Page.Data)
+	if len(page.Posts.Waiting) != 1 || page.Posts.Waiting[0].Post.Text != "an answer" {
+		t.Errorf("got %+v", page)
+	}
+	edit := readAs[pagedata.EditScheduled](t, b.view(list+"/"+made.ID.String(), http.StatusOK).Page.Data)
+	if edit.Gone || edit.Composer == nil || edit.Composer.Target.Note.ID != target || edit.Post.Version != 1 {
+		t.Errorf("got %+v", edit)
+	}
+	s.server.DeleteNote(target)
+	edit = readAs[pagedata.EditScheduled](t, b.view(list+"/"+made.ID.String(), http.StatusOK).Page.Data)
+	if !edit.Gone || edit.Composer == nil || edit.Composer.Target != nil {
+		t.Errorf("without the other note: got %+v", edit)
+	}
+	for _, id := range []string{"x", c.ID.String()} {
+		if w := b.send("GET", list+"/"+id, ""); w.Code != http.StatusNotFound {
+			t.Errorf("%s: got %d", id, w.Code)
+		}
+	}
+
+	// What waits shows also while the account cannot be used.
+	s.disable(owner, c.ID)
+	if page := readAs[pagedata.Scheduled](t, b.view(list, http.StatusOK).Page.Data); len(page.Posts.Waiting) != 1 {
+		t.Errorf("got %+v", page)
+	}
+	if body := b.send("GET", pagesAPI+list, "").Body.String(); !strings.Contains(body, `"state":"disabled"`) {
+		t.Errorf("got %s", body)
+	}
+	if _, err := s.service.CancelScheduled(t.Context(), owner, c.ID, made.ID, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.service.EnableConnection(t.Context(), owner, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if edit := readAs[pagedata.EditScheduled](t, b.view(list+"/"+made.ID.String(), http.StatusOK).Page.Data); edit.Composer != nil || edit.Post.State != service.ScheduledCancelled {
+		t.Errorf("got %+v", edit)
+	}
+}
+
+// Administrators see that accounts exist, but not what is planned with them.
+func TestAdministratorsDoNotSeeScheduledPosts(t *testing.T) {
+	s := newConnectedSite(t)
+	c, _ := s.connect(s.alice, s.server, "ali")
+	_, err := s.service.Schedule(t.Context(), service.AsUser(s.alice.ID), c.ID, service.NewSubmissionKey(), time.Now().Add(time.Hour),
+		service.ScheduledContent{Post: service.Post{Text: "a private thought", Visibility: "home"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.add("root", authz.Superadmin)
+	admin := s.browser().loginAs("root")
+	for _, path := range []string{
+		"/", "/admin/users", "/admin/users/" + s.alice.ID.String(), "/admin/connections", "/admin/audit", accountPages + c.Address() + "/scheduled",
+	} {
+		if body := admin.send("GET", pagesAPI+path, "").Body.String(); strings.Contains(body, "private") {
+			t.Errorf("%s shows the text", path)
+		}
+	}
 }

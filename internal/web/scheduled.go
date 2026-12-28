@@ -10,14 +10,21 @@ import (
 
 	apitypes "mikao/internal/api"
 	"mikao/internal/service"
+	"mikao/internal/web/pagedata"
 )
 
-// scheduled has the operations for scheduled posts.
+// scheduled has the pages and operations for scheduled posts.
 type scheduled struct {
 	service *service.Service
 }
 
 func (s *scheduled) register(r chi.Router, accounts *accounts) {
+	accounts.pageInAnyState(r, "/scheduled", func(r *http.Request, login service.Login, c service.Connection) (page, error) {
+		list, err := s.service.ListScheduled(r.Context(), login.Actor(), c.ID)
+		return page{data: pagedata.Scheduled{Posts: apitypes.NewScheduledPosts(c, list)}}, err
+	})
+	accounts.page(r, "/scheduled/{id}", s.edit)
+
 	accounts.operation(r, http.MethodPost, "/scheduled", s.create)
 	accounts.operation(r, http.MethodPut, "/scheduled/{id}", s.change)
 	accounts.operation(r, http.MethodDelete, "/scheduled/{id}", s.cancel)
@@ -31,6 +38,23 @@ func scheduledID(r *http.Request) (uuid.UUID, error) {
 		return uuid.UUID{}, errNotFound
 	}
 	return id, nil
+}
+
+func (s *scheduled) edit(r *http.Request, login service.Login, c service.Connection) (page, error) {
+	id, err := scheduledID(r)
+	if err != nil {
+		return page{}, err
+	}
+	p, composer, gone, err := s.service.ReadScheduledComposer(r.Context(), login.Actor(), c.ID, id)
+	if err != nil {
+		return page{}, err
+	}
+	data := pagedata.EditScheduled{Post: apitypes.NewScheduledPost(c, p), Gone: gone}
+	if p.Editable() {
+		found := apitypes.NewComposer(composer)
+		data.Composer = &found
+	}
+	return page{data: data}, nil
 }
 
 // plan is a post with its time.

@@ -13,7 +13,9 @@ export function useAccountPages() {
   const base = useContext(AccountPath);
   return {
     home: `${base}/home`,
+    scheduled: `${base}/scheduled`,
     note: (id: string) => `${base}/notes/${encode(id)}`,
+    write: `${base}/compose`,
     /** For a note about another one. */
     compose: (what: "reply" | "quote", id: string) =>
       `${base}/compose?${what}=${encode(id)}`,

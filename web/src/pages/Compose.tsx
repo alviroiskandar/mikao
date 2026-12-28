@@ -8,7 +8,9 @@ import type {
   Composer as ComposerData,
   Compose as Data,
   Posted,
+  ScheduledPost,
 } from "../pagedata.gen";
+import { Time } from "../Time";
 
 export const titleOfComposer = ({ target }: ComposerData) => labelOf(target);
 
@@ -16,6 +18,7 @@ export const titleOfComposer = ({ target }: ComposerData) => labelOf(target);
 export function Compose({ data: { composer } }: { data: Data }) {
   const pages = useAccountPages();
   const [posted, setPosted] = useState<Posted | null>(null);
+  const [scheduled, setScheduled] = useState<ScheduledPost | null>(null);
   const { target } = composer;
   return (
     <>
@@ -28,8 +31,25 @@ export function Compose({ data: { composer } }: { data: Data }) {
             <Link href={pages.note(posted.id)}>Show it</Link>
           </p>
         )}
+        {scheduled && (
+          <p className="notice">
+            Scheduled as {scheduled.account} for{" "}
+            <Time value={scheduled.at} exact />.{" "}
+            <Link href={pages.scheduled}>Show all scheduled posts</Link>
+          </p>
+        )}
       </div>
-      <Composer composer={composer} posted={setPosted} />
+      <Composer
+        composer={composer}
+        posted={(posted) => {
+          setPosted(posted);
+          setScheduled(null);
+        }}
+        scheduled={(post) => {
+          setScheduled(post);
+          setPosted(null);
+        }}
+      />
     </>
   );
 }

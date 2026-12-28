@@ -40,6 +40,16 @@ type accountLoader func(*http.Request, service.Login, service.Connection) (page,
 // this was known before or load found out. Another spelling of the
 // account leads to the usual one.
 func (a *accounts) page(r chi.Router, pattern string, load accountLoader) {
+	a.serve(r, pattern, false, load)
+}
+
+// pageInAnyState is page for what is of use even if the connection cannot be
+// used. load must not need the server.
+func (a *accounts) pageInAnyState(r chi.Router, pattern string, load accountLoader) {
+	a.serve(r, pattern, true, load)
+}
+
+func (a *accounts) serve(r chi.Router, pattern string, inAnyState bool, load accountLoader) {
 	a.pages.handle(r, accountPages+"{account}"+pattern, func(r *http.Request, login service.Login) (page, error) {
 		written, rest := accountIn(strings.TrimPrefix(r.URL.EscapedPath(), pagesAPI), accountPages)
 		c, err := a.find(r, login, written)
@@ -54,7 +64,7 @@ func (a *accounts) page(r chi.Router, pattern string, load accountLoader) {
 			return page{}, &redirectError{to}
 		}
 		var found page
-		if c.State == service.StateActive {
+		if c.State == service.StateActive || inAnyState {
 			// Like operations, so that no page waits long for a server.
 			ctx, cancel := context.WithTimeout(r.Context(), apiTimeout)
 			found, err = load(r.WithContext(ctx), login, c)
@@ -67,7 +77,7 @@ func (a *accounts) page(r chi.Router, pattern string, load accountLoader) {
 				c = now
 			}
 		}
-		if c.State != service.StateActive {
+		if c.State != service.StateActive && !inAnyState {
 			found, err = page{data: unusable(c)}, nil
 		}
 		found.connection = &c
@@ -158,9 +168,15 @@ func accountsOf(r *http.Request, svc *service.Service, login service.Login) ([]p
 	if err != nil {
 		return nil, err
 	}
+	problems, err := svc.CountScheduledProblems(r.Context(), login.Actor())
+	if err != nil {
+		return nil, err
+	}
 	accounts := make([]pagedata.Account, 0, len(list.Items))
 	for _, c := range list.Items {
-		accounts = append(accounts, newAccount(c))
+		account := newAccount(c)
+		account.ScheduledProblems = problems[c.ID]
+		accounts = append(accounts, account)
 	}
 	return accounts, nil
 }

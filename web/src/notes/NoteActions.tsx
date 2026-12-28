@@ -46,7 +46,9 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
   const pages = useAccountPages();
   const ready = useReady();
   const [open, setOpen] = useState<Open>(null);
-  const [said, setSaid] = useState<{ text: string; id?: string } | null>(null);
+  const [said, setSaid] = useState<{ text: string; href?: string } | null>(
+    null,
+  );
   const [renoted, setRenoted] = useState("");
   const renoteKey = useRef("");
   const newRenote = useRef("");
@@ -208,10 +210,10 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
       {said && (
         <span role="status">
           {said.text}
-          {said.id && (
+          {said.href && (
             <>
               {" "}
-              <Link href={pages.note(said.id)}>Show it</Link>
+              <Link href={said.href}>Show it</Link>
             </>
           )}
         </span>
@@ -232,7 +234,14 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
           posted={({ account, id }) => {
             if (open === "reply") writes.reportReply();
             setOpen(null);
-            setSaid({ text: `Posted as ${account}.`, id });
+            setSaid({ text: `Posted as ${account}.`, href: pages.note(id) });
+          }}
+          scheduled={({ account }) => {
+            setOpen(null);
+            setSaid({
+              text: `Scheduled as ${account}.`,
+              href: pages.scheduled,
+            });
           }}
         />
       )}

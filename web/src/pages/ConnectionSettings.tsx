@@ -63,7 +63,9 @@ function Item({ connection, tell }: { connection: Connection; tell: Tell }) {
     <section className="connection" aria-label={account}>
       <h2>
         <Link href={`${accountPath(address)}/home`}>
-          <Name account={{ ...connection, address: account }} />
+          <Name
+            account={{ ...connection, address: account, scheduledProblems: 0 }}
+          />
         </Link>
       </h2>
       {state !== "active" && (
@@ -145,7 +147,8 @@ function Remove({ connection, tell }: { connection: Connection; tell: Tell }) {
     >
       <p>
         mikao forgets the account and asks its server to revoke the access
-        token. The account itself stays as it is.
+        token. Its scheduled posts are deleted and never sent. The account
+        itself stays as it is.
       </p>
     </ConfirmButton>
   );

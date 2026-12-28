@@ -1,0 +1,302 @@
+import { type ReactNode, useEffect, useState } from "react";
+
+import {
+  accountApi,
+  accountStorage,
+  explain,
+  problemOf,
+  useAccounts,
+} from "../accounts";
+import { ApiError, send } from "../api";
+import { ActionButton, ConfirmButton, Problem } from "../Form";
+import { Link, useNavigate } from "../Link";
+import { useAccountPages } from "../notes/account";
+import type {
+  Account,
+  Scheduled as Data,
+  ScheduledPost,
+} from "../pagedata.gen";
+import "../scheduled/scheduled.css";
+import { offsetOf, zoneName } from "../scheduled/time";
+import { Time } from "../Time";
+import { useNow } from "../useNow";
+
+/** The page of an account's scheduled posts. */
+export function Scheduled({ data: { posts } }: { data: Data }) {
+  const { current: account } = useAccounts();
+  const pages = useAccountPages();
+  const [problem, setProblem] = useState("");
+  const now = useNow();
+  useCurrent(posts.waiting);
+  if (account === null) return <h1>Scheduled posts</h1>;
+  const usable = account.state === "active";
+  const needsDecision = ({ state }: ScheduledPost) =>
+    state === "failed" || state === "unknown";
+  const list = (items: ScheduledPost[]) => (
+    <ul className="scheduled">
+      {items.map((post) => (
+        <Item
+          key={post.id}
+          post={post}
+          account={account}
+          usable={usable}
+          tell={setProblem}
+        />
+      ))}
+    </ul>
+  );
+  const open = posts.waiting.filter(needsDecision);
+  const waiting = posts.waiting.filter((post) => !needsDecision(post));
+  return (
+    <>
+      <h1>Scheduled posts</h1>
+      {problem && <Problem text={problem} />}
+      {!usable && (
+        <div className="notice">
+          <p>
+            This account cannot be used ({problemOf(account.state)}), so nothing
+            is posted. {account.state === "invalid" && explain("invalid", null)}{" "}
+            Posts that are more than an hour late then are not sent by
+            themselves any more.
+          </p>
+          <p>
+            <Link href="/settings/connections">Go to your connections</Link>
+          </p>
+        </div>
+      )}
+      {open.length > 0 && (
+        <section aria-labelledby="open">
+          <h2 id="open">Not posted as planned</h2>
+          {list(open)}
+        </section>
+      )}
+      <section aria-labelledby="waiting">
+        <h2 id="waiting">Waiting for their time</h2>
+        {waiting.length === 0 && <p>None.</p>}
+        {list(waiting)}
+        {usable && (
+          <p>
+            <Link href={pages.write}>Write a note</Link>
+          </p>
+        )}
+      </section>
+      {posts.posted.length > 0 && (
+        <section aria-labelledby="posted">
+          <h2 id="posted">Posted in the last days</h2>
+          {list(posts.posted)}
+        </section>
+      )}
+      {now !== null && (
+        <p>
+          <small>
+            Times are in your time zone, {zoneName()}, {offsetOf(new Date(now))}{" "}
+            now.
+          </small>
+        </p>
+      )}
+    </>
+  );
+}
+
+/** mikao looks for posts that are due every few seconds. */
+const patience = 7_000;
+/** How long to wait before looking again at one that is late. */
+const pause = 15_000;
+const longest = 24 * 60 * 60_000;
+
+/** Loads the page again when something should have been posted. */
+function useCurrent(waiting: ScheduledPost[]) {
+  const { reload } = useNavigate();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload changes with each rendering
+  useEffect(() => {
+    const next = waiting
+      .filter(({ state }) => state === "pending" || state === "sending")
+      .map(({ at, retryAt }) => Date.parse(retryAt ?? at));
+    if (next.length === 0) return;
+    const left = Math.min(...next) + patience - Date.now();
+    if (left > longest) return;
+    const due = Date.now() + left;
+    const look = () => {
+      if (!document.hidden && Date.now() >= due) reload();
+    };
+    const timer = setInterval(look, left > 0 ? left : pause);
+    // Nothing was loaded while nobody was looking.
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [waiting]);
+}
+
+interface ItemProps {
+  post: ScheduledPost;
+  account: Account;
+  usable: boolean;
+  /** Shows what went wrong, or removes it. */
+  tell: (problem: string) => void;
+}
+
+function Item({ post, account, usable, tell }: ItemProps) {
+  const pages = useAccountPages();
+  const { reload } = useNavigate();
+  const { id, state, at, version, problem, retryAt } = post;
+  const path = `${accountApi(account)}/scheduled/${id}`;
+  const when = new Date(at).getTime();
+  const now = useNow();
+
+  async function act(method: "POST" | "DELETE", to: string, body?: object) {
+    tell("");
+    try {
+      await send(method, path + to, body);
+    } catch (error) {
+      // The scheduler or another tab was faster. The page shows with what.
+      if (
+        error instanceof ApiError &&
+        (error.code.startsWith("scheduled_") || error.code === "not_found")
+      ) {
+        tell(error.message);
+      } else throw error;
+    }
+    reload();
+  }
+  const cancel = async () => {
+    await act("DELETE", `?version=${version}`);
+    accountStorage(account).remove(`draft:scheduled:${id}`);
+  };
+
+  return (
+    <li>
+      <p>
+        <strong>
+          <Time value={at} exact />
+        </strong>
+        {state === "sending" && ", being sent at this moment"}
+        {state === "posted" && post.noteId && (
+          <>
+            {" "}
+            <Link href={pages.note(post.noteId)}>Show the note</Link>
+          </>
+        )}
+      </p>
+      {problem && (
+        <p className={retryAt ? "" : "problem"}>
+          {problem.message}
+          {retryAt && (
+            <>
+              {" "}
+              The next try: <Time value={retryAt} />.
+            </>
+          )}
+        </p>
+      )}
+      {post.post && <Content post={post} />}
+      {state === "unknown" && (
+        <p>
+          <strong>It may have been posted or not.</strong> mikao does not send
+          it again by itself. Please look first:{" "}
+          <Look href={pages.home}>your home timeline</Look> has your newest
+          notes
+          {post.post?.replyId && (
+            <>
+              , and <Look href={pages.note(post.post.replyId)}>the note</Look>{" "}
+              its replies
+            </>
+          )}
+          .
+        </p>
+      )}
+      <div className="actions">
+        {(state === "pending" || state === "failed") && usable && (
+          <Link href={`${pages.scheduled}/${id}`}>Change</Link>
+        )}
+        {state === "failed" && usable && (
+          <ActionButton action={() => act("POST", "/retry", { version })}>
+            Send it now
+          </ActionButton>
+        )}
+        {state === "unknown" && (
+          <ActionButton
+            action={() => act("POST", "/resolve", { version, posted: true })}
+          >
+            It was posted
+          </ActionButton>
+        )}
+        {state === "unknown" && usable && (
+          <ActionButton
+            action={() => act("POST", "/resolve", { version, posted: false })}
+          >
+            {now !== null && when > now
+              ? "It was not posted: send it at its time"
+              : "It was not posted: send it now"}
+          </ActionButton>
+        )}
+        {(state === "pending" || state === "failed" || state === "unknown") && (
+          <ConfirmButton
+            label={state === "pending" ? "Cancel the post" : "Discard"}
+            question={
+              state === "pending" ? "Cancel this post?" : "Discard this post?"
+            }
+            action={cancel}
+          >
+            <p>Its text is deleted. Files stay in the drive of the account.</p>
+          </ConfirmButton>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function Look({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  );
+}
+
+const audiences = {
+  public: "Public",
+  home: "Home timelines",
+  followers: "Followers",
+  specified: "Direct",
+};
+
+/** What is posted, as it was written. */
+function Content({
+  post: { post, files, recipients },
+}: Pick<ItemProps, "post">) {
+  const pages = useAccountPages();
+  if (post === null) return null;
+  const { replyId, quoteId, poll, cw, text } = post;
+  const about = replyId || quoteId;
+  const names = recipients.map(
+    ({ username, host }) => `@${username}${host && `@${host}`}`,
+  );
+  return (
+    <>
+      {cw && (
+        <p>
+          Content warning: <bdi>{cw}</bdi>
+        </p>
+      )}
+      {text && <p className="scheduled-text">{text}</p>}
+      <p>
+        <small>
+          {audiences[post.visibility]}
+          {names.length > 0 && ` to ${names.join(", ")}`}
+          {post.localOnly && ", only on this server"}
+          {files.length > 0 &&
+            `, ${files.length === 1 ? "1 file" : `${files.length} files`}`}
+          {poll && ", with a poll"}
+          {about && (
+            <>
+              , {replyId ? "replies to " : "quotes "}
+              <Link href={pages.note(about)}>a note</Link>
+            </>
+          )}
+        </small>
+      </p>
+    </>
+  );
+}
