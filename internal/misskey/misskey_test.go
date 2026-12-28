@@ -139,12 +139,16 @@ func TestMisskeyServer(t *testing.T) {
 				t.Error(err)
 			}
 		})
-		list := must(anonymous.Emojis(t.Context()))(t)
-		i := slices.IndexFunc(list.Items, func(e Emoji) bool { return e.Name == name })
-		if i < 0 || list.Dropped != 0 {
-			t.Fatalf("%s is not in %+v", name, list)
+		var e Emoji
+		dropped := must(anonymous.Emojis(t.Context(), func(each Emoji) {
+			if each.Name == name {
+				e = each
+			}
+		}))(t)
+		if dropped != 0 {
+			t.Errorf("%d emoji were not understood", dropped)
 		}
-		if e := list.Items[i]; e.URL == "" || !slices.Equal(e.Aliases, []string{"other"}) || !e.Sensitive || e.LocalOnly || e.Category != "" {
+		if e.URL == "" || !slices.Equal(e.Aliases, []string{"other"}) || !e.Sensitive || e.LocalOnly || e.Category != "" {
 			t.Errorf("got %+v", e)
 		}
 

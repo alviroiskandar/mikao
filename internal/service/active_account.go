@@ -159,22 +159,19 @@ func metaSize(m misskey.Meta) int {
 // loadEmojis returns the URLs of a server's emoji by name. Those beyond
 // maxEmojis are left out.
 func (s *Service) loadEmojis(ctx context.Context, server netguard.Origin) (map[string]string, error) {
-	list, err := misskey.New(s.guard, server, misskey.Key{}).Emojis(ctx)
-	if err != nil {
-		return nil, anonymousError(err)
-	}
 	urls := map[string]string{}
 	size := 0
-	for _, emoji := range list.Items {
+	_, err := misskey.New(s.guard, server, misskey.Key{}).Emojis(ctx, func(emoji misskey.Emoji) {
 		url := mediaURL(emoji.URL)
-		if url == "" || len(emoji.Name) > maxEmojiName {
-			continue
+		if url == "" || len(emoji.Name) > maxEmojiName || size > maxEmojis {
+			return
 		}
-		size += oneEmojiSize(emoji.Name, url)
-		if size > maxEmojis {
-			break
+		if size += oneEmojiSize(emoji.Name, url); size <= maxEmojis {
+			urls[emoji.Name] = url
 		}
-		urls[emoji.Name] = url
+	})
+	if err != nil {
+		return nil, anonymousError(err)
 	}
 	return urls, nil
 }

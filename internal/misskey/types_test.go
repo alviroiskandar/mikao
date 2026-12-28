@@ -3,6 +3,7 @@ package misskey
 import (
 	"encoding/json"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -130,7 +131,8 @@ func TestPageKeepsWhatItCanRead(t *testing.T) {
 	if err != nil || page.Items == nil || len(page.Items) != 0 || page.Last != "" {
 		t.Errorf("empty list: got %+v, %v", page, err)
 	}
-	for _, data := range []string{"null", "{}", "", "<html>", `[{"id":"a"}`, `"a"`} {
+	for _, data := range []string{"null", "{}", "", "<html>", `[{"id":"a"}`, `"a"`,
+		`[{"id":"a"},]`, `[{"id":"a"} {"id":"b"}]`, `[{"id":"a"}}`, "[] []", "[]x"} {
 		if _, err := decodePage[Note]([]byte(data)); err == nil {
 			t.Errorf("%q passed for a list", data)
 		}
@@ -171,5 +173,37 @@ func TestTypesSurviveMarshalling(t *testing.T) {
 	}
 	if got := decode[Me](t, string(data)); !reflect.DeepEqual(got, me) || !got.Policies.LocalTimeline {
 		t.Errorf("got %+v, want %+v", got, me)
+	}
+}
+
+// weighed is a large element that keeps track of the memory in use. None
+// is valid.
+type weighed struct{ _ [1 << 10]byte }
+
+var weighedCalls, weighedMost uint64
+
+func (weighed) valid() bool {
+	if weighedCalls++; weighedCalls%10_000 == 0 {
+		runtime.GC()
+		var now runtime.MemStats
+		runtime.ReadMemStats(&now)
+		weighedMost = max(weighedMost, now.HeapAlloc)
+	}
+	return false
+}
+
+// Users can choose servers that send lists of nothing.
+func TestListOfNothingTakesNoMemory(t *testing.T) {
+	const elements = 100_000
+	data := []byte("[" + strings.Repeat("{},", elements-1) + "{}]")
+	runtime.GC()
+	var before runtime.MemStats
+	runtime.ReadMemStats(&before)
+	page, err := decodePage[weighed](data)
+	if err != nil || page.Dropped != elements || weighedCalls != elements {
+		t.Errorf("got %+v, %v", page, err)
+	}
+	if weighedMost > before.HeapAlloc+1<<20 {
+		t.Errorf("it took %d bytes for an answer of %d", weighedMost-before.HeapAlloc, len(data))
 	}
 }

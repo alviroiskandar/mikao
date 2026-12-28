@@ -447,7 +447,7 @@ func TestRequests(t *testing.T) {
 		call                 func() error
 	}{
 		{"meta", `{"detail":false}`, `{"version":"1","uri":"u"}`, func() error { _, err := client.Meta(ctx); return err }},
-		{"emojis", `{}`, `{"emojis":[]}`, func() error { _, err := client.Emojis(ctx); return err }},
+		{"emojis", `{}`, `{"emojis":[]}`, func() error { _, err := client.Emojis(ctx, func(Emoji) {}); return err }},
 		{"i", `{}`, userJSON, func() error { _, err := client.Me(ctx); return err }},
 		{"notes/timeline", `{"untilId":"u","limit":3}`, `[]`, func() error { _, err := client.HomeTimeline(ctx, p); return err }},
 		{"notes/local-timeline", `{"sinceId":"s"}`, `[]`, func() error { _, err := client.LocalTimeline(ctx, Paging{SinceID: "s"}); return err }},
