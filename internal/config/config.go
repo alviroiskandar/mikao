@@ -4,6 +4,7 @@ package config
 import (
 	"fmt"
 	"log/slog"
+	"net/url"
 )
 
 // Config holds the settings of a running mikao.
@@ -12,6 +13,12 @@ type Config struct {
 	Listen string
 	// LogLevel is the least severe level that is logged.
 	LogLevel slog.Level
+	// Origin is the scheme and host under which browsers reach mikao,
+	// such as https://mikao.example. It may be empty.
+	Origin string
+	// RendererURL is the scheme and host of the renderer. If it is empty,
+	// browsers render every page.
+	RendererURL string
 }
 
 // Load reads the configuration through getenv, normally os.Getenv.
@@ -25,5 +32,29 @@ func Load(getenv func(string) string) (Config, error) {
 			return Config{}, fmt.Errorf("MIKAO_LOG_LEVEL: %w", err)
 		}
 	}
+	var err error
+	if cfg.Origin, err = origin(getenv("MIKAO_ORIGIN")); err != nil {
+		return Config{}, fmt.Errorf("MIKAO_ORIGIN: %w", err)
+	}
+	if cfg.RendererURL, err = origin(getenv("MIKAO_RENDERER_URL")); err != nil {
+		return Config{}, fmt.Errorf("MIKAO_RENDERER_URL: %w", err)
+	}
 	return cfg, nil
+}
+
+// origin checks that v is empty or a URL of only a scheme and a host.
+func origin(v string) (string, error) {
+	if v == "" {
+		return "", nil
+	}
+	u, err := url.Parse(v)
+	if err != nil {
+		return "", err
+	}
+	bare := url.URL{Scheme: u.Scheme, Host: u.Host}
+	if (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" ||
+		(v != bare.String() && v != bare.String()+"/") {
+		return "", fmt.Errorf("%q is not of the form https://host", v)
+	}
+	return bare.String(), nil
 }
