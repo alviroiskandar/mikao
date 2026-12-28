@@ -1,4 +1,20 @@
-import type { Page } from "../src/pagedata.gen";
+import type { Page, Reader, User } from "../src/pagedata.gen";
+
+export const reader = (name: string, ...sections: string[]): Reader => ({
+  name,
+  administration: sections.map((section) => ({
+    path: `/admin/${section}`,
+    label: section,
+  })),
+});
+
+const someone: User = {
+  id: "1",
+  name: "carol",
+  role: "user",
+  disabled: false,
+  createdAt: "2026-12-01T08:00:00.123Z",
+};
 
 /** At least one example of every page; the tests render each of them. */
 const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
@@ -28,6 +44,77 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
           },
         ],
       },
+    ],
+    "admin-users": [
+      {
+        users: {
+          items: [
+            someone,
+            { ...someone, id: "2", name: "bob", role: "admin", disabled: true },
+          ],
+          next: "bob",
+        },
+        first: true,
+      },
+      { users: { items: [], next: null }, first: false },
+    ],
+    "admin-new-user": [{ roles: ["user", "admin", "superadmin"] }],
+    "admin-user": [
+      {
+        user: someone,
+        self: false,
+        manage: true,
+        resetPassword: true,
+        roles: ["admin", "superadmin"],
+      },
+      {
+        user: { ...someone, name: "alice", role: "superadmin" },
+        self: true,
+        manage: true,
+        resetPassword: false,
+        roles: ["user", "admin"],
+      },
+      {
+        user: { ...someone, name: "alice", role: "admin" },
+        self: true,
+        manage: false,
+        resetPassword: false,
+        roles: [],
+      },
+      {
+        user: { ...someone, disabled: true },
+        self: false,
+        manage: true,
+        resetPassword: true,
+        roles: [],
+      },
+    ],
+    "admin-audit": [
+      {
+        entries: {
+          items: [
+            {
+              id: "2",
+              at: "2026-12-28T08:00:00.123Z",
+              actor: { kind: "command_line", id: null, name: "root" },
+              action: "user.change_role",
+              subject: { id: "1", name: "carol" },
+              details: { from: "user", to: "admin" },
+            },
+            {
+              id: "1",
+              at: "2026-12-01T08:00:00Z",
+              actor: { kind: "user", id: "1", name: "carol" },
+              action: "user.login",
+              subject: { id: "1", name: "carol" },
+              details: {},
+            },
+          ],
+          next: "1",
+        },
+        first: false,
+      },
+      { entries: { items: [], next: null }, first: true },
     ],
     "not-found": [{}],
     "server-error": [{}],

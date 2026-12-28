@@ -5,16 +5,19 @@ import { expect, test, vi } from "vitest";
 
 import { App } from "../src/App";
 import { render } from "../src/renderer/render";
-import { pages } from "./pages";
+import { pages, reader } from "./pages";
 
 // React's development build, used here, reports every difference between
 // the two renderings; the production build in a browser only some.
 const views = pages.flatMap((page) =>
-  [null, { name: "alice" }].map((user) => ({ page, user })),
+  [null, reader("alice"), reader("root", "users", "audit")].map((user) => ({
+    page,
+    user,
+  })),
 );
 
 test.each(views)(
-  "$page.name for $user is the same on the server and in the browser",
+  "$page.name for $user.name is the same on the server and in the browser",
   async ({ page, user }) => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     const consoleError = vi.spyOn(console, "error");

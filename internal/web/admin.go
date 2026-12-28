@@ -13,13 +13,55 @@ import (
 	"mikao/internal/authz"
 	"mikao/internal/config"
 	"mikao/internal/service"
+	"mikao/internal/web/pagedata"
 )
+
+// adminSections are the parts of the administration, in the order of its
+// navigation, and to whom each is offered.
+var adminSections = []struct {
+	path, label string
+	offered     func(service.Administration) bool
+}{
+	{"/admin/users", "Users", func(a service.Administration) bool { return len(a.Roles) > 0 }},
+	{"/admin/audit", "Audit log", func(a service.Administration) bool { return a.ReadAudit }},
+}
+
+func adminSectionsFor(user service.User) []pagedata.AdminSection {
+	may := service.AdministrationBy(user)
+	sections := []pagedata.AdminSection{}
+	for _, section := range adminSections {
+		if section.offered(may) {
+			sections = append(sections, pagedata.AdminSection{Path: section.path, Label: section.label})
+		}
+	}
+	return sections
+}
+
+// adminPage is the loader of a page of the administration, which exists
+// only for those who administer something. That matters where the service
+// has an answer for everybody, such as about oneself.
+func adminPage(load loader) loader {
+	return func(r *http.Request, login service.Login) (page, error) {
+		if len(adminSectionsFor(login.User)) == 0 {
+			return page{}, errNotFound
+		}
+		return load(r, login)
+	}
+}
 
 // admin has what administrators do to users, and the audit log. The
 // service decides who may do what.
 type admin struct{ *auth }
 
-func (a *admin) registerAPI(r chi.Router, api *api) {
+func (a *admin) register(r chi.Router, pages *pages, api *api) {
+	pages.handle(r, "/admin", adminPage(func(_ *http.Request, login service.Login) (page, error) {
+		return page{}, &redirectError{adminSectionsFor(login.User)[0].Path}
+	}))
+	pages.handle(r, "/admin/users", adminPage(a.usersPage))
+	pages.handle(r, "/admin/users/new", adminPage(a.newUserPage))
+	pages.handle(r, "/admin/users/{id}", adminPage(a.userPage))
+	pages.handle(r, "/admin/audit", adminPage(a.auditPage))
+
 	const users = "/api/v1/admin/users"
 	api.handle(r, http.MethodGet, users, a.listUsers)
 	api.handle(r, http.MethodPost, users, a.createUser)
@@ -31,6 +73,63 @@ func (a *admin) registerAPI(r chi.Router, api *api) {
 	api.handle(r, http.MethodPost, users+"/{id}/enable", a.changeUser(a.service.EnableUser))
 	api.handle(r, http.MethodPost, users+"/{id}/reset-password", a.resetPassword)
 	api.handle(r, http.MethodGet, "/api/v1/admin/audit", a.listAudit)
+}
+
+func (a *admin) usersPage(r *http.Request, login service.Login) (page, error) {
+	after := r.URL.Query().Get("after")
+	users, err := a.service.ListUsers(r.Context(), login.Actor(), service.PageRequest{After: after})
+	if err != nil {
+		return page{}, err
+	}
+	return page{data: pagedata.AdminUsers{
+		Users: apitypes.NewPage(users, apitypes.NewUser), First: after == "",
+	}}, nil
+}
+
+func (a *admin) newUserPage(_ *http.Request, login service.Login) (page, error) {
+	roles := service.AdministrationBy(login.User).Roles
+	if len(roles) == 0 {
+		return page{}, errNotFound
+	}
+	return page{data: pagedata.AdminNewUser{Roles: roles}}, nil
+}
+
+func (a *admin) userPage(r *http.Request, login service.Login) (page, error) {
+	id, err := pathID(r)
+	if err != nil {
+		return page{}, err
+	}
+	user, err := a.service.GetUser(r.Context(), login.Actor(), id)
+	if err != nil {
+		return page{}, err
+	}
+	may := service.ActionsOn(login.User, user)
+	roles := []authz.Role{}
+	if may.ChangeRole {
+		for _, role := range authz.Roles {
+			if role != user.Role {
+				roles = append(roles, role)
+			}
+		}
+	}
+	return page{data: pagedata.AdminUser{
+		User:          apitypes.NewUser(user),
+		Self:          user.ID == login.User.ID,
+		Manage:        may.Manage,
+		ResetPassword: may.ResetPassword,
+		Roles:         roles,
+	}}, nil
+}
+
+func (a *admin) auditPage(r *http.Request, login service.Login) (page, error) {
+	after := r.URL.Query().Get("after")
+	entries, err := a.service.ListAudit(r.Context(), login.Actor(), service.PageRequest{After: after})
+	if err != nil {
+		return page{}, err
+	}
+	return page{data: pagedata.AdminAudit{
+		Entries: apitypes.NewPage(entries, apitypes.NewAuditEntry), First: after == "",
+	}}, nil
 }
 
 func (a *admin) listUsers(w http.ResponseWriter, r *http.Request, login service.Login) error {

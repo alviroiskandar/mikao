@@ -264,3 +264,141 @@ func TestResetPasswordIgnoresTheBody(t *testing.T) {
 		t.Error("the password of the request was set")
 	}
 }
+
+// view is what the tests look at in the view of a page.
+type view struct {
+	User struct {
+		Administration []struct{ Path string }
+	}
+	Page struct {
+		Name string
+		Data json.RawMessage
+	}
+}
+
+func (b *browser) view(path string) (view, int) {
+	b.site.t.Helper()
+	w := b.send("GET", pagesAPI+path, "")
+	var got view
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		b.site.t.Fatalf("%s: %v in %s", path, err, w.Body)
+	}
+	return got, w.Code
+}
+
+func TestAdministrationPages(t *testing.T) {
+	s := newSite(t, nil)
+	admin, superadmin := s.add("admin", authz.Admin), s.add("superadmin", authz.Superadmin)
+	other := s.add("other", authz.User)
+	const missing = "not-found"
+	pages := map[string]map[string]string{ // The page each reader gets.
+		"/admin/users":                              {"alice": missing, "admin": "admin-users", "superadmin": "admin-users"},
+		"/admin/users?after=%00":                    {"alice": missing, "admin": missing, "superadmin": missing},
+		"/admin/users/new":                          {"alice": missing, "admin": "admin-new-user", "superadmin": "admin-new-user"},
+		"/admin/users/" + s.alice.ID.String():       {"alice": missing, "admin": "admin-user", "superadmin": "admin-user"},
+		"/admin/users/" + other.ID.String():         {"alice": missing, "admin": "admin-user", "superadmin": "admin-user"},
+		"/admin/users/" + admin.ID.String():         {"alice": missing, "admin": "admin-user", "superadmin": "admin-user"},
+		"/admin/users/" + superadmin.ID.String():    {"alice": missing, "admin": missing, "superadmin": "admin-user"},
+		"/admin/users/" + uuid.New().String():       {"alice": missing, "admin": missing, "superadmin": missing},
+		"/admin/users/x":                            {"alice": missing, "admin": missing, "superadmin": missing},
+		"/admin/audit":                              {"alice": missing, "admin": missing, "superadmin": "admin-audit"},
+		"/admin/audit?after=x":                      {"alice": missing, "admin": missing, "superadmin": missing},
+		"/admin/audit?after=" + uuid.New().String(): {"alice": missing, "admin": missing, "superadmin": "admin-audit"},
+	}
+	sections := map[string]string{
+		"alice": "[]", "admin": "[{/admin/users}]", "superadmin": "[{/admin/users} {/admin/audit}]",
+	}
+	for name, want := range sections {
+		b := s.browser().loginAs(name)
+		for path, readers := range pages {
+			got, status := b.view(path)
+			wantStatus := http.StatusOK
+			if readers[name] == missing {
+				wantStatus = http.StatusNotFound
+			}
+			if got.Page.Name != readers[name] || status != wantStatus {
+				t.Errorf("%s gets %s: %d %s, want %s", name, path, status, got.Page.Name, readers[name])
+			}
+			if fmt.Sprint(got.User.Administration) != want {
+				t.Errorf("%s is offered %v on %s, want %s", name, got.User.Administration, path, want)
+			}
+			// Every link of the navigation leads somewhere.
+			for _, section := range got.User.Administration {
+				if readers := pages[section.Path]; readers[name] == missing || readers == nil {
+					t.Errorf("%s is offered %s", name, section.Path)
+				}
+			}
+		}
+		w := b.send("GET", "/admin", "")
+		if name == "alice" {
+			if w.Code != http.StatusNotFound {
+				t.Errorf("/admin for a user: got %d", w.Code)
+			}
+		} else if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/admin/users" {
+			t.Errorf("/admin for %s: got %d, %v", name, w.Code, w.Header())
+		}
+	}
+}
+
+func TestUserPageOffers(t *testing.T) {
+	s := newSite(t, nil)
+	admin, superadmin := s.add("admin", authz.Admin), s.add("superadmin", authz.Superadmin)
+	for _, test := range []struct {
+		reader  string
+		subject service.User
+		want    string
+	}{
+		{"admin", s.alice, `"self":false,"manage":true,"resetPassword":true,"roles":[]}`},
+		{"admin", admin, `"self":true,"manage":false,"resetPassword":false,"roles":[]}`},
+		{"superadmin", s.alice, `"self":false,"manage":true,"resetPassword":true,"roles":["admin","superadmin"]}`},
+		{"superadmin", admin, `"self":false,"manage":true,"resetPassword":true,"roles":["user","superadmin"]}`},
+		{"superadmin", superadmin, `"self":true,"manage":true,"resetPassword":false,"roles":["user","admin"]}`},
+	} {
+		got, _ := s.browser().loginAs(test.reader).view("/admin/users/" + test.subject.ID.String())
+		if !strings.HasSuffix(string(got.Page.Data), test.want) {
+			t.Errorf("%s on %s: got %s, want %s", test.reader, test.subject.Name, got.Page.Data, test.want)
+		}
+	}
+	for reader, want := range map[string]string{
+		"admin": `{"roles":["user"]}`, "superadmin": `{"roles":["user","admin","superadmin"]}`,
+	} {
+		if got, _ := s.browser().loginAs(reader).view("/admin/users/new"); string(got.Page.Data) != want {
+			t.Errorf("%s: got %s, want %s", reader, got.Page.Data, want)
+		}
+	}
+}
+
+func TestPagesOfLists(t *testing.T) {
+	s := newSite(t, nil)
+	s.add("superadmin", authz.Superadmin)
+	for i := range service.DefaultLimit {
+		s.add(fmt.Sprintf("b%02d", i), authz.User)
+	}
+	b := s.browser().loginAs("superadmin")
+	for path, list := range map[string]string{"/admin/users": "users", "/admin/audit": "entries"} {
+		part := func(query string) (count int, next string, first bool) {
+			t.Helper()
+			got, _ := b.view(path + query)
+			var data map[string]json.RawMessage
+			var page apitypes.Page[struct{ ID string }]
+			if err := json.Unmarshal(got.Page.Data, &data); err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal(data[list], &page); err != nil {
+				t.Fatal(err)
+			}
+			if page.Next != nil {
+				next = *page.Next
+			}
+			return len(page.Items), next, string(data["first"]) == "true"
+		}
+		count, next, first := part("")
+		if count != service.DefaultLimit || next == "" || !first {
+			t.Errorf("%s: got %d, %q, %v", path, count, next, first)
+		}
+		count, next, first = part("?after=" + next)
+		if count == 0 || count > 5 || next != "" || first {
+			t.Errorf("%s, the rest: got %d, %q, %v", path, count, next, first)
+		}
+	}
+}

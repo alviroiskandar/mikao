@@ -84,7 +84,7 @@ func (p *pages) load(r *http.Request, load publicLoader) (shown, error) {
 	login, err := p.auth.login(r)
 	if err == nil {
 		if login != nil {
-			user = &pagedata.Reader{Name: login.User.Name}
+			user = &pagedata.Reader{Name: login.User.Name, Administration: adminSectionsFor(login.User)}
 		}
 		found, err = load(r, login)
 	}

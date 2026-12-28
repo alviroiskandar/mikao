@@ -175,12 +175,12 @@ func TestLogin(t *testing.T) {
 	}
 
 	w = b.send("GET", "/", "")
-	contains(t, w.Body.String(), `"user":{"name":"alice"}`, `"name":"start"`)
+	contains(t, w.Body.String(), `"user":{"name":"alice","administration":[]}`, `"name":"start"`)
 	if strings.Contains(w.Body.String(), "canonical") || w.Header().Get("Cache-Control") != "no-store" {
 		t.Error("the page of a user is treated as public")
 	}
 	contains(t, s.browser().send("GET", "/", "").Body.String(), `"user":null`, `"name":"front"`, "canonical")
-	contains(t, b.send("GET", "/missing", "").Body.String(), `"user":{"name":"alice"}`, `"name":"not-found"`)
+	contains(t, b.send("GET", "/missing", "").Body.String(), `"user":{"name":"alice","administration":[]}`, `"name":"not-found"`)
 
 	// Another login gives other tokens and ends the first session.
 	old := maps.Clone(b.cookies)

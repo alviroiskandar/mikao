@@ -5,6 +5,8 @@ import {
   useContext,
 } from "react";
 
+import type { Reader } from "./pagedata.gen";
+
 export interface Navigation {
   /** Shows another page in place. */
   navigate: (href: string) => void;
@@ -21,6 +23,9 @@ const NavigationContext = createContext<Navigation>({
 });
 export const NavigationProvider = NavigationContext.Provider;
 export const useNavigate = () => useContext(NavigationContext);
+
+/** Who looks at the page, or null if nobody is logged in. */
+export const ReaderContext = createContext<Reader | null>(null);
 
 /** What identifies a page: the URL without origin and fragment. */
 export const pathOf = (url: URL | Location) => url.pathname + url.search;

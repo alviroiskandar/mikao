@@ -11,7 +11,12 @@
 // null.
 package pagedata
 
-import "time"
+import (
+	"time"
+
+	"mikao/internal/api"
+	"mikao/internal/authz"
+)
 
 // Pages lists every page's data.
 var Pages = []Data{
@@ -19,6 +24,10 @@ var Pages = []Data{
 	Start{},
 	Login{},
 	AccountSettings{},
+	AdminUsers{},
+	AdminNewUser{},
+	AdminUser{},
+	AdminAudit{},
 	NotFound{},
 	ServerError{},
 }
@@ -62,6 +71,38 @@ type Session struct {
 	LastUsedAt time.Time `json:"lastUsedAt"`
 }
 
+// AdminUsers is a part of the list of users.
+type AdminUsers struct {
+	Users api.Page[api.User] `json:"users"`
+	// First is whether the list begins with this part.
+	First bool `json:"first"`
+}
+
+// AdminNewUser is the page for creating a user.
+type AdminNewUser struct {
+	// Roles are those the reader may give, the least powerful first.
+	Roles []authz.Role `json:"roles"`
+}
+
+// AdminUser is the page about one user, with what the reader may do to
+// them.
+type AdminUser struct {
+	User api.User `json:"user"`
+	// Self is whether that is the reader.
+	Self          bool `json:"self"`
+	Manage        bool `json:"manage"`
+	ResetPassword bool `json:"resetPassword"`
+	// Roles are the others the reader may give the user.
+	Roles []authz.Role `json:"roles"`
+}
+
+// AdminAudit is a part of the audit log, the newest entries first.
+type AdminAudit struct {
+	Entries api.Page[api.AuditEntry] `json:"entries"`
+	// First is whether the log begins with this part.
+	First bool `json:"first"`
+}
+
 // NotFound is shown for a URL that leads to nothing the reader may see.
 type NotFound struct{}
 
@@ -81,6 +122,18 @@ func (Login) PageName() string { return "login" }
 func (AccountSettings) PageName() string { return "account-settings" }
 
 // PageName implements Data.
+func (AdminUsers) PageName() string { return "admin-users" }
+
+// PageName implements Data.
+func (AdminNewUser) PageName() string { return "admin-new-user" }
+
+// PageName implements Data.
+func (AdminUser) PageName() string { return "admin-user" }
+
+// PageName implements Data.
+func (AdminAudit) PageName() string { return "admin-audit" }
+
+// PageName implements Data.
 func (NotFound) PageName() string { return "not-found" }
 
 // PageName implements Data.
@@ -98,6 +151,14 @@ type View struct {
 // Reader is what every page knows about the user who looks at it.
 type Reader struct {
 	Name string `json:"name"`
+	// Administration has the parts of it the reader may use, if any.
+	Administration []AdminSection `json:"administration"`
+}
+
+// AdminSection is a part of the administration.
+type AdminSection struct {
+	Path  string `json:"path"`
+	Label string `json:"label"`
 }
 
 // Page is a page's data under its name.

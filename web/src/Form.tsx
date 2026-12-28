@@ -1,7 +1,8 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { ApiError } from "./api";
 import { useNavigate } from "./Link";
+import type { Role } from "./pagedata.gen";
 
 /** False until the script runs, on the server too. */
 function useReady(): boolean {
@@ -113,11 +114,86 @@ export function ActionButton({ action, children, title }: ActionButtonProps) {
   );
 }
 
+interface ConfirmProps {
+  /** What the button says, and again the one that confirms. */
+  label: string;
+  question: string;
+  /** What will happen. */
+  children: ReactNode;
+  action: () => Promise<void>;
+  /** Runs after the action, once the question is gone. */
+  done?: () => void;
+}
+
+/** A button that asks before it does something. */
+export function ConfirmButton(props: ConfirmProps) {
+  const ready = useReady();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        disabled={!ready}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        {props.label}
+      </button>
+      {open && <Confirmation {...props} closed={() => setOpen(false)} />}
+    </>
+  );
+}
+
+/**
+ * The browser keeps the focus within a modal dialog, closes it with the
+ * escape key and then returns the focus. It begins at the first button,
+ * which is therefore the harmless one.
+ */
+function Confirmation({
+  label,
+  question,
+  children,
+  action,
+  done,
+  closed,
+}: ConfirmProps & { closed: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  useEffect(() => dialog.current?.showModal(), []);
+  return (
+    <dialog
+      ref={dialog}
+      role="alertdialog"
+      aria-labelledby={`${id}question`}
+      aria-describedby={`${id}text`}
+      onClose={closed}
+    >
+      <h2 id={`${id}question`}>{question}</h2>
+      <div id={`${id}text`}>{children}</div>
+      <div className="actions">
+        <button type="button" onClick={() => dialog.current?.close()}>
+          Cancel
+        </button>
+        <ActionButton
+          action={async () => {
+            await action();
+            dialog.current?.close();
+            done?.();
+          }}
+        >
+          {label}
+        </ActionButton>
+      </div>
+    </dialog>
+  );
+}
+
 interface FieldProps {
   label: string;
   name: string;
   type?: "text" | "password";
   autoComplete: string;
+  defaultValue?: string;
   hint?: string;
 }
 
@@ -127,6 +203,33 @@ export function Field({ label, hint, ...input }: FieldProps) {
       <span>{label}</span>
       <input {...input} required autoCapitalize="none" spellCheck={false} />
       {hint && <small>{hint}</small>}
+    </label>
+  );
+}
+
+interface RoleFieldProps {
+  label: string;
+  /** Those to choose from; the first is chosen at the beginning. */
+  roles: Role[];
+  value?: Role | undefined;
+  onChange?: (role: Role) => void;
+}
+
+/** Without a value the form keeps the choice, under the name "role". */
+export function RoleField({ label, roles, value, onChange }: RoleFieldProps) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <select
+        name="role"
+        autoComplete="off"
+        {...(value !== undefined && { value })}
+        onChange={(event) => onChange?.(event.target.value as Role)}
+      >
+        {roles.map((role) => (
+          <option key={role}>{role}</option>
+        ))}
+      </select>
     </label>
   );
 }
