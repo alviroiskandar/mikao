@@ -16,7 +16,7 @@ import (
 )
 
 // Fake is a server that answers like Misskey what connecting an account
-// needs, and what mikao caches. Its errors repeat the key it was sent, which no real server
+// needs, what mikao caches, and what reads notes. Its errors repeat the key it was sent, which no real server
 // does, so that a test notices if they are passed on.
 type Fake struct {
 	// URL is what the server calls itself.
@@ -33,6 +33,7 @@ type Fake struct {
 	sessions map[string]string // from an approved MiAuth session to its key
 	calls    []string
 	emojis   map[string]string
+	fakeNotes
 }
 
 // FakeKey is a key of the server, and the account it belongs to.
@@ -209,9 +210,12 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}})
 	}
 	key := f.keys[token]
+	failure, fails := f.failure(w, endpoint)
 	switch {
 	case f.down:
 		w.WriteHeader(http.StatusServiceUnavailable)
+	case fails:
+		fail(failure.Status, failure.Code)
 	case (endpoint == "meta" || endpoint == "emojis") && token != "":
 		f.problem("%s was called with a key", endpoint)
 		fail(http.StatusForbidden, "PERMISSION_DENIED")
@@ -263,6 +267,17 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"description": key.Name,
 			"isFollowing": slices.Contains(key.Follows, params.UserID),
 		})
+	case strings.HasPrefix(endpoint, "notes/") && probed[endpoint] == "":
+		notes, code, known := f.answerNotes(endpoint, body, key)
+		switch {
+		case !known:
+			f.problem("unexpected call of %s", endpoint)
+			fail(http.StatusNotFound, "UNKNOWN_API_ENDPOINT")
+		case code != "":
+			fail(http.StatusBadRequest, code)
+		default:
+			answer(notes)
+		}
 	case probed[endpoint] == "":
 		f.problem("unexpected call of %s", endpoint)
 		fail(http.StatusNotFound, "UNKNOWN_API_ENDPOINT")
