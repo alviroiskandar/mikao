@@ -47,9 +47,9 @@ const definitions: { [N in Page["name"]]: Definition<DataOf<N>> } = {
   front: {
     Component: Front,
     head: () => ({
-      title: "mikao - a web client for several Misskey accounts",
+      title: "mikao - a web client for several Misskey and Mastodon accounts",
       description:
-        "mikao is a self-hosted web client for Misskey. Connect several accounts, on one server or many, and use them side by side.",
+        "mikao is a self-hosted web client for Misskey and Mastodon. Connect several accounts, on one server or many, and use them side by side.",
     }),
   },
   start: {

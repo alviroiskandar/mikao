@@ -116,7 +116,7 @@ test("approval on real servers, reading and writing with an account of each", as
       const account = await addAccount(at, context);
       made.push([at, account]);
       await page.goto("/settings/connections");
-      await page.getByLabel("Misskey server").first().fill(at.url);
+      await page.getByLabel(/^Server/).fill(at.url);
       await page
         .getByRole("button", { name: "Continue on the server" })
         .click();

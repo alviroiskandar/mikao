@@ -7,8 +7,7 @@ import { expect } from "@playwright/test";
 import { addUser } from "./servers";
 import { test } from "./test";
 
-// "make test-mastodon-web" runs this against the local Mastodon instances,
-// with a mikao that is built for it.
+// "make test-mastodon-web" runs this against the local Mastodon instances.
 
 interface Instance {
   name: string;
@@ -69,7 +68,7 @@ test("accounts on real Mastodon servers are connected and removed", async ({
   for (const { url } of instances) {
     const address = `alice@${new URL(url).host}`;
     const begin = async () => {
-      await page.getByLabel("Misskey server").first().fill(url);
+      await page.getByLabel(/^Server/).fill(url);
       await page
         .getByRole("button", { name: "Continue on the server" })
         .click();

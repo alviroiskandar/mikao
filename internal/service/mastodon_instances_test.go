@@ -10,7 +10,6 @@ import (
 	"mikao/internal/authz"
 	"mikao/internal/config"
 	"mikao/internal/mastodontest"
-	"mikao/internal/misskey"
 	"mikao/internal/netguard"
 	"mikao/internal/password"
 	"mikao/internal/secret"
@@ -24,12 +23,8 @@ func TestMastodonAccounts(t *testing.T) {
 		host := strings.TrimPrefix(in.URL, "https://")
 		guard, err := netguard.New(host)
 		must(t, err)
-		options := []service.Option{service.WithMisskey(guard, secret.NewKeyring(f.keyFile))}
-		normal := service.New(f.pool, password.New(cheap, 1), options...)
-		f.Service = service.New(f.pool, password.New(cheap, 1), append(options, service.WithMastodon())...)
+		f.Service = service.New(f.pool, password.New(cheap, 1), service.WithMisskey(guard, secret.NewKeyring(f.keyFile)))
 		alice, bob := f.add("alice", authz.User), f.add("bob", authz.User)
-		_, err = normal.BeginMiAuth(t.Context(), service.AsUser(alice.ID), in.URL, callback)
-		wantError(t, "a normal mikao", err, misskey.ErrNotMisskey)
 
 		approve := func(page string, err error) url.Values {
 			t.Helper()

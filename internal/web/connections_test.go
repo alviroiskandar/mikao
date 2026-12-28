@@ -266,7 +266,7 @@ func TestOAuth(t *testing.T) {
 	if _, err := secret.CreateFile(keyFile); err != nil {
 		t.Fatal(err)
 	}
-	s := newSite(t, nil, service.WithMisskey(guard, secret.NewKeyring(keyFile)), service.WithMastodon())
+	s := newSite(t, nil, service.WithMisskey(guard, secret.NewKeyring(keyFile)))
 	s.add("eve", authz.Superadmin)
 	b := s.browser().login()
 	if got := b.ask("POST", "/api/v1/me/connections/server", object("server", server.URL), http.StatusOK); got["keyEnd"] != "revocable" {

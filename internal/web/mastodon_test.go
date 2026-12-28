@@ -32,7 +32,7 @@ func newMastodonSite(t *testing.T) (*site, *mastodontest.Fake, service.Connectio
 	if _, err := secret.CreateFile(keyFile); err != nil {
 		t.Fatal(err)
 	}
-	s := newSite(t, nil, service.WithMisskey(guard, secret.NewKeyring(keyFile)), service.WithMastodon())
+	s := newSite(t, nil, service.WithMisskey(guard, secret.NewKeyring(keyFile)))
 	owner := service.AsUser(s.alice.ID)
 	page, err := s.service.BeginMiAuth(t.Context(), owner, server.URL, "https://mikao.example"+miAuthReturnPath)
 	if err != nil {

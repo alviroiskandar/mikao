@@ -51,8 +51,6 @@ type Service struct {
 	// Of Mastodon servers.
 	instances *cache.Servers[mastodon.Instance]
 
-	mastodon bool // see WithMastodon
-
 	access  *access
 	streams *streams
 

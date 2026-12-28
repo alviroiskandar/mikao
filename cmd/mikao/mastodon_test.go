@@ -64,13 +64,6 @@ func approving(t *testing.T, code int, approve func(page string) string, args ..
 	return o.String(), e.String()
 }
 
-func allowMastodon(t *testing.T) {
-	t.Helper()
-	before := moreOptions
-	moreOptions = []service.Option{service.WithMastodon()}
-	t.Cleanup(func() { moreOptions = before })
-}
-
 func TestAccountOnMastodon(t *testing.T) {
 	c := newCLI(t)
 	server := mastodontest.NewFake(t)
@@ -93,17 +86,11 @@ func TestAccountOnMastodon(t *testing.T) {
 	}
 	approve := func(page string) string { return server.Approve(t, "ali", page).Get("code") }
 
-	if moreOptions == nil {
-		// Nothing but another build of mikao allows it.
-		_, errOut := c.run(exitFailure, "", "account", "add", server.URL, "--owner", "alice")
-		if calls := server.Calls(); len(calls) != 1 || calls[0] != "/api/meta" {
-			t.Errorf("the server was asked %v: %s", calls, errOut)
-		}
-	}
-
-	allowMastodon(t)
 	out, errOut := approving(t, exitOK, approve, "account", "add", server.URL, "--owner", "alice", "--json")
 	seen.WriteString(out + errOut)
+	if !strings.Contains(errOut, "can only read so far.\n") {
+		t.Errorf("got %q", errOut)
+	}
 	made := decode[api.Connection](t, out)
 	if made.Account != "ali@"+server.Host || made.Software != service.SoftwareMastodon || made.Owner.Name != "alice" {
 		t.Errorf("got %+v", made)
@@ -151,7 +138,6 @@ func TestReadingOnMastodon(t *testing.T) {
 	server := mastodontest.NewFake(t)
 	t.Setenv("MIKAO_DEV_MISSKEY_HOSTS", server.Host)
 	c.add("alice", authz.User)
-	allowMastodon(t)
 	out, _ := approving(t, exitOK, func(page string) string { return server.Approve(t, "ali", page).Get("code") },
 		"account", "add", server.URL, "--owner", "alice", "--json")
 	account := decode[api.Connection](t, out).Account

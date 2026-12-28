@@ -26,7 +26,7 @@ const exitCodesHelp = `Exit codes:
   2    the command line or a value in it or in the input is not valid
   3    what the command names does not exist
   4    refused, such as a name that is taken; nothing was changed
-  5    a Misskey server gave no clear answer: it may have been done or not
+  5    a server gave no clear answer: it may have been done or not
   130  interrupted`
 
 // usageError is a mistake in how a command was called or answered.
@@ -88,7 +88,7 @@ var explanations = []struct {
 	{errDeclined, exitRefused, ""},
 	{errNewerNotifications, exitRefused, ""},
 
-	// Of a Misskey server.
+	// Of the server of an account.
 	{misskey.ErrKeyRefused, exitRefused, `; "mikao account set-key" gives the connection another one`},
 	{misskey.ErrPermissionMissing, exitRefused, `; "mikao account set-key" gives the connection another key`},
 	{misskey.ErrNotFound, exitNotFound, ""},

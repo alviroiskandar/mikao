@@ -27,11 +27,6 @@ func (Software) Values() []string {
 	return []string{string(SoftwareMisskey), string(SoftwareMastodon)}
 }
 
-// WithMastodon lets accounts on Mastodon servers be connected. It is only for
-// tests: mikao cannot read with such accounts yet, so without this, their
-// servers are refused like any that is not Misskey.
-func WithMastodon() Option { return func(s *Service) { s.mastodon = true } }
-
 var (
 	// errAppLost says why a token cannot be revoked.
 	errAppLost = errors.New("the secret of the application that got the token is lost")

@@ -45,7 +45,7 @@ func newWithMastodon(t *testing.T) *withMastodon {
 // process is another process with the same database and key file.
 func (f *withMastodon) process(options ...service.Option) *service.Service {
 	return service.New(f.pool, password.New(cheap, 1), append([]service.Option{
-		service.WithMisskey(f.guard, secret.NewKeyring(f.keyFile)), service.WithMastodon(),
+		service.WithMisskey(f.guard, secret.NewKeyring(f.keyFile)),
 	}, options...)...)
 }
 
@@ -144,25 +144,29 @@ func TestOAuth(t *testing.T) {
 	}
 }
 
-// Without the option that only tests have, a Mastodon server is refused like
-// anything that is not Misskey, and is asked nothing more.
-func TestMastodonIsRefused(t *testing.T) {
+// A list of allowed servers from before mikao knew Mastodon still allows
+// nothing else.
+func TestMastodonServersHaveToBeListed(t *testing.T) {
 	t.Parallel()
 	f := newWithMastodon(t)
 	alice := f.add("alice", authz.User)
 	owner := service.AsUser(alice.ID)
-	normal := service.New(f.pool, password.New(cheap, 1), service.WithMisskey(f.guard, secret.NewKeyring(f.keyFile)))
-	_, err := normal.BeginMiAuth(t.Context(), owner, f.mastodon.URL, callback)
-	wantError(t, "BeginMiAuth", err, misskey.ErrNotMisskey)
-	_, err = normal.CheckNewServer(t.Context(), owner, alice.ID, f.mastodon.URL)
-	wantError(t, "CheckNewServer", err, misskey.ErrNotMisskey)
-	_, err = normal.Connect(t.Context(), owner, alice.ID, f.mastodon.URL, config.NewSecret("abcdefghijklmnopqrstuvwxyz"))
-	wantError(t, "Connect", err, misskey.ErrNotMisskey)
-	if calls := f.mastodon.Calls(); !slices.Equal(calls, []string{"/api/meta", "/api/meta", "/api/meta"}) {
+	set := func(servers ...string) {
+		t.Helper()
+		_, err := f.ChangeSetting(t.Context(), commandLine, "allowed-servers", strings.Join(servers, " "), nil)
+		must(t, err)
+	}
+	set(f.server.URL, f.second.URL)
+	_, err := f.BeginMiAuth(t.Context(), owner, f.mastodon.URL, callback)
+	wantError(t, "BeginMiAuth", err, service.ErrServerNotAllowed)
+	_, err = f.CheckNewServer(t.Context(), owner, alice.ID, f.mastodon.URL)
+	wantError(t, "CheckNewServer", err, service.ErrServerNotAllowed)
+	if calls := f.mastodon.Calls(); len(calls) > 0 {
 		t.Errorf("the server was asked %v", calls)
 	}
-	_, err = normal.BeginByCode(t.Context(), commandLine, alice.ID, f.mastodon.URL)
-	wantError(t, "BeginByCode", err, service.ErrNotAllowed)
+	f.connectMastodon(alice, f.second, "ali")
+	set(f.server.URL, f.mastodon.URL)
+	f.connectMastodon(alice, f.mastodon, "ali")
 }
 
 func TestMastodonServersThatAreNotGood(t *testing.T) {

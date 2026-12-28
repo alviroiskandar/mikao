@@ -12,7 +12,7 @@ export function AccountSettings({ data }: { data: Data }) {
     <>
       <h1>Settings of {data.name}</h1>
       <p>
-        <Link href="/settings/connections">Your Misskey accounts</Link>
+        <Link href="/settings/connections">Your connected accounts</Link>
       </p>
       <Password name={data.name} withCode={data.totp.on} />
       <SecondStep name={data.name} state={data.totp} />

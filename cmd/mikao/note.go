@@ -27,7 +27,7 @@ func addAccountFlags(cmd *cobra.Command) *accountFlags {
 }
 
 func (f *accountFlags) add(cmd *cobra.Command) {
-	cmd.PersistentFlags().StringVar(&f.account, "account", "", "the Misskey account to use, as <user>@<host> or by the id of the connection")
+	cmd.PersistentFlags().StringVar(&f.account, "account", "", "the account to use, as <user>@<host> or by the id of the connection")
 	cmd.PersistentFlags().StringVar(&f.owner, "owner", "", "the user whose connection it is, by name or id, if several have connected the account")
 }
 
@@ -47,7 +47,8 @@ func timelineCommand() *cobra.Command {
 		Use:   "timeline <name> --account <account>",
 		Short: "Show a timeline, the newest notes first",
 		Long: "Show a timeline of an account, the newest notes first: home, local, social or\n" +
-			"global. What is behind a content warning is left out.\n\n" + followHelp("notes"),
+			"global. What is behind a content warning is left out, and so are notes that match\n" +
+			"filters of the account. Mastodon servers have no social timeline.\n\n" + followHelp("notes"),
 		Args:      cobra.ExactArgs(1),
 		ValidArgs: service.TimelineName("").Values(),
 	}

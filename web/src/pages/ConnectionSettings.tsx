@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 
 import { Name } from "../AccountSwitcher";
-import { accountPath, explain } from "../accounts";
+import { accountPath, explain, useAccounts } from "../accounts";
 import { send } from "../api";
 import {
   ActionButton,
@@ -21,6 +21,7 @@ type Tell = (notice: ReactNode) => void;
 
 export function ConnectionSettings({ data }: { data: Data }) {
   const { reload } = useNavigate();
+  const { all } = useAccounts();
   // Kept here: the connection it is about may be gone from the list.
   const [notice, setNotice] = useState<ReactNode>();
   const tell: Tell = (text) => {
@@ -31,16 +32,14 @@ export function ConnectionSettings({ data }: { data: Data }) {
     <>
       <h1>Your connections</h1>
       <div role="status">{notice}</div>
-      {data.connections.length === 0 && (
-        <p>You have no Misskey accounts here yet.</p>
-      )}
+      {data.connections.length === 0 && <p>You have no accounts here yet.</p>}
       {data.connections.map((connection) => (
         <Item key={connection.id} connection={connection} tell={tell} />
       ))}
-      {data.connections.length > 0 && (
+      {all.some(({ can }) => can.live) && (
         <p className="muted">
-          While you look at a page of an account, others can see it as online,
-          unless you hide that in the settings of its server.
+          While you look at a page of an account on a Misskey server, others can
+          see it as online, unless you hide that in the settings of its server.
         </p>
       )}
       {data.next !== null && (
@@ -278,8 +277,16 @@ function Connect({ tell }: { tell: Tell }) {
           );
         }}
       >
-        <ServerField />
+        <Field
+          label="Server"
+          name="server"
+          autoComplete="off"
+          hint="The address of its web pages, such as misskey.example or mastodon.example. The names of its users can end in another one."
+        />
       </Form>
+      <p className="muted">
+        With accounts on Mastodon servers, mikao can only read so far.
+      </p>
       <details>
         <summary>Enter an access token instead</summary>
         <p>
