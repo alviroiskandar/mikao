@@ -360,6 +360,16 @@ func TestMisskeyUpload(t *testing.T) {
 			f.Properties.Width != 3 || f.Properties.Height != 2 || f.URL == "" {
 			t.Errorf("got %+v", f)
 		}
+		f = must(a.DescribeFile(ctx, f.ID, "", false))(t)
+		if f.Comment != "" || f.Sensitive || f.Name != name {
+			t.Errorf("got %+v", f)
+		}
+		f = must(a.DescribeFile(ctx, f.ID, "again", true))(t)
+		if f.Comment != "again" || !f.Sensitive {
+			t.Errorf("got %+v", f)
+		}
+		_, err := a.DescribeFile(ctx, "0", "", false)
+		wantCode(t, err, ErrNotFound, "NO_SUCH_FILE")
 		// The same content is a file of its own, and its size need not be
 		// known.
 		again := must(a.Upload(ctx, NewFile{Content: bytes.NewReader(data)}))(t)
@@ -374,7 +384,7 @@ func TestMisskeyUpload(t *testing.T) {
 		must(a.Upload(ctx, NewFile{Name: "a.svg", Content: strings.NewReader(svg)}))(t)
 
 		without := instanceClient(t, in, in.NewToken(t, a.Account, "read:account"))
-		_, err := without.Upload(ctx, NewFile{Name: "a", Content: strings.NewReader(strings.Repeat("a", 1<<20))})
+		_, err = without.Upload(ctx, NewFile{Name: "a", Content: strings.NewReader(strings.Repeat("a", 1<<20))})
 		wantCode(t, err, ErrPermissionMissing, "PERMISSION_DENIED")
 	})
 }
