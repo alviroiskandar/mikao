@@ -20,14 +20,19 @@ export function TokenStays({ end }: { end: KeyEnd }) {
 }
 
 interface Props {
-  connection: Pick<Connection, "account" | "server">;
+  connection: Pick<Connection, "account" | "server" | "software">;
   /** Who has to revoke it, if not the reader. */
   by?: string;
 }
 
 /** Warns of an access token that mikao no longer has, but others might. */
-export function Unrevoked({ connection: { account, server }, by }: Props) {
-  const tokens = webUrl(`${server}/settings/apps`);
+export function Unrevoked({ connection, by }: Props) {
+  const { account, server, software } = connection;
+  const path =
+    software === "mastodon"
+      ? "/oauth/authorized_applications"
+      : "/settings/apps";
+  const tokens = webUrl(server + path);
   return (
     <p className="problem">
       The old access token of {account} could not be revoked and may still be

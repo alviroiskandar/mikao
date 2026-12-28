@@ -269,6 +269,62 @@ test("coming back without a session", async () => {
   expect(document.querySelector("main button")).toBeNull();
 });
 
+test("coming back from a Mastodon server", async () => {
+  const query = "?app=a1&code=c0de&state=st4te";
+  sessionStorage.setItem("mikao:miauth", "of another server");
+  history.replaceState(null, "", back + query);
+  await show(returned(""));
+  expect(location.pathname + location.search).toBe(back);
+  await act(async () => root.unmount());
+
+  // It outlives a login.
+  root = createRoot(document.body.firstElementChild as Element);
+  await show(returned("carol"));
+  expect(document.body.innerHTML).not.toContain("c0de");
+  expect(fetched).not.toHaveBeenCalled();
+  fetched.mockResolvedValueOnce(
+    Response.json({
+      ...connection,
+      software: "mastodon",
+      oldKeyRevoked: false,
+    }),
+  );
+  fetched.mockResolvedValueOnce(Response.json(returned("carol")));
+  await click("Connect the account");
+  expect(sent()).toEqual([
+    [
+      "POST",
+      "/api/v1/me/oauth/complete",
+      { app: "a1", state: "st4te", code: "c0de" },
+    ],
+  ]);
+  expect(document.querySelector(".problem a")?.getAttribute("href")).toBe(
+    "https://misskey.example/oauth/authorized_applications",
+  );
+  expect(sessionStorage.length).toBe(0);
+});
+
+test("a refusal on the server", async () => {
+  sessionStorage.setItem("mikao:oauth", "?app=a1&code=c0de&state=st4te");
+  history.replaceState(
+    null,
+    "",
+    `${back}?app=a1&error=access_denied&error_description=Evil+text&state=x`,
+  );
+  await show(returned("carol"));
+  expect(location.search).toBe("");
+  expect(text()).toContain("You have not approved mikao");
+  expect(text()).not.toContain("Evil");
+  expect(document.querySelector("main button")).toBeNull();
+  expect(sessionStorage.length).toBe(0);
+});
+
+test("no access token can be entered for a Mastodon server", async () => {
+  await show(settings({ ...connection, software: "mastodon" }));
+  expect(text()).toContain("Approve mikao again");
+  expect(text()).not.toContain("another access token of this account");
+});
+
 test("what administrators can do to the connections of others", async () => {
   const view = (...connections: ManagedConnection[]) =>
     viewOf({

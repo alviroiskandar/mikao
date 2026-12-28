@@ -8,27 +8,67 @@ import type { Connection, MiAuthReturn as Data } from "../pagedata.gen";
 import { PermissionProblems } from "../permissions";
 import { Unrevoked } from "../Unrevoked";
 
-const stored = "mikao:miauth";
+/** What a server has sent back: where mikao takes it, and what it is. */
+interface Approval {
+  path: "/me/miauth/complete" | "/me/oauth/complete";
+  body: Record<string, string>;
+}
+
+const storedSession = "mikao:miauth";
+const storedOAuth = "mikao:oauth";
+
+const ofSession = (session: string): Approval => ({
+  path: "/me/miauth/complete",
+  body: { session },
+});
+const ofOAuth = (query: string): Approval => ({
+  path: "/me/oauth/complete",
+  body: Object.fromEntries(
+    ["app", "state", "code"].map((name) => [
+      name,
+      new URLSearchParams(query).get(name) ?? "",
+    ]),
+  ),
+});
 
 /**
- * Takes the MiAuth session out of the URL. Whoever knows it can collect
- * the access token, so it must not stay in the history. This tab keeps it
- * while the reader logs in or loads the page again.
+ * Takes what the server has added out of the URL. Whoever knows the session
+ * of MiAuth can collect the access token, so it must not stay in the
+ * history, and what comes by OAuth is nobody's business either. This tab
+ * keeps it while the reader logs in or loads the page again.
  */
-function takeSession(): string | null {
-  const fromUrl = new URLSearchParams(location.search).get("session");
-  if (location.search) history.replaceState(null, "", location.pathname);
+function takeApproval(): Approval | "refused" | null {
+  const { search } = location;
+  const query = new URLSearchParams(search);
+  if (search) history.replaceState(null, "", location.pathname);
+  const session = query.get("session");
+  if (query.has("error")) {
+    forgetApproval();
+    return "refused";
+  }
   try {
-    if (fromUrl) sessionStorage.setItem(stored, fromUrl);
-    return fromUrl ?? sessionStorage.getItem(stored);
+    if (session || query.has("code")) {
+      forgetApproval(); // Of another server.
+      sessionStorage.setItem(
+        session ? storedSession : storedOAuth,
+        session || search,
+      );
+    }
+    const kept = sessionStorage.getItem(storedOAuth);
+    if (kept) return ofOAuth(kept);
+    const keptSession = sessionStorage.getItem(storedSession);
+    return keptSession ? ofSession(keptSession) : null;
   } catch {
-    return fromUrl; // The browser keeps nothing.
+    // The browser keeps nothing.
+    if (session) return ofSession(session);
+    return query.has("code") ? ofOAuth(search) : null;
   }
 }
 
-function forgetSession() {
+function forgetApproval() {
   try {
-    sessionStorage.removeItem(stored);
+    sessionStorage.removeItem(storedSession);
+    sessionStorage.removeItem(storedOAuth);
   } catch {
     // Then there is none.
   }
@@ -42,16 +82,23 @@ type Result = Connection & { oldKeyRevoked: boolean };
  */
 export function MiAuthReturn({ data }: { data: Data }) {
   const { reload } = useNavigate();
-  const [session, setSession] = useState<string | null>();
+  const [approval, setApproval] = useState<Approval | null>();
   const [result, setResult] = useState<Result>();
   const [failure, setFailure] = useState("");
-  useEffect(() => setSession(takeSession()), []);
+  useEffect(() => {
+    const taken = takeApproval();
+    if (taken === "refused") {
+      setFailure("You have not approved mikao on your server.");
+      setApproval(null);
+    } else setApproval(taken);
+  }, []);
 
   async function complete() {
+    if (!approval) return;
     try {
-      setResult(await send<Result>("POST", "/me/miauth/complete", { session }));
+      setResult(await send<Result>("POST", approval.path, approval.body));
     } catch (error) {
-      // These come before mikao has used the session. After any other
+      // These come before mikao has used the approval. After any other
       // failure it is no longer of use.
       const again = ["not_logged_in", "unreachable"];
       if (!(error instanceof ApiError) || again.includes(error.code)) {
@@ -59,7 +106,7 @@ export function MiAuthReturn({ data }: { data: Data }) {
       }
       setFailure(error.message);
     }
-    forgetSession();
+    forgetApproval();
     reload(); // For the accounts in the header.
   }
 
@@ -67,7 +114,7 @@ export function MiAuthReturn({ data }: { data: Data }) {
   return (
     <>
       <h1>Connect an account</h1>
-      {session && !failure && data.user && (
+      {approval && !failure && data.user && (
         <>
           <p>
             Your server has sent you back. The account that you chose there will
@@ -76,7 +123,7 @@ export function MiAuthReturn({ data }: { data: Data }) {
           <ActionButton action={complete}>Connect the account</ActionButton>
         </>
       )}
-      {session && !failure && !data.user && (
+      {approval && !failure && !data.user && (
         <p>
           You are not logged in any more.{" "}
           <Link href="/login?next=/settings/connections/miauth">Log in</Link> to
@@ -88,8 +135,10 @@ export function MiAuthReturn({ data }: { data: Data }) {
           {failure}
         </p>
       )}
-      {session === null && <p>There is nothing to connect here.</p>}
-      {(session === null || failure) && (
+      {approval === null && !failure && (
+        <p>There is nothing to connect here.</p>
+      )}
+      {(approval === null || failure) && (
         <p>
           <Link href="/settings/connections">Go to your connections</Link>
         </p>

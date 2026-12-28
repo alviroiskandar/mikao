@@ -216,7 +216,11 @@ func describe(err error) (status int, detail errorDetail, known bool) {
 	var unrevoked *service.UnrevokedKeyError
 	if errors.As(err, &unrevoked) {
 		status, detail, known = describe(unrevoked.Err)
-		detail.Message += " The access token that was approved may still be valid; you can revoke it in the settings of Misskey."
+		where := "Misskey"
+		if unrevoked.Software == service.SoftwareMastodon {
+			where = "the server"
+		}
+		detail.Message += " The access token that was approved may still be valid; you can revoke it in the settings of " + where + "."
 		return status, detail, known
 	}
 	var input *service.InputError

@@ -12,7 +12,7 @@ import type {
 import { Time } from "../Time";
 import { Unrevoked } from "../Unrevoked";
 
-type Removed = Pick<Connection, "account" | "server"> & {
+type Removed = Pick<Connection, "account" | "server" | "software"> & {
   keyRevoked: boolean;
 };
 
