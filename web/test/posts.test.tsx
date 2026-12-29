@@ -197,7 +197,7 @@ test("offers nothing that is not possible yet", async () => {
   expect(labels("Timelines")).toEqual(["Home", "Local", "Federated"]);
   expect(buttons()).toEqual([]);
   expect(text()).not.toMatch(/Reply|Boost|Renote|Quote|Like|Vote|note/);
-  expect(document.querySelector("[aria-label=Favourites]")).not.toBeNull();
+  expect(document.querySelector("[aria-label=Favorites]")).not.toBeNull();
   expect(text()).toContain("The server keeps only the newest posts");
 });
 
@@ -379,7 +379,7 @@ test("notifications have the words of the server", async () => {
       undefined,
     ),
   );
-  expect(text()).toContain("Bob  favourited your post");
+  expect(text()).toContain("Bob  favorited your post");
   expect(text()).not.toContain("\u2764");
   expect(text()).toContain("Bob  boosted your post");
   expect(text()).toContain("Bob  posted ");
@@ -394,7 +394,7 @@ test("notifications have the words of the server", async () => {
 test.each([
   [2, 5, "holds back 5 notifications from 2 users"],
   [1, 1, "holds back 1 notification from 1 user,"],
-  [0, 0, "also holds back other kinds, such as follows and favourites"],
+  [0, 0, "also holds back other kinds, such as follows and favorites"],
   [null, null, "did not say whether it holds notifications back"],
 ])(
   "says that the server holds back what %s users did",

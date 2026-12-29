@@ -17,7 +17,7 @@ export function saysHeldBack({
   }
   if (others) {
     all.push(
-      "By the settings of the account, it also holds back other kinds, such as follows and favourites. It does not say how many.",
+      "By the settings of the account, it also holds back other kinds, such as follows and favorites. It does not say how many.",
     );
   }
   return all.join(" ");

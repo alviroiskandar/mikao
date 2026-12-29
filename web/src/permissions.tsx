@@ -19,7 +19,7 @@ const usesOn: Partial<Record<Software, Partial<Record<Permission, string>>>> = {
     "write:drive": "attach files",
     "write:following": "follow, unfollow and answer follow requests",
     "write:notes": "post, boost and delete posts",
-    "write:reactions": "favourite posts",
+    "write:reactions": "favorite posts",
   },
 };
 

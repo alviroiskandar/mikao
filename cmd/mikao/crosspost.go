@@ -433,7 +433,7 @@ If one of them was posted already, or is being sent, nothing is changed. With
 			if stillWaits(one) {
 				posts, names = append(posts, one), append(names, one.Address)
 			} else {
-				late = append(late, fmt.Sprintf("%s (%s)", one.Address, one.State))
+				late = append(late, fmt.Sprintf("%s (%s)", one.Address, stateLabel(one.State)))
 			}
 		}
 		if len(posts) == 0 {
@@ -508,7 +508,7 @@ func crosspostCancelCommand() *cobra.Command {
 		Use:   "cancel <id> --account <account>",
 		Short: "Cancel posts that were scheduled together",
 		Long: `Cancel posts that were scheduled together, and delete their texts. Name one of
-them with its account. Those that still wait or have failed are cancelled, also
+them with its account. Those that still wait or have failed are canceled, also
 if it is too late for others; the output says which. The exit code is 7 then. It
 asks first; without a terminal it needs --yes.`,
 		Args: cobra.ExactArgs(1),
@@ -539,7 +539,7 @@ asks first; without a terminal it needs --yes.`,
 		if err != nil {
 			return err
 		}
-		return presentCross(cmd, results, "cancelled")
+		return presentCross(cmd, results, "canceled")
 	})
 	return cmd
 }

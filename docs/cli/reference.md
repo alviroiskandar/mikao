@@ -210,7 +210,7 @@ Global Flags:
 
 ```text
 Ask the server about the account and what its key allows. If the server
-refuses the key, the state is invalid afterwards; the exit code is still 0.
+refuses the key, the state is invalid afterward; the exit code is still 0.
 
 Usage:
   mikao account check <account> [flags]
@@ -552,7 +552,7 @@ Use "mikao crosspost [command] --help" for more information about a command.
 
 ```text
 Cancel posts that were scheduled together, and delete their texts. Name one of
-them with its account. Those that still wait or have failed are cancelled, also
+them with its account. Those that still wait or have failed are canceled, also
 if it is too late for others; the output says which. The exit code is 7 then. It
 asks first; without a terminal it needs --yes.
 
@@ -1126,7 +1126,7 @@ React to a note with an emoji, or with :name: for a custom one of the account's
 server. It takes the place of the reaction that the account may have there. The
 server takes a heart instead if the note does not accept the reaction.
 
-On Mastodon, this makes the post a favourite, and the reaction can be left out.
+On Mastodon, this makes the post a favorite, and the reaction can be left out.
 
 Usage:
   mikao note react <id> [reaction] --account <account> [flags]

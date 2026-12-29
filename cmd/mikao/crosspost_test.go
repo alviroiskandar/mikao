@@ -198,7 +198,7 @@ func TestCrosspostLater(t *testing.T) {
 	}
 	c.run(exitUsage, "", "crosspost", "cancel", id, "--account", ali.Account)
 	out, errOut := c.run(exitPartly, "", "crosspost", "cancel", id, "--account", ali.Account, "--yes")
-	if !strings.Contains(out, bo.Account+": cancelled") || !strings.Contains(errOut, "not cancelled with "+ali.Account) {
+	if !strings.Contains(out, bo.Account+": canceled") || !strings.Contains(errOut, "not canceled with "+ali.Account) {
 		t.Errorf("got\n%s%s", out, errOut)
 	}
 	if got := show(1); got.State != service.ScheduledCancelled {

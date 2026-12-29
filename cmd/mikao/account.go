@@ -205,7 +205,7 @@ func (s session) approveByCode(cmd *cobra.Command, begin func() (service.CodeApp
 func accountCheckCommand(owner *string) *cobra.Command {
 	cmd := changeAccountCommand(owner, "check <account>", "Ask the server about the account and what its key allows", (*service.Service).CheckConnection)
 	cmd.Long = "Ask the server about the account and what its key allows. If the server\n" +
-		"refuses the key, the state is invalid afterwards; the exit code is still 0."
+		"refuses the key, the state is invalid afterward; the exit code is still 0."
 	return cmd
 }
 

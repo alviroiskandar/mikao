@@ -16,7 +16,7 @@ const reasons: Record<ScheduledState, string> = {
   sending: "It is too late: it is being sent at this moment.",
   posted: "It is too late: it was posted already.",
   unknown: "It may have been posted or not, so decide about that first.",
-  cancelled: "It was cancelled.",
+  cancelled: "It was canceled.",
 };
 
 /** The page for changing a scheduled post. */

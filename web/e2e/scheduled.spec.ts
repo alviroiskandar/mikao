@@ -209,6 +209,6 @@ test("cancelling, and too late from another tab", async ({
       .click();
     await expect(tab.getByRole("main")).toContainText("None.");
   }
-  await expect(other.getByRole("alert")).toContainText("was cancelled");
+  await expect(other.getByRole("alert")).toContainText("was canceled");
   expect(await postsBy(account)).toEqual([]);
 });

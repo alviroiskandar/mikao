@@ -177,7 +177,7 @@ var apiErrors = []struct {
 	{service.ErrScheduledPosted, http.StatusConflict, "scheduled_posted", "It is too late: this post was posted already."},
 	{service.ErrScheduledFailed, http.StatusConflict, "scheduled_failed", "This post was not sent, and it will not be by itself. Load the page again to see why."},
 	{service.ErrScheduledUnknown, http.StatusConflict, "scheduled_unknown", "This post may have been posted or not. Load the page again to decide what to do."},
-	{service.ErrScheduledCancelled, http.StatusConflict, "scheduled_cancelled", "This post was cancelled."},
+	{service.ErrScheduledCancelled, http.StatusConflict, "scheduled_cancelled", "This post was canceled."},
 	{service.ErrScheduledChanged, http.StatusConflict, "scheduled_changed", "This post has been changed in the meantime, perhaps from another tab. Load the page again to see it."},
 	{service.ErrNoteHidden, http.StatusForbidden, "note_hidden", "The author does not let this account see the note."},
 	{service.ErrNotToPassOn, http.StatusForbidden, "not_to_pass_on", "The author does not let others pass this note on."},
