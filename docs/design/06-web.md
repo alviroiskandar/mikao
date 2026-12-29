@@ -365,6 +365,9 @@ right even if the session has ended in the meantime.
   If the outcome is unknown, or could not be read, the page is loaded
   again.
 - Unfollowing and rejecting a request ask first.
+- One's own profile tells of requests to follow only while there are some. It
+  leads to itself as each of the reader's other accounts sees it, where that one
+  can follow it. Whether one does already would cost a call for each.
 - mikao does not edit one's own profile. The page links to Misskey's.
 - A list that the user hides says so, in place of the list.
 - Users who were answered stay on the page of requests until it is loaded
