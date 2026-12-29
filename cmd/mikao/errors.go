@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 
 	"mikao/internal/misskey"
@@ -53,6 +54,17 @@ func notPrinted(err error) error {
 	return &outputError{err}
 }
 
+// errorOf names the account that an error is about. Mistakes in how the command
+// was called have nothing to do with it.
+func errorOf(c service.Connection, err error) error {
+	var usage usageError
+	var input *service.InputError
+	if err == nil || errors.Is(err, errDeclined) || errors.As(err, &usage) || errors.As(err, &input) {
+		return err
+	}
+	return fmt.Errorf("%s: %w", c.Address(), err)
+}
+
 var errDeclined = errors.New("not confirmed; nothing was changed")
 
 var errNewerNotifications = errors.New("there are newer notifications; none was marked as read")
@@ -72,6 +84,7 @@ var explanations = []struct {
 	{service.ErrAlreadyConnected, exitRefused, `; "mikao account set-key" gives it another key`},
 	{service.ErrSeveralOwners, exitUsage, "; name one with --owner"},
 	{service.ErrOtherAccount, exitRefused, ""},
+	{service.ErrTOTPOff, exitRefused, ""},
 	{service.ErrNotApproved, exitRefused, "; a code works once, and for ten minutes"},
 	{service.ErrDisabled, exitRefused, "; enable it first"},
 	{service.ErrDisabledByAdministrator, exitRefused, "; enable it first"},
@@ -117,6 +130,9 @@ var explanations = []struct {
 	{misskey.ErrPermissionMissing, exitRefused, `; "mikao account set-key" gives the connection another key`},
 	{misskey.ErrNotFound, exitNotFound, ""},
 	{misskey.ErrRateLimited, exitRefused, ""},
+	{misskey.ErrAccountSuspended, exitRefused, ""},
+	{misskey.ErrAccountDeleted, exitRefused, ""},
+	{misskey.ErrAccountMoved, exitRefused, ""},
 	{misskey.ErrRefused, exitRefused, ""},
 }
 
