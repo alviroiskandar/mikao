@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"strings"
@@ -20,7 +21,7 @@ func notificationsCommand() *cobra.Command {
 		Use:   "notifications --account <account>",
 		Short: "Show notifications, the newest first",
 		Long: "Show the notifications of an account, the newest first. They stay unread;\n" +
-			"\"mikao notifications mark-read\" marks them.\n\n" + followHelp("notifications"),
+			"\"mikao notifications mark-read\" marks them. Mastodon counts unread ones up to 100.\n\n" + followHelp("notifications"),
 		Args: cobra.NoArgs,
 	}
 	flags := addAccountFlags(cmd)
@@ -42,13 +43,16 @@ func notificationsCommand() *cobra.Command {
 			return err
 		}
 		page := api.NewNotificationPage(found)
-		var text noteText
+		text := noteText{words: c.Abilities().Words}
 		text.notifications(page.Items)
 		if err := presentText(cmd, page, text.String()); err != nil {
 			return err
 		}
 		if asJSON, _ := cmd.Flags().GetBool("json"); !asJSON && page.Unread != nil {
 			_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "Unread:", *page.Unread)
+		}
+		if asJSON, _ := cmd.Flags().GetBool("json"); !asJSON {
+			_, _ = fmt.Fprint(cmd.ErrOrStderr(), heldBack(page.HeldBack))
 		}
 		presentNext(cmd, "--after", page.Next)
 		return nil
@@ -61,13 +65,25 @@ func notificationsCommand() *cobra.Command {
 	return cmd
 }
 
+// heldBack tells of what the list lacks, or nothing.
+func heldBack(held *api.HeldBack) string {
+	switch {
+	case held == nil || held.Users != nil && *held.Users == 0:
+		return ""
+	case held.Users == nil || held.Notifications == nil:
+		return "The server did not say whether it holds some back. It would show them here: " + held.URL + "\n"
+	}
+	return fmt.Sprintf("The server holds back some that are not listed: %d, from %d users. It shows them here: %s\n", *held.Notifications, *held.Users, held.URL)
+}
+
 func markReadCommand(flags *accountFlags) *cobra.Command {
 	var seen string
 	cmd := &cobra.Command{
 		Use:   "mark-read --account <account>",
 		Short: "Mark all notifications as read",
 		Long: "Mark all notifications of an account as read. Misskey cannot do that for a part\n" +
-			"of them. With --seen, nothing is marked if there are newer ones than that.",
+			"of them. With --seen, nothing is marked if there are newer ones than that. On a\n" +
+			"Mastodon server, this moves the marker that other programs use too, never back.",
 		Args: cobra.NoArgs,
 	}
 	cmd.RunE = withService(func(cmd *cobra.Command, s session, _ []string) error {
@@ -93,7 +109,7 @@ func markReadCommand(flags *accountFlags) *cobra.Command {
 		if asJSON, _ := cmd.Flags().GetBool("json"); !asJSON && mark.Unchecked {
 			_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "They are marked, but the server did not say whether others arrived at the same time.")
 		}
-		var text noteText
+		text := noteText{words: c.Abilities().Words}
 		if len(mark.Newer.Items) > 0 {
 			text.line("These arrived at the same time and may be marked as read too:")
 			text.line("")
@@ -112,13 +128,16 @@ func (t *noteText) notifications(items []api.Notification) {
 		if i > 0 {
 			t.line("")
 		}
-		t.line(formatTime(n.CreatedAt) + ", " + happened(n))
+		t.line(formatTime(n.CreatedAt) + ", " + t.happened(n))
 		t.indented(func() {
 			t.line("ID: " + n.ID)
 			if n.Text != "" {
 				for line := range strings.SplitSeq(strings.ReplaceAll(n.Text, "\r\n", "\n"), "\n") {
 					t.line(line)
 				}
+			}
+			if n.URL != "" {
+				t.line("More: " + n.URL)
 			}
 			if n.Note != nil {
 				t.note(*n.Note, false)
@@ -128,13 +147,13 @@ func (t *noteText) notifications(items []api.Notification) {
 }
 
 // happened says in words what a notification is about.
-func happened(n api.Notification) string {
+func (t *noteText) happened(n api.Notification) string {
 	who := "somebody"
 	if len(n.By) > 0 {
 		var names []string
 		for _, by := range n.By {
 			name := acct(by.User)
-			if by.Reaction != "" {
+			if by.Reaction != "" && t.words != service.WordsPosts { // There, all are favourites.
 				name += " " + by.Reaction
 			}
 			names = append(names, name)
@@ -143,7 +162,7 @@ func happened(n api.Notification) string {
 	}
 	switch n.Type {
 	case "note":
-		return who + " posted a note"
+		return who + " " + t.word("posted a note")
 	case "follow":
 		return who + " followed the account"
 	case "mention":
@@ -151,11 +170,11 @@ func happened(n api.Notification) string {
 	case "reply":
 		return who + " replied"
 	case "renote":
-		return who + " renoted a note"
+		return who + " " + t.word("renoted") + " a " + t.word("note")
 	case "quote":
-		return who + " quoted a note"
+		return who + " quoted a " + t.word("note")
 	case "reaction":
-		return who + " reacted to a note"
+		return who + " " + t.word("reacted to") + " a " + t.word("note")
 	case "pollEnded":
 		return "a poll has ended"
 	case "scheduledNotePosted":
@@ -182,6 +201,24 @@ func happened(n api.Notification) string {
 		return "an app says: " + n.Subject
 	case "test":
 		return "a test notification"
+	case "edited":
+		return who + " edited a " + t.word("note")
+	case "quotedEdited":
+		return who + " edited a " + t.word("note") + " that the account has quoted"
+	case "followsLost":
+		return "follows between the account and " + n.Subject + " have ended, as one side was blocked or suspended"
+	case "moderationWarning":
+		return strings.TrimSuffix("the moderators of the server have warned the account: "+strings.ReplaceAll(n.Subject, "_", " "), ": ")
+	case "yearInReview":
+		return "the server has put together the year in review"
+	case "userSignedUp":
+		return who + " signed up on the server"
+	case "userReported":
+		return who + " reported " + cmp.Or(n.Subject, "somebody")
+	case "collected":
+		return who + " added the account to the collection " + n.Subject
+	case "collectionEdited":
+		return who + " edited the collection " + n.Subject + ", which has the account"
 	}
 	return "something that mikao does not know about: " + n.MisskeyType
 }

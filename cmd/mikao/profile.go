@@ -122,7 +122,8 @@ func followCommand() *cobra.Command {
 			}
 			return presentFollowChange(cmd, c, name, after)
 		})
-	cmd.Long += "\n\nMisskey allows 100 calls an hour, and as many to unfollow."
+	cmd.Long += "\n\nMisskey allows 100 calls an hour, and as many to unfollow. Mastodon allows to\n" +
+		"follow 400 users a day."
 	flags.add(cmd)
 	addJSONFlag(cmd)
 	return cmd
@@ -331,6 +332,7 @@ func relationWords(r *api.Relation) []string {
 		{r.Blocking, "blocked by the account"},
 		{r.Blocked, "blocks the account"},
 		{r.Muted, "muted by the account"},
+		{r.ServerBlocked, "on a server that the account blocks"},
 	} {
 		if w.holds {
 			words = append(words, w.text)
