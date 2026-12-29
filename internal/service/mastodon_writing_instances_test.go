@@ -298,6 +298,12 @@ func TestMastodonWritingAudience(t *testing.T) {
 			t.Errorf("got %+v", reply)
 		}
 
+		// Without recipients, the text alone says who is told.
+		reply = w.mustPost(service.Post{Text: "@bob answer", ReplyID: theirs.ID})
+		if m := reply.Note.Extra.Mentions; len(m) != 1 || m[0].Username != "bob" || reply.Warning != "" {
+			t.Errorf("got %+v", reply)
+		}
+
 		// The names of others while one types them, and their photos.
 		for _, text := range []string{"@bo", "@bob@" + w.c.Host, "@bo@" + w.c.Host[:4]} {
 			found, err := w.f.SuggestUsers(ctx, w.as, w.c.ID, text)

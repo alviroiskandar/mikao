@@ -486,10 +486,11 @@ with what the account has set on its server if that is narrower.
 
 With an account on a Mastodon server, by its `can`:
 
-- It lists whom mikao will name in a reply, whoever can see that, and to whom a
-  private mention goes. Each name can be removed. It says that the author of a
-  quoted post can read the quote.
-- It counts as the server does (`length.ts`), with the names in front.
+- It lists to whom a private mention goes. Each name can be removed. It says
+  that the author of a quoted post can read the quote, and that the author of
+  the other post is not told of a reply that does not name them.
+- It counts as the server does (`length.ts`), with the names that mikao will
+  write in front of a private mention.
 - It shows the language of the post, has one mark for all files, and offers for
   polls only the ends that the server allows.
 - With files, it says until when the post can be scheduled. It names those of an
@@ -561,6 +562,20 @@ sent are always the accounts that are shown.
 
 The page of the scheduled posts shows which others belong to one, and changes or
 cancels them together. For changing all, the page of one has `?all`.
+
+### Names in replies
+
+A reply begins with the names of the author and of those whom the other note
+names (`namesFor`), up to 20 besides the author. They are text and count as it
+stands ([decision](decisions/2026-12-30-names-in-the-text.md)).
+
+- `Draft.names` has what mikao wrote. A text of nothing but these is empty: it
+  is not kept, not sent, and nobody is asked about it.
+- A direct note has the list of `Recipients` besides, which decides. `Named`
+  tells of names in the text that are not on it.
+- Without a host, a name in a note means a user of its author's server. The
+  names in a reply have the host of every user who is not on the account's
+  server.
 
 ### Suggestions of users
 

@@ -314,6 +314,9 @@ async function writeNew(page: Page, address: string, mark: string) {
     "It goes to these users and to nobody else.",
   );
   await expect(main.locator(".recipients")).toContainText("@dave");
+  await expect(main).toContainText(
+    "The post also names @bob, who is not among",
+  );
   await page.getByRole("button", { name: `Post as ${address}` }).click();
   await expect(page.getByRole("alert")).toContainText("names @bob, who would");
 }
@@ -343,9 +346,10 @@ async function answer(page: Page, address: string, id: string, mark: string) {
   await expect(question.getByRole("button", { name: "Boost" })).toBeVisible();
 
   await question.getByRole("button", { name: "Reply", exact: true }).click();
-  await expect(main).toContainText("These users are told of it.");
-  await expect(main.locator(".recipients")).toContainText("@dave");
+  await expect(textOf(page)).toHaveValue("@dave ");
   await textOf(page).fill(`All of them ${mark}`);
+  await expect(main).toContainText("@dave will not be told of this reply");
+  await textOf(page).fill(`@dave All of them ${mark}`);
   await page.getByRole("button", { name: `Post as ${address}` }).click();
   await expect(main).toContainText(`Posted as ${address}.`);
   await page.reload();

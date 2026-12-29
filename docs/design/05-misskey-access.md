@@ -351,8 +351,9 @@ half of that.
 this is what is different:
 
 - **Names.** Only those whom the text names are told of a post, so `Prepare`
-  writes the recipients in front of it
-  ([decision](decisions/2026-12-29-names-and-defaults.md)). `ReadComposer` gives
+  writes the names of recipients that it lacks in front of it
+  ([decision](decisions/2026-12-29-names-and-defaults.md)). The composer has them in
+  the text already ([decision](decisions/2026-12-30-names-in-the-text.md)). `ReadComposer` gives
   the author of the other post and up to 20 whom it names. A private mention
   whose text names somebody else is refused.
 - **Settings of the account** for new posts are read with the composer. The
@@ -589,8 +590,9 @@ pages, commands and whatever comes later.
 - Some servers want to know who finds a note by searching. mikao sends what
   the account's setting says, and otherwise that nobody but the author does
   ([decision](decisions/2026-12-29-searchability.md)).
-- Misskey sends a direct reply to the author of the other note only, and to
-  whom the text mentions. `ReadComposer` returns the others who take part,
+- Misskey sends a direct reply to the author of the other note only. Users of
+  other servers whom the text mentions get it too, while those of its own server
+  cannot read it. `ReadComposer` returns the others who take part,
   up to 20, so that they can be named and included.
 - mikao deletes only what the account itself has written. Misskey lets
   moderators delete the notes of others.

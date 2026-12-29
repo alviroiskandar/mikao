@@ -658,7 +658,9 @@ Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
   not even the author of the post it replies to. So `recipientIds` may
   come with every visibility, and mikao writes the names in front of the
   text, unless they are in it. Take them from `target.recipients`, and
-  show them before you post.
+  show them before you post. Or write the names into the text yourself, as
+  mikao's own pages do, and leave `recipientIds` empty if the post is not
+  direct.
 - **Direct posts** go to those in `recipientIds` and to nobody else. If
   the text names somebody else, nothing is posted, and the error is
   `invalid` with the field `text`. One that quotes a post has to go to its

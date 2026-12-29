@@ -49,13 +49,17 @@ import {
   draftOf,
   draftStorage,
   isEmpty,
+  madeDirect,
   newDraft,
   planOf,
   postOf,
   recipientsOf,
+  withRecipients,
 } from "./draft";
 import { EmojiPicker } from "./EmojiPicker";
 import { lengthOf, withNames } from "./length";
+import { Named } from "./Named";
+import { withoutName } from "./names";
 import { newPoll, PollFields } from "./PollFields";
 import { reportUsed } from "./recent";
 import { useUploads } from "./uploads";
@@ -115,7 +119,7 @@ function Fields({
   const ready = useReady();
   const storage = draftStorage(account, composer, edited);
   const [draft, setDraft] = useState(() =>
-    edited ? draftOf(edited, composer) : newDraft(composer),
+    edited ? draftOf(edited, composer, account) : newDraft(composer, account),
   );
   /** The post that is changed, as it is. */
   const [before, setBefore] = useState("");
@@ -137,7 +141,7 @@ function Fields({
     target === null && !edited && !draft.unknown && !draft.scheduled,
     () => {
       storage.remove(draft);
-      setDraft(newDraft(composer));
+      setDraft(newDraft(composer, account));
       setPicking(false);
     },
   );
@@ -156,7 +160,11 @@ function Fields({
     } else if (stored) setDraft(stored);
   }, []);
   useEffect(() => {
-    if (ready && inPlace) textarea.current?.focus();
+    const { current } = textarea;
+    if (!ready || !inPlace || current === null) return;
+    current.focus();
+    // After the names of a reply.
+    current.setSelectionRange(current.value.length, current.value.length);
   }, [ready, inPlace]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: only the draft changes
   useEffect(() => {
@@ -233,6 +241,10 @@ function Fields({
     // file, some servers refuse that, and no lost answer could be asked for.
     return { ...now, name, ...said };
   }
+
+  // Finding a user takes a while, in which others can be removed.
+  const addRecipients = (users: Draft["recipients"]) =>
+    setDraft((last) => withRecipients(last, users));
 
   const suggestions = useSuggestions({
     account,
@@ -338,7 +350,7 @@ function Fields({
       if (edited) {
         // It is as it was before for the question whether to leave.
         setBefore(JSON.stringify(sending));
-      } else setDraft(newDraft(composer));
+      } else setDraft(newDraft(composer, account));
       setPicking(false);
       done();
     } catch (caught) {
@@ -374,8 +386,12 @@ function Fields({
   }
 
   const { visibility, cw, poll, localOnly, schedule, sentAt, unknown } = draft;
-  const named = can.namesRecipients ? recipientsOf(draft, target, can) : [];
-  const length = lengthOf(withNames(draft.text, named), cw, composer);
+  const recipients = recipientsOf(draft, target, can);
+  const length = lengthOf(
+    can.namesRecipients ? withNames(draft.text, recipients) : draft.text,
+    cw,
+    composer,
+  );
   const tooLong = textLimit > 0 && length > textLimit;
   // Several composers can be in one document.
   const id = useId();
@@ -384,7 +400,7 @@ function Fields({
   const discard = () => {
     cross.forget();
     storage.remove(draft);
-    setDraft(newDraft(composer));
+    setDraft(newDraft(composer, account));
     setError("");
   };
   const again = () => {
@@ -538,9 +554,14 @@ function Fields({
             <Audience />
             <select
               value={visibility}
-              onChange={(event) =>
-                change({ visibility: event.target.value as Visibility })
-              }
+              onChange={(event) => {
+                const next = event.target.value as Visibility;
+                change(
+                  next === "specified"
+                    ? madeDirect(draft, target, account)
+                    : { visibility: next },
+                );
+              }}
             >
               {(
                 target?.visibilities ??
@@ -566,16 +587,27 @@ function Fields({
               and can read it in any case.
             </p>
           )}
-        {(visibility === "specified" ||
-          (can.namesRecipients && target !== null && !target.quote)) && (
+        {(visibility === "specified" || recipients.length > 0) && (
           <Recipients
             account={account}
             target={target}
             direct={visibility === "specified"}
             chosen={draft.recipients}
-            change={(recipients) => change({ recipients })}
+            add={addRecipients}
+            remove={(user) =>
+              change({
+                recipients: draft.recipients.filter(({ id }) => id !== user.id),
+                text: withoutName(draft.text, user, account),
+              })
+            }
           />
         )}
+        <Named
+          account={account}
+          target={target}
+          draft={draft}
+          add={addRecipients}
+        />
         {((!cross.active && !editing.active) || localOnly) && (
           <LocalOnly
             server={composer.localNotes}
@@ -848,7 +880,9 @@ interface RecipientsProps {
   target: Target | null;
   direct: boolean;
   chosen: Draft["recipients"];
-  change: (recipients: Draft["recipients"]) => void;
+  add: (users: Draft["recipients"]) => void;
+  /** Takes the name out of the text, too. */
+  remove: (user: Draft["recipients"][0]) => void;
 }
 
 /** Those who get a direct note, or whom mikao names in a reply. */
@@ -857,7 +891,8 @@ function Recipients({
   target,
   direct,
   chosen,
-  change,
+  add: addThem,
+  remove,
 }: RecipientsProps) {
   const { note } = useWords();
   const names = account.can.namesRecipients;
@@ -874,9 +909,7 @@ function Recipients({
       "GET",
       `/recipients${query}`,
     );
-    if (!chosen.some((user) => user.id === id)) {
-      change([...chosen, { id, username, host }]);
-    }
+    addThem([{ id, username, host }]);
     setName("");
   }
 
@@ -893,9 +926,7 @@ function Recipients({
                 <button
                   type="button"
                   aria-label={`Remove ${user}`}
-                  onClick={() =>
-                    change(chosen.filter((other) => other.id !== id))
-                  }
+                  onClick={() => remove({ id, username, host })}
                 >
                   <X />
                   Remove
@@ -939,19 +970,13 @@ function Recipients({
 }
 
 function whoGetsIt(names: boolean, direct: boolean, none: boolean) {
-  if (!names) {
-    return none
-      ? "Nobody but you will see it, apart from users whom the text mentions."
-      : "It goes to these users, and to those whom the text mentions:";
-  }
   if (direct) {
-    return none
-      ? "Nobody but you will see it."
-      : "It goes to these users and to nobody else. mikao writes their names in front of the text:";
+    if (none) return "Nobody but you will see it.";
+    return names
+      ? "It goes to these users and to nobody else. mikao writes the names that the text lacks in front of it:"
+      : "It goes to these users:";
   }
-  return none
-    ? "Nobody is told of this reply, apart from users whom the text names."
-    : "These users are told of it. mikao writes their names in front of the text:";
+  return "These users are told of it. mikao writes their names in front of the text:";
 }
 
 interface AgainProps {

@@ -67,19 +67,30 @@ export const lengthOf = (
     ? countLikeMastodon(text, urlLength) + characters(cw ?? "")
     : Array.from(text).length;
 
+/** The users whom a text names, as they are written there. */
+export const namesIn = (text: string) =>
+  [...text.matchAll(entities)]
+    .filter(({ index, 1: url }) => {
+      if (url) return false;
+      const before = [...text.slice(0, index)].at(-1) ?? "";
+      return !word.test(before) && !"=/".includes(before || " ");
+    })
+    .map(([, , name = "", host = ""]) => ({
+      username: name.slice(1),
+      host: host.slice(1),
+    }));
+
 /**
  * The text as mikao sends it to a server on which a note reaches only those
  * whom it names: with the names of the recipients in front that it lacks.
  */
 export function withNames(text: string, recipients: Recipient[]): string {
-  const inText = [...text.matchAll(entities)]
-    .filter(({ index }) => {
-      const before = [...text.slice(0, index)].at(-1) ?? "";
-      return !word.test(before) && !"=/".includes(before || " ");
-    })
-    .map(([all]) => all.toLowerCase());
+  const inText = namesIn(text).map(({ username, host }) =>
+    acct(username, host).toLowerCase(),
+  );
   const missing = recipients
-    .map(({ username, host }) => `@${acct(username, host)}`)
-    .filter((name) => !inText.includes(name.toLowerCase()));
+    .map(({ username, host }) => acct(username, host))
+    .filter((name) => !inText.includes(name.toLowerCase()))
+    .map((name) => `@${name}`);
   return missing.length === 0 ? text : `${missing.join(" ")} ${text}`.trimEnd();
 }

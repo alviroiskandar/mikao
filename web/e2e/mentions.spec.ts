@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 import { test } from "./test";
-import { type Account, serious, start, text } from "./writing";
+import { type Account, postsBy, serious, start, text } from "./writing";
 
 const note = (page: Page, text: string) =>
   page.locator("[data-anchor]").filter({ hasText: text });
@@ -106,4 +106,43 @@ test("a mention has the photo of the user, also where the text breaks", async ({
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     360,
   );
+});
+
+test("a reply begins with the names, and is no draft with these alone", async ({
+  page,
+  misskeys: [server],
+  problems,
+}) => {
+  const [account] = (await start(page, server)) as [Account];
+  await server.addNotes({
+    by: "uma",
+    text: `Hello @${account.username} and @eve@far.example, who comes?`,
+    onlyFor: account.username,
+    more: { visibility: "public" },
+  });
+  await page.goto(`${account.base}/home`);
+  const at = note(page, "who comes?");
+  const button = at.getByRole("button", { name: "Reply" });
+  await button.click();
+  await expect(text(page)).toHaveValue("@uma @eve@far.example ");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(at).not.toContainText("draft");
+
+  // One goes on writing after them.
+  await button.click();
+  await expect(text(page)).toBeFocused();
+  await page.keyboard.type("I do");
+  await page.keyboard.press("Escape");
+  await expect(at).toContainText("Your reply is kept as a draft.");
+  await page.reload();
+  await button.click();
+  await expect(text(page)).toHaveValue("@uma @eve@far.example I do");
+  await page.keyboard.type(".");
+  await page.getByRole("button", { name: /^Post as/ }).click();
+  await expect(at).toContainText("Posted as");
+  expect(await postsBy(account)).toMatchObject([
+    { text: "@uma @eve@far.example I do.", visibility: "public" },
+  ]);
+  expect(serious(problems)).toEqual([]);
 });
