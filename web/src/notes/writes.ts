@@ -155,8 +155,6 @@ export function useNoteWrites(note: Note) {
       );
       report(note.id, now ?? { ...note, renoted: false });
     },
-    remove: () => sendAs(current, "DELETE", path),
-    reportRemoved: () => report(note.id, null),
     reportReply: () =>
       report(note.id, { ...note, repliesCount: note.repliesCount + 1 }),
   };

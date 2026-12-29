@@ -107,6 +107,27 @@ export class ChangedNotes {
 /** The changes of notes for each account of the reader. */
 export class NoteMemory {
   private accounts = new Map<string, ChangedNotes>();
+  /**
+   * The notes that the reader has deleted, by nameOf in original.ts. Pages of
+   * all accounts can have copies of them, under other ids.
+   */
+  private names: ReadonlySet<string> = new Set();
+  private listeners = new Set<() => void>();
+
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+  removed = () => this.names;
+
+  /** Has notes disappear from the pages of all accounts. */
+  remove(names: string[]) {
+    if (names.length === 0) return;
+    this.names = new Set([...this.names, ...names].slice(-maxChanges));
+    for (const listener of [...this.listeners]) listener();
+  }
 
   of(accountId: string): ChangedNotes {
     const known = this.accounts.get(accountId);
@@ -122,6 +143,8 @@ export class NoteMemory {
   private hear(happened: Happened) {
     if (happened.what === "forgotten") {
       for (const notes of this.accounts.values()) notes.clear();
+      this.names = new Set();
+      for (const listener of [...this.listeners]) listener();
     } else if (happened.what === "changed" && happened.accountId !== null) {
       const id = /^\/notes\/([^/?]+)/.exec(happened.path)?.[1];
       if (id) this.of(happened.accountId).settle(decodeURIComponent(id));

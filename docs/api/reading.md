@@ -295,6 +295,7 @@ GET /api/v1/accounts/alice@misskey.example/users/idbob/notes/with-replies
 | `localOnly`    | boolean        | it stays on its server                 |
 | `channel`      | string         | name of the channel it is in, or empty |
 | `url`          | string         | its page on the server it comes from, or empty |
+| `uri`          | string, optional | its ActivityPub ID, if the server tells. Misskey does not for its own notes |
 | `cw`           | string or null | the content warning. An empty one hides the content too |
 | `text`         | string         | in MFM, Misskey's markup. Plain text if there is a `content` |
 | `emojis`       | map of string  | URLs of the custom emoji in `cw`, `text` and `poll`, by name |

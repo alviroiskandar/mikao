@@ -640,3 +640,11 @@
     rotate: 1turn;
   }
 }
+
+/* What is about to be deleted. */
+.deleted-note {
+  margin: 0;
+  padding: 0.5rem 0.8rem;
+  border-left: 4px solid var(--border);
+  overflow-wrap: anywhere;
+}

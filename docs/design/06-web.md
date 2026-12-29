@@ -355,6 +355,13 @@ others and on its other pages. `web/src/notes/memory.ts` keeps the last 500
 changes of each account in the memory of the document. A note that was
 asked for after a change was made shows as it came.
 
+"Delete" is offered for what any account of the reader has written.
+`writerOf` in `web/src/notes/original.ts` finds that out from the note and the
+list of accounts, so a page costs no further call. It can be deceived, so the
+question asks mikao for the original first and shows the start of that, with the
+account that deletes it. What was deleted has one name for all accounts, made of
+the server and the id there, and disappears from the pages and columns of all.
+
 `PagedNotes` shows any list of notes that goes on in both directions. It
 takes the first part from the page's data, and more from an operation
 that takes the same `until` and `since` and answers `api.NotePage`. Newer

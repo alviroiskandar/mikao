@@ -9,6 +9,7 @@ import (
 
 	apitypes "mikao/internal/api"
 	"mikao/internal/authz"
+	"mikao/internal/misskey"
 	"mikao/internal/misskeytest"
 	"mikao/internal/service"
 )
@@ -166,5 +167,50 @@ func TestAccountSetsByTheAPI(t *testing.T) {
 	checkError(t, "no id", b.send("DELETE", setsPath+"/x", ""), http.StatusNotFound, "not_found")
 	if w := b.send("DELETE", setsPath+"/"+made.ID, ""); w.Code != http.StatusNoContent {
 		t.Errorf("got %d %s", w.Code, w.Body)
+	}
+}
+
+func TestCopiesByTheAPI(t *testing.T) {
+	s := newConnectedSite(t)
+	ali, _ := s.connect(s.alice, s.server, "ali")
+	cat, _ := s.connect(s.alice, s.other, "cat")
+	original := s.other.AddNotes(misskeytest.FakeNote{By: "cat", Text: "the original"})[0]
+	copied := s.server.AddNotes(misskeytest.FakeNote{By: "cat", Host: "short.example", Text: "a copy",
+		More: map[string]any{"uri": s.other.URL + "/notes/" + original}})[0]
+	b := s.browser().login()
+	copies := func(c, note string) string {
+		return crosspostsPath + "/copies?connection=" + c + "&note=" + note
+	}
+	w := b.send("GET", copies(ali.ID.String(), copied), "")
+	got := readAs[apitypes.NoteCopies](t, w.Body.Bytes()).Items
+	if len(got) != 1 || got[0].Connection != cat.ID.String() || got[0].ID != original || got[0].Note == nil || got[0].Note.Text != "the original" {
+		t.Fatalf("got %d %s", w.Code, w.Body)
+	}
+	theirs := s.server.AddNotes(misskeytest.FakeNote{By: "uma", Text: "hers"})[0]
+	checkError(t, "by somebody else", b.send("GET", copies(ali.ID.String(), theirs), ""), http.StatusForbidden, "not_own_note")
+	checkError(t, "no connection", b.send("GET", copies("x", theirs), ""), http.StatusUnprocessableEntity, "invalid")
+
+	s.add("eve", authz.Superadmin)
+	eve := s.browser().loginAs("eve")
+	body := fmt.Sprintf(`{"notes":[{"connection":%q,"id":%q}]}`, cat.ID, original)
+	checkError(t, "of another reader", eve.send("GET", copies(ali.ID.String(), copied), ""), http.StatusConflict, "other_connection")
+	checkError(t, "of another reader", eve.send("POST", crosspostsPath+"/deletions", body), http.StatusConflict, "other_connection")
+
+	for _, want := range []service.DeletionOutcome{service.NoteDeleted, service.NoteGone} {
+		w = b.send("POST", crosspostsPath+"/deletions", body)
+		if got := readAs[apitypes.Deletions](t, w.Body.Bytes()).Results; len(got) != 1 || got[0].Outcome != want || got[0].Problem != nil {
+			t.Errorf("got %d %s", w.Code, w.Body)
+		}
+	}
+	w = b.send("POST", crosspostsPath+"/deletions", fmt.Sprintf(`{"notes":[{"connection":%q,"id":%q}]}`, ali.ID, theirs))
+	if got := readAs[apitypes.Deletions](t, w.Body.Bytes()).Results; got[0].Outcome != service.NoteStays || got[0].Problem.Code != "not_own_note" {
+		t.Errorf("got %d %s", w.Code, w.Body)
+	}
+}
+
+func TestLimitOfDeletions(t *testing.T) {
+	status, detail, known := describe(&service.RefusalError{Reason: service.ErrDeletionLimit, Err: &misskey.Error{Kind: misskey.ErrRateLimited, RetryAfter: 20 * time.Minute}})
+	if status != http.StatusTooManyRequests || detail.Code != "rate_limited" || !known || !strings.Contains(detail.Message, "30 deletions in half an hour") || !strings.Contains(detail.Message, "20 minutes") {
+		t.Errorf("got %d %+v", status, detail)
 	}
 }
