@@ -1,6 +1,10 @@
 package service
 
-import "slices"
+import (
+	"slices"
+
+	"mikao/internal/misskey"
+)
 
 // Abilities say what mikao can do with the accounts on a server. Pages and
 // commands go by this, and never ask what a server runs.
@@ -38,7 +42,9 @@ func (c Connection) Abilities() Abilities { return c.Software.abilities() }
 
 func (s Software) abilities() Abilities {
 	if s == SoftwareMastodon {
-		return Abilities{Timelines: []TimelineName{TimelineHome, TimelineLocal, TimelineGlobal}, HomeEnds: true, Words: WordsPosts}
+		return Abilities{
+			Timelines: []TimelineName{TimelineHome, TimelineLocal, TimelineGlobal}, Notifications: true, HomeEnds: true, Words: WordsPosts,
+		}
 	}
 	return Abilities{Timelines: Timelines, Write: true, Follow: true, Notifications: true, Live: true, Words: WordsNotes}
 }
@@ -55,6 +61,21 @@ var (
 	}
 	toBeNotified = []Action{ActionConnectionReadNotifications, ActionConnectionMarkNotificationsRead}
 )
+
+// permissionFor has the permissions that actions take beyond read:account.
+var permissionFor = map[Action]misskey.Permission{
+	ActionConnectionReadNotifications:     "read:notifications",
+	ActionConnectionMarkNotificationsRead: "write:notifications",
+}
+
+// approved returns ErrApprovalNeeded if the key of the connection is known not
+// to allow an action.
+func (c Connection) approved(action Action) error {
+	if permission, ok := permissionFor[action]; ok && slices.Contains(c.Lacks(), permission) {
+		return ErrApprovalNeeded
+	}
+	return nil
+}
 
 // allow returns ErrNotSupported if mikao cannot do something with the accounts
 // on a server.

@@ -396,6 +396,9 @@ type Notification struct {
 	ExportedEntity string `json:"exportedEntity"` // such as "note"
 	Header         string `json:"header"`
 	Body           string `json:"body"`
+
+	// Extra is nil for those of Misskey.
+	Extra *NotificationExtra `json:"extra,omitempty"`
 }
 
 // UnmarshalJSON reads nothing but what all have from a type that mikao does

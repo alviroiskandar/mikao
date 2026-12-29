@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 
 	"mikao/internal/misskey"
@@ -62,7 +63,10 @@ var (
 	ErrNoTimeline = errors.New("the server has no such timeline")
 	// ErrNotSupported means that mikao cannot do something with the accounts
 	// on a server; see Abilities.
-	ErrNotSupported = errors.New("mikao can only read with accounts on this server so far")
+	ErrNotSupported = errors.New("mikao cannot do this yet with accounts on this server")
+	// ErrApprovalNeeded means that mikao did not ask for what this takes when
+	// the account was connected. Nothing was sent.
+	ErrApprovalNeeded = fmt.Errorf("mikao did not need this when the account was connected, and has to be approved again: %w", misskey.ErrPermissionMissing)
 	// ErrUserUnresolved means that the account's server does not know a
 	// user of another server, and could not get them from there either.
 	ErrUserUnresolved = errors.New("the account's server cannot find this user on the other server")

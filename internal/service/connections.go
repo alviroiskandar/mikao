@@ -76,6 +76,16 @@ type Connection struct {
 	CheckedAt time.Time
 }
 
+// Lacks returns the permissions that mikao has to ask the server for in a new
+// approval before it can do what takes them. For a Misskey server it returns
+// none: only the server knows, and refuses what a key does not allow.
+func (c Connection) Lacks() []misskey.Permission {
+	if c.Software != SoftwareMastodon {
+		return []misskey.Permission{}
+	}
+	return append([]misskey.Permission{}, c.Permissions.Missing...)
+}
+
 // Address returns <username>@<host>, which is unique among the
 // connections of an owner.
 func (c Connection) Address() string { return address(c.Username, c.Host) }
@@ -102,6 +112,9 @@ func newConnection(row db.Connection, ownerName string) Connection {
 		State:     StateActive,
 		CreatedAt: row.CreatedAt,
 		CheckedAt: row.CheckedAt,
+	}
+	if c.Software == SoftwareMastodon {
+		c.Permissions = knownPermissions(row.PermissionsGranted)
 	}
 	switch {
 	case row.DisabledByAdministrator:

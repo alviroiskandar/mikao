@@ -109,9 +109,10 @@ func TestOAuth(t *testing.T) {
 	got, err := f.CompleteOAuth(t.Context(), owner, back(f.mastodon.Approve(t, "ali", page)))
 	must(t, err)
 	c := got.Connection
+	all := []misskey.Permission{"read:account", "read:notifications", "write:notifications"}
 	if got.Err != nil || c.OwnerID != alice.ID || c.Address() != "Ali@"+f.mastodon.Host || c.RemoteID != "42" || c.DisplayName != "A." ||
 		c.Software != service.SoftwareMastodon || c.State != service.StateActive ||
-		!slices.Equal(c.Permissions.Granted, []misskey.Permission{"read:account"}) || len(c.Permissions.Missing) > 0 {
+		!slices.Equal(c.Permissions.Granted, all) || len(c.Permissions.Missing) > 0 {
 		t.Errorf("got %+v", got)
 	}
 	if f.lastDetail("by") != "oauth" || f.lastDetail("software") != "mastodon" {
@@ -130,13 +131,13 @@ func TestOAuth(t *testing.T) {
 	}
 
 	checked, err := f.CheckConnection(t.Context(), owner, c.ID)
-	if err != nil || checked.State != service.StateActive || len(checked.Permissions.Granted) != 1 {
+	if err != nil || checked.State != service.StateActive || len(checked.Permissions.Granted) != len(all) {
 		t.Errorf("checked: got %+v, %v", checked, err)
 	}
 	// A later mikao may ask for more than this one did.
 	f.exec("UPDATE connections SET permissions_granted = '{}' WHERE id = $1", c.ID)
 	checked, err = f.CheckConnection(t.Context(), owner, c.ID)
-	if err != nil || !slices.Equal(checked.Permissions.Missing, []misskey.Permission{"read:account"}) {
+	if err != nil || !slices.Equal(checked.Permissions.Missing, all) {
 		t.Errorf("with another set of permissions: got %+v, %v", checked, err)
 	}
 	if end, err := f.ConnectionKeyEnd(t.Context(), owner, c.ID); err != nil || end != service.KeyRevocable {

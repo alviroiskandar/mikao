@@ -124,6 +124,9 @@ func (s *Service) beginUse(ctx context.Context, actor Actor, id uuid.UUID, actio
 		if err := Software(c.Software).abilities().allow(action); err != nil {
 			return err
 		}
+		if err := c.present().approved(action); err != nil {
+			return err
+		}
 		if actor.kind != KindCommandLine {
 			return nil
 		}

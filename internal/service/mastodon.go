@@ -39,10 +39,32 @@ var mastodonPermissions = []struct {
 	scopes     []string
 }{
 	{"read:account", mastodon.ReadScopes},
+	{"read:notifications", []string{"read:notifications"}},
+	// Mastodon has the marker of what is read among the posts.
+	{"write:notifications", []string{"write:statuses"}},
 }
 
 // mastodonScopes are all scopes that mikao asks for.
-var mastodonScopes = mastodon.ReadScopes
+var mastodonScopes = func() (all []string) {
+	for _, p := range mastodonPermissions {
+		all = append(all, p.scopes...)
+	}
+	return all
+}()
+
+// knownPermissions says what the token of a connection to a Mastodon server
+// allows, by what is stored of it: the server has told that once, for good. An
+// older mikao may have asked for less than this one does.
+func knownPermissions(granted []string) (found misskey.KeyPermissions) {
+	for _, p := range mastodonPermissions {
+		if slices.Contains(granted, string(p.permission)) {
+			found.Granted = append(found.Granted, p.permission)
+		} else {
+			found.Missing = append(found.Missing, p.permission)
+		}
+	}
+	return found
+}
 
 // permissionsOf says what a token with these scopes allows.
 func permissionsOf(scopes []string) (found misskey.KeyPermissions) {
@@ -210,15 +232,7 @@ func (s *Service) mastodonKey(c db.Connection, app *db.OauthApp) (mastodonKey, e
 	if err != nil {
 		return mastodonKey{}, err
 	}
-	k := mastodonKey{client: s.mastodonClient(c.OwnerID, origin, token)}
-	for _, p := range mastodonPermissions {
-		// It may be one that mikao did not ask for at that time.
-		if slices.Contains(c.PermissionsGranted, string(p.permission)) {
-			k.permissions.Granted = append(k.permissions.Granted, p.permission)
-		} else {
-			k.permissions.Missing = append(k.permissions.Missing, p.permission)
-		}
-	}
+	k := mastodonKey{client: s.mastodonClient(c.OwnerID, origin, token), permissions: knownPermissions(c.PermissionsGranted)}
 	if app != nil {
 		found, err := s.openApp(*app)
 		if err != nil {

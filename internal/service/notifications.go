@@ -15,7 +15,8 @@ import (
 )
 
 // How many notifications a page has by default, and at most, which is
-// Misskey's own limit. Similar ones are grouped afterwards.
+// Misskey's own limit. Mastodon gives fewer. Similar ones are grouped
+// afterwards.
 const (
 	DefaultNotifications = 20
 	MaxNotifications     = 100
@@ -60,13 +61,28 @@ type NotificationPage struct {
 	// FollowRequests is whether somebody waits for an answer to a request
 	// to follow the account. It is nil whenever Unread is.
 	FollowRequests *bool
+	// HeldBack is nil if this is not the newest part, or if servers of this
+	// kind do nothing like that.
+	HeldBack *HeldBack
+}
+
+// HeldBack are notifications that a server keeps apart, as the settings of
+// the account say, until its user decides about those who caused them. A list
+// of notifications does not have them, nor does the number of unread ones.
+type HeldBack struct {
+	// Users is how many caused them, and Notifications how many there are. Both
+	// are nil if the server did not say.
+	Users, Notifications *int
+	// URL is the page of the server that shows them.
+	URL string
 }
 
 // ReadNotifications returns a part of the notifications of an account. They
 // stay unread.
 //
-// It makes one call for them, or two if the server shows none of those it
-// counted, and one for the number of unread ones with the newest part.
+// It makes one call for them, or two if a Misskey server shows none of those
+// it counted. With the newest part, it asks what waits for the user and what is
+// held back.
 func (s *Service) ReadNotifications(ctx context.Context, actor Actor, id uuid.UUID, r NotificationsRequest) (NotificationPage, error) {
 	paging := misskey.Paging{UntilID: r.Until, Limit: r.Limit}
 	if r.Limit == 0 {
@@ -92,17 +108,25 @@ func (s *Service) ReadNotifications(ctx context.Context, actor Actor, id uuid.UU
 			return err
 		}
 		var (
-			reading   sync.WaitGroup
-			waiting   waiting
-			unreadErr error
+			reading            sync.WaitGroup
+			waiting            waiting
+			held               *HeldBack
+			unreadErr, heldErr error
 		)
 		if r.Until == "" {
 			reading.Go(func() { waiting, unreadErr = a.waitingNow(ctx, countWait) })
+			reading.Go(func() {
+				limited, cancel := context.WithTimeout(ctx, countWait)
+				defer cancel()
+				held, heldErr = a.HeldBack(limited)
+			})
 		}
 		answer, err := a.Notifications(ctx, paging)
 		reading.Wait()
-		if errors.Is(unreadErr, misskey.ErrKeyRefused) {
-			err = unreadErr
+		for _, other := range []error{unreadErr, heldErr} {
+			if errors.Is(other, misskey.ErrKeyRefused) {
+				err = other
+			}
 		}
 		if err != nil {
 			return err
@@ -110,6 +134,7 @@ func (s *Service) ReadNotifications(ctx context.Context, actor Actor, id uuid.UU
 		page, err = a.notificationPage(ctx, answer.Items)
 		page.Older = answer.Last
 		page.Unread, page.FollowRequests = waiting.present()
+		page.HeldBack = held
 		return err
 	})
 	if err != nil {
@@ -146,7 +171,7 @@ type ReadMark struct {
 // This looks for newer ones before, and does nothing if there are any. Misskey
 // can only mark all at once, so there it looks again afterwards, since one may
 // have arrived in between, and returns that too. It makes up to three calls to
-// the server.
+// the server, or four if that runs Mastodon.
 func (s *Service) MarkNotificationsRead(ctx context.Context, actor Actor, id uuid.UUID, seen *string) (ReadMark, error) {
 	if seen != nil && *seen != "" {
 		if err := checkNotificationID("seen", *seen); err != nil {
@@ -343,8 +368,8 @@ type Unread struct {
 }
 
 // CountUnread returns the numbers of unread notifications of a user's own
-// accounts that can be used. It waits two seconds at most: a server that
-// takes longer goes on answering, for the next time.
+// accounts that can be used for that. It waits two seconds at most: a server
+// that takes longer goes on answering, for the next time.
 //
 // An account is asked once within the lifetime of waitings, however often this
 // is called, as long as there is Redis to keep the answer.
@@ -358,7 +383,7 @@ func (s *Service) CountUnread(ctx context.Context, actor Actor) ([]Unread, error
 	}
 	counts := []Unread{}
 	for _, c := range own.Items {
-		if c.State == StateActive && c.Abilities().Notifications {
+		if c.State == StateActive && c.Abilities().Notifications && c.approved(ActionConnectionReadNotifications) == nil {
 			counts = append(counts, Unread{Connection: c})
 		}
 	}

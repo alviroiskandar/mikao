@@ -243,11 +243,11 @@ Replies:
 		{"note", "post", "x"}, {"note", "reply", first, "x"}, {"note", "quote", first, "x"}, {"note", "renote", first}, {"note", "delete", first, "--yes"},
 		{"note", "react", first, "\u2764"}, {"note", "unreact", first}, {"note", "vote", first, "1"}, {"follow", "bob"}, {"unfollow", "bob", "--yes"},
 		{"follow-requests", "list"}, {"follow-requests", "accept", "bob"}, {"follow-requests", "reject", "bob"},
-		{"notifications"}, {"notifications", "mark-read"}, {"notifications", "--follow"},
+		{"notifications", "--follow"},
 		{"schedule", "list"}, {"schedule", "post", "x", "--at", time.Now().Add(time.Hour).Format(time.RFC3339)},
 	} {
 		out, errOut := c.run(exitRefused, "x", append(args, "--account", account)...)
-		if out != "" || !strings.Contains(errOut, "mikao can only read with accounts on this server so far") {
+		if out != "" || !strings.Contains(errOut, "mikao cannot do this yet with accounts on this server") {
 			t.Errorf("%q: got %q and %q", args, out, errOut)
 		}
 	}

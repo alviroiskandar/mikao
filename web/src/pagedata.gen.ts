@@ -429,7 +429,7 @@ export interface FollowRequests {
   first: boolean;
 }
 
-export type NotificationType = "note" | "follow" | "mention" | "reply" | "renote" | "quote" | "reaction" | "pollEnded" | "scheduledNotePosted" | "scheduledNotePostFailed" | "receiveFollowRequest" | "followRequestAccepted" | "roleAssigned" | "chatRoomInvitationReceived" | "achievementEarned" | "exportCompleted" | "login" | "createToken" | "app" | "test" | "other";
+export type NotificationType = "note" | "follow" | "mention" | "reply" | "renote" | "quote" | "reaction" | "pollEnded" | "scheduledNotePosted" | "scheduledNotePostFailed" | "receiveFollowRequest" | "followRequestAccepted" | "roleAssigned" | "chatRoomInvitationReceived" | "achievementEarned" | "exportCompleted" | "login" | "createToken" | "app" | "test" | "edited" | "quotedEdited" | "followsLost" | "moderationWarning" | "yearInReview" | "userSignedUp" | "userReported" | "collected" | "collectionEdited" | "other";
 
 export interface NotificationUser {
   user: MisskeyUser;
@@ -446,6 +446,13 @@ export interface Notification {
   note: Note | null;
   subject: string;
   text: string;
+  url?: string;
+}
+
+export interface HeldBack {
+  users: number | null;
+  notifications: number | null;
+  url: string;
 }
 
 export interface NotificationPage {
@@ -454,6 +461,7 @@ export interface NotificationPage {
   newest: string | null;
   unread: number | null;
   followRequests: boolean | null;
+  heldBack?: HeldBack | null;
 }
 
 export interface Notifications {

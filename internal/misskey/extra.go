@@ -55,6 +55,41 @@ func (QuoteState) Values() []string {
 	}
 }
 
+// NotificationExtra is like NoteExtra for a notification.
+type NotificationExtra struct {
+	// Name is what the server calls the type.
+	Name string
+	// Subject names what the notification is about, and Text is what somebody
+	// has written about it. Both may be empty.
+	Subject, Text string
+	// URL is a page of the server with more about it, or empty.
+	URL string
+}
+
+// UnmarshalJSON reads nothing; see NoteExtra.
+func (*NotificationExtra) UnmarshalJSON([]byte) error { return nil }
+
+// The types of notifications that only servers of other software have, with
+// what they have besides ID, CreatedAt, Type and Extra. A Misskey server can
+// have types with these names too, which mean what it wants.
+const (
+	NotificationEdited            NotificationType = "edited"            // User, Note: one that the account had to do with
+	NotificationQuotedEdited      NotificationType = "quotedEdited"      // User, Note: one that the account quotes
+	NotificationFollowsLost       NotificationType = "followsLost"       // Subject: the server or user that was blocked or suspended
+	NotificationModerationWarning NotificationType = "moderationWarning" // Subject: what was done; Text
+	NotificationYearInReview      NotificationType = "yearInReview"      //
+	NotificationUserSignedUp      NotificationType = "userSignedUp"      // User; for moderators
+	NotificationUserReported      NotificationType = "userReported"      // User, Subject: who was reported, Text; for moderators
+	NotificationCollected         NotificationType = "collected"         // User, Subject: a list that has the account now
+	NotificationCollectionEdited  NotificationType = "collectionEdited"  // User, Subject
+)
+
+// ExtraNotificationTypes are all of them.
+var ExtraNotificationTypes = []NotificationType{
+	NotificationEdited, NotificationQuotedEdited, NotificationFollowsLost, NotificationModerationWarning, NotificationYearInReview,
+	NotificationUserSignedUp, NotificationUserReported, NotificationCollected, NotificationCollectionEdited,
+}
+
 // UserExtra is like NoteExtra for a user's profile.
 type UserExtra struct {
 	// Description is that of the profile as a tree, and never nil.

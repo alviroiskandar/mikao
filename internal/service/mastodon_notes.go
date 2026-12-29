@@ -21,7 +21,7 @@ type mastodonReader struct {
 	// Mastodon's own client.
 	self string
 	// context is where the posts will show, as the filters of the account
-	// name it: "home", "public", "thread" or "account".
+	// name it: "home", "public", "thread", "account" or "notifications".
 	context string
 }
 

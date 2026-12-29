@@ -23,8 +23,9 @@ type keyClient interface {
 // software that runs. The words and the types are Misskey's;
 // docs/design/05-misskey-access.md says what they mean for other servers.
 //
-// Each method asks the server, but for Limits, LocalNotes, SendsEmojis and Quotes. Methods without a
-// comment are those of misskey.Client.
+// Each method asks the server, but for Limits, LocalNotes, SendsEmojis, Quotes
+// and those that say so where they are implemented. Methods without a comment
+// are those of misskey.Client.
 type remoteServer interface {
 	keyClient
 
@@ -42,6 +43,10 @@ type remoteServer interface {
 	MarkNotificationsRead(ctx context.Context, seen *string) (exact bool, err error)
 	// Waiting says what waits for the user of the account.
 	Waiting(context.Context) (waiting, error)
+	// HeldBack says what the server does not show among the notifications. It
+	// returns nil if servers of this kind show all. After an error, what it
+	// returns has no numbers.
+	HeldBack(context.Context) (*HeldBack, error)
 
 	Note(ctx context.Context, id string) (misskey.Note, error)
 	// Thread returns a note, what it replies to and the replies to it after
@@ -137,6 +142,9 @@ func (m misskeyServer) Waiting(ctx context.Context) (waiting, error) {
 	}
 	return waiting{true, max(me.UnreadNotifications, 0), me.HasFollowRequests}, nil
 }
+
+// HeldBack is nil: Misskey has nothing of that kind.
+func (misskeyServer) HeldBack(context.Context) (*HeldBack, error) { return nil, nil } //nolint:nilnil // see remoteServer
 
 // RejectFollowRequest makes two calls, as Misskey does not tell that there was
 // no request.

@@ -2,11 +2,17 @@ import { useAccounts } from "./accounts";
 import type { TimelineName, View, Visibility, Words } from "./pagedata.gen";
 
 /** What the users of a server call the things on a page. */
-interface Vocabulary {
+export interface Vocabulary {
   note: string;
   Note: string;
   renote: string;
   renoted: string;
+  /** What somebody has done to a note who reacted. */
+  reactedTo: string;
+  /** Whether it matters with what somebody has reacted. */
+  reactionsDiffer: boolean;
+  /** What somebody has done who has written something. */
+  posted: string;
   Reactions: string;
   visibilities: Record<Visibility, string>;
   timelines: Record<TimelineName, string>;
@@ -18,6 +24,9 @@ const vocabularies: Record<Words, Vocabulary> = {
     Note: "Note",
     renote: "renote",
     renoted: "renoted",
+    reactedTo: "reacted to",
+    reactionsDiffer: true,
+    posted: "posted a note",
     Reactions: "Reactions",
     visibilities: {
       public: "Public",
@@ -37,6 +46,9 @@ const vocabularies: Record<Words, Vocabulary> = {
     Note: "Post",
     renote: "boost",
     renoted: "boosted",
+    reactedTo: "favourited",
+    reactionsDiffer: false,
+    posted: "posted",
     Reactions: "Favourites",
     visibilities: {
       public: "Public",

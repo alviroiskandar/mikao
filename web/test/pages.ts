@@ -222,6 +222,22 @@ const everyType: Record<NotificationType, Notification> = {
   createToken: notification("createToken"),
   app: notification("app", { subject: "Backup", text: "It is done." }),
   test: notification("test"),
+  edited: notification("edited", about),
+  quotedEdited: notification("quotedEdited", about),
+  followsLost: notification("followsLost", {
+    subject: "bad.example",
+    url: "https://social.example/severed_relationships",
+  }),
+  moderationWarning: notification("moderationWarning", {
+    subject: "silence",
+    text: "Stop <b>",
+    url: "https://social.example/disputes/strikes/1",
+  }),
+  yearInReview: notification("yearInReview"),
+  userSignedUp: notification("userSignedUp", { by }),
+  userReported: notification("userReported", { by, text: "Spam" }),
+  collected: notification("collected", { by, subject: "Friends" }),
+  collectionEdited: notification("collectionEdited", { by, subject: "" }),
   other: notification("other", { misskeyType: "inventedTomorrow" }),
 };
 
