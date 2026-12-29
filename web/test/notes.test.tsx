@@ -166,6 +166,18 @@ test("a missing original is either deleted or a link", async () => {
   expect(link?.getAttribute("href")).toBe("/a/me@misskey.example/notes/n9");
 });
 
+test("the picture of the author leads to their profile, as the name does", async () => {
+  const container = await showNote({ text: "a" });
+  const [picture] = container.querySelectorAll(".note-header .avatar-link");
+  const name = container.querySelector(".note-header .name");
+  expect(picture?.querySelector(".avatar")).not.toBeNull();
+  expect(picture?.getAttribute("href")).toMatch(/\/users\//);
+  expect(picture?.getAttribute("href")).toBe(name?.getAttribute("href"));
+  // Keyboards and screen readers have the name for that.
+  expect(picture?.getAttribute("tabindex")).toBe("-1");
+  expect(picture?.getAttribute("aria-hidden")).toBe("true");
+});
+
 test("actions are for the original of a renote, once", async () => {
   const original = noteWith({ id: "n2", text: "b" });
   let container = await showNote({ renote: refTo(original) });

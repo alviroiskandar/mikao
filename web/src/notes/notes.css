@@ -53,10 +53,19 @@
   object-fit: cover;
 }
 
-.note-header .avatar {
+.avatar-link {
+  display: block;
+  flex: none;
+  border-radius: 50%;
+}
+
+.note-header .avatar-link {
   position: absolute;
   top: 0;
   left: calc(-1 * var(--indent));
+}
+
+.note-header .avatar {
   width: var(--picture);
   height: var(--picture);
 }

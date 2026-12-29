@@ -373,7 +373,9 @@ further ones are on the page of the note they reply to.
 Links that add something in place are `LoadLink`s. They lead to a page
 with the same, so timelines and threads can be read without the script.
 
-Mentions lead to profiles in mikao. Hashtags lead to their page on the
+Names, pictures and mentions of users lead to their profiles in mikao. The
+link of a picture is hidden from keyboards and screen readers, which have
+that of the name beside it. Hashtags lead to their page on the
 account's server, since mikao has no search.
 
 Formulas in LaTeX, between `\(` and `\)` or `\[` and `\]`, become MathML
