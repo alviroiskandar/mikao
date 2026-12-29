@@ -103,6 +103,7 @@ type ScheduledPost struct {
 	NoteID        string
 	CreatedAt     time.Time
 	ChangedAt     time.Time
+	CrosspostID   *uuid.UUID
 }
 
 type Session struct {

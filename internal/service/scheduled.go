@@ -113,6 +113,11 @@ type ScheduledPost struct {
 	CreatedAt time.Time
 	// ChangedAt is when a posted one was posted.
 	ChangedAt time.Time
+	// CrossPostID is shared by those that were scheduled together, or nil.
+	CrossPostID *uuid.UUID
+	// Together has these, itself included, if GetScheduled or ListScheduled
+	// has returned it.
+	Together []ScheduledTogether
 }
 
 func newScheduledPost(row db.ScheduledPost, abandoned bool) (ScheduledPost, error) {
@@ -120,6 +125,7 @@ func newScheduledPost(row db.ScheduledPost, abandoned bool) (ScheduledPost, erro
 		ID: row.ID, ConnectionID: row.ConnectionID, State: ScheduledState(row.State), At: row.DueAt, Version: row.Version,
 		Problem: ScheduleProblem(row.Problem), ProblemDetail: row.ProblemDetail,
 		NextTry: row.NextTryAt, NoteID: row.NoteID, CreatedAt: row.CreatedAt, ChangedAt: row.ChangedAt,
+		CrossPostID: row.CrosspostID,
 	}
 	if abandoned {
 		p.State, p.Problem, p.ProblemDetail = ScheduledUnknown, ProblemInterrupted, ""
@@ -359,7 +365,7 @@ func (s *Service) ListScheduled(ctx context.Context, actor Actor, id uuid.UUID) 
 			return ScheduledPosts{}, err
 		}
 	}
-	return list, nil
+	return list, s.addTogether(ctx, list.Waiting, list.Posted)
 }
 
 func inAnyState(ownedConnection) error { return nil }
@@ -386,7 +392,13 @@ func (s *Service) GetScheduled(ctx context.Context, actor Actor, id, postID uuid
 	if _, err := s.beginUse(ctx, actor, id, ActionConnectionReadScheduled, inAnyState); err != nil {
 		return ScheduledPost{}, err
 	}
-	return s.getScheduled(ctx, id, postID)
+	found, err := s.getScheduled(ctx, id, postID)
+	if err != nil {
+		return ScheduledPost{}, err
+	}
+	one := []ScheduledPost{found}
+	err = s.addTogether(ctx, one)
+	return one[0], err
 }
 
 func (s *Service) getScheduled(ctx context.Context, id, postID uuid.UUID) (ScheduledPost, error) {
@@ -429,6 +441,13 @@ func (s *Service) EditScheduled(ctx context.Context, actor Actor, id, postID uui
 		}
 		if !at.Equal(now.At) || now.State != ScheduledPending {
 			if err := CheckScheduleTime(at); err != nil {
+				return err
+			}
+		}
+		if now.CrossPostID != nil {
+			// Who changes the others later must not take this text for theirs.
+			content.OwnText = now.Content.OwnText || content.Post.Text != now.Content.Post.Text
+			if encoded, err = content.check(); err != nil {
 				return err
 			}
 		}
@@ -536,34 +555,39 @@ func (s *Service) changeScheduled(
 	ctx context.Context, actor Actor, id, postID uuid.UUID,
 	change func(c ownedConnection, p ScheduledPost, row *db.ChangeScheduledPostParams) error,
 ) (ScheduledPost, error) {
-	var changed db.ScheduledPost
+	var changed ScheduledPost
 	err := s.change(ctx, actor, func(op *operation) error {
 		c, err := op.shareConnection(ctx, id)
 		if err != nil {
 			return err
 		}
-		found, err := op.GetScheduledPostForUpdate(ctx, db.GetScheduledPostForUpdateParams{ID: postID, ConnectionID: id, Sending: sendingKnown})
-		if err != nil {
-			return scheduledReadError(err)
-		}
-		before, err := newScheduledPost(found.ScheduledPost, found.Abandoned)
-		if err != nil {
-			return err
-		}
-		row := db.ChangeScheduledPostParams{
-			ID: postID, State: found.ScheduledPost.State, Content: found.ScheduledPost.Content, DueAt: found.ScheduledPost.DueAt,
-		}
-		if err := change(c, before, &row); err != nil {
-			return err
-		}
-		changed, err = op.ChangeScheduledPost(ctx, row)
-		if err != nil {
-			return fmt.Errorf("write the scheduled post: %w", err)
-		}
-		return nil
+		changed, err = op.changeScheduled(ctx, c, postID, change)
+		return err
 	})
+	return changed, err
+}
+
+func (op *operation) changeScheduled(
+	ctx context.Context, c ownedConnection, postID uuid.UUID,
+	change func(c ownedConnection, p ScheduledPost, row *db.ChangeScheduledPostParams) error,
+) (ScheduledPost, error) {
+	found, err := op.GetScheduledPostForUpdate(ctx, db.GetScheduledPostForUpdateParams{ID: postID, ConnectionID: c.ID, Sending: sendingKnown})
+	if err != nil {
+		return ScheduledPost{}, scheduledReadError(err)
+	}
+	before, err := newScheduledPost(found.ScheduledPost, found.Abandoned)
 	if err != nil {
 		return ScheduledPost{}, err
+	}
+	row := db.ChangeScheduledPostParams{
+		ID: postID, State: found.ScheduledPost.State, Content: found.ScheduledPost.Content, DueAt: found.ScheduledPost.DueAt,
+	}
+	if err := change(c, before, &row); err != nil {
+		return ScheduledPost{}, err
+	}
+	changed, err := op.ChangeScheduledPost(ctx, row)
+	if err != nil {
+		return ScheduledPost{}, fmt.Errorf("write the scheduled post: %w", err)
 	}
 	return newScheduledPost(changed, false)
 }

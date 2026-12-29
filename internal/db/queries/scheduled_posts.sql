@@ -150,3 +150,15 @@ WHERE connections.id = scheduled_posts.connection_id
 -- name: DeleteOldScheduledPosts :exec
 DELETE FROM scheduled_posts
 WHERE state IN ('posted', 'cancelled') AND changed_at < now() - @kept::interval;
+
+-- name: SetCrosspostOf :exec
+UPDATE scheduled_posts SET crosspost_id = @crosspost_id::uuid WHERE id = ANY(@ids::uuid[]);
+
+-- name: ListTogether :many
+-- The posts of some groups, with their accounts.
+SELECT sqlc.embed(scheduled_posts), connections.username, connections.host,
+    (scheduled_posts.state = 'sending' AND scheduled_posts.claimed_at < now() - @sending::interval)::boolean AS abandoned
+FROM scheduled_posts
+JOIN connections ON connections.id = scheduled_posts.connection_id
+WHERE scheduled_posts.crosspost_id = ANY(@crosspost_ids::uuid[])
+ORDER BY scheduled_posts.crosspost_id, connections.id;

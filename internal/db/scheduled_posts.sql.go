@@ -42,7 +42,7 @@ SET state = $1, content = $2, due_at = $3, next_try_at = $3,
     -- That of a posted one is the time of posting.
     changed_at = CASE WHEN scheduled_posts.state = 'posted' THEN changed_at ELSE now() END
 WHERE id = $4
-RETURNING id, connection_id, key_hash, state, content, due_at, next_try_at, attempts, version, claim, claimed_at, problem, problem_detail, note_id, created_at, changed_at
+RETURNING id, connection_id, key_hash, state, content, due_at, next_try_at, attempts, version, claim, claimed_at, problem, problem_detail, note_id, created_at, changed_at, crosspost_id
 `
 
 type ChangeScheduledPostParams struct {
@@ -78,6 +78,7 @@ func (q *Queries) ChangeScheduledPost(ctx context.Context, arg ChangeScheduledPo
 		&i.NoteID,
 		&i.CreatedAt,
 		&i.ChangedAt,
+		&i.CrosspostID,
 	)
 	return i, err
 }
@@ -152,7 +153,7 @@ func (q *Queries) CountScheduledProblems(ctx context.Context, arg CountScheduled
 const createScheduledPost = `-- name: CreateScheduledPost :one
 INSERT INTO scheduled_posts (id, connection_id, key_hash, state, content, due_at, next_try_at)
 VALUES ($1, $2, $3, 'pending', $4, $5, $5)
-RETURNING id, connection_id, key_hash, state, content, due_at, next_try_at, attempts, version, claim, claimed_at, problem, problem_detail, note_id, created_at, changed_at
+RETURNING id, connection_id, key_hash, state, content, due_at, next_try_at, attempts, version, claim, claimed_at, problem, problem_detail, note_id, created_at, changed_at, crosspost_id
 `
 
 type CreateScheduledPostParams struct {
@@ -189,6 +190,7 @@ func (q *Queries) CreateScheduledPost(ctx context.Context, arg CreateScheduledPo
 		&i.NoteID,
 		&i.CreatedAt,
 		&i.ChangedAt,
+		&i.CrosspostID,
 	)
 	return i, err
 }
@@ -234,7 +236,7 @@ func (q *Queries) FailMissedScheduledPosts(ctx context.Context, arg FailMissedSc
 }
 
 const findScheduledPostByKey = `-- name: FindScheduledPostByKey :one
-SELECT id, connection_id, key_hash, state, content, due_at, next_try_at, attempts, version, claim, claimed_at, problem, problem_detail, note_id, created_at, changed_at FROM scheduled_posts WHERE connection_id = $1 AND key_hash = $2
+SELECT id, connection_id, key_hash, state, content, due_at, next_try_at, attempts, version, claim, claimed_at, problem, problem_detail, note_id, created_at, changed_at, crosspost_id FROM scheduled_posts WHERE connection_id = $1 AND key_hash = $2
 `
 
 type FindScheduledPostByKeyParams struct {
@@ -262,6 +264,7 @@ func (q *Queries) FindScheduledPostByKey(ctx context.Context, arg FindScheduledP
 		&i.NoteID,
 		&i.CreatedAt,
 		&i.ChangedAt,
+		&i.CrosspostID,
 	)
 	return i, err
 }
@@ -302,7 +305,7 @@ func (q *Queries) FinishScheduledPost(ctx context.Context, arg FinishScheduledPo
 }
 
 const getScheduledPost = `-- name: GetScheduledPost :one
-SELECT scheduled_posts.id, scheduled_posts.connection_id, scheduled_posts.key_hash, scheduled_posts.state, scheduled_posts.content, scheduled_posts.due_at, scheduled_posts.next_try_at, scheduled_posts.attempts, scheduled_posts.version, scheduled_posts.claim, scheduled_posts.claimed_at, scheduled_posts.problem, scheduled_posts.problem_detail, scheduled_posts.note_id, scheduled_posts.created_at, scheduled_posts.changed_at,
+SELECT scheduled_posts.id, scheduled_posts.connection_id, scheduled_posts.key_hash, scheduled_posts.state, scheduled_posts.content, scheduled_posts.due_at, scheduled_posts.next_try_at, scheduled_posts.attempts, scheduled_posts.version, scheduled_posts.claim, scheduled_posts.claimed_at, scheduled_posts.problem, scheduled_posts.problem_detail, scheduled_posts.note_id, scheduled_posts.created_at, scheduled_posts.changed_at, scheduled_posts.crosspost_id,
     (state = 'sending' AND claimed_at < now() - $1::interval)::boolean AS abandoned
 FROM scheduled_posts
 WHERE id = $2 AND connection_id = $3
@@ -341,13 +344,14 @@ func (q *Queries) GetScheduledPost(ctx context.Context, arg GetScheduledPostPara
 		&i.ScheduledPost.NoteID,
 		&i.ScheduledPost.CreatedAt,
 		&i.ScheduledPost.ChangedAt,
+		&i.ScheduledPost.CrosspostID,
 		&i.Abandoned,
 	)
 	return i, err
 }
 
 const getScheduledPostForUpdate = `-- name: GetScheduledPostForUpdate :one
-SELECT scheduled_posts.id, scheduled_posts.connection_id, scheduled_posts.key_hash, scheduled_posts.state, scheduled_posts.content, scheduled_posts.due_at, scheduled_posts.next_try_at, scheduled_posts.attempts, scheduled_posts.version, scheduled_posts.claim, scheduled_posts.claimed_at, scheduled_posts.problem, scheduled_posts.problem_detail, scheduled_posts.note_id, scheduled_posts.created_at, scheduled_posts.changed_at,
+SELECT scheduled_posts.id, scheduled_posts.connection_id, scheduled_posts.key_hash, scheduled_posts.state, scheduled_posts.content, scheduled_posts.due_at, scheduled_posts.next_try_at, scheduled_posts.attempts, scheduled_posts.version, scheduled_posts.claim, scheduled_posts.claimed_at, scheduled_posts.problem, scheduled_posts.problem_detail, scheduled_posts.note_id, scheduled_posts.created_at, scheduled_posts.changed_at, scheduled_posts.crosspost_id,
     (state = 'sending' AND claimed_at < now() - $1::interval)::boolean AS abandoned
 FROM scheduled_posts
 WHERE id = $2 AND connection_id = $3
@@ -385,6 +389,7 @@ func (q *Queries) GetScheduledPostForUpdate(ctx context.Context, arg GetSchedule
 		&i.ScheduledPost.NoteID,
 		&i.ScheduledPost.CreatedAt,
 		&i.ScheduledPost.ChangedAt,
+		&i.ScheduledPost.CrosspostID,
 		&i.Abandoned,
 	)
 	return i, err
@@ -424,7 +429,7 @@ func (q *Queries) HoldScheduledPosts(ctx context.Context, arg HoldScheduledPosts
 }
 
 const listPostedLately = `-- name: ListPostedLately :many
-SELECT id, connection_id, key_hash, state, content, due_at, next_try_at, attempts, version, claim, claimed_at, problem, problem_detail, note_id, created_at, changed_at FROM scheduled_posts
+SELECT id, connection_id, key_hash, state, content, due_at, next_try_at, attempts, version, claim, claimed_at, problem, problem_detail, note_id, created_at, changed_at, crosspost_id FROM scheduled_posts
 WHERE connection_id = $1 AND state = 'posted'
 ORDER BY problem <> '' DESC, changed_at DESC, id DESC
 LIMIT $2
@@ -463,6 +468,7 @@ func (q *Queries) ListPostedLately(ctx context.Context, arg ListPostedLatelyPara
 			&i.NoteID,
 			&i.CreatedAt,
 			&i.ChangedAt,
+			&i.CrosspostID,
 		); err != nil {
 			return nil, err
 		}
@@ -475,7 +481,7 @@ func (q *Queries) ListPostedLately(ctx context.Context, arg ListPostedLatelyPara
 }
 
 const listScheduledPosts = `-- name: ListScheduledPosts :many
-SELECT scheduled_posts.id, scheduled_posts.connection_id, scheduled_posts.key_hash, scheduled_posts.state, scheduled_posts.content, scheduled_posts.due_at, scheduled_posts.next_try_at, scheduled_posts.attempts, scheduled_posts.version, scheduled_posts.claim, scheduled_posts.claimed_at, scheduled_posts.problem, scheduled_posts.problem_detail, scheduled_posts.note_id, scheduled_posts.created_at, scheduled_posts.changed_at,
+SELECT scheduled_posts.id, scheduled_posts.connection_id, scheduled_posts.key_hash, scheduled_posts.state, scheduled_posts.content, scheduled_posts.due_at, scheduled_posts.next_try_at, scheduled_posts.attempts, scheduled_posts.version, scheduled_posts.claim, scheduled_posts.claimed_at, scheduled_posts.problem, scheduled_posts.problem_detail, scheduled_posts.note_id, scheduled_posts.created_at, scheduled_posts.changed_at, scheduled_posts.crosspost_id,
     (state = 'sending' AND claimed_at < now() - $1::interval)::boolean AS abandoned
 FROM scheduled_posts
 WHERE connection_id = $2 AND content IS NOT NULL
@@ -518,6 +524,70 @@ func (q *Queries) ListScheduledPosts(ctx context.Context, arg ListScheduledPosts
 			&i.ScheduledPost.NoteID,
 			&i.ScheduledPost.CreatedAt,
 			&i.ScheduledPost.ChangedAt,
+			&i.ScheduledPost.CrosspostID,
+			&i.Abandoned,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTogether = `-- name: ListTogether :many
+SELECT scheduled_posts.id, scheduled_posts.connection_id, scheduled_posts.key_hash, scheduled_posts.state, scheduled_posts.content, scheduled_posts.due_at, scheduled_posts.next_try_at, scheduled_posts.attempts, scheduled_posts.version, scheduled_posts.claim, scheduled_posts.claimed_at, scheduled_posts.problem, scheduled_posts.problem_detail, scheduled_posts.note_id, scheduled_posts.created_at, scheduled_posts.changed_at, scheduled_posts.crosspost_id, connections.username, connections.host,
+    (scheduled_posts.state = 'sending' AND scheduled_posts.claimed_at < now() - $1::interval)::boolean AS abandoned
+FROM scheduled_posts
+JOIN connections ON connections.id = scheduled_posts.connection_id
+WHERE scheduled_posts.crosspost_id = ANY($2::uuid[])
+ORDER BY scheduled_posts.crosspost_id, connections.id
+`
+
+type ListTogetherParams struct {
+	Sending      time.Duration
+	CrosspostIds []uuid.UUID
+}
+
+type ListTogetherRow struct {
+	ScheduledPost ScheduledPost
+	Username      string
+	Host          string
+	Abandoned     bool
+}
+
+// The posts of some groups, with their accounts.
+func (q *Queries) ListTogether(ctx context.Context, arg ListTogetherParams) ([]ListTogetherRow, error) {
+	rows, err := q.db.Query(ctx, listTogether, arg.Sending, arg.CrosspostIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTogetherRow{}
+	for rows.Next() {
+		var i ListTogetherRow
+		if err := rows.Scan(
+			&i.ScheduledPost.ID,
+			&i.ScheduledPost.ConnectionID,
+			&i.ScheduledPost.KeyHash,
+			&i.ScheduledPost.State,
+			&i.ScheduledPost.Content,
+			&i.ScheduledPost.DueAt,
+			&i.ScheduledPost.NextTryAt,
+			&i.ScheduledPost.Attempts,
+			&i.ScheduledPost.Version,
+			&i.ScheduledPost.Claim,
+			&i.ScheduledPost.ClaimedAt,
+			&i.ScheduledPost.Problem,
+			&i.ScheduledPost.ProblemDetail,
+			&i.ScheduledPost.NoteID,
+			&i.ScheduledPost.CreatedAt,
+			&i.ScheduledPost.ChangedAt,
+			&i.ScheduledPost.CrosspostID,
+			&i.Username,
+			&i.Host,
 			&i.Abandoned,
 		); err != nil {
 			return nil, err
@@ -589,7 +659,7 @@ WHERE id = (
     LIMIT 1
     FOR UPDATE OF due SKIP LOCKED
 )
-RETURNING id, connection_id, key_hash, state, content, due_at, next_try_at, attempts, version, claim, claimed_at, problem, problem_detail, note_id, created_at, changed_at
+RETURNING id, connection_id, key_hash, state, content, due_at, next_try_at, attempts, version, claim, claimed_at, problem, problem_detail, note_id, created_at, changed_at, crosspost_id
 `
 
 type ReserveScheduledPostParams struct {
@@ -630,6 +700,21 @@ func (q *Queries) ReserveScheduledPost(ctx context.Context, arg ReserveScheduled
 		&i.NoteID,
 		&i.CreatedAt,
 		&i.ChangedAt,
+		&i.CrosspostID,
 	)
 	return i, err
+}
+
+const setCrosspostOf = `-- name: SetCrosspostOf :exec
+UPDATE scheduled_posts SET crosspost_id = $1::uuid WHERE id = ANY($2::uuid[])
+`
+
+type SetCrosspostOfParams struct {
+	CrosspostID uuid.UUID
+	Ids         []uuid.UUID
+}
+
+func (q *Queries) SetCrosspostOf(ctx context.Context, arg SetCrosspostOfParams) error {
+	_, err := q.db.Exec(ctx, setCrosspostOf, arg.CrosspostID, arg.Ids)
+	return err
 }

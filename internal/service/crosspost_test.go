@@ -64,6 +64,7 @@ func wantOutcomes(t *testing.T, what string, results []service.CrossResult, want
 
 const (
 	posted    = service.CrossPosted
+	planed    = service.CrossScheduled
 	sending   = service.CrossSending
 	unknown   = service.CrossUnknown
 	refused   = service.CrossRefused
@@ -169,6 +170,8 @@ func TestCrossPostRefusesInput(t *testing.T) {
 		test.change(&p)
 		_, err := c.CrossPost(t.Context(), c.actor, p)
 		wantInputError(t, what, err, test.field, test.says)
+		_, err = c.CrossSchedule(t.Context(), c.actor, inAnHour(), p)
+		wantInputError(t, what+", later", err, test.field, test.says)
 	}
 	for what, change := range map[string]func(*service.CrossPost){
 		"no text":    func(p *service.CrossPost) { p.Post.Text = " " },
@@ -193,6 +196,10 @@ func TestCrossPostNeedsOnesOwnAccounts(t *testing.T) {
 	operations := map[string]func(p service.CrossPost) error{
 		"post": func(p service.CrossPost) error {
 			_, err := c.CrossPost(t.Context(), c.actor, p)
+			return err
+		},
+		"schedule": func(p service.CrossPost) error {
+			_, err := c.CrossSchedule(t.Context(), c.actor, inAnHour(), p)
 			return err
 		},
 		"check": func(p service.CrossPost) error {

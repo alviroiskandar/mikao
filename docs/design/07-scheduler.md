@@ -70,6 +70,31 @@ The table `submissions` is not used for sending
 scheduling: a draft is scheduled once, however often it is sent, and never
 both scheduled and posted.
 
+## Posts of several accounts
+
+`CrossSchedule` in `internal/service/crosspost_scheduled.go` makes a scheduled
+post for each account of a [cross post](05-misskey-access.md#with-several-accounts),
+all in one transaction or none. They share a `crosspost_id`, and that is all
+that joins them
+([decision](decisions/2026-12-29-scheduled-together.md)): the scheduler does
+not look at it. Each is sent once, has its own state, problem and tries, and
+holds up no other.
+
+- The same request again gives the posts of the first time. If only some of
+  its keys were used before, or for something else, nothing is scheduled.
+- Each counts for the limit of 200.
+- **Changing several** at once changes all that were named or none. If one was
+  posted meanwhile, or is being sent, its author decides about the rest.
+- **Cancelling several** cancels all that still wait or have failed, whatever the
+  others are, and says which were too late. One that is unknown stays: only a
+  person can say what became of it.
+- Whoever changes a single one gives it a text of its own, which a later change of
+  all leaves alone. Files can only be changed for a single one.
+- If an account is removed, its post goes and the others stay.
+- After a backup was restored, each post is held or not for itself, as always.
+- Pages and commands show with each post which others belong to it, and what
+  became of them.
+
 ## What becomes of a post
 
 | What happens                                | The post                      |
