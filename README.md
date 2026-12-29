@@ -12,6 +12,8 @@ does everything the web interface does.
   LaTeX show as formulas.
 - **Write:** post, reply, renote, react and vote, at once or at a
   later time.
+- **Post with several accounts** at once: choose which, save the choice,
+  and see what became of each.
 - **Follow** users, and answer those who ask to follow you.
 - **Log in safely:** with a code from an authenticator app as a second
   step, if you like. You can see and end your sessions.

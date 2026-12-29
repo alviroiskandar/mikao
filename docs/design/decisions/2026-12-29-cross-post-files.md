@@ -1,12 +1,15 @@
 # 2026-12-29: files are uploaded once for each account
 
 A file belongs to the drive of one account. For a note of several accounts, the
-browser or the command line uploads it to each, one after the other.
+browser or the command line uploads it to each, one after the other. The browser
+does that for the other accounts when the note is sent: until then the author may
+still change the choice, and each copy that is not used stays in a drive. If one
+upload fails, nobody posts.
 
 It costs the time and traffic of the author for each account. If the note is
 not posted in the end, a copy stays in each drive, as always. The browser has
-the file only as long as the page is open: whoever adds an account later has to
-choose the files again.
+the file only as long as the page is open: after a reload, the files have to be
+chosen again.
 
 Rejected:
 

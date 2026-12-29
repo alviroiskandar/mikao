@@ -24,7 +24,7 @@
 | `/api/v1/pages/<path>`           | the view of the page at `/<path>`, as [JSON](../api/pages.md) |
 | `/api/v1/accounts/<user>@<host>/...` | [JSON API](../api/README.md); `.../stream` is a [WebSocket](../api/stream.md) |
 | `/api/v1/login`, `/api/v1/logout` | begin and end a session              |
-| `/api/v1/me/...`                 | JSON API for one's own user           |
+| `/api/v1/me/...`                 | JSON API for one's own user, and for [several accounts](../api/crossposts.md) at once |
 | `/api/v1/admin/...`              | JSON API for the administration       |
 
 The account is always part of the URL. The session holds no "current
@@ -304,6 +304,34 @@ kept.
 Renoting, voting and deleting ask in a dialog that names the account.
 Reactions show at once and are undone if they fail; so should whatever
 else can be repeated without harm.
+
+### Posting with several accounts
+
+`web/src/crosspost/` lets a composer post a new note with other accounts too.
+The composer is still that of the account of its page, which always posts, and
+has a slot for each part. `useCrossPost` has the state:
+
+- The accounts that will post stand above the button, each with its colour and
+  address, and nobody has to open anything to see them. The button says how many
+  they are. The accounts come from `useAccounts`, so it works wherever a composer
+  does.
+- An account that cannot post, because it is disabled or needs another key or
+  approval, keeps all from posting until the reader leaves it out.
+- A moment after the last change, the service is asked what does not fit which
+  account (`crossposts/check`).
+- The files go to the other accounts when the draft is sent, one after the other
+  ([decision](decisions/2026-12-29-cross-post-files.md)).
+- The choice is in `accountStorage` beside the draft, with the outcome of each
+  account. It is written down before the request goes out. All accounts use the
+  key of the draft, as mikao tells the keys of accounts apart. So even if the
+  choice is lost, nobody posts twice.
+- After an answer got lost, or in a tab that is opened anew, the page looks up
+  what became of each (`crossposts/outcomes`). It never sends anything by
+  itself. The button sends only what surely was not posted. Of one that is
+  unknown the reader has to say what they have found; only then it gets a new key.
+
+A saved choice ticks its accounts, and says if some were removed since. What is
+sent are always the accounts that are shown.
 
 ### Drafts
 

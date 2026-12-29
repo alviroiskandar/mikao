@@ -16,6 +16,8 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Acting } from "../Acting";
 import { useAccounts } from "../accounts";
 import { ApiError, sendAs } from "../api";
+import { CrossPost, CrossPosted, crossLabel } from "../crosspost/CrossPost";
+import { useCrossPost } from "../crosspost/useCrossPost";
 import { ActionButton, Problem, useReady } from "../Form";
 import { Address } from "../frame/AccountSwitcher";
 import type {
@@ -107,6 +109,16 @@ function Fields({
   const change = (changes: Partial<Draft>) =>
     setDraft((last) => ({ ...last, ...changes }));
 
+  const cross = useCrossPost(
+    account,
+    draft,
+    target === null && !edited && !draft.unknown && !draft.scheduled,
+    () => {
+      storage.remove(draft);
+      setDraft(newDraft(target));
+      setPicking(false);
+    },
+  );
   const changed = edited
     ? before !== "" && JSON.stringify(draft) !== before
     : !isEmpty(draft);
@@ -138,15 +150,16 @@ function Fields({
     add,
     remove,
     busy: uploading,
-  } = useUploads(account, fileLimit, (file: NoteFile) =>
+  } = useUploads(account, fileLimit, (file: NoteFile, source) => {
+    cross.keep(file, source);
     setDraft((last) => ({
       ...last,
       files: [
         ...last.files,
         { file, description: file.description, sensitive: file.sensitive },
       ],
-    })),
-  );
+    }));
+  });
   useUnsent(uploading || changed);
 
   function attach(files: File[]) {
@@ -238,6 +251,12 @@ function Fields({
     let asked = false;
     try {
       sending = { ...draft, files: await describeFiles() };
+      if (cross.active) {
+        asked = true;
+        setDraft(sending);
+        await cross.submit(sending, time?.at ?? null);
+        return;
+      }
       // Written down first: if the page goes now, the draft must not look
       // as if it had never been sent.
       // Changing a post twice does no harm.
@@ -292,6 +311,7 @@ function Fields({
   const label = edited ? "Scheduled post" : labelOf(target);
   const Audience = audienceIcons[visibility];
   const discard = () => {
+    cross.forget();
     storage.remove(draft);
     setDraft(newDraft(target));
     setError("");
@@ -312,6 +332,7 @@ function Fields({
       }}
     >
       <Acting account={account}>{label} as</Acting>
+      <CrossPosted cross={cross} />
       <fieldset disabled={!ready || busy}>
         {target && <About target={target} />}
         {cw !== null && (
@@ -428,7 +449,14 @@ function Fields({
                 change({ visibility: event.target.value as Visibility })
               }
             >
-              {(target?.visibilities ?? visibilities).map((name) => (
+              {(
+                target?.visibilities ??
+                (cross.active
+                  ? visibilities.filter(
+                      (name) => name !== "specified" || name === visibility,
+                    )
+                  : visibilities)
+              ).map((name) => (
                 <option key={name} value={name}>
                   {audiences[name]}
                 </option>
@@ -444,18 +472,21 @@ function Fields({
             change={(recipients) => change({ recipients })}
           />
         )}
-        <LocalOnly
-          server={composer.localNotes}
-          chosen={localOnly}
-          forced={target?.localOnly === true}
-          change={(localOnly) => change({ localOnly })}
-        />
+        {(!cross.active || localOnly) && (
+          <LocalOnly
+            server={composer.localNotes}
+            chosen={localOnly}
+            forced={target?.localOnly === true}
+            change={(localOnly) => change({ localOnly })}
+          />
+        )}
         {schedule && (
           <TimeField
             schedule={schedule}
             change={(schedule) => change({ schedule })}
           />
         )}
+        <CrossPost cross={cross} draft={draft} discard={discard} />
         {error && <Problem text={error} />}
         {unknown ? (
           <Unknown target={target} discard={discard} again={again} />
@@ -474,13 +505,22 @@ function Fields({
               <button
                 type="submit"
                 className="main-button"
-                disabled={uploading || tooLong || isEmpty(draft)}
+                disabled={
+                  uploading ||
+                  tooLong ||
+                  isEmpty(draft) ||
+                  (cross.active && cross.blocked)
+                }
               >
                 {edited ? <Save /> : schedule ? <CalendarClock /> : <Send />}
-                <span>
-                  {edited ? "Save" : schedule ? "Schedule" : "Post"} as{" "}
-                  <Address address={account.address} />
-                </span>
+                {cross.active ? (
+                  <span>{crossLabel(cross, schedule !== null)}</span>
+                ) : (
+                  <span>
+                    {edited ? "Save" : schedule ? "Schedule" : "Post"} as{" "}
+                    <Address address={account.address} />
+                  </span>
+                )}
               </button>
               {close && (
                 <button type="button" onClick={close}>
