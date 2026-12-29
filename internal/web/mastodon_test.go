@@ -2,15 +2,18 @@ package web
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
+	apitypes "mikao/internal/api"
 	"mikao/internal/config"
 	"mikao/internal/mastodontest"
 	"mikao/internal/netguard"
@@ -49,49 +52,28 @@ func newMastodonSite(t *testing.T) (*site, *mastodontest.Fake, service.Connectio
 	return s, server, made.Connection
 }
 
-// Every route of an account does what mikao can do there, or refuses before the
-// server hears of it, those too that are added later.
+// Every route of an account asks the server of its kind, or refuses for a reason
+// that belongs to what was asked for, those too that are added later.
 func TestRoutesOfAMastodonAccount(t *testing.T) {
 	s, server, c := newMastodonSite(t)
 	id := server.AddStatuses(mastodontest.FakeStatus{By: "bob", HTML: "<p>x</p>"})[0]
 	b := s.browser().login()
-	reads := []string{
-		"/home", "/local", "/global", "/notes/{id}", "/users/{acct}", "/users/{acct}/with-replies", "/users/{acct}/followers", "/users/{acct}/following",
-		"/timelines/home", "/timelines/local", "/timelines/global", "/notes/{id}/replies",
-		"/users/{id}/notes", "/users/{id}/notes/with-replies", "/users/{id}/followers", "/users/{id}/following",
-		"/notifications", "/follow-requests",
-	}
-	changes := []string{
-		"/notifications/read", "/users/{id}/follow", "/users/{id}/follow-request", "/follow-requests/{id}/accept", "/follow-requests/{id}/reject",
-	}
 	manages := []string{"GET ", "DELETE ", "POST /check", "POST /enable", "POST /disable", "PUT /key", "POST /miauth"}
 	err := chi.Walk(s.Handler.(chi.Routes), func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
 		_, rest, belongs := strings.Cut(route, "{account}")
-		if !belongs || method == "HEAD" || method == "OPTIONS" || slices.Contains(manages, method+" "+rest) || rest == "/stream" {
+		if !belongs || method == "HEAD" || method == "OPTIONS" || slices.Contains(manages, method+" "+rest) || rest == "/stream" || strings.HasSuffix(rest, "/social") {
 			return nil
 		}
 		path := strings.NewReplacer("{account}", c.Address(), "{id}", id, "{acct}", "bob").Replace(route) + "?name=@bob"
 		w := b.send(method, path, `{"seen":"1","key":"`+strings.Repeat("k", 32)+`","choice":0,"reaction":"\u2764"}`)
-		calls := server.Calls()
-		if slices.Contains(reads, rest) && method == "GET" {
-			// The id is that of the post, which is no user.
-			if w.Code != http.StatusOK && !strings.Contains(route, "/users/{id}") {
-				t.Errorf("%s %s: got %d %s", method, route, w.Code, w.Body)
-			}
-			return nil
+		text := w.Body.String()
+		if w.Code >= 500 || strings.Contains(text, "not_supported") {
+			t.Errorf("%s %s: got %d %s", method, route, w.Code, text)
 		}
-		if slices.Contains(changes, rest) {
-			// The id is that of the post, which is no user.
-			if len(calls) == 0 || w.Code >= 400 && !strings.Contains(route, "{id}") {
-				t.Errorf("%s %s: got %d %s, and the server was asked %v", method, route, w.Code, w.Body, calls)
-			}
-			return nil
-		}
-		if len(calls) > 0 || w.Code < 400 || w.Code >= 500 {
-			t.Errorf("%s %s: got %d %s, and the server was asked %v", method, route, w.Code, w.Body, calls)
-		}
-		if text := w.Body.String(); method == "GET" && !strings.Contains(text, "not_supported") && !strings.HasSuffix(route, "/scheduled/{id}") && !strings.HasSuffix(route, "/social") {
-			t.Errorf("%s: got %s", route, text)
+		// The id is that of the post, which is none of a user, a file or a
+		// scheduled post.
+		if w.Code >= 400 && !strings.Contains(route, "{id}") && !slices.Contains([]string{"POST /notes", "POST /files", "POST /scheduled"}, method+" "+rest) {
+			t.Errorf("%s %s: got %d %s", method, route, w.Code, text)
 		}
 		return nil
 	})
@@ -99,9 +81,54 @@ func TestRoutesOfAMastodonAccount(t *testing.T) {
 		t.Error(err)
 	}
 	checkError(t, "social", b.send("GET", accountsAPI+c.Address()+"/timelines/social", ""), http.StatusNotFound, "no_timeline")
-	view := b.view("/a/"+c.Address()+"/compose", http.StatusForbidden)
-	if view.Page.Name != "server-problem" || !strings.Contains(string(view.Page.Data), "mikao cannot do this yet with accounts on this server.") {
+}
+
+func TestWritingWithAMastodonAccount(t *testing.T) {
+	s, server, c := newMastodonSite(t)
+	b := s.browser().login()
+	at := accountsAPI + c.Address()
+	options := func(names ...string) (list []any) {
+		for _, name := range names {
+			list = append(list, map[string]any{"title": name, "votes_count": 0})
+		}
+		return list
+	}
+	poll := server.AddStatuses(mastodontest.FakeStatus{By: "bob", HTML: "x", More: map[string]any{
+		"poll": map[string]any{"id": "1", "multiple": true, "options": options("a", "b", "c")},
+	}})[0]
+	w := b.send("POST", at+"/notes/"+poll+"/votes", `{"choices":[0,2]}`)
+	if got := readAs[apitypes.ChangedNote](t, w.Body.Bytes()).Note.Poll; !got.Choices[0].Mine || got.Choices[1].Mine || !got.Choices[2].Mine || !got.Closed {
+		t.Errorf("got %s", w.Body)
+	}
+	checkError(t, "both", b.send("POST", at+"/notes/"+poll+"/votes", `{"choice":1,"choices":[0,2]}`), http.StatusUnprocessableEntity, "invalid")
+	checkError(t, "none", b.send("POST", at+"/notes/"+poll+"/votes", `{}`), http.StatusUnprocessableEntity, "invalid")
+
+	// Errors have the words of the server.
+	w = b.send("DELETE", at+"/notes/"+poll, "")
+	checkError(t, "not one's own", w, http.StatusForbidden, "not_own_note")
+	if !strings.Contains(w.Body.String(), "This account has not written the post.") {
+		t.Errorf("got %s", w.Body)
+	}
+	view := b.view("/a/"+c.Address()+"/compose?quote="+poll, http.StatusForbidden)
+	if !strings.Contains(string(view.Page.Data), "The author does not let this account quote the post.") {
 		t.Errorf("got %s", view.Page.Data)
+	}
+
+	server.UploadedBefore(20 * time.Hour)
+	b.header.Set("Content-Type", "application/octet-stream")
+	b.header.Set("Content-Disposition", `attachment; filename="a.png"`)
+	w = b.send("POST", at+"/files", "abc")
+	b.header.Del("Content-Type")
+	b.header.Del("Content-Disposition")
+	file := readAs[apitypes.NoteFile](t, w.Body.Bytes())
+	if file.Name != "a.png" || file.KeptUntil == nil {
+		t.Fatalf("got %s", w.Body)
+	}
+	w = b.send("POST", at+"/scheduled", fmt.Sprintf(`{"key":%q,"at":%q,"post":{"text":"a","visibility":"home","fileIds":[%q]},"files":[{"id":%q,"name":"a.png"}]}`,
+		service.NewSubmissionKey(), time.Now().Add(10*time.Hour).Format(time.RFC3339), file.ID, file.ID))
+	checkError(t, "after the server has deleted the file", w, http.StatusUnprocessableEntity, "files_expire")
+	if !strings.Contains(w.Body.String(), `"field":"time"`) {
+		t.Errorf("got %s", w.Body)
 	}
 }
 
@@ -109,7 +136,7 @@ func TestAbilitiesInViews(t *testing.T) {
 	s, _, c := newMastodonSite(t)
 	view := s.browser().login().view("/a/"+c.Address()+"/home", http.StatusOK)
 	can := view.Account.Can
-	if can.Write || !can.Follow || can.FollowsMoved || !can.Notifications || can.Live || !can.HomeEnds || can.Words != service.WordsPosts || slices.Contains(can.Timelines, service.TimelineSocial) {
+	if !can.Write || can.Reactions || !can.NamesRecipients || !can.VotesTogether || !can.SensitiveNotes || can.KeepsFiles || !can.Follow || can.FollowsMoved || !can.Notifications || can.Live || !can.HomeEnds || can.Words != service.WordsPosts || slices.Contains(can.Timelines, service.TimelineSocial) {
 		t.Errorf("got %+v", can)
 	}
 	if view.Account.Lacks == nil || len(view.Account.Lacks) != 0 {

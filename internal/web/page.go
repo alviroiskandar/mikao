@@ -118,7 +118,8 @@ func (p *pages) load(r *http.Request, load publicLoader) (shown, error) {
 	case account != nil && !errors.Is(err, context.Canceled) &&
 		(isOfServer(err) || errors.Is(err, service.ErrTimelineOff) ||
 			errors.Is(err, service.ErrNoTimeline) || errors.Is(err, service.ErrNotSupported) ||
-			errors.Is(err, service.ErrNoteHidden) || errors.Is(err, service.ErrNotToPassOn)):
+			errors.Is(err, service.ErrNoteHidden) || errors.Is(err, service.ErrNotToPassOn) ||
+			errors.Is(err, service.ErrNotToQuote)):
 		logRemote(r, p.log, err)
 		var data pagedata.ServerProblem
 		data, status = serverProblem(err)

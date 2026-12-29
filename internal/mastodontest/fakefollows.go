@@ -127,8 +127,14 @@ func (f *Fake) Narrow(token string, scopes ...string) {
 func scopeOf(r *http.Request) string {
 	path := strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, "/api/v1/"), "/api/v2/")
 	part, rest, _ := strings.Cut(path, "/")
-	changes := r.Method == http.MethodPost
+	changes := r.Method != http.MethodGet
 	switch {
+	case strings.HasSuffix(rest, "/favourite"), strings.HasSuffix(rest, "/unfavourite"):
+		return "write:favourites"
+	case part == "media":
+		return "write:media" // for reading, too
+	case part == "statuses" && changes, part == "polls" && changes:
+		return "write:statuses"
 	case part == "notifications":
 		return "read:notifications"
 	case part == "markers" && changes:

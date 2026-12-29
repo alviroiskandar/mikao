@@ -1,7 +1,8 @@
 # Writing notes
 
-mikao cannot do any of this with accounts on Mastodon servers yet. The
-error is `not_supported`.
+What differs with accounts on Mastodon servers stands
+[at the end](#mastodon-servers). [`can`](pages.md#abilities) tells it for
+each account, so clients need not know what a server runs.
 
 ## Posting once
 
@@ -75,9 +76,11 @@ a reply or a quote the other note and who may see the new one.
 
 Answers `200` with a [Composer](#composer). The limits are cached, so
 for a note of its own this mostly takes no call. Another note takes one,
-and a reply to a direct note one more for each of its recipients.
+and a reply to a direct note one more for each of its recipients. For an
+account on a Mastodon server it takes one for its settings, and one for
+another note.
 
-Errors: `note_hidden`, `not_to_pass_on`.
+Errors: `note_hidden`, `not_to_pass_on`, `not_to_quote`.
 
 ```http
 GET /api/v1/accounts/alice@misskey.example/composer?reply=n00001
@@ -88,8 +91,11 @@ GET /api/v1/accounts/alice@misskey.example/composer?reply=n00001
 
 {
   "textLimit": 3000, "cwLimit": 100, "fileLimit": 10485760,
-  "maxFiles": 16, "descriptionLimit": 512, "maxChoices": 10,
-  "choiceLimit": 50, "localNotes": "kept",
+  "imageLimit": 0, "urlLength": 0, "maxFiles": 16,
+  "descriptionLimit": 512, "maxChoices": 10, "choiceLimit": 50,
+  "pollsEnd": false, "minOpenFor": 0, "maxOpenFor": 0,
+  "localNotes": "kept", "visibility": "public", "sensitive": false,
+  "language": "",
   "target": {
     "note": {
       "id": "n00001", "createdAt": "2026-12-29T02:35:18.569999169Z",
@@ -359,6 +365,51 @@ Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 204 No Content
 ```
 
+### `DELETE /api/v1/accounts/{account}/notes/{id}/renotes`
+
+Takes the renote of a note back, by the id of the note, for whoever knows
+only from `renoted` that there is one. Only Mastodon servers can do that.
+Elsewhere the error is `not_supported`.
+
+Answers `200` with a [ChangedNote](#changednote). It is no error if there
+is no renote.
+
+```http
+DELETE /api/v1/accounts/alice@social.example/notes/117867526591735178/renotes
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
+```
+
+```http
+200 OK
+
+{
+  "account": "alice@social.example",
+  "note": {
+    "id": "117867526591735178", "createdAt": "2026-12-29T03:47:05.549Z",
+    "author": {
+      "id": "117865637434080616", "username": "bob", "host": "",
+      "name": "Bob",
+      "avatarUrl": "https://social.example/avatars/original/missing.png",
+      "isBot": false, "emojis": {}
+    },
+    "hidden": false, "visibility": "public", "localOnly": false,
+    "channel": "",
+    "url": "https://social.example/@bob/117867526591735178",
+    "cw": null, "text": "The tulips are out!", "emojis": {},
+    "files": [], "hasPoll": false, "poll": null, "reply": null,
+    "renote": null, "repliesCount": 0, "renotesCount": 0,
+    "reactions": [], "accepts": "likes",
+    "content": [
+      {
+        "kind": "paragraph",
+        "in": [{"kind": "text", "text": "The tulips are out!"}]
+      }
+    ],
+    "quotable": "yes"
+  }
+}
+```
+
 ### `DELETE /api/v1/accounts/{account}/renotes/{id}`
 
 Takes a renote back. The id is that of the renote, not of the original.
@@ -378,7 +429,7 @@ Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 ## Reacting and voting
 
 After each of these, mikao reads the note again, which takes a second
-call. If only that fails, `note` is null in the answer, and the change
+call, unless the server has told already. If only that fails, `note` is null in the answer, and the change
 was made.
 
 ### `PUT /api/v1/accounts/{account}/notes/{id}/reaction`
@@ -392,7 +443,8 @@ there.
 
 Answers `200` with a [ChangedNote](#changednote). If the note does not
 accept the reaction, the server takes a heart in its place, which shows
-in the answer.
+in the answer. Without `reactions` in [`can`](pages.md#abilities), it has
+to be a heart, which makes the note a favourite, or it is `invalid`.
 
 ```http
 PUT /api/v1/accounts/alice@misskey.example/notes/n00001/reaction
@@ -475,11 +527,14 @@ Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 ### `POST /api/v1/accounts/{account}/notes/{id}/votes`
 
 Votes in the poll of a note. **A vote cannot be taken back.** If the
-poll allows several choices, each takes a request of its own.
+poll allows several choices, each takes a request of its own. With
+`votesTogether` in [`can`](pages.md#abilities) it is the other way round:
+one votes once, for all that one wants to choose.
 
-| Field    | Type   | Meaning                                              |
-|----------|--------|------------------------------------------------------|
-| `choice` | number | the place in `choices`, beginning with 0. It must not be missing |
+| Field     | Type           | Meaning                                     |
+|-----------|----------------|---------------------------------------------|
+| `choice`  | number         | the place in the `choices` of the poll, beginning with 0. Either this or `choices` has to be there |
+| `choices` | list of number | several of them                             |
 
 Answers `200` with a [ChangedNote](#changednote).
 
@@ -522,6 +577,33 @@ Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 }
 ```
 
+## Mastodon servers
+
+- **Names.** A post tells nobody of itself but those whom its text names,
+  not even the author of the post it replies to. So `recipientIds` may
+  come with every visibility, and mikao writes the names in front of the
+  text, unless they are in it. Take them from `target.recipients`, and
+  show them before you post.
+- **Direct posts** go to those in `recipientIds` and to nobody else. If
+  the text names somebody else, nothing is posted, and the error is
+  `invalid` with the field `text`. One that quotes a post has to go to its
+  author too.
+- **Afterwards**, `warning` also says if the server has told fewer or
+  other users than were chosen.
+- **What counts as a character**: what looks like one, such as an emoji.
+  An address with `https://` or `http://` counts `urlLength`, and a name
+  only as long as it is without its host. The content warning counts
+  too, and so do the names in front.
+- **Content warnings** need a text, and so do polls without files.
+- **Files**: several pictures, or one video or sound. The server deletes a
+  file that no post has a day after its upload
+  ([`keptUntil`](reading.md#notefile)).
+- **Quotes** are for the author of the other post to allow; see
+  [`quotable`](reading.md#note). That author is told of the quote and can
+  read it, also if it is only for followers.
+- **Boosts**: an account has one of each post. Asking for another one
+  gives the first, whatever its visibility is.
+
 ## Types
 
 ### Post
@@ -534,20 +616,22 @@ there, and `visibility` always.
 | `text`         | string         | in MFM, at most `textLimit` characters |
 | `cw`           | string         | the content warning, or empty for none |
 | `visibility`   | string         | One of `public`, `home`, `followers` and `specified` |
-| `recipientIds` | list of string | ids of users who get a direct note, at most 50, besides those whom it mentions and the author of the note it replies to. Only with `specified` |
+| `recipientIds` | list of string | ids of users who get a direct note, at most 50, besides those whom it mentions and the author of the note it replies to. Only with `specified`, but for [Mastodon servers](#mastodon-servers) |
 | `localOnly`    | boolean        | it is to stay on the server            |
 | `replyId`      | string         | id of the note that it replies to, or empty |
 | `quoteId`      | string         | id of the note that it quotes, or empty |
-| `fileIds`      | list of string | [files](uploads.md) in the drive of the account, at most 16 |
+| `fileIds`      | list of string | [files](uploads.md) of the account, at most `maxFiles` |
 | `poll`         | [PostPoll](#postpoll) or null |                         |
+| `sensitive`    | boolean, optional | the files are. Only with `sensitiveNotes` in [`can`](pages.md#abilities); elsewhere [each file](uploads.md#put-apiv1accountsaccountfilesid) has a mark |
+| `language`     | string, optional | that of the text, as a code such as `en`. Without it, it is the one that the account has set on its server. Misskey servers have none |
 
 ### PostPoll
 
 | Field      | Type           | Meaning                                    |
 |------------|----------------|--------------------------------------------|
-| `choices`  | list of string | 2 to 10 different ones, with at most 50 characters each |
+| `choices`  | list of string | 2 to `maxChoices` different ones, with at most `choiceLimit` characters each |
 | `multiple` | boolean        | one may vote for several                   |
-| `openFor`  | number         | seconds from posting until it ends, or 0 for no end |
+| `openFor`  | number         | seconds from posting until it ends, or 0 for no end, unless `pollsEnd` is true |
 
 ### Posted
 
@@ -570,13 +654,21 @@ there, and `visibility` always.
 | Field              | Type   | Meaning                                    |
 |--------------------|--------|--------------------------------------------|
 | `textLimit`        | number | characters in a text, or 0 if not known    |
-| `cwLimit`          | number | characters in a content warning            |
+| `cwLimit`          | number | characters in a content warning, or 0 if it has no limit of its own |
 | `fileLimit`        | number | bytes in a file                            |
+| `imageLimit`       | number | bytes in a picture if that is less, or 0   |
+| `urlLength`        | number | what an address counts, or 0 if that is as much as it is long; see [Mastodon servers](#mastodon-servers) |
 | `maxFiles`         | number | files of a note                            |
 | `descriptionLimit` | number | characters in the description of a file    |
 | `maxChoices`       | number | choices of a poll                          |
 | `choiceLimit`      | number | characters in each                         |
+| `pollsEnd`         | boolean | a poll must have an end                   |
+| `minOpenFor`       | number | seconds that a poll is open at least, or 0 |
+| `maxOpenFor`       | number | seconds that it is open at most, or 0      |
 | `localNotes`       | string | whether a note can stay on the server. One of `kept`, `leave` and `unsure`. With `leave` the server sends every note to others |
+| `visibility`       | string | the one to begin with: what the account has set on its server, but not wider than the other note allows. One of `public`, `home`, `followers` and `specified` |
+| `sensitive`        | boolean | likewise, for the files                   |
+| `language`         | string | likewise. Empty where notes have none      |
 | `target`           | [Target](#target) or null | the note to reply to or to quote |
 
 ### Target
@@ -587,7 +679,7 @@ there, and `visibility` always.
 | `quote`        | boolean        | false for a reply                      |
 | `visibilities` | list of string | the possible ones, the widest first    |
 | `localOnly`    | boolean        | the new note stays on the server in any case |
-| `recipients`   | list of [MisskeyUser](reading.md#misskeyuser) | who gets a reply that is a direct note |
+| `recipients`   | list of [MisskeyUser](reading.md#misskeyuser) | who gets a reply that is a direct note. With `namesRecipients` in [`can`](pages.md#abilities), whom to name in any reply, and the author of the note for a direct quote |
 | `omitted`      | number         | how many others take part, but are left out |
 
 ### EmojiList

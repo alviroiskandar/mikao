@@ -53,6 +53,12 @@ type Composer struct {
 	CWLimit int `json:"cwLimit"`
 	// FileLimit is how many bytes a file may have.
 	FileLimit int64 `json:"fileLimit"`
+	// ImageLimit is how many bytes a picture may have if that is less, or 0.
+	ImageLimit int64 `json:"imageLimit"`
+	// URLLength is what an address counts in the text, or 0 if that is as much
+	// as it is long. If it is not 0, the server counts as Mastodon does: see
+	// docs/api/writing.md.
+	URLLength int `json:"urlLength"`
 	// MaxFiles is how many files a note may have, and DescriptionLimit how
 	// many characters the description of each.
 	MaxFiles         int `json:"maxFiles"`
@@ -61,8 +67,20 @@ type Composer struct {
 	// many characters each.
 	MaxChoices  int `json:"maxChoices"`
 	ChoiceLimit int `json:"choiceLimit"`
+	// PollsEnd means that a poll must have an end. MinOpenFor and MaxOpenFor
+	// are how many seconds it is open at least and at most, or 0.
+	PollsEnd   bool `json:"pollsEnd"`
+	MinOpenFor int  `json:"minOpenFor"`
+	MaxOpenFor int  `json:"maxOpenFor"`
 	// LocalNotes says whether the server can keep a note to itself.
 	LocalNotes service.LocalNotes `json:"localNotes"`
+	// Visibility is the one to begin with. It is what the account has set on
+	// its server, or narrower if Target asks for that.
+	Visibility misskey.Visibility `json:"visibility"`
+	// Sensitive and Language are what the account has set for new notes.
+	// Language is empty where notes have none.
+	Sensitive bool   `json:"sensitive"`
+	Language  string `json:"language"`
 	// Target is the note to reply to or to quote, or null.
 	Target *Target `json:"target"`
 }
@@ -76,7 +94,9 @@ type Target struct {
 	// LocalOnly means that it does not leave the server in any case. A reply
 	// to a note in a channel is in the channel then, and only then.
 	LocalOnly bool `json:"localOnly"`
-	// Recipients are those who get a reply that is a direct note.
+	// Recipients are those who get a reply that is a direct note. On servers
+	// where only names tell somebody of a note, they are those to name in any
+	// reply, and the author whom a direct quote has to go to.
 	Recipients []MisskeyUser `json:"recipients"`
 	// Omitted counts further ones who do not get it by themselves.
 	Omitted int `json:"omitted"`
@@ -87,6 +107,8 @@ func NewComposer(c service.Composer) Composer {
 	result := Composer{
 		TextLimit: c.TextLimit, CWLimit: c.CWLimit, FileLimit: c.FileLimit, MaxFiles: c.MaxFiles,
 		DescriptionLimit: c.DescriptionLimit, MaxChoices: c.MaxChoices, ChoiceLimit: c.ChoiceLimit, LocalNotes: c.LocalNotes,
+		ImageLimit: c.ImageLimit, URLLength: c.URLLength, PollsEnd: c.PollsEnd, MinOpenFor: c.MinOpenFor, MaxOpenFor: c.MaxOpenFor,
+		Visibility: c.Visibility, Sensitive: c.Defaults.Sensitive, Language: c.Defaults.Language,
 	}
 	if t := c.Target; t != nil {
 		result.Target = &Target{

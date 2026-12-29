@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { noteWith } from "../samples/notes";
-import { accountStorage } from "../src/accounts";
+import { AccountsContext, accountStorage } from "../src/accounts";
+import { Composer as ComposerForm } from "../src/notes/Composer";
 import type {
   Composer,
   Page,
@@ -48,6 +50,7 @@ const about = (
   server: Partial<Composer> = {},
 ): Page =>
   compose({
+    visibility: (changes.visibilities ?? ["home"])[0] as Visibility,
     ...server,
     target: {
       note: noteWith({ id: "n1", text: "other" }),
@@ -118,6 +121,46 @@ test("a note is posted from the account that the composer names", async () => {
   await type("Text", "hello");
   await click(button);
   expect(sent()[1]?.key).not.toBe(sent()[0]?.key);
+});
+
+test("composers side by side have fields of their own", async () => {
+  await tearDown();
+  document.body.innerHTML = "<div></div>";
+  const root = createRoot(document.body.firstElementChild as Element);
+  const page = compose() as { data: { composer: Composer } };
+  const bob = { ...alice, id: "9", address: "bob@misskey.example" };
+  await act(async () =>
+    root.render(
+      [alice, bob].map((current) => (
+        <AccountsContext
+          key={current.id}
+          value={{ current, all: [alice, bob] }}
+        >
+          <ComposerForm
+            composer={page.data.composer}
+            posted={() => {}}
+            scheduled={() => {}}
+          />
+        </AccountsContext>
+      )),
+    ),
+  );
+  const forms = [...document.querySelectorAll("form")];
+  const fields = forms.map((form) => {
+    const label = [...form.querySelectorAll("label")].find(
+      ({ textContent }) => textContent === "Text",
+    );
+    const input = label?.control as HTMLTextAreaElement;
+    expect(form.contains(input)).toBe(true);
+    const length = document.getElementById(
+      input.getAttribute("aria-describedby") ?? "",
+    );
+    expect(form.contains(length)).toBe(true);
+    return input;
+  });
+  expect(fields).toHaveLength(2);
+  expect(fields[0]).not.toBe(fields[1]);
+  await act(async () => root.unmount());
 });
 
 test("a double click sends once", async () => {

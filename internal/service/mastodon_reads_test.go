@@ -595,50 +595,21 @@ func TestWhatMastodonAccountsCannotDo(t *testing.T) {
 	t.Parallel()
 	f := newReading(t)
 	ctx, as, id := t.Context(), f.owner, f.c.ID
-	note := f.mastodon.AddStatuses(status{By: "bob", HTML: "x"})[0]
-	post := service.Post{Text: "x", Visibility: misskey.VisibilityPublic}
-	scheduled := service.ScheduledContent{Post: post}
-	some := f.c.ID // of a scheduled post
-	key := strings.Repeat("k", 32)
-	one := func(_ any, err error) error { return err }
 	for what, do := range map[string]func() error{
-		"post":      func() error { return one(f.Post(ctx, as, id, key, post)) },
-		"renote":    func() error { return one(f.Renote(ctx, as, id, key, note, "")) },
-		"take back": func() error { return f.TakeBackRenote(ctx, as, id, note) },
-		"delete":    func() error { return f.DeleteNote(ctx, as, id, note) },
-		"react":     func() error { return one(f.React(ctx, as, id, note, "\u2764")) },
-		"unreact":   func() error { return one(f.Unreact(ctx, as, id, note)) },
-		"vote":      func() error { return one(f.Vote(ctx, as, id, note, 0)) },
-		"upload": func() error {
-			return one(f.UploadFile(ctx, as, id, service.NewFile{Name: "a", Size: 1, Content: strings.NewReader("a")}))
+		"stream": func() error {
+			_, err := f.OpenStream(ctx, as, id, service.ActionConnectionReadTimeline, nil)
+			return err
 		},
-		"describe":       func() error { return one(f.DescribeFile(ctx, as, id, "1", "x", false)) },
-		"composer":       func() error { return one(f.ReadComposer(ctx, as, id, "", "")) },
-		"composer reply": func() error { return one(f.ReadComposer(ctx, as, id, note, "")) },
-		"recipient":      func() error { return one(f.FindRecipient(ctx, as, id, "@bob")) },
-		"emoji":          func() error { return one(f.ListEmojis(ctx, as, id)) },
-		"stream":         func() error { return one(f.OpenStream(ctx, as, id, service.ActionConnectionReadTimeline, nil)) },
 		"follow a timeline": func() error {
 			return f.FollowTimeline(ctx, as, id, service.TimelineHome, "", func(service.Followed[misskey.Note]) error { return nil })
 		},
 		"follow notifications": func() error {
 			return f.FollowNotifications(ctx, as, id, func(service.Followed[service.NotificationGroup]) error { return nil })
 		},
-		"schedule":           func() error { return one(f.Schedule(ctx, as, id, key, time.Now().Add(time.Hour), scheduled)) },
-		"list scheduled":     func() error { return one(f.ListScheduled(ctx, as, id)) },
-		"get scheduled":      func() error { return one(f.GetScheduled(ctx, as, id, some)) },
-		"edit scheduled":     func() error { return one(f.EditScheduled(ctx, as, id, some, 1, time.Now().Add(time.Hour), scheduled)) },
-		"cancel scheduled":   func() error { return one(f.CancelScheduled(ctx, as, id, some, 1)) },
-		"retry scheduled":    func() error { return one(f.RetryScheduled(ctx, as, id, some, 1)) },
-		"resolve scheduled":  func() error { return one(f.ResolveScheduled(ctx, as, id, some, 1, true)) },
-		"scheduled composer": func() error { _, _, _, err := f.ReadScheduledComposer(ctx, as, id, some); return err },
 	} {
 		wantError(t, what, do(), service.ErrNotSupported)
 	}
 	f.wantCalls("all that")
-	if n := f.count("submissions") + f.count("scheduled_posts"); n != 0 {
-		t.Errorf("%d rows are left", n)
-	}
 }
 
 // What a Misskey server sends under the names that mikao uses for others does

@@ -86,7 +86,7 @@ func (a *accounts) serve(r chi.Router, pattern string, inAnyState bool, load acc
 			found, err = page{data: unusable(c)}, nil
 		}
 		found.connection = &c
-		return found, err
+		return found, aboutAccount(c, err)
 	})
 }
 
@@ -119,7 +119,7 @@ func (a *accounts) operationWithin(r chi.Router, timeout time.Duration, method, 
 		if shown != c.ID.String() && (shown != "" || method != http.MethodGet) {
 			return errOtherConnection
 		}
-		return h(w, r, login, c)
+		return aboutAccount(c, h(w, r, login, c))
 	})
 }
 

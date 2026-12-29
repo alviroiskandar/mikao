@@ -51,7 +51,8 @@ type Service struct {
 	// parameters are what servers take with a new note.
 	parameters *cache.Servers[misskey.NoteParameters]
 	// Of Mastodon servers.
-	instances *cache.Servers[mastodon.Instance]
+	instances      *cache.Servers[mastodon.Instance]
+	mastodonEmojis *cache.Servers[emojiList]
 
 	access  *access
 	streams *streams
@@ -77,6 +78,7 @@ func WithCache(client *redis.Client, log *slog.Logger) Option {
 		s.metas = cache.NewServers("meta", metaLimits, calls, log, s.loadMeta, metaSize)
 		s.instances = cache.NewServers("instance", metaLimits, calls, log, s.loadInstance, instanceSize)
 		s.emojis = cache.NewServers("emojis", emojiLimits, calls, log, s.loadEmojis, emojiSize)
+		s.mastodonEmojis = cache.NewServers("emojis", mastodonEmojiLimits, calls, log, s.loadMastodonEmojis, emojiSize)
 		s.parameters = cache.NewServers("parameters", metaLimits, calls, log, s.loadParameters, func(misskey.NoteParameters) int { return 0 })
 	}
 }

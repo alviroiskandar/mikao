@@ -181,9 +181,8 @@ does not work.
 A Mastodon server needs none. The command prints the address of a page of the
 server on which the user approves mikao, and asks for the code that it shows.
 
-With accounts on Mastodon servers, mikao can read, follow and show notifications,
-but not post so far. The server's page asks for write access to posts all the
-same: marking notifications as read belongs to that there.
+With accounts on Mastodon servers, mikao can do nearly all that it can do with
+Misskey accounts, but notes and notifications cannot be followed as they come.
 
 Usage:
   mikao account add <server> --owner <user> [flags]
@@ -810,11 +809,17 @@ Global Flags:
 #### mikao note post
 
 ```text
-Post a note with an account.
+Post a note with an account. On Mastodon, it takes its visibility and its language
+from the settings of the account there. What is printed says who can see it.
 
 The text is an argument, or "-" to read it from standard input. If the server
 gives no clear answer, the exit code is 5: the note may have been posted. Look
 before you try again, for nothing keeps it from being posted twice.
+
+On Mastodon, home is what is called quiet public there, and specified is a
+private mention. A post there tells only those whom its text names, so mikao
+writes the names of --to in front of it. A private mention goes to them and to
+nobody else.
 
 Usage:
   mikao note post [text] --account <account> [flags]
@@ -827,10 +832,10 @@ Flags:
   -h, --help                      help for post
       --local-only                keep it on the account's server; refused if the server cannot do that
       --multiple                  let everybody vote for several choices
-      --open-for duration         end the poll after this time, such as 24h (default no end)
-      --sensitive                 mark the files as sensitive
-      --to stringArray            with --visibility specified, a user who gets it, as @<user> or @<user>@<host>; can be repeated
-      --visibility string         who can see it: public, home, followers or specified (default public)
+      --open-for duration         end the poll after this time, such as 24h (default no end; needed on Mastodon)
+      --sensitive                 mark the files as sensitive (default on Mastodon as the account has set)
+      --to stringArray            with --visibility specified, a user who gets it, as @<user> or @<user>@<host>; can be repeated. On Mastodon, a user to name, with any visibility
+      --visibility string         who can see it: public, home, followers or specified (default public, or on Mastodon as the account has set)
 
 Global Flags:
       --account string   the account to use, as <user>@<host> or by the id of the connection
@@ -841,11 +846,18 @@ Global Flags:
 #### mikao note quote
 
 ```text
-Quote a note, that is, renote it with a text of one's own.
+Quote a note, that is, renote it with a text of one's own. On Mastodon, the author
+of the other post is told of yours and can read it, also if it is for followers
+and they are none.
 
 The text is an argument, or "-" to read it from standard input. If the server
 gives no clear answer, the exit code is 5: the note may have been posted. Look
 before you try again, for nothing keeps it from being posted twice.
+
+On Mastodon, home is what is called quiet public there, and specified is a
+private mention. A post there tells only those whom its text names, so mikao
+writes the names of --to in front of it. A private mention goes to them and to
+nobody else.
 
 Usage:
   mikao note quote <id> [text] --account <account> [flags]
@@ -858,10 +870,10 @@ Flags:
   -h, --help                      help for quote
       --local-only                keep it on the account's server; refused if the server cannot do that
       --multiple                  let everybody vote for several choices
-      --open-for duration         end the poll after this time, such as 24h (default no end)
-      --sensitive                 mark the files as sensitive
-      --to stringArray            with --visibility specified, a user who gets it, as @<user> or @<user>@<host>; can be repeated
-      --visibility string         who can see it: public, home, followers or specified (default like the other note, and never wider)
+      --open-for duration         end the poll after this time, such as 24h (default no end; needed on Mastodon)
+      --sensitive                 mark the files as sensitive (default on Mastodon as the account has set)
+      --to stringArray            with --visibility specified, a user who gets it, as @<user> or @<user>@<host>; can be repeated. On Mastodon, a user to name, with any visibility
+      --visibility string         who can see it: public, home, followers or specified (default like the other note, and never wider. On Mastodon as the account has set, if that is narrower)
 
 Global Flags:
       --account string   the account to use, as <user>@<host> or by the id of the connection
@@ -876,8 +888,10 @@ React to a note with an emoji, or with :name: for a custom one of the account's
 server. It takes the place of the reaction that the account may have there. The
 server takes a heart instead if the note does not accept the reaction.
 
+On Mastodon, this makes the post a favourite, and the reaction can be left out.
+
 Usage:
-  mikao note react <id> <reaction> --account <account> [flags]
+  mikao note react <id> [reaction] --account <account> [flags]
 
 Flags:
   -h, --help   help for react
@@ -892,6 +906,7 @@ Global Flags:
 
 ```text
 Renote a note. "mikao note delete" with the id of the renote takes it back.
+On Mastodon an account has one boost of each post: boosting again gives its id.
 
 If the server gives no clear answer, the exit code is 5: look before you try
 again.
@@ -912,11 +927,18 @@ Global Flags:
 #### mikao note reply
 
 ```text
-Reply to a note. A reply to a direct note goes to everybody who takes part.
+Reply to a note. A reply to a direct note goes to everybody who takes part. On
+Mastodon, every reply begins with the names of its author and of those whom it
+names, as they would not be told of it otherwise.
 
 The text is an argument, or "-" to read it from standard input. If the server
 gives no clear answer, the exit code is 5: the note may have been posted. Look
 before you try again, for nothing keeps it from being posted twice.
+
+On Mastodon, home is what is called quiet public there, and specified is a
+private mention. A post there tells only those whom its text names, so mikao
+writes the names of --to in front of it. A private mention goes to them and to
+nobody else.
 
 Usage:
   mikao note reply <id> [text] --account <account> [flags]
@@ -929,10 +951,10 @@ Flags:
   -h, --help                      help for reply
       --local-only                keep it on the account's server; refused if the server cannot do that
       --multiple                  let everybody vote for several choices
-      --open-for duration         end the poll after this time, such as 24h (default no end)
-      --sensitive                 mark the files as sensitive
-      --to stringArray            with --visibility specified, a user who gets it, as @<user> or @<user>@<host>; can be repeated
-      --visibility string         who can see it: public, home, followers or specified (default like the other note, and never wider)
+      --open-for duration         end the poll after this time, such as 24h (default no end; needed on Mastodon)
+      --sensitive                 mark the files as sensitive (default on Mastodon as the account has set)
+      --to stringArray            with --visibility specified, a user who gets it, as @<user> or @<user>@<host>; can be repeated. On Mastodon, a user to name, with any visibility
+      --visibility string         who can see it: public, home, followers or specified (default like the other note, and never wider. On Mastodon as the account has set, if that is narrower)
 
 Global Flags:
       --account string   the account to use, as <user>@<host> or by the id of the connection
@@ -981,8 +1003,11 @@ Global Flags:
 Vote in the poll of a note, by the number of the choice that "mikao note show"
 prints. A vote cannot be taken back.
 
+Where a poll allows several choices, each takes a command of its own. On Mastodon
+one votes only once: name all that you choose.
+
 Usage:
-  mikao note vote <id> <choice> --account <account> [flags]
+  mikao note vote <id> <choice>... --account <account> [flags]
 
 Flags:
   -h, --help   help for vote
@@ -1232,12 +1257,12 @@ Flags:
   -h, --help                      help for edit
       --local-only                keep it on the account's server; refused if the server cannot do that
       --multiple                  let everybody vote for several choices
-      --no-files                  remove the files from the post; they stay in the drive of the account
+      --no-files                  remove the files from the post; on Misskey they stay in the drive of the account
       --no-poll                   remove the poll
       --no-reply                  make a reply or a quote a note of its own, as when the other note is gone
-      --open-for duration         end the poll after this time, such as 24h (default no end)
-      --sensitive                 mark the files as sensitive
-      --to stringArray            with --visibility specified, a user who gets it, as @<user> or @<user>@<host>; can be repeated
+      --open-for duration         end the poll after this time, such as 24h (default no end; needed on Mastodon)
+      --sensitive                 mark the files as sensitive (default on Mastodon as the account has set)
+      --to stringArray            with --visibility specified, a user who gets it, as @<user> or @<user>@<host>; can be repeated. On Mastodon, a user to name, with any visibility
       --visibility string         who can see it: public, home, followers or specified (default as it is)
 
 Global Flags:
@@ -1271,6 +1296,9 @@ Schedule a note of an account.
 The text is an argument, or "-" to read it from standard input. Files are
 uploaded now.
 
+A Mastodon server deletes a file after a day if no post has it, so a post with
+files cannot be scheduled there for more than 23 hours from now.
+
 A time is written as 2026-12-31T18:00+09:00, with the offset from UTC at its end,
 or Z for UTC. Without an offset, the time zone of the system counts, which in a
 container is mostly UTC; the command says how it took the time.
@@ -1287,10 +1315,10 @@ Flags:
   -h, --help                      help for post
       --local-only                keep it on the account's server; refused if the server cannot do that
       --multiple                  let everybody vote for several choices
-      --open-for duration         end the poll after this time, such as 24h (default no end)
-      --sensitive                 mark the files as sensitive
-      --to stringArray            with --visibility specified, a user who gets it, as @<user> or @<user>@<host>; can be repeated
-      --visibility string         who can see it: public, home, followers or specified (default public)
+      --open-for duration         end the poll after this time, such as 24h (default no end; needed on Mastodon)
+      --sensitive                 mark the files as sensitive (default on Mastodon as the account has set)
+      --to stringArray            with --visibility specified, a user who gets it, as @<user> or @<user>@<host>; can be repeated. On Mastodon, a user to name, with any visibility
+      --visibility string         who can see it: public, home, followers or specified (default public, or on Mastodon as the account has set)
 
 Global Flags:
       --account string   the account to use, as <user>@<host> or by the id of the connection
@@ -1305,6 +1333,9 @@ Schedule a quote of a note. It fails if the note is gone by then.
 
 The text is an argument, or "-" to read it from standard input. Files are
 uploaded now.
+
+A Mastodon server deletes a file after a day if no post has it, so a post with
+files cannot be scheduled there for more than 23 hours from now.
 
 A time is written as 2026-12-31T18:00+09:00, with the offset from UTC at its end,
 or Z for UTC. Without an offset, the time zone of the system counts, which in a
@@ -1322,10 +1353,10 @@ Flags:
   -h, --help                      help for quote
       --local-only                keep it on the account's server; refused if the server cannot do that
       --multiple                  let everybody vote for several choices
-      --open-for duration         end the poll after this time, such as 24h (default no end)
-      --sensitive                 mark the files as sensitive
-      --to stringArray            with --visibility specified, a user who gets it, as @<user> or @<user>@<host>; can be repeated
-      --visibility string         who can see it: public, home, followers or specified (default like the other note, and never wider)
+      --open-for duration         end the poll after this time, such as 24h (default no end; needed on Mastodon)
+      --sensitive                 mark the files as sensitive (default on Mastodon as the account has set)
+      --to stringArray            with --visibility specified, a user who gets it, as @<user> or @<user>@<host>; can be repeated. On Mastodon, a user to name, with any visibility
+      --visibility string         who can see it: public, home, followers or specified (default like the other note, and never wider. On Mastodon as the account has set, if that is narrower)
 
 Global Flags:
       --account string   the account to use, as <user>@<host> or by the id of the connection
@@ -1340,6 +1371,9 @@ Schedule a reply to a note. It fails if the note is gone by then.
 
 The text is an argument, or "-" to read it from standard input. Files are
 uploaded now.
+
+A Mastodon server deletes a file after a day if no post has it, so a post with
+files cannot be scheduled there for more than 23 hours from now.
 
 A time is written as 2026-12-31T18:00+09:00, with the offset from UTC at its end,
 or Z for UTC. Without an offset, the time zone of the system counts, which in a
@@ -1357,10 +1391,10 @@ Flags:
   -h, --help                      help for reply
       --local-only                keep it on the account's server; refused if the server cannot do that
       --multiple                  let everybody vote for several choices
-      --open-for duration         end the poll after this time, such as 24h (default no end)
-      --sensitive                 mark the files as sensitive
-      --to stringArray            with --visibility specified, a user who gets it, as @<user> or @<user>@<host>; can be repeated
-      --visibility string         who can see it: public, home, followers or specified (default like the other note, and never wider)
+      --open-for duration         end the poll after this time, such as 24h (default no end; needed on Mastodon)
+      --sensitive                 mark the files as sensitive (default on Mastodon as the account has set)
+      --to stringArray            with --visibility specified, a user who gets it, as @<user> or @<user>@<host>; can be repeated. On Mastodon, a user to name, with any visibility
+      --visibility string         who can see it: public, home, followers or specified (default like the other note, and never wider. On Mastodon as the account has set, if that is narrower)
 
 Global Flags:
       --account string   the account to use, as <user>@<host> or by the id of the connection

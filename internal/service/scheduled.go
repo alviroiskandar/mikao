@@ -79,6 +79,9 @@ type ScheduledFile struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Sensitive   bool   `json:"sensitive"`
+	// KeptUntil is as the server's answer to the upload had it. It is for
+	// people; mikao goes by the id.
+	KeptUntil *time.Time `json:"keptUntil,omitzero"`
 }
 
 // ScheduledRecipient describes one of Post.RecipientIDs.
@@ -141,9 +144,6 @@ func (c ScheduledContent) check() ([]byte, error) {
 		if len(f.Name) > 4*maxFileName {
 			return nil, &InputError{"files", "have a name that is too long"}
 		}
-		if err := checkDescription(f.Description); err != nil {
-			return nil, err
-		}
 		fileIDs = append(fileIDs, f.ID)
 	}
 	for _, u := range c.Recipients {
@@ -183,12 +183,32 @@ func CheckScheduleTime(at time.Time) error {
 // checkPost reports why a post would be refused now, so that its author
 // need not find out at its time. If the server does not answer, that is no
 // reason: it is asked again before the post is sent.
-func (a *activeAccount) checkPost(ctx context.Context, p Post) error {
-	_, err := a.newNote(ctx, p)
-	if err != nil && classify(explainRefusal(err)).retry {
-		return nil
+//
+// It returns the content as it is to be stored: with the language that the
+// account has set now, which its author can see, in place of the one that it
+// will have then.
+func (a *activeAccount) checkPost(ctx context.Context, at time.Time, c ScheduledContent, encoded []byte) ([]byte, error) {
+	limits := Software(a.connection.Software).limits()
+	for _, f := range c.Files {
+		if err := limits.checkDescription(f.Description); err != nil {
+			return nil, err
+		}
 	}
-	return err
+	if err := a.checkFileTimes(at, c.Post.FileIDs); err != nil {
+		return nil, err
+	}
+	note, err := a.newNote(ctx, c.Post)
+	if err != nil {
+		if classify(explainRefusal(err)).retry {
+			return encoded, nil
+		}
+		return nil, err
+	}
+	if note.Language == c.Post.Language {
+		return encoded, nil
+	}
+	c.Post.Language = note.Language
+	return json.Marshal(c)
 }
 
 // Schedule has a post sent at a time. key belongs to the draft, as for
@@ -226,7 +246,9 @@ func (s *Service) Schedule(ctx context.Context, actor Actor, id uuid.UUID, key s
 		if err := CheckScheduleTime(at); err != nil {
 			return err
 		}
-		if err := a.checkPost(ctx, content.Post); err != nil {
+		// The key goes with what was asked for, not with what is stored.
+		stored, err := a.checkPost(ctx, at, content, encoded)
+		if err != nil {
 			return err
 		}
 		return s.change(ctx, actor, func(op *operation) (err error) {
@@ -262,7 +284,7 @@ func (s *Service) Schedule(ctx context.Context, actor Actor, id uuid.UUID, key s
 				return ErrTooManyScheduled
 			}
 			row, err = op.CreateScheduledPost(ctx, db.CreateScheduledPostParams{
-				ID: uuid.NewV7(), ConnectionID: id, KeyHash: request.keyHash, Content: encoded, DueAt: at,
+				ID: uuid.NewV7(), ConnectionID: id, KeyHash: request.keyHash, Content: stored, DueAt: at,
 			})
 			if err != nil {
 				return fmt.Errorf("write the scheduled post: %w", err)
@@ -419,11 +441,12 @@ func (s *Service) EditScheduled(ctx context.Context, actor Actor, id, postID uui
 				return err
 			}
 		}
-		if err := a.checkPost(ctx, content.Post); err != nil {
+		stored, err := a.checkPost(ctx, at, content, encoded)
+		if err != nil {
 			return err
 		}
 		edited, err = s.changeScheduled(ctx, actor, id, postID, func(_ ownedConnection, p ScheduledPost, row *db.ChangeScheduledPostParams) error {
-			row.State, row.DueAt, row.Content = string(ScheduledPending), at, encoded
+			row.State, row.DueAt, row.Content = string(ScheduledPending), at, stored
 			return p.allows(seen, editable...)
 		})
 		return err
@@ -603,5 +626,5 @@ func (op *operation) addScheduled(ctx context.Context, id uuid.UUID, details Det
 
 // ScheduledFileOf describes a file that was uploaded.
 func ScheduledFileOf(f misskey.DriveFile) ScheduledFile {
-	return ScheduledFile{ID: f.ID, Name: f.Name, Description: f.Comment, Sensitive: f.Sensitive}
+	return ScheduledFile{ID: f.ID, Name: f.Name, Description: f.Comment, Sensitive: f.Sensitive, KeptUntil: f.KeptUntil}
 }

@@ -84,11 +84,28 @@ type remoteServer interface {
 	// Limits says what a note may have. It waits a little for the server at
 	// most; what is not known then is zero.
 	Limits(context.Context) Limits
+	// PostDefaults returns what the account has set for new notes.
+	PostDefaults(context.Context) (PostDefaults, error)
+	// Prepare checks and completes a note as only the server's kind demands. It
+	// comes last before CreateNote, and also before a note is scheduled.
+	Prepare(context.Context, misskey.NewNote) (misskey.NewNote, error)
+	// CreateNote never makes two notes, and never one that Prepare has not
+	// returned.
 	CreateNote(context.Context, misskey.NewNote) (misskey.Note, error)
 	DeleteNote(ctx context.Context, id string) error
-	React(ctx context.Context, id, reaction string) error
-	Unreact(ctx context.Context, id string) error
-	Vote(ctx context.Context, id string, choice int) error
+	// Unrenote takes back the renote of a note, by the id of the note and not
+	// of the renote. ErrNotSupported means that it takes the latter.
+	//
+	// It and the next two return the note as it is then if the server says so,
+	// or nil.
+	Unrenote(ctx context.Context, id string) (*misskey.Note, error)
+	React(ctx context.Context, id, reaction string) (*misskey.Note, error)
+	Unreact(ctx context.Context, id string) (*misskey.Note, error)
+	// Vote takes several choices only with Abilities.VotesTogether.
+	Vote(ctx context.Context, id string, choices []int) error
+	// KeptUntil says when the server deletes a file, by its id, if no note has
+	// it. It is nil if it stays.
+	KeptUntil(fileID string) *time.Time
 	Upload(context.Context, misskey.NewFile) (misskey.DriveFile, error)
 	DescribeFile(ctx context.Context, id, comment string, sensitive bool) (misskey.DriveFile, error)
 
@@ -171,10 +188,7 @@ const detailsWait = 2 * time.Second
 // Limits returns those of the server as far as it tells them, and those of
 // Misskey itself.
 func (m misskeyServer) Limits(ctx context.Context) Limits {
-	limits := Limits{
-		CWLimit: MaxCW, FileLimit: maxUpload, MaxFiles: MaxFiles, DescriptionLimit: MaxDescription,
-		MaxChoices: MaxPollChoices, ChoiceLimit: MaxPollChoice,
-	}
+	limits := SoftwareMisskey.limits()
 	ctx, cancel := context.WithTimeout(ctx, detailsWait)
 	defer cancel()
 	meta, err := m.details(ctx)
@@ -187,6 +201,38 @@ func (m misskeyServer) Limits(ctx context.Context) Limits {
 	}
 	return limits
 }
+
+// PostDefaults makes no call: Misskey's own client has such settings for itself.
+func (misskeyServer) PostDefaults(context.Context) (PostDefaults, error) {
+	return PostDefaults{Visibility: misskey.VisibilityPublic}, nil
+}
+
+// Prepare has nothing to do: Misskey checks the rest.
+func (misskeyServer) Prepare(_ context.Context, n misskey.NewNote) (misskey.NewNote, error) {
+	return n, nil
+}
+
+// Unrenote is not that of Misskey, which would delete the quotes of the note
+// too.
+func (misskeyServer) Unrenote(context.Context, string) (*misskey.Note, error) {
+	return nil, ErrNotSupported
+}
+
+func (m misskeyServer) React(ctx context.Context, id, reaction string) (*misskey.Note, error) {
+	return nil, m.Client.React(ctx, id, reaction)
+}
+
+func (m misskeyServer) Unreact(ctx context.Context, id string) (*misskey.Note, error) {
+	return nil, m.Client.Unreact(ctx, id)
+}
+
+// Vote takes one choice.
+func (m misskeyServer) Vote(ctx context.Context, id string, choices []int) error {
+	return m.Client.Vote(ctx, id, choices[0])
+}
+
+// KeptUntil is nil: files stay in the drive.
+func (misskeyServer) KeptUntil(string) *time.Time { return nil }
 
 // OpenStream is that of the client.
 func (m misskeyServer) OpenStream(ctx context.Context) (serverStream, error) {

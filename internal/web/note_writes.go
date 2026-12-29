@@ -41,6 +41,7 @@ func (n *noteWrites) register(r chi.Router, accounts *accounts) {
 
 	accounts.operation(r, http.MethodPost, "/notes", n.post)
 	accounts.operation(r, http.MethodPost, "/notes/{id}/renotes", n.renote)
+	accounts.operation(r, http.MethodDelete, "/notes/{id}/renotes", n.unrenote)
 	accounts.operation(r, http.MethodDelete, "/notes/{id}", remove(n.service.DeleteNote))
 	accounts.operation(r, http.MethodDelete, "/renotes/{id}", remove(n.service.TakeBackRenote))
 	accounts.operation(r, http.MethodPut, "/notes/{id}/reaction", n.react)
@@ -144,17 +145,31 @@ func (n *noteWrites) unreact(w http.ResponseWriter, r *http.Request, login servi
 	return writeJSON(w, http.StatusOK, apitypes.NewChangedNote(c, now))
 }
 
+func (n *noteWrites) unrenote(w http.ResponseWriter, r *http.Request, login service.Login, c service.Connection) error {
+	now, err := n.service.Unrenote(r.Context(), login.Actor(), c.ID, chi.URLParam(r, "id"))
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, apitypes.NewChangedNote(c, now))
+}
+
 func (n *noteWrites) vote(w http.ResponseWriter, r *http.Request, login service.Login, c service.Connection) error {
 	var input struct {
 		Choice *int `json:"choice"`
+		// Choices are several, where one votes for all at once.
+		Choices []int `json:"choices"`
 	}
 	if err := decode(w, r, &input); err != nil {
 		return err
 	}
-	if input.Choice == nil {
-		return &service.InputError{Field: "choice", Problem: "is missing"}
+	choices := input.Choices
+	switch {
+	case input.Choice != nil && choices != nil:
+		return &service.InputError{Field: "choice", Problem: "cannot be combined with choices"}
+	case input.Choice != nil:
+		choices = []int{*input.Choice}
 	}
-	now, err := n.service.Vote(r.Context(), login.Actor(), c.ID, chi.URLParam(r, "id"), *input.Choice)
+	now, err := n.service.Vote(r.Context(), login.Actor(), c.ID, chi.URLParam(r, "id"), choices...)
 	if err != nil {
 		return err
 	}

@@ -7,6 +7,7 @@ import type {
   Posted,
   Reaction,
 } from "../pagedata.gen";
+import { type Vocabulary, wordsOf } from "../words";
 import { useReportNote } from "./changes";
 
 /** Whether an account has written a note. Names are not case-sensitive. */
@@ -43,25 +44,26 @@ export function withReaction(
   };
 }
 
-function withVote(note: Note, choice: number): Note {
+function withVote(note: Note, chosen: number[]): Note {
   if (note.poll === null) return note;
   const choices = note.poll.choices.map((given, index) =>
-    index === choice ? { ...given, votes: given.votes + 1, mine: true } : given,
+    chosen.includes(index)
+      ? { ...given, votes: given.votes + 1, mine: true }
+      : given,
   );
   return { ...note, poll: { ...note.poll, choices } };
 }
 
-const lost =
-  "There was no answer: the note may have been renoted or not. You can safely try again here. Once you have left or reloaded this page, look at your notes first.";
-
 /** What to say if it is not known whether a note was renoted. */
-const unclearRenote: Record<string, string> = {
-  outcome_unknown:
-    "The server gave no clear answer: the note may have been renoted or not. Look at your notes before you try again, for which you have to load this page again.",
-  still_sending: lost,
-  unreachable: lost,
-  unknown: lost,
-};
+function unclearRenote({ note, renoted }: Vocabulary): Record<string, string> {
+  const lost = `There was no answer: the ${note} may have been ${renoted} or not. You can safely try again here. Once you have left or reloaded this page, look at your ${note}s first.`;
+  return {
+    outcome_unknown: `The server gave no clear answer: the ${note} may have been ${renoted} or not. Look at your ${note}s before you try again, for which you have to load this page again.`,
+    still_sending: lost,
+    unreachable: lost,
+    unknown: lost,
+  };
+}
 
 /**
  * What the account of the page can do with a note, or null if there is none or
@@ -72,7 +74,8 @@ const unclearRenote: Record<string, string> = {
 export function useNoteWrites(note: Note) {
   const { current } = useAccounts();
   const report = useReportNote();
-  if (!current?.can.write) return null;
+  // The page for writing leads to the approval that a token of before lacks.
+  if (!current?.can.write || current.lacks.includes("write:notes")) return null;
   const path = `/notes/${encodeURIComponent(note.id)}`;
 
   async function change(expected: Note, ask: () => Promise<ChangedNote>) {
@@ -98,17 +101,18 @@ export function useNoteWrites(note: Note) {
       change(withReaction(note, null), () =>
         sendAs(current, "DELETE", `${path}/reaction`),
       ),
-    /** Shows only when it is done, as it cannot be taken back. */
-    async vote(choice: number) {
+    /**
+     * Shows only when it is done, as it cannot be taken back. Only servers with
+     * votesTogether take several choices.
+     */
+    async vote(...chosen: number[]) {
       const { note: now } = await sendAs<ChangedNote>(
         current,
         "POST",
         `${path}/votes`,
-        {
-          choice,
-        },
+        chosen.length === 1 ? { choice: chosen[0] } : { choices: chosen },
       );
-      report(note.id, now ?? withVote(note, choice));
+      report(note.id, now ?? withVote(note, chosen));
     },
     /** key must stay the same until it is known whether it was renoted. */
     async renote(key: string) {
@@ -118,9 +122,10 @@ export function useNoteWrites(note: Note) {
           key,
         });
       } catch (error) {
-        if (error instanceof ApiError && error.code in unclearRenote) {
-          throw new ApiError(error.code, unclearRenote[error.code] ?? "");
-        }
+        const unclear =
+          error instanceof ApiError &&
+          unclearRenote(wordsOf(current))[error.code];
+        if (unclear) throw new ApiError(error.code, unclear);
         throw error;
       }
       report(note.id, { ...note, renotesCount: note.renotesCount + 1 });
@@ -133,8 +138,18 @@ export function useNoteWrites(note: Note) {
       report(note.id, {
         ...note,
         renotesCount: Math.max(note.renotesCount - 1, 0),
+        ...(note.renoted && { renoted: false }),
       });
       report(renoteId, null);
+    },
+    /** The same by the id of the note, if the server says only that there is one. */
+    async takeBackMine() {
+      const { note: now } = await sendAs<ChangedNote>(
+        current,
+        "DELETE",
+        `${path}/renotes`,
+      );
+      report(note.id, now ?? { ...note, renoted: false });
     },
     remove: () => sendAs(current, "DELETE", path),
     reportRemoved: () => report(note.id, null),

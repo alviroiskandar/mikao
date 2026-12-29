@@ -1,0 +1,18 @@
+[
+  {"text": "hello", "length": 5},
+  {"text": "a\n\nb", "length": 4},
+  {"text": "\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66 \ud83c\uddee\ud83c\udde9", "length": 3},
+  {"text": "e\u0301\u0302", "length": 1},
+  {"text": "\u65e5\u672c\u8a9e", "length": 3},
+  {"text": "https://example.com/a/very/long/path/that/goes/on/and/on?with=a&query=1#part", "length": 23},
+  {"text": "http://a.jp", "length": 23},
+  {"text": "see https://example.com/a, or (https://example.com/b).", "length": 58},
+  {"text": "https://example.com/a_(b)", "length": 23},
+  {"text": "example.com/a/very/long/path", "length": 28},
+  {"text": "xhttps://example.com/a", "length": 22},
+  {"text": "@dave hello", "length": 11},
+  {"text": "@someone@social.example.com hello", "length": 14},
+  {"text": "@someone@social.example.com, @a.b-c@example.org!", "length": 17},
+  {"text": "mail me: someone@example.com", "length": 28},
+  {"text": "https://example.com/@someone@social.example.com", "length": 23}
+]

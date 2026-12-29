@@ -92,7 +92,7 @@ timeline without `--since`.
 | 1    | Failure, such as a database or a server that cannot be reached. |
 | 2    | The command line, or a value in it or in the input, is not valid. |
 | 3    | What the command names does not exist. |
-| 4    | Refused: not allowed, a name that is taken, the last superadmin, a limit or a missing permission on a server, something that is not possible yet with the account, or a question not answered with yes. Nothing was changed, but files that were uploaded for a note stay in the drive. |
+| 4    | Refused: not allowed, a name that is taken, the last superadmin, a limit or a missing permission on a server, something that is not possible yet with the account, or a question not answered with yes. Nothing was changed, but files that were uploaded for a note stay on the server. |
 | 5    | A server gave no clear answer. It may have been done or not. |
 | 6    | Done, but the result could not be printed, as on a full disk. |
 | 130  | Interrupted. A change may have been made. |

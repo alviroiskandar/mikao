@@ -44,12 +44,21 @@ var mastodonPermissions = []struct {
 	{"write:notifications", []string{"write:statuses"}},
 	// Who asks to follow the account is among what mastodon.ReadScopes allow.
 	{"write:following", []string{"write:follows"}},
+	{"write:notes", []string{"write:statuses"}},
+	{"write:drive", []string{"write:media"}},
+	{"write:reactions", []string{"write:favourites"}},
+	{"write:votes", []string{"write:statuses"}},
 }
 
-// mastodonScopes are all scopes that mikao asks for.
+// mastodonScopes are all scopes that mikao asks for. They are enough for the
+// stream of the server too, which takes read:statuses and read:notifications.
 var mastodonScopes = func() (all []string) {
 	for _, p := range mastodonPermissions {
-		all = append(all, p.scopes...)
+		for _, scope := range p.scopes {
+			if !slices.Contains(all, scope) {
+				all = append(all, scope)
+			}
+		}
 	}
 	return all
 }()
@@ -217,6 +226,9 @@ func (s *Service) loadInstance(ctx context.Context, server netguard.Origin) (mas
 	kept.AccountDomain = storable(found.AccountDomain)
 	feeds, from := &kept.Configuration.TimelinesAccess.LiveFeeds, found.Configuration.TimelinesAccess.LiveFeeds
 	feeds.Local, feeds.Remote = mastodon.FeedAccess(storable(string(from.Local))), mastodon.FeedAccess(storable(string(from.Remote)))
+	kept.Configuration.Statuses, kept.Configuration.Polls = found.Configuration.Statuses, found.Configuration.Polls
+	kept.Configuration.MediaAttachments = found.Configuration.MediaAttachments
+	kept.Configuration.MediaAttachments.SupportedTypes = nil
 	return kept, nil
 }
 

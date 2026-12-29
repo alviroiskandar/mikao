@@ -37,6 +37,11 @@ export const everything: Abilities = {
   timelines: ["home", "local", "social", "global"],
   write: true,
   follow: true,
+  reactions: true,
+  namesRecipients: false,
+  votesTogether: false,
+  sensitiveNotes: false,
+  keepsFiles: true,
   notifications: true,
   followsMoved: true,
   live: true,
@@ -44,16 +49,22 @@ export const everything: Abilities = {
   words: "notes",
 };
 /** And with one on a Mastodon server. */
-export const noWriting: Abilities = {
+export const withPosts: Abilities = {
   timelines: ["home", "local", "global"],
-  write: false,
+  write: true,
   follow: true,
+  reactions: false,
+  namesRecipients: true,
+  votesTogether: true,
+  sensitiveNotes: true,
+  keepsFiles: false,
   notifications: true,
   followsMoved: false,
   live: false,
   homeEnds: true,
   words: "posts",
 };
+export const noWriting: Abilities = { ...withPosts, write: false };
 export const accounts: Account[] = [
   {
     id: "1",
@@ -79,11 +90,19 @@ export const accounts: Account[] = [
 /** What Misskey allows in a note, but for what each server says itself. */
 export const limits = {
   cwLimit: 100,
+  imageLimit: 0,
+  urlLength: 0,
   maxFiles: 16,
   descriptionLimit: 512,
   maxChoices: 10,
   choiceLimit: 50,
+  pollsEnd: false,
+  minOpenFor: 0,
+  maxOpenFor: 0,
   localNotes: "kept" as const,
+  visibility: "public" as const,
+  sensitive: false,
+  language: "",
 };
 export const noAccounts = { account: null, accounts: [] };
 const [, bob] = accounts as [Account, Account];

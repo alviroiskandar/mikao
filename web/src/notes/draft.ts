@@ -1,5 +1,6 @@
 import { accountStorage } from "../accounts";
 import type {
+  Abilities,
   Account,
   Composer,
   MisskeyUser,
@@ -33,6 +34,10 @@ export interface Draft {
   visibility: Visibility;
   recipients: Recipient[];
   localOnly: boolean;
+  /** About all files, where the server has no mark for each. */
+  sensitive: boolean;
+  /** Of the text, or empty where notes have none. */
+  language: string;
   files: DraftFile[];
   poll: DraftPoll | null;
   /** When to post it, or null for at once. */
@@ -44,7 +49,10 @@ export type Recipient = Pick<MisskeyUser, "id" | "username" | "host">;
 /** A file that was uploaded, with what is written about it since. */
 export interface DraftFile {
   /** As the server has it. */
-  file: Pick<NoteFile, "id" | "name" | "description" | "sensitive">;
+  file: Pick<
+    NoteFile,
+    "id" | "name" | "description" | "sensitive" | "keptUntil"
+  >;
   description: string;
   sensitive: boolean;
 }
@@ -61,7 +69,12 @@ const keyLifetime = 6 * 24 * 60 * 60 * 1000;
 
 const newKey = () => crypto.randomUUID();
 
-export function newDraft(target: Target | null): Draft {
+export function newDraft({
+  target,
+  visibility,
+  sensitive,
+  language,
+}: Composer): Draft {
   return {
     key: newKey(),
     sentAt: null,
@@ -69,37 +82,37 @@ export function newDraft(target: Target | null): Draft {
     scheduled: false,
     text: "",
     cw: null,
-    // The first is the widest that the other note allows.
-    visibility: target?.visibilities[0] ?? "public",
+    visibility,
     recipients: (target?.recipients ?? []).map(({ id, username, host }) => ({
       id,
       username,
       host,
     })),
     localOnly: target?.localOnly ?? false,
+    sensitive,
+    language,
     files: [],
     poll: null,
     schedule: null,
   };
 }
 
+// One of an older version must not replace what is there now.
+const keyOf = ({ id, version }: ScheduledPost) => `${id}:${version}`;
+
 /** Makes a draft for changing a scheduled post, but without its time. */
-export function draftOf({
-  id,
-  version,
-  post,
-  files,
-  recipients,
-}: ScheduledPost): Draft {
+export function draftOf(edited: ScheduledPost, composer: Composer): Draft {
+  const { post, files, recipients } = edited;
   return {
-    ...newDraft(null),
-    // One of an older version must not replace what is there now.
-    key: `${id}:${version}`,
+    ...newDraft(composer),
+    key: keyOf(edited),
     ...(post && {
       text: post.text,
       cw: post.cw || null,
       visibility: post.visibility,
       localOnly: post.localOnly,
+      sensitive: post.sensitive ?? false,
+      language: post.language || composer.language,
       poll: post.poll,
     }),
     recipients,
@@ -138,9 +151,10 @@ const nameOf = (target: Target | null) =>
  */
 export function draftStorage(
   account: Pick<Account, "id">,
-  { target }: Composer,
+  composer: Composer,
   edited?: ScheduledPost,
 ) {
+  const { target } = composer;
   const storage = accountStorage(account);
   const name = edited ? `draft:scheduled:${edited.id}` : nameOf(target);
   const load = (): Draft | null => {
@@ -149,11 +163,11 @@ export function draftStorage(
     let draft: Draft;
     try {
       // Another version of mikao may have written it.
-      draft = { ...newDraft(target), ...JSON.parse(stored) };
+      draft = { ...newDraft(composer), ...JSON.parse(stored) };
     } catch {
       return null;
     }
-    if (edited && draft.key !== draftOf(edited).key) return null;
+    if (edited && draft.key !== keyOf(edited)) return null;
     const allowed = target?.visibilities;
     if (allowed?.[0] && !allowed.includes(draft.visibility)) {
       draft.visibility = allowed[0];
@@ -177,16 +191,33 @@ export function draftStorage(
   };
 }
 
+/**
+ * Those whom the note is for or, where only its text tells somebody of it, who
+ * are named in it: for a reply those who take part, whatever its visibility is.
+ */
+export const recipientsOf = (
+  { visibility, recipients }: Draft,
+  target: Target | null,
+  { namesRecipients }: Abilities,
+) =>
+  visibility === "specified" ||
+  (namesRecipients && target !== null && !target.quote)
+    ? recipients
+    : [];
+
 /** What mikao is asked to post. */
-export function postOf(draft: Draft, target: Target | null): Post {
-  const { cw, poll, visibility } = draft;
+export function postOf(
+  draft: Draft,
+  target: Target | null,
+  can: Abilities,
+): Post {
+  const { cw, poll, visibility, sensitive, language, files } = draft;
   const id = target?.note.id ?? "";
   return {
     text: draft.text,
     cw: cw ?? "",
     visibility,
-    recipientIds:
-      visibility === "specified" ? draft.recipients.map(({ id }) => id) : [],
+    recipientIds: recipientsOf(draft, target, can).map(({ id }) => id),
     localOnly: draft.localOnly || target?.localOnly === true,
     replyId: target?.quote ? "" : id,
     quoteId: target?.quote ? id : "",
@@ -195,22 +226,29 @@ export function postOf(draft: Draft, target: Target | null): Post {
       ...poll,
       choices: poll.choices.filter((choice) => choice.trim() !== ""),
     },
+    ...(can.sensitiveNotes && files.length > 0 && { sensitive }),
+    ...(language && { language }),
   };
 }
 
 /** What mikao is asked to post later, or to change a scheduled post to. */
-export const planOf = (draft: Draft, target: Target | null, at: Date) => ({
+export const planOf = (
+  draft: Draft,
+  target: Target | null,
+  can: Abilities,
+  at: Date,
+) => ({
   at: at.toISOString(),
-  post: postOf(draft, target),
+  post: postOf(draft, target, can),
   // Their names are for whoever looks at it or changes it.
-  files: draft.files.map(({ file: { id, name }, description, sensitive }) => ({
-    id,
-    name,
-    description,
-    sensitive,
-  })),
-  recipients: draft.visibility === "specified" ? draft.recipients : [],
+  files: draft.files.map(
+    ({ file: { id, name, keptUntil }, description, sensitive }) => ({
+      id,
+      name,
+      description,
+      sensitive,
+      ...(keptUntil && { keptUntil }),
+    }),
+  ),
+  recipients: recipientsOf(draft, target, can),
 });
-
-/** Counts characters as Misskey does, for which an emoji can be several. */
-export const lengthOf = (text: string) => Array.from(text).length;

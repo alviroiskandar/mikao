@@ -12,7 +12,7 @@ import {
   UserRoundPlus,
   X,
 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Acting } from "../Acting";
 import { useAccounts } from "../accounts";
 import { ApiError, sendAs } from "../api";
@@ -31,7 +31,10 @@ import type {
 } from "../pagedata.gen";
 import { TimeField } from "../scheduled/TimeField";
 import { chosen, nextHour, scheduleOf } from "../scheduled/time";
+import { Time } from "../Time";
 import { useUnsent } from "../unsent";
+import { useNow } from "../useNow";
+import { useWords, type Vocabulary, wordsOf } from "../words";
 import { AttachmentList } from "./Attachments";
 import { acct, useAccountPages } from "./account";
 import { audienceIcons } from "./audience";
@@ -43,22 +46,18 @@ import {
   draftOf,
   draftStorage,
   isEmpty,
-  lengthOf,
   newDraft,
   planOf,
   postOf,
+  recipientsOf,
 } from "./draft";
 import { EmojiPicker } from "./EmojiPicker";
-import { PollFields } from "./PollFields";
+import { lengthOf, withNames } from "./length";
+import { newPoll, PollFields } from "./PollFields";
 import { useUploads } from "./uploads";
+import { isOwn } from "./writes";
 
-const audiences: Record<Visibility, string> = {
-  public: "Public: everybody",
-  home: "Home: everybody, but only in home timelines",
-  followers: "Followers only",
-  specified: "Direct: only the users you choose",
-};
-const visibilities = Object.keys(audiences) as Visibility[];
+const visibilities: Visibility[] = ["public", "home", "followers", "specified"];
 
 interface Props {
   composer: ComposerData;
@@ -88,11 +87,13 @@ function Fields({
   edited,
   close,
 }: Props & { account: Account }) {
-  const { target, textLimit, cwLimit, fileLimit, maxFiles } = composer;
+  const { target, textLimit, cwLimit, maxFiles } = composer;
+  const { can } = account;
+  const words = wordsOf(account);
   const ready = useReady();
   const storage = draftStorage(account, composer, edited);
   const [draft, setDraft] = useState(() =>
-    edited ? draftOf(edited) : newDraft(target),
+    edited ? draftOf(edited, composer) : newDraft(composer),
   );
   /** The post that is changed, as it is. */
   const [before, setBefore] = useState("");
@@ -138,22 +139,30 @@ function Fields({
     add,
     remove,
     busy: uploading,
-  } = useUploads(account, fileLimit, (file: NoteFile) =>
-    setDraft((last) => ({
-      ...last,
-      files: [
-        ...last.files,
-        { file, description: file.description, sensitive: file.sensitive },
-      ],
-    })),
+  } = useUploads(
+    account,
+    (file) => limitOf(file, composer),
+    (file: NoteFile) =>
+      setDraft((last) => ({
+        ...last,
+        files: [
+          ...last.files,
+          { file, description: file.description, sensitive: file.sensitive },
+        ],
+      })),
   );
   useUnsent(uploading || changed);
 
+  const latest = latestFor(draft.files);
+
   function attach(files: File[]) {
-    const room = maxFiles - draft.files.length - uploads.length;
+    const room =
+      (maxFiles || files.length) - draft.files.length - uploads.length;
     add(files.slice(0, Math.max(room, 0)));
     setError(
-      files.length > room ? `A note can have ${maxFiles} files at most.` : "",
+      files.length > room
+        ? `A ${words.note} can have ${maxFiles} files at most.`
+        : "",
     );
   }
 
@@ -168,6 +177,18 @@ function Fields({
     });
   }
 
+  async function describe(
+    { id, name }: DraftFile["file"],
+    said: Pick<DraftFile, "description" | "sensitive">,
+  ): Promise<DraftFile["file"]> {
+    const path = `/files/${encodeURIComponent(id)}`;
+    const now = await sendAs<NoteFile>(account, "PUT", path, said);
+    // Not every server knows the name. And what was said counts, not what
+    // became of it, or it would be said again each time: once a post has the
+    // file, some servers refuse that, and no lost answer could be asked for.
+    return { ...now, name, ...said };
+  }
+
   /** The server has to know what was written about the files since. */
   async function describeFiles() {
     const files: DraftFile[] = [];
@@ -177,14 +198,7 @@ function Fields({
       files.push({
         description,
         sensitive,
-        file: same
-          ? file
-          : await sendAs<NoteFile>(
-              account,
-              "PUT",
-              `/files/${encodeURIComponent(file.id)}`,
-              { description, sensitive },
-            ),
+        file: same ? file : await describe(file, { description, sensitive }),
       });
     }
     return files;
@@ -194,7 +208,7 @@ function Fields({
   async function ask(sending: Draft, at: Date | null) {
     if (edited && at) {
       const { id, version } = edited;
-      const plan = planOf(sending, target, at);
+      const plan = planOf(sending, target, can, at);
       const answer = await sendAs<ScheduledPost>(
         account,
         "PUT",
@@ -211,14 +225,14 @@ function Fields({
         "/scheduled",
         {
           key,
-          ...planOf(sending, target, at),
+          ...planOf(sending, target, can, at),
         },
       );
       return () => scheduled(answer);
     }
     const answer = await sendAs<Posted>(account, "POST", "/notes", {
       key,
-      post: postOf(sending, target),
+      post: postOf(sending, target, can),
     });
     return () => posted(answer);
   }
@@ -228,6 +242,12 @@ function Fields({
     const time = draft.schedule && chosen(draft.schedule);
     if (time?.problem) {
       setError(time.problem);
+      return;
+    }
+    if (time?.at && time.at.getTime() > latest) {
+      setError(
+        "The server will have deleted the files by then. Choose an earlier time, or schedule this later with new files.",
+      );
       return;
     }
     running.current = true;
@@ -250,7 +270,7 @@ function Fields({
       if (edited) {
         // It is as it was before for the question whether to leave.
         setBefore(JSON.stringify(sending));
-      } else setDraft(newDraft(target));
+      } else setDraft(newDraft(composer));
       setPicking(false);
       done();
     } catch (caught) {
@@ -273,11 +293,11 @@ function Fields({
                 ? edited
                   ? "Nothing was changed."
                   : "Nothing was posted."
-                : "This may have been posted when you sent it before: look at your notes first."
+                : `This may have been posted when you sent it before: look at your ${words.note}s first.`
             } Your text is still on this page, but no longer kept as a draft: copy it if you need it, then log in again.`
           : asked
             ? caught.message
-            : `The note was not sent, as the descriptions of its files could not be saved. ${caught.message}`,
+            : `The ${words.note} was not sent${draft.sentAt === null ? "" : " again"}, as the descriptions of its files could not be saved. ${caught.message}`,
       );
     } finally {
       running.current = false;
@@ -286,14 +306,16 @@ function Fields({
   }
 
   const { visibility, cw, poll, localOnly, schedule, sentAt, unknown } = draft;
-  const length = lengthOf(draft.text);
+  const named = can.namesRecipients ? recipientsOf(draft, target, can) : [];
+  const length = lengthOf(withNames(draft.text, named), cw, composer);
   const tooLong = textLimit > 0 && length > textLimit;
-  const id = target?.note.id ?? "new";
-  const label = edited ? "Scheduled post" : labelOf(target);
+  // Several composers can be in one document.
+  const id = useId();
+  const label = edited ? "Scheduled post" : labelOf(target, words);
   const Audience = audienceIcons[visibility];
   const discard = () => {
     storage.remove(draft);
-    setDraft(newDraft(target));
+    setDraft(newDraft(composer));
     setError("");
   };
   const again = () => {
@@ -313,14 +335,14 @@ function Fields({
     >
       <Acting account={account}>{label} as</Acting>
       <fieldset disabled={!ready || busy}>
-        {target && <About target={target} />}
+        {target && <About target={target} names={can.namesRecipients} />}
         {cw !== null && (
           <label className="field">
             <span>Content warning</span>
             <input
               type="text"
               value={cw}
-              maxLength={cwLimit}
+              maxLength={cwLimit || undefined}
               autoComplete="off"
               required
               onChange={(event) => change({ cw: event.target.value })}
@@ -359,9 +381,19 @@ function Fields({
           files={draft.files}
           uploads={uploads}
           descriptionLimit={composer.descriptionLimit}
+          marksEach={!can.sensitiveNotes}
+          keeps={can.keepsFiles}
           change={(files) => change({ files })}
           remove={remove}
         />
+        {can.sensitiveNotes && draft.files.length > 0 && (
+          <Switch
+            label="The files are sensitive"
+            checked={draft.sensitive}
+            change={(sensitive) => change({ sensitive })}
+          />
+        )}
+        <DeletedFiles files={draft.files} />
         <div className="tools">
           <label className="tool">
             <Paperclip />
@@ -397,9 +429,7 @@ function Fields({
             checked={poll !== null}
             change={(on) =>
               change({
-                poll: on
-                  ? { choices: ["", ""], multiple: false, openFor: 0 }
-                  : null,
+                poll: on ? newPoll(composer) : null,
               })
             }
           />
@@ -430,16 +460,27 @@ function Fields({
             >
               {(target?.visibilities ?? visibilities).map((name) => (
                 <option key={name} value={name}>
-                  {audiences[name]}
+                  {words.audiences[name]}
                 </option>
               ))}
             </select>
           </span>
         </label>
-        {visibility === "specified" && (
+        {can.namesRecipients &&
+          target?.quote &&
+          visibility !== "specified" &&
+          !isOwn(target.note, account) && (
+            <p className="muted">
+              The author of the {words.note} that you quote is told of yours,
+              and can read it in any case.
+            </p>
+          )}
+        {(visibility === "specified" ||
+          (can.namesRecipients && target !== null && !target.quote)) && (
           <Recipients
             account={account}
             target={target}
+            direct={visibility === "specified"}
             chosen={draft.recipients}
             change={(recipients) => change({ recipients })}
           />
@@ -450,11 +491,26 @@ function Fields({
           forced={target?.localOnly === true}
           change={(localOnly) => change({ localOnly })}
         />
+        {draft.language && (
+          <p className="muted">
+            Its language is given as <Language code={draft.language} />
+            {/* They can have changed since the draft was begun. */}
+            {draft.language === composer.language &&
+              ", as the settings of the account on its server say"}
+            .
+          </p>
+        )}
         {schedule && (
           <TimeField
             schedule={schedule}
             change={(schedule) => change({ schedule })}
           />
+        )}
+        {schedule && latest < Number.POSITIVE_INFINITY && (
+          <p className="muted">
+            The server deletes the files if nothing is posted with them within a
+            day. The latest possible time is <Time value={latest} exact />.
+          </p>
         )}
         {error && <Problem text={error} />}
         {unknown ? (
@@ -505,17 +561,81 @@ const withoutAnswer = [
   "key_used",
 ];
 
-export const labelOf = (target: Target | null) =>
-  target === null ? "New note" : target.quote ? "Quote" : "Reply";
+export const labelOf = (target: Target | null, { note }: Vocabulary) =>
+  target === null ? `New ${note}` : target.quote ? "Quote" : "Reply";
 
-/** Says to whom a reply goes, as an author's name may be anybody's. */
-function About({ target: { note, quote, localOnly } }: { target: Target }) {
+/** How many bytes a file may have, by what the browser takes it for. */
+const limitOf = ({ type }: File, { fileLimit, imageLimit }: ComposerData) =>
+  // A picture that moves can count as a video.
+  imageLimit > 0 && type.startsWith("image/") && type !== "image/gif"
+    ? imageLimit
+    : fileLimit;
+
+/** mikao may send a scheduled post so much later than planned. */
+const hour = 60 * 60 * 1000;
+
+/** The latest time at which a post with the files can be planned. */
+const latestFor = (files: DraftFile[]) =>
+  Math.min(
+    ...files.map(({ file: { keptUntil } }) =>
+      keptUntil ? Date.parse(keptUntil) - hour : Number.POSITIVE_INFINITY,
+    ),
+  );
+
+/** Names files of an old draft that the server has not kept. */
+function DeletedFiles({ files }: { files: DraftFile[] }) {
+  const now = useNow();
+  const gone = files.filter(
+    ({ file: { keptUntil } }) =>
+      keptUntil && now !== null && Date.parse(keptUntil) < now,
+  );
+  if (gone.length === 0) return null;
+  return (
+    <p className="problem">
+      The server keeps a file for a day if nothing is posted with it, so it has
+      deleted {gone.map(({ file }) => file.name).join(", ")} by now. Remove and
+      attach again what you still need.
+    </p>
+  );
+}
+
+/** The name of a language in English, as all of mikao is. */
+function Language({ code }: { code: string }) {
+  const ready = useReady();
+  let name = code;
+  try {
+    // The server and the browser can know different names.
+    if (ready) {
+      name = new Intl.DisplayNames("en", { type: "language" }).of(code) ?? code;
+    }
+  } catch {
+    // It is no code that the browser takes for one.
+  }
+  return <bdi>{name}</bdi>;
+}
+
+/**
+ * Says to whom a reply goes, as an author's name may be anybody's. With names,
+ * it goes only to those who are named, and the author may not be among them.
+ */
+function About({
+  target: { note, quote, localOnly },
+  names,
+}: {
+  target: Target;
+  names: boolean;
+}) {
+  const words = useWords();
   const name = `@${acct(note.author.username, note.author.host)}`;
   return (
     <p className="with-sign">
       {quote ? <Quote /> : <Reply />}
       <span>
-        {quote ? "Quotes a note by " : "Goes to "}
+        {quote
+          ? `Quotes a ${words.note} by `
+          : names
+            ? `Replies to a ${words.note} by `
+            : "Goes to "}
         <strong>{name}</strong>
         {!quote && note.channel && (
           <>
@@ -526,6 +646,9 @@ function About({ target: { note, quote, localOnly } }: { target: Target }) {
           </>
         )}
         .
+        {quote && note.quotable === "asks" && (
+          <> Others see what you quote only once its author has agreed.</>
+        )}
       </span>
     </p>
   );
@@ -584,6 +707,7 @@ interface LocalOnlyProps {
  * it chosen shows it everywhere: its author has to know, and decide.
  */
 function LocalOnly({ server, chosen, forced, change }: LocalOnlyProps) {
+  const { note } = useWords();
   const on = chosen || forced;
   if (server === "leave" && !on) return null;
   return (
@@ -596,16 +720,16 @@ function LocalOnly({ server, chosen, forced, change }: LocalOnlyProps) {
       />
       {server === "leave" && (
         <p className="problem">
-          This server sends every note to other servers too.{" "}
+          This server sends every {note} to other servers too.{" "}
           {forced
-            ? "The other note is to stay here, so this one cannot be posted."
+            ? "The other one is to stay here, so this one cannot be posted."
             : "To post this one, you have to allow that."}
         </p>
       )}
       {server === "unsure" && on && (
         <p>
           <small>
-            mikao does not know yet whether this server keeps notes to itself.
+            mikao does not know yet whether this server keeps {note}s to itself.
             It asks before it sends this one, and sends nothing without a yes.
           </small>
         </p>
@@ -617,16 +741,25 @@ function LocalOnly({ server, chosen, forced, change }: LocalOnlyProps) {
 interface RecipientsProps {
   account: Account;
   target: Target | null;
+  direct: boolean;
   chosen: Draft["recipients"];
   change: (recipients: Draft["recipients"]) => void;
 }
 
-/** Those who get a direct note. */
-function Recipients({ account, target, chosen, change }: RecipientsProps) {
+/** Those who get a direct note, or whom mikao names in a reply. */
+function Recipients({
+  account,
+  target,
+  direct,
+  chosen,
+  change,
+}: RecipientsProps) {
+  const { note } = useWords();
+  const names = account.can.namesRecipients;
   const [name, setName] = useState("");
   /** Misskey adds the one who is replied to in any case. */
   const isFixed = (id: string) =>
-    target !== null && !target.quote && target.note.author.id === id;
+    !names && target !== null && !target.quote && target.note.author.id === id;
 
   async function add() {
     if (name.trim() === "") return;
@@ -644,11 +777,7 @@ function Recipients({ account, target, chosen, change }: RecipientsProps) {
 
   return (
     <div>
-      <p>
-        {chosen.length === 0
-          ? "Nobody but you will see it, apart from users whom the text mentions."
-          : "It goes to these users, and to those whom the text mentions:"}
-      </p>
+      <p>{whoGetsIt(names, direct, chosen.length === 0)}</p>
       <ul className="recipients">
         {chosen.map(({ id, username, host }) => {
           const user = `@${acct(username, host)}`;
@@ -673,7 +802,9 @@ function Recipients({ account, target, chosen, change }: RecipientsProps) {
       </ul>
       {target !== null && target.omitted > 0 && (
         <p>
-          {target.omitted} more who got the other note will not get this one.
+          {names
+            ? `${target.omitted} more whom the other ${note} names are left out.`
+            : `${target.omitted} more who got the other note will not get this one.`}
         </p>
       )}
       <div className="actions">
@@ -702,6 +833,22 @@ function Recipients({ account, target, chosen, change }: RecipientsProps) {
   );
 }
 
+function whoGetsIt(names: boolean, direct: boolean, none: boolean) {
+  if (!names) {
+    return none
+      ? "Nobody but you will see it, apart from users whom the text mentions."
+      : "It goes to these users, and to those whom the text mentions:";
+  }
+  if (direct) {
+    return none
+      ? "Nobody but you will see it."
+      : "It goes to these users and to nobody else. mikao writes their names in front of the text:";
+  }
+  return none
+    ? "Nobody is told of this reply, apart from users whom the text names."
+    : "These users are told of it. mikao writes their names in front of the text:";
+}
+
 interface AgainProps {
   discard: () => void;
   again: () => void;
@@ -710,6 +857,7 @@ interface AgainProps {
 /** The draft was scheduled before, and has perhaps been changed since. */
 function AlreadyScheduled({ discard, again }: AgainProps) {
   const pages = useAccountPages();
+  const { note } = useWords();
   return (
     <div className="notice">
       <p>
@@ -724,7 +872,7 @@ function AlreadyScheduled({ discard, again }: AgainProps) {
           Discard this draft
         </button>
         <button type="button" onClick={again}>
-          Make it another note
+          Make it another {note}
         </button>
       </div>
     </div>
@@ -738,6 +886,7 @@ interface UnknownProps extends AgainProps {
 /** Leaves it to the reader to find out whether a note was posted. */
 function Unknown({ target, discard, again }: UnknownProps) {
   const pages = useAccountPages();
+  const { note } = useWords();
   const look = (href: string, text: ReactNode) => (
     <a href={href} target="_blank" rel="noreferrer">
       {text}
@@ -748,9 +897,11 @@ function Unknown({ target, discard, again }: UnknownProps) {
       <p>
         <strong>This may have been posted or not.</strong> mikao does not send
         it again by itself. Please look first:{" "}
-        {look(pages.home, "your home timeline")} has your newest notes
+        {look(pages.home, "your home timeline")} has your newest {note}s
         {target && !target.quote && (
-          <>, and {look(pages.note(target.note.id), "the note")} its replies</>
+          <>
+            , and {look(pages.note(target.note.id), `the ${note}`)} its replies
+          </>
         )}
         .
       </p>

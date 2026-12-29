@@ -11,8 +11,10 @@ import type {
   ScheduledPost,
 } from "../pagedata.gen";
 import { Time } from "../Time";
+import { useWords, type Vocabulary } from "../words";
 
-export const titleOfComposer = ({ target }: ComposerData) => labelOf(target);
+export const titleOfComposer = ({ target }: ComposerData, words: Vocabulary) =>
+  labelOf(target, words);
 
 /** The page for writing a note, a reply or a quote. */
 export function Compose({ data: { composer } }: { data: Data }) {
@@ -22,7 +24,7 @@ export function Compose({ data: { composer } }: { data: Data }) {
   const { target } = composer;
   return (
     <>
-      <h1>{titleOfComposer(composer)}</h1>
+      <h1>{titleOfComposer(composer, useWords())}</h1>
       {target && <Note note={target.note} />}
       <div role="status">
         {posted && (

@@ -60,9 +60,8 @@ func permissionList(permissions []misskey.Permission) string {
 }
 
 // mastodonHelp explains what the server's page asks for.
-const mastodonHelp = `With accounts on Mastodon servers, mikao can read, follow and show notifications,
-but not post so far. The server's page asks for write access to posts all the
-same: marking notifications as read belongs to that there.`
+const mastodonHelp = `With accounts on Mastodon servers, mikao can do nearly all that it can do with
+Misskey accounts, but notes and notifications cannot be followed as they come.`
 
 // findOwner returns the id of the user that --owner names, or nil.
 func (s session) findOwner(ctx context.Context, owner string) (*uuid.UUID, error) {

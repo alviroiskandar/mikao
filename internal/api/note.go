@@ -66,6 +66,9 @@ type Note struct {
 	// Renoted means that the account has renoted it, as far as its server
 	// tells: false can also mean that it does not.
 	Renoted bool `json:"renoted,omitzero"`
+	// Quotable says whether the account may quote it, if its server has rules
+	// for that.
+	Quotable misskey.Quotable `json:"quotable,omitzero"`
 	// Filtered is left out unless the note matches filters of the account.
 	Filtered *Filtered `json:"filtered,omitzero"`
 }
@@ -143,6 +146,9 @@ type NoteFile struct {
 	// Width and Height are in pixels, 0 if unknown.
 	Width  int `json:"width"`
 	Height int `json:"height"`
+	// KeptUntil is when the server deletes a file that was uploaded, if no
+	// note has it by then. It is left out if the file stays.
+	KeptUntil *time.Time `json:"keptUntil,omitzero"`
 }
 
 // Poll is the poll of a note.
@@ -155,6 +161,9 @@ type Poll struct {
 	VotesHidden bool `json:"votesHidden,omitzero"`
 	// Voters is how many users have voted, if the server tells. With Multiple, that can be fewer than there are votes.
 	Voters *int `json:"voters,omitzero"`
+	// Closed means that the account cannot vote, or not any more. It is left
+	// out where the server does not tell.
+	Closed bool `json:"closed,omitzero"`
 }
 
 // PollChoice is an answer to choose in a poll.
@@ -223,6 +232,7 @@ func newNote(n misskey.Note, depth int) Note {
 		EditedAt:     optionalTime(extra.EditedAt),
 		QuoteState:   extra.QuoteState,
 		Renoted:      extra.Renoted,
+		Quotable:     extra.Quotable,
 	}
 	if len(extra.Filters) > 0 {
 		result.Filtered = &Filtered{By: extra.Filters}
@@ -248,7 +258,7 @@ func newNote(n misskey.Note, depth int) Note {
 	if n.Poll != nil {
 		result.Poll = &Poll{
 			Multiple: n.Poll.Multiple, ExpiresAt: optionalTime(n.Poll.ExpiresAt), Choices: []PollChoice{},
-			VotesHidden: extra.VotesHidden,
+			VotesHidden: extra.VotesHidden, Closed: extra.VoteClosed,
 		}
 		if extra.Voters != nil {
 			voters := max(*extra.Voters, 0)
@@ -266,7 +276,7 @@ func NewNoteFile(f misskey.DriveFile) NoteFile {
 	return NoteFile{
 		ID: f.ID, Name: f.Name, Type: f.Type, Size: max(f.Size, 0), URL: f.URL,
 		ThumbnailURL: f.ThumbnailURL, Description: f.Comment, Sensitive: f.Sensitive,
-		Width: pixels(f.Properties.Width), Height: pixels(f.Properties.Height),
+		Width: pixels(f.Properties.Width), Height: pixels(f.Properties.Height), KeptUntil: optionalTime(f.KeptUntil),
 	}
 }
 

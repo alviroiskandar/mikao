@@ -55,7 +55,7 @@ func NewScheduledPost(c service.Connection, p service.ScheduledPost) ScheduledPo
 		result.Files, result.Recipients = notNull(p.Content.Files), notNull(p.Content.Recipients)
 	}
 	if p.Problem != "" {
-		message := strings.TrimSpace(p.Problem.Explain() + " " + p.ProblemDetail)
+		message := strings.TrimSpace(c.Abilities().Words.Say(p.Problem.Explain()) + " " + p.ProblemDetail)
 		result.Problem = &ScheduleProblem{p.Problem, message}
 	}
 	if p.State == service.ScheduledPending && p.NextTry.After(p.At) {

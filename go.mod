@@ -6,6 +6,7 @@ go 1.27.0
 ignore ./web/node_modules
 
 require (
+	github.com/clipperhouse/uax29/v2 v2.7.0
 	github.com/coder/websocket v1.8.17
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/jackc/pgx/v5 v5.14.1

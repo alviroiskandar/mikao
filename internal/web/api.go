@@ -179,10 +179,12 @@ var apiErrors = []struct {
 	{service.ErrScheduledChanged, http.StatusConflict, "scheduled_changed", "This post has been changed in the meantime, perhaps from another tab. Load the page again to see it."},
 	{service.ErrNoteHidden, http.StatusForbidden, "note_hidden", "The author does not let this account see the note."},
 	{service.ErrNotToPassOn, http.StatusForbidden, "not_to_pass_on", "The author does not let others pass this note on."},
+	{service.ErrNotToQuote, http.StatusForbidden, "not_to_quote", "The author does not let this account quote the note."},
+	{service.ErrFileNotReady, http.StatusConflict, "file_not_ready", "Nothing was sent: the server still works on a file. Please try again in a moment."},
 	{service.ErrLocalNotesLeave, http.StatusUnprocessableEntity, "local_notes_leave", "Nothing was sent: this note is to stay on the server, but this server sends every note to other servers too."},
 	{service.ErrLocalNotesUnsure, http.StatusUnprocessableEntity, "local_notes_unsure", "Nothing was sent: this note is to stay on the server, but the server does not say whether it would keep it to itself."},
 	{service.ErrNotOwnNote, http.StatusForbidden, "not_own_note", "This account has not written the note."},
-	{service.ErrFileGone, http.StatusConflict, "file_gone", "A file is no longer in the drive of this account. Remove it and attach it again."},
+	{service.ErrFileGone, http.StatusConflict, "file_gone", "A file is no longer on the server. Remove it and attach it again."},
 	{service.ErrProhibitedWords, http.StatusConflict, "prohibited_words", "The server does not allow some of the words in this note."},
 	{service.ErrTooManyMentions, http.StatusConflict, "too_many_mentions", "The server does not allow so many mentions in a note."},
 	{service.ErrDriveFull, http.StatusConflict, "drive_full", "The drive of this account is full."},
@@ -221,9 +223,37 @@ var apiErrors = []struct {
 	{context.DeadlineExceeded, http.StatusServiceUnavailable, "busy", "mikao is busy. Please try again in a moment."},
 }
 
+// accountError is an error of an account, to be told in the words that the
+// users of its server know.
+type accountError struct {
+	words service.Words
+	err   error
+}
+
+func aboutAccount(c service.Connection, err error) error {
+	if words := c.Abilities().Words; err != nil && words != service.WordsNotes {
+		return &accountError{words, err}
+	}
+	return err
+}
+
+func (e *accountError) Error() string { return e.err.Error() }
+func (e *accountError) Unwrap() error { return e.err }
+
 // describe returns the status and the body for an error. It reports
 // false if the error is a failure of mikao, which it does not describe.
 func describe(err error) (status int, detail errorDetail, known bool) {
+	var about *accountError
+	if errors.As(err, &about) {
+		status, detail, known = describe(about.err)
+		var input *service.InputError
+		if errors.As(about.err, &input) {
+			detail.Message = "The " + about.words.SayInput(input) + "."
+		} else {
+			detail.Message = about.words.Say(detail.Message)
+		}
+		return status, detail, known
+	}
 	var unrevoked *service.UnrevokedKeyError
 	if errors.As(err, &unrevoked) {
 		status, detail, known = describe(unrevoked.Err)
@@ -236,8 +266,13 @@ func describe(err error) (status int, detail errorDetail, known bool) {
 	}
 	var input *service.InputError
 	if errors.As(err, &input) {
+		code := "invalid"
+		var expire *service.FilesExpireError
+		if errors.As(err, &expire) {
+			code = "files_expire"
+		}
 		return http.StatusUnprocessableEntity, errorDetail{
-			Code: "invalid", Message: "The " + input.Error() + ".", Field: input.Field,
+			Code: code, Message: "The " + input.Error() + ".", Field: input.Field,
 		}, true
 	}
 	var remote *misskey.Error

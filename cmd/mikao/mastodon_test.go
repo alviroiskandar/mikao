@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"os"
+	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -89,7 +92,7 @@ func TestAccountOnMastodon(t *testing.T) {
 
 	out, errOut := approving(t, exitOK, approve, "account", "add", server.URL, "--owner", "alice", "--json")
 	seen.WriteString(out + errOut)
-	if !strings.Contains(errOut, "not post so far.") {
+	if !strings.Contains(errOut, "nearly all that it can do") {
 		t.Errorf("got %q", errOut)
 	}
 	made := decode[api.Connection](t, out)
@@ -240,19 +243,129 @@ Replies:
 
 	// What is not possible yet, in one sentence and without asking.
 	server.Calls()
-	for _, args := range [][]string{
-		{"note", "post", "x"}, {"note", "reply", first, "x"}, {"note", "quote", first, "x"}, {"note", "renote", first}, {"note", "delete", first, "--yes"},
-		{"note", "react", first, "\u2764"}, {"note", "unreact", first}, {"note", "vote", first, "1"},
-		{"notifications", "--follow"},
-		{"schedule", "list"}, {"schedule", "post", "x", "--at", time.Now().Add(time.Hour).Format(time.RFC3339)},
-	} {
-		out, errOut := c.run(exitRefused, "x", append(args, "--account", account)...)
-		if out != "" || !strings.Contains(errOut, "mikao cannot do this yet with accounts on this server") {
-			t.Errorf("%q: got %q and %q", args, out, errOut)
-		}
+	out, errOut = run(exitRefused, "notifications", "--follow")
+	if out != "" || !strings.Contains(errOut, "mikao cannot do this yet with accounts on this server") {
+		t.Errorf("got %q and %q", out, errOut)
 	}
 	if calls := server.Calls(); len(calls) > 0 {
 		t.Errorf("the server was asked %v", calls)
+	}
+}
+
+func TestWritingOnMastodon(t *testing.T) {
+	c := newCLI(t)
+	server := mastodontest.NewFake(t)
+	t.Setenv("MIKAO_DEV_MISSKEY_HOSTS", server.Host)
+	c.add("alice", authz.User)
+	approving(t, exitOK, func(page string) string { return server.Approve(t, "ali", page).Get("code") },
+		"account", "add", server.URL, "--owner", "alice")
+	run := func(code int, args ...string) (string, string) {
+		t.Helper()
+		return c.run(code, "", append(args, "--account", "ali@"+server.Host)...)
+	}
+	// made checks the last post, and returns it.
+	made := func(what string, want map[string]any) mastodontest.FakePost {
+		t.Helper()
+		posted := server.Posted()
+		last := posted[len(posted)-1]
+		for name, value := range want {
+			if got := last.Params[name]; !reflect.DeepEqual(got, value) {
+				t.Errorf("%s: %s is %v, want %v", what, name, got, value)
+			}
+		}
+		return last
+	}
+	has := func(what, got string, parts ...string) {
+		t.Helper()
+		for _, part := range parts {
+			if !strings.Contains(got, part) {
+				t.Errorf("%s: %q is missing in\n%s", what, part, got)
+			}
+		}
+	}
+	server.AddUsers(mastodontest.FakeUser{Acct: "bob"}, mastodontest.FakeUser{Acct: "eve@far.example"})
+	picture := filepath.Join(t.TempDir(), "a.png")
+	if err := os.WriteFile(picture, []byte("a picture"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// What the account has set counts, unless the command says something else.
+	server.SetPreferences("private", true, "id")
+	out, _ := run(exitOK, "note", "post", "one")
+	has("a post", out, "Posted as ", ", followers\n")
+	made("a post", map[string]any{"visibility": "private", "language": "id", "sensitive": false})
+	run(exitOK, "note", "post", "two", "--visibility", "home", "--file", picture)
+	made("a file", map[string]any{"visibility": "unlisted", "sensitive": true})
+	run(exitOK, "note", "post", "three", "--file", picture, "--sensitive=false")
+	made("a file", map[string]any{"visibility": "private", "sensitive": false})
+	server.SetPreferences("public", false, "en")
+	run(exitOK, "note", "post", "four", "--file", picture, "--sensitive")
+	made("a file", map[string]any{"visibility": "public", "sensitive": true})
+
+	theirs := server.AddStatuses(mastodontest.FakeStatus{By: "bob", HTML: "<p>@eve hi</p>", More: map[string]any{
+		"visibility": "unlisted", "mentions": []any{map[string]any{"id": "u-eve", "username": "eve", "acct": "eve@far.example"}},
+	}})[0]
+	_, errOut := run(exitUsage, "note", "reply", theirs, "x", "--visibility", "public")
+	has("a wider reply", errOut, "must be one of")
+	_, errOut = run(exitUsage, "note", "post", "hello @bob", "--visibility", "specified", "--to", "@eve@far.example")
+	has("somebody else is named", errOut, "names @bob")
+	_, errOut = run(exitNotFound, "note", "delete", "999", "--yes")
+	has("no such post", errOut, "ali@"+server.Host+": ")
+	if got := len(server.Posted()); got != 4 {
+		t.Errorf("there are %d posts", got)
+	}
+
+	out, _ = run(exitOK, "note", "renote", theirs)
+	has("a boost", out, "Boosted as ", "Boost of:")
+	out, _ = run(exitOK, "note", "react", theirs)
+	has("a favourite", out, "Favourited as ")
+	_, errOut = run(exitUsage, "note", "react", theirs, "\U0001f44d")
+	has("another reaction", errOut, "which is a favourite")
+	out, _ = run(exitOK, "note", "unreact", theirs)
+	has("no favourite", out, "Took back the favourite as ")
+
+	asked := server.AddStatuses(mastodontest.FakeStatus{By: "bob", HTML: "Which?", More: map[string]any{"poll": map[string]any{
+		"id": "9", "multiple": true, "options": []any{map[string]any{"title": "a"}, map[string]any{"title": "b"}, map[string]any{"title": "c"}},
+	}}})[0]
+	server.Calls()
+	run(exitOK, "note", "vote", asked, "1", "3")
+	if calls := server.Calls(); !slices.Contains(calls, "POST /api/v1/polls/9/votes") {
+		t.Errorf("the server was asked %v", calls)
+	}
+
+	_, errOut = run(exitUsage, "schedule", "post", "later", "--file", picture, "--at", time.Now().Add(25*time.Hour).Format(time.RFC3339))
+	has("too late for a file", errOut, "a day after its upload", "1 file was uploaded, and the server deletes")
+	out, _ = run(exitOK, "schedule", "post", "later", "--visibility", "specified", "--to", "@bob", "--at", time.Now().Add(time.Hour).Format(time.RFC3339))
+	has("a scheduled one", out, "Visibility: private mention\n", "To: @bob\n", "Language: en\n")
+}
+
+// A reply tells nobody of itself whom it does not name.
+func TestReplyingOnMastodon(t *testing.T) {
+	c := newCLI(t)
+	server := mastodontest.NewFake(t)
+	t.Setenv("MIKAO_DEV_MISSKEY_HOSTS", server.Host)
+	c.add("alice", authz.User)
+	approving(t, exitOK, func(page string) string { return server.Approve(t, "ali", page).Get("code") },
+		"account", "add", server.URL, "--owner", "alice")
+	run := func(args ...string) string {
+		t.Helper()
+		out, _ := c.run(exitOK, "", append(args, "--account", "ali@"+server.Host)...)
+		return out
+	}
+	server.AddUsers(mastodontest.FakeUser{Acct: "bob"})
+	theirs := server.AddStatuses(mastodontest.FakeStatus{By: "bob", HTML: "<p>hi</p>", More: map[string]any{"visibility": "public"}})[0]
+	server.SetPreferences("unlisted", false, "en")
+	run("note", "reply", theirs, "hello")
+	if posted := server.Posted(); len(posted) != 1 || posted[0].Params["status"] != "@bob hello" || posted[0].Params["visibility"] != "unlisted" {
+		t.Errorf("got %+v", posted)
+	}
+	planned := decode[api.ScheduledPost](t, run("schedule", "reply", theirs, "later", "--at", time.Now().Add(time.Hour).Format(time.RFC3339), "--json"))
+	if len(planned.Recipients) != 1 {
+		t.Errorf("got %+v", planned)
+	}
+	planned = decode[api.ScheduledPost](t, run("schedule", "edit", planned.ID, "changed", "--json"))
+	if len(planned.Recipients) != 1 || planned.Post.Text != "changed" || planned.Post.Language != "en" {
+		t.Errorf("after a change: got %+v", planned)
 	}
 }
 
