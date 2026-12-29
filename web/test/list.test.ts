@@ -5,6 +5,7 @@ import {
   listOf,
   maxNotes,
   type NoteList,
+  withAnswer,
   withNewer,
   withOlder,
 } from "../src/notes/list";
@@ -64,4 +65,80 @@ test("the first notes of an empty list may have older ones", () => {
   const list = listOf(pageOf([], null, "6"));
   const longer = withNewer(list, pageOf([8, 7], "7", "8"), "6");
   expect(longer).toMatchObject({ older: "7", newer: "8" });
+});
+
+const renewing = {
+  keepsNewer: false,
+  isInUse: () => false,
+  isNeeded: () => false,
+};
+
+test("an answer takes the place of the beginning of a list", () => {
+  const list = listOf(pageOf([9, 8, 7, 6, 5], "4", "9"));
+  const page = pageOf([11, 10, 8, 7], "7", "11");
+  const next = withAnswer(list, page, null, renewing);
+  // 9 is gone. Nothing is known of 6 and 5.
+  expect(next && ids(next.list)).toEqual([11, 10, 8, 7, 6, 5]);
+  expect(next?.list).toMatchObject({ older: "4", newer: "11", cut: false });
+  expect(next?.old).toEqual(["6", "5"]);
+  expect(next?.list.notes[2]).toBe(page.items[2]);
+});
+
+test("an answer leaves no gap", () => {
+  const list = listOf(pageOf([6, 5], "5", "6"));
+  expect(withAnswer(list, pageOf([9, 8], "8", "9"), null, renewing)).toBeNull();
+  expect(withAnswer(list, pageOf([], "3", null), null, renewing)).toBeNull();
+  // Unless it has everything there is.
+  const all = withAnswer(list, pageOf([9, 8], null, "9"), null, renewing);
+  expect(all && ids(all.list)).toEqual([9, 8]);
+  expect(all?.list.older).toBeNull();
+});
+
+test("what the server may not know yet stays, and so does what is in use", () => {
+  const list = listOf(pageOf([9, 8, 7, 6], "6", "9"));
+  const page = pageOf([8, 6], "6", "8");
+  const recent = withAnswer(list, page, null, {
+    ...renewing,
+    keepsNewer: true,
+  });
+  expect(recent && ids(recent.list)).toEqual([9, 8, 6]);
+  expect(recent?.list.newer).toBe("9");
+  const used = withAnswer(list, page, null, {
+    ...renewing,
+    isInUse: (id) => id === "7",
+  });
+  expect(used && ids(used.list)).toEqual([8, 7, 6]);
+});
+
+test("an answer can take the place of a part further down", () => {
+  const list = listOf(pageOf([9, 8, 7, 6, 5, 4], "4", "9"));
+  const next = withAnswer(list, pageOf([7, 5], "5", "7"), "8", renewing);
+  expect(next && ids(next.list)).toEqual([9, 8, 7, 5, 4]);
+  expect(next?.list).toMatchObject({ older: "4", newer: "9" });
+  expect(next?.old).toEqual(["4"]);
+  expect(withAnswer(list, pageOf([3], "3", "3"), "99", renewing)).toBeNull();
+});
+
+test("a long list loses its end only below what is on the screen", () => {
+  const full = listOf(pageOf(range(1000, 1001 - maxNotes), "801", "1000"));
+  const page = pageOf(range(1010, 990), "990", "1010");
+  const short = withAnswer(full, page, null, renewing);
+  expect(short && ids(short.list)).toEqual(range(1010, 811));
+  expect(short?.list.older).toBe("811");
+  const needed = withAnswer(full, page, null, {
+    ...renewing,
+    isNeeded: (id) => Number(id) >= 805,
+  });
+  expect(needed && ids(needed.list)).toEqual(range(1010, 805));
+});
+
+test("numbers that get longer are compared as numbers", () => {
+  const list = listOf(pageOf([100, 99], "98", "100"));
+  const next = withAnswer(
+    list,
+    pageOf([101, 100], "100", "101"),
+    null,
+    renewing,
+  );
+  expect(next && ids(next.list)).toEqual([101, 100, 99]);
 });

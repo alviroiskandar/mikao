@@ -224,8 +224,8 @@ test("each column has the page, the address and the stream of its account", asyn
   expect(open()).toEqual(["1", "7"]);
   await act(async () => sockets[0]?.onopen?.());
   expect(sockets[0]?.sent[0]?.timelines.sort()).toEqual(["home", "local"]);
-  expect(at("d").textContent).toContain("Does not update by itself.");
-  expect(at("a").textContent).not.toContain("Does not update by itself.");
+  expect(at("d").textContent).toContain("No live updates");
+  expect(at("a").textContent).not.toContain("No live updates");
   await click(button("d", "Look again"));
   expect(pagesAsked().at(-1)).toBe(`${pages}${carol.address}/home`);
 });
@@ -384,7 +384,8 @@ test("a quiet timeline does not wait for a stream", async () => {
   await show({ ...layoutOf(column("a", alice)), quiet: ["1"] });
   expect(open()).toEqual([]);
   const before = at("a").textContent;
-  expect(before).toContain("Show newer notes");
+  expect(before).toContain("No live updates");
+  expect(before).not.toContain("Show newer notes");
   await act(async () => {
     await vi.advanceTimersByTimeAsync(20_000);
   });
@@ -403,7 +404,7 @@ test("an account can be kept from being live", async () => {
   await click(at("c").querySelector("input[type=checkbox]") as HTMLElement);
   expect(open()).toEqual(["1"]);
   expect(asked.at(-1)?.body).toMatchObject({ version: 1, quiet: ["7"] });
-  expect(at("c").textContent).toContain("Does not update by itself.");
+  expect(at("c").textContent).toContain("No live updates");
 });
 
 test("moving a column keeps what it shows", async () => {

@@ -431,9 +431,9 @@ test("a quiet account has no stream", async ({ page, misskeys }) => {
     .click();
   await page.getByLabel(`Live updates of ${far.address}`).uncheck();
   await page.keyboard.press("Escape");
-  await expect(column(page, "a")).toContainText("Does not update by itself");
+  await expect(column(page, "a")).toContainText("No live updates");
   await page.reload();
-  await expect(column(page, "a")).toContainText("Does not update by itself");
+  await expect(column(page, "a")).toContainText("No live updates");
   await far.server.addNotes({ by: "uma", text: "Nobody told." });
   await column(page, "a").getByRole("button", { name: "Look again" }).click();
   await expect(column(page, "a")).toContainText("Nobody told.");

@@ -177,10 +177,13 @@ test("going back closes the viewer and stays on the page", async ({
   await expect(viewer(page)).toBeVisible();
   // The page grows above, and what one reads stays all the same.
   await add("While it is open");
-  await page
-    .getByRole("link", { name: "Show newer notes", includeHidden: true })
-    .evaluate((link: HTMLElement) => link.click());
-  await expect(page.locator(".notes > li")).toHaveCount(26);
+  // Without a stream, the list looks some seconds after one has come to the tab.
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange")),
+  );
+  await expect(page.locator(".notes > li")).toHaveCount(26, {
+    timeout: 30_000,
+  });
   const meanwhile = await page.evaluate(() => scrollY);
   await page.goBack();
   await expect(viewer(page)).toHaveCount(0);

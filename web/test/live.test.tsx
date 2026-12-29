@@ -262,19 +262,76 @@ test("after a gap, what was missed comes first", async () => {
   expect(shown()).toEqual(["n8", "n7", "n6", "n5"]);
 });
 
-test("one can ask for new notes only if they do not come", async () => {
-  const offered = () => text().includes("Show newer notes");
+const offered = () => text().includes("Show newer notes");
+
+test("while the stream is down, the page looks once a minute", async () => {
+  answers[`${home}?since=n5`] = [pageOf([]), pageOf(["n6"])];
+  answers[`${home}?since=n6`] = [
+    pageOf([]),
+    Response.json({ error: { code: "busy", message: "No." } }, { status: 503 }),
+    pageOf(["n7"]),
+  ];
+  answers[`${home}?since=n7`] = [pageOf([])];
+  await show(timeline(["n5"]));
+  await begin();
+  // It tells of all that is new.
+  for (let i = 0; i < 6; i++) {
+    await wait(pace.look / 2);
+    await act(async () => last().tell({ type: "alive" }));
+  }
+  expect(asked).toHaveLength(1);
+  await end(closed.unusable);
+  await wait(pace.look - pace.step);
+  expect(asked).toHaveLength(1);
+  await wait(2 * pace.step);
+  expect(shown()).toEqual(["n6", "n5"]);
+  expect(asked).toHaveLength(3);
+  expect(offered()).toBe(false);
+
+  // One can ask once it fails.
+  await wait(pace.look);
+  expect(offered()).toBe(true);
+  await wait(pace.look);
+  expect(shown()).toEqual(["n7", "n6", "n5"]);
+  expect(offered()).toBe(false);
+
+  // Nobody looks at a tab in the background, but at once when it shows.
+  asked = [];
+  await setHidden(true);
+  await wait(10 * pace.look);
+  expect(asked).toEqual([]);
+  answers[`${home}?since=n7`] = [pageOf([])];
+  await setHidden(false);
+  await wait(pace.patience + pace.step);
+  expect(asked).toHaveLength(1);
+});
+
+test("a tab that shows again leaves it to the stream to catch up", async () => {
   answers[`${home}?since=n5`] = [pageOf([]), pageOf([])];
   await show(timeline(["n5"]));
-  expect(offered()).toBe(false);
-  expect(text()).toContain("Look for notes");
   await begin();
-  await wait(2 * pace.patience);
+  await setHidden(true);
+  await wait(times.hidden + 5 * pace.look);
+  await setHidden(false);
+  await wait(pace.patience / 2);
+  await begin();
+  await wait(pace.look);
+  expect(asked).toHaveLength(2);
+});
+
+test("an account without a stream is asked once a minute", async () => {
+  const quiet = { ...alice, can: { ...alice.can, live: false } };
+  const view = timeline(["n5"]);
+  answers[`${home}?since=n5`] = [pageOf(["n7", "n6"])];
+  answers[`${home}?since=n7`] = [pageOf([])];
+  await show({ ...view, account: quiet, accounts: [quiet, other] });
   expect(offered()).toBe(false);
-  await end();
-  expect(offered()).toBe(false);
-  await wait(pace.patience);
-  expect(offered()).toBe(true);
+  await wait(pace.look - 1);
+  expect(asked).toEqual([]);
+  await wait(1);
+  expect(shown()).toEqual(["n7", "n6", "n5"]);
+  expect(asked).toHaveLength(2);
+  expect(sockets).toEqual([]);
 });
 
 test("a gap that is too large is not hidden", async () => {
@@ -335,7 +392,7 @@ test("other parts of a timeline get no new notes", async () => {
   expect(last().sent[0]?.timelines).toEqual([]);
 });
 
-test("a page that one comes back to stays until one asks for more", async () => {
+test("a page that one comes back to goes on getting new notes", async () => {
   answers[`${home}?since=n5`] = [pageOf([])];
   await show(timeline(["n5"]));
   await begin();
@@ -350,6 +407,9 @@ test("a page that one comes back to stays until one asks for more", async () => 
   expect(sockets).toHaveLength(1);
   expect(last().sent.at(-1)).toMatchObject({ timelines: ["local"] });
   answers[api] = [{ ...connection, id: alice.id, state: "active" }];
+  answers[`/api/v1/pages${base}/home`] = [timeline(["n6", "n5"])];
+  answers[`${home}?since=n6`] = [pageOf(["n7"])];
+  answers[`${home}?since=n7`] = [pageOf([])];
   await act(async () => {
     const popped = new Promise((done) =>
       addEventListener("popstate", done, { once: true }),
@@ -360,16 +420,12 @@ test("a page that one comes back to stays until one asks for more", async () => 
   });
   await wait(times.request);
   expect(document.querySelector("h1")?.textContent).toBe("Home");
-  expect(last().sent.at(-1)?.timelines).toEqual([]);
-  answers[`${home}?since=n5`] = [pageOf(["n6"])];
-  answers[`${home}?since=n6`] = [pageOf([])];
-  await click("Show newer notes");
-  await wait(times.request);
+  expect(shown()).toEqual(["n6", "n5"]);
   expect(last().sent.at(-1)?.timelines).toEqual(["home"]);
   await act(async () => last().tell({ type: "live", timeline: "home" }));
   await wait(2 * pace.settle);
-  await arrive("n7");
-  expect(shown()).toEqual(["n7", "n6", "n5"]);
+  await arrive("n8");
+  expect(shown()).toEqual(["n8", "n7", "n6", "n5"]);
 });
 
 test("changes of notes show, but not over one's own", async () => {

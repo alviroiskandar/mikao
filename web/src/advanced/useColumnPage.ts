@@ -16,7 +16,6 @@ interface Page {
   path: string;
   view: View;
   kept: Kept;
-  loadedAt: number;
 }
 
 interface Shown extends Page {
@@ -99,8 +98,6 @@ export function useColumnPage(options: Options) {
       let page: Page | undefined;
       if (found && staysFresh(found) && (await isUsable(account, signal))) {
         page = found;
-        // The list goes on from there by itself.
-        page.kept.delete("shown before");
       }
       if (page === undefined) {
         const view = await inTurn(account.id, signal, () =>
@@ -112,7 +109,7 @@ export function useColumnPage(options: Options) {
           latest.current.expired();
           return;
         }
-        page = { path, view, kept: new Map(), loadedAt: Date.now() };
+        page = { path, view, kept: new Map() };
       }
       if (signal.aborted) return;
       const isSame = now.current?.name === name;

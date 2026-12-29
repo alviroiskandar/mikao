@@ -1,4 +1,5 @@
 import { Link } from "../Link";
+import { PageHead, Refresh } from "../live/PageHead";
 import { useAccountPages } from "../notes/account";
 import { External } from "../notes/External";
 import { NoteItem } from "../notes/NoteItem";
@@ -19,7 +20,9 @@ export function NoteThread({ data: { thread, first } }: { data: Data }) {
   const far = ancestors.slice(0, -maxBefore);
   return (
     <>
-      <h1>{words.Note}</h1>
+      <PageHead heading={<h1>{words.Note}</h1>}>
+        <Refresh />
+      </PageHead>
       {far.length > 0 && (
         <details>
           <summary>Show {count(far.length, `earlier ${words.note}`)}</summary>

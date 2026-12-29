@@ -107,12 +107,11 @@ test("newer notes do not move what one reads", async ({
 }) => {
   const [account] = (await start(page, server)) as [Account];
   await addNotes(account, "old", 40);
-  await page.goto(`${account.base}/home`);
+  // Where the list does not begin with the newest, one has to ask for them.
+  await page.goto(`${account.base}/home?until=z`);
   await expect(notes(page)).toHaveCount(30);
 
   await addNotes(account, "new", 9);
-  // There is no stream here, so that one may ask after a while.
-  await expect(link(page, "Show newer notes")).toBeVisible();
   const before = await top(page, "old 40.");
   await link(page, "Show newer notes").click();
   await expect(page.getByRole("status")).toHaveText("9 newer notes above.");
@@ -190,16 +189,14 @@ test("going back finds the timeline as it was", async ({
   await expect(page.locator("h1")).toHaveText("Note");
   expect(await page.evaluate(() => scrollY)).toBe(0);
 
-  // Neither new notes nor a server that is down change it.
+  // Neither a server that is down nor new notes move it.
   await addNotes(account, "new", 3);
   await server.setDown(true);
   try {
-    await server.calls();
     await page.goBack();
     await expect(page.locator("h1")).toHaveText("Home");
     await expect(notes(page)).toHaveCount(60);
     expect(Math.abs((await top(page, "note 22.")) - before)).toBeLessThan(3);
-    expect(await server.calls()).toEqual([]);
   } finally {
     await server.setDown(false);
   }
@@ -207,12 +204,16 @@ test("going back finds the timeline as it was", async ({
   await expect(page.locator("h1")).toHaveText("Note");
   await page.goBack();
   await expect(page.locator("h1")).toHaveText("Home");
+  await expect(
+    page.getByRole("button", { name: "3 new notes above" }),
+  ).toBeVisible();
+  await expect(notes(page)).toHaveCount(63);
   expect(Math.abs((await top(page, "note 22.")) - before)).toBeLessThan(3);
 
-  // A link begins anew.
+  // The link to the page that shows leads to its top.
   await page.getByRole("link", { name: "Timelines" }).click();
   await expect(notes(page).first()).toContainText("new 3.");
-  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
 
   // Nothing is left after a logout.
   await openMenu(page);

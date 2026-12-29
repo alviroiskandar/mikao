@@ -26,6 +26,8 @@ function edges(scroller: Scroller): { top: number; bottom: number } {
 export interface Position {
   anchor: string | undefined;
   top: number;
+  /** The next ones, for when the first is gone by then. */
+  others?: { anchor: string | undefined; top: number }[];
   /** How far the page is scrolled, for pages without such elements. */
   scrolled: number;
 }
@@ -35,39 +37,66 @@ const anchors = (scroller: Scroller) =>
     (scroller ?? document).querySelectorAll<HTMLElement>("[data-anchor]"),
   );
 
+/** How many elements after the first one are remembered. */
+const maxOthers = 5;
+
 export function currentPosition(scroller: Scroller = null): Position {
   const { top } = edges(scroller);
-  const first = anchors(scroller).find(
+  const all = anchors(scroller);
+  const index = all.findIndex(
     (element) => element.getBoundingClientRect().bottom > top,
   );
+  const [first, ...others] = (
+    index < 0 ? [] : all.slice(index, index + 1 + maxOthers)
+  ).map((element) => ({
+    anchor: element.dataset.anchor,
+    top: element.getBoundingClientRect().top - top,
+  }));
   return {
-    anchor: first?.dataset.anchor,
-    top: (first?.getBoundingClientRect().top ?? top) - top,
-    scrolled: scroller?.scrollTop ?? scrollY,
+    anchor: first?.anchor,
+    top: first?.top ?? 0,
+    ...(others.length > 0 && { others }),
+    scrolled: scrolledBy(scroller),
   };
 }
 
+const scrolledBy = (scroller: Scroller) => scroller?.scrollTop ?? scrollY;
+
+/** Whether nothing is above what the reader looks at. */
+export const isAtTop = (scroller: Scroller) => scrolledBy(scroller) <= 0;
+
 /** Scrolls so that the reader looks at the same as before. */
 export function restorePosition(
-  { anchor, top, scrolled }: Position,
+  { anchor, top, others = [], scrolled }: Position,
   scroller: Scroller = null,
 ) {
-  const same = anchors(scroller).find(
-    (element) => element.dataset.anchor === anchor,
-  );
-  if (anchor !== undefined && same) {
+  const all = anchors(scroller);
+  for (const place of [{ anchor, top }, ...others]) {
+    const same = all.find(({ dataset }) => dataset.anchor === place.anchor);
+    if (place.anchor === undefined || same === undefined) continue;
     const now = same.getBoundingClientRect().top - edges(scroller).top;
-    (scroller ?? window).scrollBy(0, now - top);
-  } else {
-    (scroller ?? window).scrollTo(0, scrolled);
+    (scroller ?? window).scrollBy(0, now - place.top);
+    return;
   }
+  (scroller ?? window).scrollTo(0, scrolled);
+}
+
+const place = (id: string, scroller: Scroller) =>
+  (scroller ?? document).querySelector(`[data-anchor="${CSS.escape(id)}"]`);
+
+/** Whether the reader is doing something at a place in a list. */
+export function isInUse(id: string, scroller: Scroller): boolean {
+  const element = place(id, scroller);
+  return (
+    element !== null &&
+    (element.contains(document.activeElement) ||
+      element.querySelector("textarea, dialog[open]") !== null)
+  );
 }
 
 /** Whether a place in a list is on the screen or above it, or in use. */
 export function isNeeded(id: string, scroller: Scroller): boolean {
-  const element = (scroller ?? document).querySelector(
-    `[data-anchor="${CSS.escape(id)}"]`,
-  );
+  const element = place(id, scroller);
   return (
     element !== null &&
     (element.getBoundingClientRect().top < edges(scroller).bottom ||

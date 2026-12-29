@@ -1,3 +1,4 @@
+import { isAfter } from "../ids";
 import type { Note, NotePage } from "../pagedata.gen";
 
 /**
@@ -106,6 +107,73 @@ export function withOlder(
     older: page.next,
     newer: kept.length < all.length ? (kept[0]?.id ?? null) : list.newer,
     cut: list.cut || kept.length < all.length,
+  };
+}
+
+interface Renewing {
+  /** Whether a note that is newer than all of the answer stays in the list. */
+  keepsNewer: boolean;
+  /** Whether the reader is doing something with a note, which then stays. */
+  isInUse: (id: string) => boolean;
+  /** Whether a note may not go for lack of room. */
+  isNeeded: (id: string) => boolean;
+}
+
+/**
+ * Puts what the server has now in the place of a part of the list: of what
+ * follows the note "after", or of its beginning. Notes that the server has no
+ * longer in that part go. old has the ids of those that come after it, of
+ * which nothing new is known. Returns null if notes would be missing between
+ * the answer and the rest of the list.
+ */
+export function withAnswer(
+  list: NoteList,
+  page: NotePage,
+  after: string | null,
+  { keepsNewer, isInUse, isNeeded }: Renewing,
+): { list: NoteList; old: string[] } | null {
+  const begin =
+    after === null ? 0 : list.notes.findIndex(({ id }) => id === after) + 1;
+  if (after !== null && begin === 0) return null;
+  const [first, last] = [page.items[0], page.items.at(-1)];
+  if (last === undefined && page.next !== null) return null;
+  const isPast = (id: string) =>
+    page.next !== null && last !== undefined && isAfter(last.id, id);
+  const isAbove = (id: string) => first === undefined || isAfter(id, first.id);
+
+  const rest = list.notes.slice(begin);
+  const past = rest.filter(({ id }) => isPast(id));
+  if (page.next !== null && rest.length > 0 && past.length === rest.length) {
+    return null;
+  }
+  const sent = new Set(page.items.map(({ id }) => id));
+  const staying = rest.filter(
+    ({ id }) =>
+      !isPast(id) &&
+      !sent.has(id) &&
+      ((keepsNewer && isAbove(id)) || isInUse(id)),
+  );
+  const renewed = [...page.items, ...staying].sort((a, b) =>
+    isAfter(b.id, a.id) ? 1 : isAfter(a.id, b.id) ? -1 : 0,
+  );
+  const all = [...list.notes.slice(0, begin), ...renewed, ...past];
+  const needed = all.findLastIndex(({ id }) => isNeeded(id)) + 1;
+  const notes = all.slice(0, Math.max(maxNotes, needed));
+  const keepsEnd =
+    after !== null || (keepsNewer && staying.some(({ id }) => isAbove(id)));
+  return {
+    list: {
+      notes,
+      older:
+        notes.length < all.length
+          ? (notes.at(-1)?.id ?? null)
+          : past.length > 0
+            ? list.older
+            : page.next,
+      newer: keepsEnd ? list.newer : (page.newer ?? list.newer),
+      cut: keepsEnd && list.cut,
+    },
+    old: past.map(({ id }) => id),
   };
 }
 

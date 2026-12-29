@@ -23,6 +23,7 @@ import { accountStorage, explain, problemOf, useAccounts } from "../accounts";
 import { ApiError, sendAs } from "../api";
 import { ActionButton, ConfirmButton, Problem } from "../Form";
 import { Link, useNavigate } from "../Link";
+import { Refresh } from "../live/PageHead";
 import { useAccountPages } from "../notes/account";
 import { audienceIcons } from "../notes/audience";
 import type {
@@ -69,6 +70,7 @@ export function Scheduled({ data: { posts } }: { data: Data }) {
     <>
       <div className="page-head">
         <h1>Scheduled posts</h1>
+        <Refresh />
         {usable && (
           <Link className="button main-button" href={pages.write}>
             <SquarePen />

@@ -19,7 +19,6 @@ import { NoteChanges } from "../notes/changes";
 import type { Account, View } from "../pagedata.gen";
 import { PageContent } from "../pages";
 import { ScrollerContext } from "../position";
-import { Time } from "../Time";
 import { mayLeave, PartContext } from "../unsent";
 import { useColumnPage } from "./useColumnPage";
 
@@ -111,7 +110,7 @@ export function ColumnBody(props: Props) {
     () =>
       shown && (
         <KeptContext value={shown.kept}>
-          <NoteChanges key={shown.visit} page={shown.view.page}>
+          <NoteChanges key={shown.visit}>
             <div className={`column-page of-${shown.view.page.name}`}>
               <PageContent page={shown.view.page} />
             </div>
@@ -149,8 +148,7 @@ export function ColumnBody(props: Props) {
                   {isStill && (
                     <div className="column-still">
                       <span>
-                        Does not update by itself. Loaded{" "}
-                        <Time value={shown.loadedAt} />.
+                        No live updates. It looks for new ones once a minute.
                       </span>
                       <button type="button" onClick={reload}>
                         <RefreshCw />

@@ -8,7 +8,13 @@ import {
   UserRoundCheck,
   UserRoundPlus,
 } from "lucide-react";
-import { useContext, useEffect, useRef, useState } from "react";
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { useAccounts } from "../accounts";
 import { ApiError, sendAs } from "../api";
@@ -16,8 +22,9 @@ import { ActionButton, LoadLink } from "../Form";
 import { useKept } from "../kept";
 import { Link, useNavigate } from "../Link";
 import { NewAbove, useAbove } from "../live/NewAbove";
-import { LookLink, PageHead } from "../live/PageHead";
+import { PageHead, Refresh } from "../live/PageHead";
 import { useNewest } from "../live/useNewest";
+import { useLoaded } from "../loaded";
 import { AccountPath } from "../notes/account";
 import { External } from "../notes/External";
 import { webUrl } from "../notes/url";
@@ -38,7 +45,7 @@ import type {
   NotificationPage,
   ReadMark,
 } from "../pagedata.gen";
-import { useScroller } from "../position";
+import { currentPosition, isAtTop, useScroller } from "../position";
 import { useUnread } from "../unread";
 import { useStill } from "../useStill";
 
@@ -55,18 +62,18 @@ const maxItems = 200;
  */
 export function Notifications({ data }: { data: Data }) {
   const { current } = useAccounts();
-  const { reload, leave } = useNavigate();
+  const { leave } = useNavigate();
   const { counts, report } = useUnread();
   const base = useContext(AccountPath);
   const href = `${base}/notifications`;
   // It begins again if the page was loaded again.
   const [kept, setKept] = useKept("notifications", listOf(data));
-  const list = kept.data === data ? kept : listOf(data);
-  // What one comes back to is as old as when one left it, so it does not
-  // tell what is the newest now.
-  const [shown, setShown] = useKept<Data | null>("shown before", null);
-  const [cameBackTo] = useState(shown);
-  useEffect(() => setShown(data), [data, setShown]);
+  // What one comes back to is as old as when one left it, so it does not tell
+  // what is the newest now, and marks nothing.
+  const { isOld, isAsking, askedAt, ...loaded } = useLoaded();
+  /** Whether the list goes on with what was loaded, which goOn adds below. */
+  const goesOn = loaded.goesOn && kept.data !== data;
+  const list = kept.data === data || goesOn ? kept : listOf(data);
   // What marking has led to, until the page is loaded again.
   const [result, setResult] = useState({ data, failure: "", news: "" });
   const { failure, news } =
@@ -94,10 +101,13 @@ export function Notifications({ data }: { data: Data }) {
     addAbove(Math.max(next.items.length - last.items.length, 0));
     return true;
   }
+  const lacksSome = useRef(false);
   const live = useNewest<Notification>({
-    on: data.first && cameBackTo !== data,
+    on: data.first && !isAsking,
+    streams: current?.can.live === true,
     timeline: null,
     data,
+    lacksSome: () => lacksSome.current,
     pick: ({ notification }) => notification,
     idOf: ({ id }) => id,
     async loadNewer() {
@@ -122,19 +132,48 @@ export function Notifications({ data }: { data: Data }) {
 
   const { first } = data;
   const { items, older, unread } = list;
-  const marksItself =
-    first && unread && cameBackTo !== data && failure === "" && !!current;
+  const marksItself = first && unread && !isOld && failure === "" && !!current;
 
   // How many are unread now is newer than what the header knows.
   const { unread: number, followRequests, heldBack } = data.notifications;
   useEffect(() => {
-    if (current && number !== null && cameBackTo !== data) {
-      report(current.id, {
-        unread: number,
-        followRequests: followRequests === true,
-      });
+    if (current && number !== null && !isOld) {
+      const now = { unread: number, followRequests: followRequests === true };
+      report(current.id, now, askedAt);
     }
-  }, [current, number, followRequests, cameBackTo, data, report]);
+  }, [current, number, followRequests, isOld, askedAt, report]);
+
+  /** Goes on with what the server has now, after coming back to the page. */
+  function goOn() {
+    const now = listOf(data);
+    const isTop = isAtTop(scroller.current);
+    const { anchor } = currentPosition(scroller.current);
+    // Similar ones may be grouped in another way now, so that the two cannot be
+    // joined. Whoever reads further down keeps the list and gets what follows it.
+    const isThere = isTop || now.items.some(({ id }) => id === anchor);
+    lacksSome.current = !isThere;
+    if (isThere && !isTop) {
+      const known = new Set(kept.items.map(({ id }) => id));
+      holdStill();
+      addAbove(
+        Math.max(
+          now.items.findIndex(({ id }) => known.has(id)),
+          0,
+        ),
+      );
+    }
+    latest.current = isThere ? now : { ...kept, data, unread: now.unread };
+    setKept(latest.current);
+  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once for each page
+  useLayoutEffect(() => {
+    if (goesOn) {
+      goOn();
+      return;
+    }
+    lacksSome.current = false;
+    if (kept.data !== data) setKept(listOf(data));
+  }, [data]);
 
   /** Marks them, unless there are newer ones, which are shown then. */
   async function mark() {
@@ -160,7 +199,9 @@ export function Notifications({ data }: { data: Data }) {
             : "",
     });
     setKept((last) => {
-      const now = withNewer(last.data === data ? last : list, newer, seen);
+      // The page has been loaded again since, and knows better.
+      if (last.data !== data) return last;
+      const now = withNewer(last, newer, seen);
       // Others may have arrived since the answer was made.
       const others = now.newest !== (newer.newest ?? seen);
       return { ...now, unread: !marked || arrived > 0 || others };
@@ -192,9 +233,7 @@ export function Notifications({ data }: { data: Data }) {
       "GET",
       `/notifications?until=${encodeURIComponent(asked)}`,
     );
-    setKept((last) =>
-      withOlder(last.data === data ? last : list, found, asked),
-    );
+    setKept((last) => withOlder(last, found, asked));
   }
 
   const next = older && `${href}?until=${encodeURIComponent(older)}`;
@@ -205,20 +244,16 @@ export function Notifications({ data }: { data: Data }) {
         live={live.state === "live"}
         what="ones"
       >
-        {first && (
-          <LookLink href={href} follow={reload}>
-            Look for new ones
-          </LookLink>
-        )}
+        <Refresh href={first ? href : ""}>Look for new ones</Refresh>
       </PageHead>
       <div className="pager">
         {!first && (
-          <Link className="button" href={href}>
+          <Link className="button" href={href} anew>
             <ArrowUp />
             Go to the newest
           </Link>
         )}
-        {first && unread && !marksItself && (
+        {first && unread && !marksItself && !isAsking && (
           <ActionButton action={mark}>
             <CheckCheck />
             Mark as read

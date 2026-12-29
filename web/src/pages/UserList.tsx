@@ -1,5 +1,6 @@
 import { ArrowUp, Lock, UsersRound } from "lucide-react";
 import { Link } from "../Link";
+import { PageHead, Refresh } from "../live/PageHead";
 import { useAccountPages } from "../notes/account";
 import { PlainMfm } from "../notes/Mfm";
 import type { UserList as Data, FollowList } from "../pagedata.gen";
@@ -22,7 +23,9 @@ export function UserList({ data }: { data: Data }) {
   );
   return (
     <>
-      <h1>{listLabels[name]}</h1>
+      <PageHead heading={<h1>{listLabels[name]}</h1>}>
+        <Refresh />
+      </PageHead>
       <p>
         <Link href={page}>
           <PlainMfm text={user.name || user.username} emojis={user.emojis} />
@@ -32,7 +35,7 @@ export function UserList({ data }: { data: Data }) {
       <UserNavigation profile={profile} shown={name} />
       {!first && (
         <p>
-          <Link className="button" href={`${page}/${name}`}>
+          <Link className="button" href={`${page}/${name}`} anew>
             <ArrowUp />
             Go to the latest
           </Link>

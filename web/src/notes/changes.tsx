@@ -3,26 +3,17 @@ import {
   type ReactNode,
   useContext,
   useEffect,
-  useRef,
+  useMemo,
+  useSyncExternalStore,
 } from "react";
 
-import { useKept } from "../kept";
+import { useAccounts } from "../accounts";
 import { useStream } from "../live/context";
-import type { Note, NoteRef, Page } from "../pagedata.gen";
+import type { Note, NoteRef } from "../pagedata.gen";
 import { useStill } from "../useStill";
-
-/** Notes that have changed since the page got them; null if deleted. */
-type Changes = ReadonlyMap<string, Note | null>;
+import { type Changes, isNewer, NoteMemoryContext } from "./memory";
 
 const none: Changes = new Map();
-
-/**
- * How long after the reader has changed a note what the stream says of it is
- * ignored: it may have been read before. The server tells of their own
- * change as well, and mikao reads the note again no sooner than 2.5 seconds
- * after that.
- */
-const ownChange = 2_000;
 
 const ChangesContext = createContext<{
   changes: Changes;
@@ -30,9 +21,9 @@ const ChangesContext = createContext<{
 }>({ changes: none, report: () => {} });
 
 /**
- * Returns a function that tells the page of a change of a note: how it is
- * now, or null if it was deleted. It shows wherever the note does, also
- * inside others, and also after going back to the page.
+ * Returns a function that tells of a change of a note that the reader has
+ * made: how it is now, or null if it was deleted. It shows wherever the note
+ * does, also inside others and on other pages of the account.
  */
 export const useReportNote = () => useContext(ChangesContext).report;
 
@@ -40,52 +31,31 @@ export const useReportNote = () => useContext(ChangesContext).report;
 export const useChanged = (note: Note) =>
   changed(note, useContext(ChangesContext).changes);
 
-interface ProviderProps {
-  /** Loading it again brings notes that have the changes. */
-  page: Page;
-  children: ReactNode;
-}
-
-export function NoteChanges({ page, children }: ProviderProps) {
-  const [kept, setKept] = useKept("changes of notes", { page, changes: none });
-  const changes = kept.page === page ? kept.changes : none;
-  const change = (id: string, note: Note | null) =>
-    setKept((last) => ({
-      page,
-      changes: new Map(last.page === page ? last.changes : none).set(id, note),
-    }));
-  const reported = useRef(new Map<string, number>());
-  const report = (id: string, note: Note | null) => {
-    reported.current.set(id, performance.now());
-    change(id, note);
-  };
-
+/** Gives the notes inside it the changes that their account has seen. */
+export function NoteChanges({ children }: { children: ReactNode }) {
+  const { current } = useAccounts();
+  const notes = useContext(NoteMemoryContext).of(current?.id ?? "");
+  const changes = useSyncExternalStore(notes.subscribe, notes.all, () => none);
   const stream = useStream();
   const holdStill = useStill();
-  const changeNow = useRef(change);
-  useEffect(() => {
-    changeNow.current = change;
-  });
   useEffect(
     () =>
       stream.listen(({ type, noteId, note }) => {
         if (type !== "changed" || noteId === null) return;
-        const own = reported.current.get(noteId);
-        if (
-          note !== null &&
-          own !== undefined &&
-          performance.now() - own < ownChange
-        ) {
-          return;
-        }
+        if (!notes.isNews(noteId, note)) return;
         holdStill();
-        changeNow.current(noteId, note);
+        notes.hear(noteId, note);
       }),
-    [stream, holdStill],
+    [stream, notes, holdStill],
   );
-  return (
-    <ChangesContext value={{ changes, report }}>{children}</ChangesContext>
+  const value = useMemo(
+    () => ({
+      changes,
+      report: (id: string, note: Note | null) => notes.report(id, note),
+    }),
+    [changes, notes],
   );
+  return <ChangesContext value={value}>{children}</ChangesContext>;
 }
 
 /** Has the page told of changes of a note, and of those it shows inside. */
@@ -105,8 +75,9 @@ const shownIn = (note: Note): string[] => [
 
 export function changed(note: Note, changes: Changes): Note | null {
   if (changes.size === 0) return note;
-  const now = changes.get(note.id);
-  if (now === null) return null;
+  const change = changes.get(note.id);
+  if (change?.note === null) return null;
+  const now = change && isNewer(change, note) ? change.note : null;
   // What a note refers to stays, and is loaded less deep inside another.
   return {
     ...(now ?? note),
@@ -118,6 +89,6 @@ export function changed(note: Note, changes: Changes): Note | null {
 function changedRef(ref: NoteRef | null, changes: Changes): NoteRef | null {
   if (ref === null) return null;
   const note = ref.note && changed(ref.note, changes);
-  const deleted = ref.deleted || changes.get(ref.id) === null;
+  const deleted = ref.deleted || changes.get(ref.id)?.note === null;
   return { id: ref.id, deleted, note };
 }

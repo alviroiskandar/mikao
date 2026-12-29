@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 import { ApiError, send } from "./api";
+import { tell } from "./happened";
 import type { Stream } from "./live/stream";
 import type { Account, UnreadCounts, View } from "./pagedata.gen";
 
@@ -18,8 +19,11 @@ const nothing: Waiting = { unread: 0, followRequests: false };
 
 interface Unread {
   counts: Counts;
-  /** Tells what is newer than what was asked for before. */
-  report: (id: string, now: Partial<Waiting>) => void;
+  /**
+   * Tells what is newer than what was asked for before. If it was itself asked
+   * for at a certain time, it does not replace what was told since.
+   */
+  report: (id: string, now: Partial<Waiting>, askedAt?: number | null) => void;
   /**
    * Has the stream of an account tell its numbers, which are not asked for as
    * long as it does. Returns the end of that.
@@ -62,7 +66,9 @@ export function useUnreadCounts(
   // What a stream tells replaces an old number at once. Without one, it would
   // stay for a minute.
   const withoutStream = useRef<string[]>([]);
+  const all = useRef<string[]>([]);
   useEffect(() => {
+    all.current = accounts.map(({ id }) => id);
     withoutStream.current = accounts
       .filter(({ can }) => !can.live)
       .map(({ id }) => id);
@@ -93,6 +99,10 @@ export function useUnreadCounts(
           "GET",
           "/me/unread-notifications",
         );
+        // Somebody else would have other accounts.
+        if (answer.accounts.some(({ id }) => all.current.includes(id))) {
+          tell({ what: "proved", at: now });
+        }
         if (ended) return;
         const wasReported = (id: string) => {
           const age = withoutStream.current.includes(id) ? keptByMikao : 0;
@@ -113,6 +123,10 @@ export function useUnreadCounts(
                   ] as const,
                 ],
         );
+        for (const [id] of found) {
+          const at = reported.current.get(id) ?? 0;
+          reported.current.set(id, Math.max(at, now - keptByMikao));
+        }
         setCounts((known) => ({ ...known, ...Object.fromEntries(found) }));
       } catch (error) {
         // The next page tells what is wrong.
@@ -132,8 +146,11 @@ export function useUnreadCounts(
     };
   }, [wanted]);
 
-  const [report] = useState(() => (id: string, now: Partial<Waiting>) => {
-    reported.current.set(id, performance.now());
+  const [report] = useState(() => (...told: Parameters<Unread["report"]>) => {
+    const [id, now, askedAt] = told;
+    const at = askedAt ?? performance.now();
+    if ((reported.current.get(id) ?? 0) > at) return;
+    reported.current.set(id, at);
     setCounts((known) => ({
       ...known,
       [id]: { ...(known[id] ?? nothing), ...now },

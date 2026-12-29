@@ -1,13 +1,16 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { AccountsContext, accountPath, noticeReader } from "./accounts";
+import { CacheContext, PageCache } from "./cache";
 import { Frame } from "./frame/Frame";
 import { KeptContext } from "./kept";
 import { NavigationProvider, ReaderContext } from "./Link";
 import { StreamContext, useDocumentStream } from "./live/context";
+import { LoadedContext } from "./loaded";
 import { useNavigation } from "./navigation";
 import { AccountPath } from "./notes/account";
 import { NoteChanges } from "./notes/changes";
+import { NoteMemory, NoteMemoryContext } from "./notes/memory";
 import type { View } from "./pagedata.gen";
 import { type Head, headOf, PageContent } from "./pages";
 import { UnreadContext, useUnreadCounts } from "./unread";
@@ -28,27 +31,32 @@ export function App({
   counts = false,
   live = false,
 }: Props) {
-  const { view, visit, kept, loading, navigate, reload } = useNavigation(
-    initial,
-    leave,
-  );
+  const [cache] = useState(() => new PageCache());
+  const { view, visit, turn, kept, loaded, loading, isHidden, ...navigation } =
+    useNavigation(initial, leave, cache);
   const stream = useDocumentStream(view, live);
   const unread = useUnreadCounts(view, counts, stream);
   const main = useRef<HTMLElement>(null);
+  const [notes] = useState(() => new NoteMemory());
 
   // Before the effects of the page, which may read what is kept.
   useLayoutEffect(() => noticeReader(view), [view]);
+  // After the first of these, which may forget what other documents have kept.
+  useLayoutEffect(() => notes.listen(), [notes]);
+  useLayoutEffect(() => cache.listen(), [cache]);
   useEffect(() => applyHead(headOf(view)), [view]);
   useEffect(() => {
     if (view === initial) return;
     // It named the page the document was loaded for.
     document.querySelector("link[rel=canonical]")?.remove();
-    // Screen readers and the keyboard continue at the new page.
-    main.current?.focus({ preventScroll: true });
   }, [view, initial]);
+  useEffect(() => {
+    // Screen readers and the keyboard continue at the new page.
+    if (turn > 0) main.current?.focus({ preventScroll: true });
+  }, [turn]);
 
   return (
-    <NavigationProvider value={{ navigate, reload, leave }}>
+    <NavigationProvider value={{ ...navigation, leave }}>
       <AccountsContext value={{ current: view.account, all: view.accounts }}>
         <StreamContext value={stream}>
           <UnreadContext value={unread}>
@@ -56,11 +64,19 @@ export function App({
               <Frame view={view} theme={initial.theme}>
                 <main ref={main} tabIndex={-1} aria-busy={loading}>
                   <ReaderContext value={view.user}>
-                    <KeptContext value={kept}>
-                      <NoteChanges key={visit} page={view.page}>
-                        <PageContent page={view.page} />
-                      </NoteChanges>
-                    </KeptContext>
+                    <CacheContext value={cache}>
+                      <KeptContext value={kept}>
+                        <LoadedContext value={loaded}>
+                          <NoteMemoryContext value={notes}>
+                            {!isHidden && (
+                              <NoteChanges key={visit}>
+                                <PageContent page={view.page} />
+                              </NoteChanges>
+                            )}
+                          </NoteMemoryContext>
+                        </LoadedContext>
+                      </KeptContext>
+                    </CacheContext>
                   </ReaderContext>
                 </main>
               </Frame>
