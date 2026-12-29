@@ -71,12 +71,35 @@ func parseReaction(text string) (reaction, custom string, err error) {
 	if name := customReactionPattern.FindStringSubmatch(text); name != nil {
 		return ":" + name[1] + ":", name[1], nil
 	}
-	isEmoji := len(text) <= 64 && strings.ContainsFunc(text, func(r rune) bool { return r > unicode.MaxASCII }) &&
-		!strings.ContainsFunc(text, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsSpace(r) || r == unicode.ReplacementChar })
-	if !isEmoji {
+	if !IsEmoji(text) {
 		return "", "", &InputError{"reaction", "must be an emoji, or :name: for one of the server"}
 	}
 	return text, "", nil
+}
+
+// IsEmoji reports whether a text can be an emoji of Unicode. Misskey decides
+// that for good, and takes a heart for what is none.
+func IsEmoji(text string) bool {
+	const information = '\u2139' // An emoji that Unicode counts as a letter.
+	return len(text) <= 64 && strings.ContainsFunc(text, func(r rune) bool { return r > unicode.MaxASCII }) &&
+		!strings.ContainsFunc(text, func(r rune) bool {
+			return unicode.IsLetter(r) && r != information || unicode.IsSpace(r) || r == unicode.ReplacementChar
+		})
+}
+
+// usableFor reports whether Misskey takes the emoji as a reaction to a note. It
+// would take a heart otherwise, also in place of an earlier reaction. Nobody
+// but the server knows who has the role that a restricted one needs.
+func (e Emoji) usableFor(n *misskey.Note) bool {
+	switch {
+	case e.Restricted:
+		return false
+	case e.Sensitive && strings.HasPrefix(n.ReactionAcceptance, "nonSensitiveOnly"):
+		return false
+	case e.LocalOnly:
+		return n.User.Host == "" && (n.Renote == nil || n.Renote.User.Host == "")
+	}
+	return true
 }
 
 // React adds a reaction to a note, in place of the one that the account may
@@ -88,7 +111,7 @@ func (s *Service) React(ctx context.Context, actor Actor, id uuid.UUID, noteID, 
 	if err != nil {
 		return nil, err
 	}
-	return s.changeNote(ctx, actor, id, ActionConnectionReact, noteID, func(ctx context.Context, a *activeAccount) (*misskey.Note, error) {
+	now, err := s.changeNote(ctx, actor, id, ActionConnectionReact, noteID, func(ctx context.Context, a *activeAccount) (*misskey.Note, error) {
 		if !a.can().Reactions && strings.TrimSuffix(reaction, "\ufe0f") != heart {
 			return nil, &InputError{"reaction", "can only be a heart on this server, which is a favourite"}
 		}
@@ -113,6 +136,10 @@ func (s *Service) React(ctx context.Context, actor Actor, id uuid.UUID, noteID, 
 			}
 		}
 	})
+	if err == nil {
+		s.rememberReaction(ctx, id, reaction, now)
+	}
+	return now, err
 }
 
 // Unreact takes back the reaction of the account to a note, if there is

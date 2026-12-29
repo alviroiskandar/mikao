@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@fontsource/stix-two-math": "6.0.0",
+    "@sableclient/twemoji-font": "1.1.2",
     "lucide-react": "1.96.0",
     "mfm-js": "0.29.0",
     "qr": "0.7.2",

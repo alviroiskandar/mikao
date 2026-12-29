@@ -1,12 +1,31 @@
-import { SmilePlus } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronRight, Folder, Shapes } from "lucide-react";
+import {
+  type RefObject,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { ApiError, sendAs } from "../api";
 import { Problem } from "../Form";
 import type { Account, Emoji, EmojiList } from "../pagedata.gen";
+import {
+  type Choice,
+  choiceOf,
+  common,
+  foldersOf,
+  type Row,
+  recentChoices,
+  rowsOfChoices,
+  rowsOfFolders,
+  search as searchFor,
+} from "./choices";
 import { CustomEmoji } from "./Emoji";
-import { unicodeEmojis } from "./unicode";
-import "./composer.css";
+import { Overlay } from "./Overlay";
+import { recentEmojis } from "./recent";
+import "./picker.css";
 
 /**
  * The custom emoji of each account's server, for as long as the document
@@ -26,77 +45,58 @@ function customEmojis(account: Account): Promise<Emoji[]> {
   return asked;
 }
 
-interface Choice {
-  /** An emoji, or ":name:". */
-  text: string;
-  url: string;
-  category: string;
-  /** In lower case. */
-  words: string;
-}
+/** The folders that were left open, for each account. */
+const opened = new Map<string, ReadonlySet<string>>();
+const none: ReadonlySet<string> = new Set();
 
-const common: Choice[] = unicodeEmojis.map(({ emoji, words, category }) => ({
-  text: emoji,
-  url: "",
-  category,
-  words,
-}));
-
-const choiceOf = ({ name, url, category = "", aliases = [] }: Emoji) => ({
-  text: `:${name}:`,
-  url,
-  category: category || "Other emoji of the server",
-  words: [name, ...aliases].join(" ").toLowerCase(),
-});
-
-const columns = 7;
-/** In pixels, as in composer.css. */
-const rowHeight = 40;
-const height = 280;
-
-/** A line of the list: the name of a category, or some emoji. */
-type Row = string | Choice[];
-
-export function rowsOf(choices: Choice[]): Row[] {
-  const categories = new Map<string, Choice[]>();
-  for (const choice of choices) {
-    const same = categories.get(choice.category);
-    if (same) same.push(choice);
-    else categories.set(choice.category, [choice]);
-  }
-  const rows: Row[] = [];
-  for (const [category, members] of categories) {
-    rows.push(category);
-    for (let i = 0; i < members.length; i += columns) {
-      rows.push(members.slice(i, i + columns));
-    }
-  }
-  return rows;
-}
+/** In pixels, as in picker.css. */
+const rowHeight = 44;
+const maxHeight = 480;
 
 interface Props {
   account: Account;
+  title: string;
   /** Leaves out custom emoji that cannot be used here. */
   accepts?: (emoji: Emoji) => boolean;
   /** Gets an emoji or ":name:", and the URL of a custom one. */
   pick: (text: string, url: string) => void;
+  close: () => void;
+  /** Gets the focus afterwards, if not what opened the picker. */
+  next?: RefObject<HTMLElement | null>;
 }
 
-/** Offers common emoji and those of the account's server. */
-export function EmojiPicker({ account, accepts, pick }: Props) {
-  const [custom, setCustom] = useState<Emoji[] | null>(null);
+/**
+ * Offers common emoji and those of the account's server, over the page. It
+ * stays open until it is closed.
+ */
+export function EmojiPicker({
+  account,
+  title,
+  accepts,
+  pick,
+  close,
+  next,
+}: Props) {
+  const [emojis, setEmojis] = useState<Emoji[] | null>(null);
+  // As it was when the picker opened, so that nothing moves in it.
+  const [recent, setRecent] = useState<string[]>([]);
   const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("");
+  /** What was chosen so far, as the picker may cover the text. */
+  const [picked, setPicked] = useState<string[]>([]);
+  const [text, setText] = useState("");
+  const [open, setOpen] = useState(() => opened.get(account.id) ?? none);
   const [scrolled, setScrolled] = useState(0);
   const list = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    field.current?.focus({ preventScroll: true });
+    // On a phone, the keyboard would cover half of the emoji.
+    if (!window.matchMedia?.("(pointer: coarse)").matches) {
+      field.current?.focus({ preventScroll: true });
+    }
     let gone = false;
     customEmojis(account).then(
-      (emojis) => gone || setCustom(emojis),
+      (emojis) => gone || setEmojis(emojis),
       (caught) => {
         if (gone) return;
         setError(
@@ -104,92 +104,67 @@ export function EmojiPicker({ account, accepts, pick }: Props) {
         );
       },
     );
+    recentEmojis(account).then((recent) => gone || setRecent(recent));
     return () => {
       gone = true;
     };
   }, [account]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: accepts is made anew each time, but always the same for a note
-  const choices = useMemo(
-    () => [
-      ...common,
-      ...(custom ?? []).filter(accepts ?? (() => true)).map(choiceOf),
-    ],
+  const custom = useMemo(
+    () => (emojis ?? []).filter(accepts ?? (() => true)).map(choiceOf),
+    [emojis],
+  );
+  const folders = useMemo(
+    () => ({
+      custom: foldersOf("custom", custom),
+      common: foldersOf("common", common),
+    }),
     [custom],
   );
-  const categories = useMemo(
-    () => [...new Set(choices.map(({ category }) => category))],
-    [choices],
+  const wanted = useDeferredValue(text);
+  const found = useMemo(
+    () => (wanted.trim() ? searchFor([...custom, ...common], wanted) : null),
+    [custom, wanted],
   );
-  const rows = useMemo(() => {
-    const words = search
-      .toLowerCase()
-      .split(/[\s:]+/)
-      .filter(Boolean);
-    return rowsOf(
-      choices.filter(
-        (choice) =>
-          (category === "" || choice.category === category) &&
-          words.every((word) => choice.words.includes(word)),
-      ),
-    );
-  }, [choices, category, search]);
+  const rows = useMemo<Row[]>(
+    () =>
+      found
+        ? rowsOfChoices(found)
+        : [
+            {
+              kind: "title",
+              name: recent.length > 0 ? "Recently used" : "Often used",
+            },
+            ...rowsOfChoices(recentChoices(recent, custom)),
+            ...(folders.custom.length > 0
+              ? [
+                  { kind: "title", name: "Custom emoji" } as const,
+                  ...rowsOfFolders(folders.custom, open),
+                ]
+              : []),
+            { kind: "title", name: "Emoji" },
+            ...rowsOfFolders(folders.common, open),
+          ],
+    [found, custom, recent, folders, open],
+  );
 
-  function startAgain() {
-    setScrolled(0);
-    list.current?.scrollTo?.(0, 0);
+  function toggle(path: string) {
+    const now = new Set(open);
+    if (!now.delete(path)) now.add(path);
+    opened.set(account.id, now);
+    setOpen(now);
+  }
+  function choose({ text, url }: Choice) {
+    setPicked((last) => [...last, text].slice(-8));
+    pick(text, url);
   }
 
   // Only what shows is in the page, and a bit around it.
   const first = Math.max(Math.floor(scrolled / rowHeight) - 2, 0);
-  const shown = rows.slice(first, first + Math.ceil(height / rowHeight) + 4);
+  const shown = rows.slice(first, first + Math.ceil(maxHeight / rowHeight) + 4);
   return (
-    <fieldset className="emoji-picker">
-      <legend className="box-title">
-        <SmilePlus />
-        Emoji
-      </legend>
-      <div className="actions">
-        <label className="field">
-          <span>Search</span>
-          <input
-            ref={field}
-            type="search"
-            value={search}
-            autoComplete="off"
-            onChange={(event) => {
-              setSearch(event.target.value);
-              startAgain();
-            }}
-            onKeyDown={(event) => {
-              // It would send the note around it.
-              if (event.key === "Enter") event.preventDefault();
-            }}
-          />
-        </label>
-        <label className="field">
-          <span>Category</span>
-          <select
-            value={category}
-            onChange={(event) => {
-              setCategory(event.target.value);
-              startAgain();
-            }}
-          >
-            <option value="">All</option>
-            {categories.map((name) => (
-              <option key={name}>{name}</option>
-            ))}
-          </select>
-        </label>
-      </div>
-      {custom === null && error === "" && (
-        <p className="muted" role="status">
-          Loading the emoji of the server...
-        </p>
-      )}
-      {error && <Problem text={error} />}
-      {rows.length === 0 && <p className="muted">There is no such emoji.</p>}
+    <Overlay title={title} closed={close} next={next} beside>
       <div
         ref={list}
         className="emoji-list"
@@ -197,35 +172,124 @@ export function EmojiPicker({ account, accepts, pick }: Props) {
       >
         <div style={{ height: rows.length * rowHeight }}>
           <div style={{ transform: `translateY(${first * rowHeight}px)` }}>
-            {shown.map((row, index) =>
-              typeof row === "string" ? (
-                <div key={`category ${row}`} className="emoji-category">
-                  {row}
-                </div>
-              ) : (
-                // biome-ignore lint/suspicious/noArrayIndexKey: a row has nothing else
-                <div key={first + index} className="emoji-row">
-                  {row.map(({ text, url, words }) => (
-                    <button
-                      key={text}
-                      type="button"
-                      title={url ? text : words}
-                      aria-label={url ? text : `${text} ${words}`}
-                      onClick={() => pick(text, url)}
-                    >
-                      {url ? (
-                        <CustomEmoji name={text.slice(1, -1)} url={url} />
-                      ) : (
-                        text
-                      )}
-                    </button>
-                  ))}
-                </div>
-              ),
-            )}
+            {shown.map((row, index) => (
+              <Line
+                key={row.kind === "folder" ? row.folder.path : first + index}
+                row={row}
+                toggle={toggle}
+                choose={choose}
+              />
+            ))}
           </div>
         </div>
       </div>
-    </fieldset>
+      <div className="emoji-search">
+        {emojis === null && error === "" && (
+          <p className="muted" role="status">
+            Loading the emoji of the server...
+          </p>
+        )}
+        {error && <Problem text={error} />}
+        <p role="status">{picked.length > 0 && `Added ${picked.join(" ")}`}</p>
+        {found?.length === 0 && (
+          <p className="muted">There is no such emoji.</p>
+        )}
+        <label>
+          <span className="visually-hidden">Search</span>
+          <input
+            ref={field}
+            type="search"
+            value={text}
+            placeholder="Search"
+            autoComplete="off"
+            autoCapitalize="none"
+            onChange={(event) => {
+              setText(event.target.value);
+              setScrolled(0);
+              list.current?.scrollTo?.(0, 0);
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.nativeEvent.isComposing) {
+                return;
+              }
+              // It would send the note around it.
+              event.preventDefault();
+              const [best] = found ?? [];
+              if (best && wanted === text) choose(best);
+            }}
+          />
+        </label>
+      </div>
+    </Overlay>
+  );
+}
+
+interface LineProps {
+  row: Row;
+  toggle: (path: string) => void;
+  choose: (choice: Choice) => void;
+}
+
+function Line({ row, toggle, choose }: LineProps) {
+  switch (row.kind) {
+    case "title":
+      return <h3 className="emoji-title">{row.name}</h3>;
+    case "folder": {
+      const { name, path, folders, choices } = row.folder;
+      return (
+        <button
+          type="button"
+          className={`emoji-folder depth-${row.depth}`}
+          aria-expanded={row.open}
+          onClick={() => toggle(path)}
+        >
+          {row.open ? <ChevronDown /> : <ChevronRight />}
+          <span className="name">{name}</span>
+          {folders.length > 0 && (
+            <small>
+              <Folder />
+              {folders.length}
+              <span className="visually-hidden"> categories</span>
+            </small>
+          )}
+          {choices.length > 0 && (
+            <small>
+              <Shapes />
+              {choices.length}
+              <span className="visually-hidden"> emoji</span>
+            </small>
+          )}
+        </button>
+      );
+    }
+    case "choices":
+      return (
+        <div className="emoji-row">
+          {row.choices.map((choice) => (
+            <Sign key={choice.text} choice={choice} choose={choose} />
+          ))}
+        </div>
+      );
+  }
+}
+
+type SignProps = Pick<LineProps, "choose"> & { choice: Choice };
+
+function Sign({ choice, choose }: SignProps) {
+  const { text, url, words } = choice;
+  const name = words === text ? text : `${text} ${words}`;
+  return (
+    <button
+      type="button"
+      title={url ? text : words}
+      aria-label={url ? text : name}
+      onClick={() => choose(choice)}
+    >
+      {url ? (
+        <CustomEmoji name={text.slice(1, -1)} url={url} />
+      ) : (
+        <span className="emoji-sign">{text}</span>
+      )}
+    </button>
   );
 }

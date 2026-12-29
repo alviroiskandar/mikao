@@ -209,9 +209,13 @@ notes above and marking notifications as read go by what is on the screen.
   button has its words, which may be hidden where there is no room for them.
   An icon takes up to 500 bytes of a page, so nothing that a page can have
   hundreds of gets one.
-- Buttons are at least 44 pixels high. `main-button` is for what a page or a
+- Buttons are at least 44 pixels high, but for reactions with 36, of which a
+  note can have many. `main-button` is for what a page or a
   form is for, `bad-button` for what takes something away for good.
 - `Table` shows its rows as lists on small screens.
+- Emoji are pictures of Twemoji, which come as a font for all texts
+  ([decision](decisions/2026-12-29-pictures-of-emoji.md)). What is known to be
+  a single emoji gets the class `emoji-sign`.
 
 ### Notes
 
@@ -310,10 +314,41 @@ works. Another photo begins as a whole.
 Screen readers hear which file shows, its description and how far it is
 zoomed, and the dialog says with which keys it is operated.
 
+### Reactions
+
+Whoever shows a note with its buttons also has its reactions as buttons. A
+click adds the same reaction, in place of one's own if there is one, and a
+click on one's own removes it. Neither asks, as both can be undone.
+
+- Only those are buttons that the account can use (`usable`, section 5). The
+  others have no ground, and a reader without the script sees all like that.
+- `useReacting` does this for the reactions, the picker and the button
+  "Remove Reaction". A note takes one change at a time: further clicks do
+  nothing until the server has answered, or a double click would undo itself.
+- Reactions keep their places on the page while the numbers change, so that
+  no other one moves below the finger.
+
+### Overlays
+
+The picker for emoji, replies and quotes lie over the page and move nothing in
+it. `Overlay` in `web/src/notes` is a modal `<dialog>`, like the questions
+before an action. So the browser keeps the focus in it and returns it, shows
+it above everything, and closes the topmost one with the escape key.
+
+- A click beside it closes it, but not if the pointer went down inside, as
+  when text is selected.
+- Small screens have it as a sheet at the bottom, which stands on the keyboard
+  (`visualViewport`). On others, the picker is beside its button. The place
+  is set by the script, as only that knows it.
+- It is in the page where it was opened, so it gets the account from there.
+- Closing a reply keeps the draft and says so. While the reply is being sent,
+  it does not close. It asks first if that would stop an upload, or if the
+  browser could not keep the draft.
+
 ### Writing notes
 
 `Composer` in `web/src/notes` writes notes, on a page of its own and, for
-replies and quotes, below the note. Its data comes from `ReadComposer`,
+replies and quotes, in an overlay with the other note. Its data comes from `ReadComposer`,
 which reads the other note again. Its heading and its button name the
 account that posts, and it says to whom a reply goes. It offers only the
 visibilities that the service allows, and begins with the widest of them.
@@ -395,10 +430,19 @@ says so.
 
 ### Choosing emoji
 
-`EmojiPicker` offers common emoji and those of the account's server. A list
-can have thousands and take megabytes, so the browser asks for it when the
-picker is opened for the first time, and keeps it as long as the document.
-Only the rows on the screen are in the page.
+`EmojiPicker` offers the last 30 that were used, those of the account's server
+and common ones. A list can have thousands and take megabytes, so the browser
+asks for it when the picker is opened for the first time, and keeps it as long
+as the document. Only the rows on the screen are in the page.
+
+- Categories are closed at first, and a "/" in their names makes folders, as in
+  Misskey. Those that were opened stay open as long as the document.
+- A search looks through all. The enter key takes the first one found.
+- Without any used ones, there are a few usual ones. Those that the server has
+  removed are left out.
+- On screens for fingers the search does not take the focus, or the keyboard
+  would cover the emoji.
+- For a text, the picker stays open, so that several can be chosen.
 
 The view of every page also says who is logged in, as `user`, or `null`,
 and which parts of the administration they may use. The header shows it. It comes with each navigation, so the header is

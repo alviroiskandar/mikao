@@ -11,13 +11,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import {
-  ActionButton,
-  ConfirmButton,
-  Problem,
-  useAction,
-  useReady,
-} from "../Form";
+import { ActionButton, ConfirmButton, Problem, useReady } from "../Form";
 import { Link } from "../Link";
 import type { Emoji, Note } from "../pagedata.gen";
 import { useWords } from "../words";
@@ -26,6 +20,7 @@ import { ComposeHere } from "./ComposeHere";
 import { Counts, Original, RenotesCount, RepliesCount } from "./Counts";
 import { EmojiPicker } from "./EmojiPicker";
 import { ReactionEmoji } from "./Reactions";
+import { heart, useReacting, type Wanted } from "./reacting";
 import { isOwn, mineOf, type NoteWrites, useNoteWrites } from "./writes";
 
 interface Props {
@@ -62,9 +57,6 @@ interface Said {
 
 type Open = "reply" | "quote" | "react" | null;
 
-/** What Misskey stores for a like. */
-const heart = "\u2764";
-
 function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
   const { account } = writes;
   const words = useWords();
@@ -89,26 +81,12 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
     setSaid(null);
     setOpen(open === what ? null : what);
   };
-  /** What to do about the reaction when "reacting" runs. */
-  const wanted = useRef<[string, string] | null>(null);
   // Not in the buttons, which come and go with the reaction itself.
-  const reacting = useAction(async () => {
-    if (wanted.current === null) {
-      await writes.unreact();
-      return;
-    }
-    const [text, url] = wanted.current;
-    const now = mineOf(await writes.react(text, url));
-    // Misskey leaves out what makes a sign colourful.
-    if (text.replace("\ufe0f", "") !== heart && now?.reaction === heart) {
-      setSaid({ text: "The server took a heart instead." });
-    }
-  });
-  const react = (to: [string, string] | null) => {
-    wanted.current = to;
+  const reacting = useReacting(note, writes);
+  const react = (to: Wanted | null) => {
     setSaid(null);
     setOpen(null);
-    void reacting.run();
+    reacting.react(to);
   };
   const accepts = ({ sensitive, localOnly }: Emoji) =>
     !(sensitive && note.accepts === "nonSensitive") &&
@@ -121,6 +99,7 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
           <Link
             href={pages.compose("reply", note.id)}
             follow={() => toggle("reply")}
+            aria-haspopup="dialog"
             aria-expanded={open === "reply"}
             role="button"
           >
@@ -178,6 +157,7 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
           <Link
             href={pages.compose("quote", note.id)}
             follow={() => toggle("quote")}
+            aria-haspopup="dialog"
             aria-expanded={open === "quote"}
             role="button"
           >
@@ -191,7 +171,7 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
               type="button"
               disabled={!ready}
               aria-busy={reacting.busy}
-              onClick={() => react([heart, ""])}
+              onClick={() => react({ text: heart, url: "" })}
             >
               <Heart />
               <span className="word">{words.Like}</span>
@@ -201,6 +181,7 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
           <button
             type="button"
             disabled={!ready}
+            aria-haspopup="dialog"
             aria-expanded={open === "react"}
             aria-busy={reacting.busy}
             onClick={() => toggle("react")}
@@ -213,11 +194,11 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
           <button
             type="button"
             disabled={!ready}
-            aria-label={`Take back your ${words.reaction}`}
+            aria-label={`Remove ${words.Reaction}`}
             onClick={() => react(null)}
           >
             <Undo2 />
-            <span className="word">Take back </span>
+            <span className="word">Remove {words.Reaction} </span>
             <ReactionEmoji {...mine} />
           </button>
         )}
@@ -256,6 +237,7 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
       </div>
       <div className="note-result">
         {reacting.error && <Problem text={reacting.error} />}
+        {reacting.said && <p role="status">{reacting.said}</p>}
         {said && (
           <span role="status">
             {said.text}
@@ -276,8 +258,10 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
         {open === "react" && (
           <EmojiPicker
             account={account}
+            title="Add a reaction"
+            close={() => setOpen(null)}
             accepts={accepts}
-            pick={(text, url) => react([text, url])}
+            pick={(text, url) => react({ text, url })}
           />
         )}
         {(open === "reply" || open === "quote") && (
@@ -285,7 +269,11 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
             key={open}
             noteId={note.id}
             quote={open === "quote"}
-            close={() => setOpen(null)}
+            close={(kept) => {
+              const what = open === "reply" ? "reply" : "quote";
+              setOpen(null);
+              if (kept) setSaid({ text: `Your ${what} is kept as a draft.` });
+            }}
             posted={({ account, id, warning }) => {
               if (open === "reply") writes.reportReply();
               setOpen(null);

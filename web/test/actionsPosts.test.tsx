@@ -24,7 +24,7 @@ import {
 
 const account: Account = { ...alice, can: withPosts };
 const heart = (count: number, mine = false) => [
-  { reaction: "\u2764", url: "", count, mine },
+  { reaction: "\u2764", url: "", count, mine, usable: true },
 ];
 const theirs = (changes: Partial<Note> = {}) =>
   noteWith({
@@ -62,7 +62,7 @@ test("a post is favourited and boosted, in these words", async () => {
   await click("Favourite");
   expect(asked[0]?.body).toEqual({ reaction: "\u2764" });
   answers.set(`DELETE ${api}/notes/1/reaction`, changed({}));
-  await click("Take back your favourite");
+  await click("Remove Favourite");
   expect(has("Favourite")).toBe(true);
 
   await click("Boost");
@@ -74,6 +74,20 @@ test("a post is favourited and boosted, in these words", async () => {
   await act(async () => find("Boost", dialog()).click());
   expect(text()).toContain("Boosted as alice@misskey.example.");
   expect(text()).not.toMatch(/renote|\bnote\b/i);
+});
+
+test("a click on the hearts of others favourites a post, too", async () => {
+  await open({ reactions: heart(2) });
+  const hearts = () =>
+    document.querySelector(".reactions button") as HTMLButtonElement;
+  expect(hearts().title).toBe("Favourite");
+  answers.set(
+    `PUT ${api}/notes/1/reaction`,
+    changed({ reactions: heart(3, true) }),
+  );
+  await act(async () => hearts().click());
+  expect(asked[0]?.body).toEqual({ reaction: "\u2764" });
+  expect(hearts().title).toBe("Remove your favourite");
 });
 
 test("a boost of before is taken back by the id of the post", async () => {

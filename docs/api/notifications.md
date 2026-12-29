@@ -94,7 +94,8 @@ GET /api/v1/accounts/alice@misskey.example/notifications
               {
                 "reaction": ":tulip@.:",
                 "url": "https://misskey.example/media/avatar.svg",
-                "count": 2, "mine": false
+                "count": 2, "mine": false,
+                "usable": true
               }
             ],
             "accepts": "all"

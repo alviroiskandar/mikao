@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useAccounts } from "../accounts";
 import { ApiError, sendAs } from "../api";
@@ -9,19 +9,22 @@ import type {
   Posted,
   ScheduledPost,
 } from "../pagedata.gen";
-import { Composer } from "./Composer";
+import { Composer, type ComposerState } from "./Composer";
+import { Note } from "./Note";
+import { Overlay } from "./Overlay";
 
 interface Props {
   noteId: string;
   quote: boolean;
   posted: (posted: Posted) => void;
   scheduled: (post: ScheduledPost) => void;
-  close: () => void;
+  /** Gets whether something that was not sent is kept as a draft. */
+  close: (kept: boolean) => void;
 }
 
 /**
- * A composer for a reply or a quote below the note. It asks for the note
- * again, so that its visibility is the current one.
+ * A composer for a reply or a quote, over the page, with the note. It asks
+ * for the note again, so that its visibility is the current one.
  */
 export function ComposeHere({
   noteId,
@@ -52,26 +55,59 @@ export function ComposeHere({
     };
   }, [current, source]);
 
+  const state = useRef<ComposerState>({
+    busy: false,
+    uploading: false,
+    unsent: false,
+    kept: true,
+  });
+  function mayClose() {
+    const { busy, uploading, unsent, kept } = state.current;
+    if (busy) return false;
+    if (unsent && !kept) return confirm(lost);
+    return !uploading || confirm(cancels);
+  }
+  const closed = () => close(state.current.unsent && state.current.kept);
+
   return (
-    <div className="composer-place">
-      {composer && (
-        <Composer
-          composer={composer}
-          posted={posted}
-          scheduled={scheduled}
-          close={close}
-        />
-      )}
-      {composer === null && !error && <p role="status">Loading...</p>}
-      {error && (
-        <>
-          <Problem text={error} />
-          <button type="button" onClick={close}>
-            <X />
-            Close
-          </button>
-        </>
-      )}
-    </div>
+    <Overlay
+      title={quote ? "Quote" : "Reply"}
+      closed={closed}
+      mayClose={mayClose}
+    >
+      <div className="overlay-body">
+        {composer?.target && (
+          <div className="answered">
+            <Note note={composer.target.note} withReply={false} />
+          </div>
+        )}
+        {composer && (
+          <Composer
+            composer={composer}
+            posted={posted}
+            scheduled={scheduled}
+            close={() => mayClose() && closed()}
+            report={(now) => {
+              state.current = now;
+            }}
+          />
+        )}
+        {composer === null && !error && <p role="status">Loading...</p>}
+        {error && (
+          <>
+            <Problem text={error} />
+            <button type="button" onClick={closed}>
+              <X />
+              Close
+            </button>
+          </>
+        )}
+      </div>
+    </Overlay>
   );
 }
+
+const lost =
+  "This browser does not keep what you wrote as a draft. Close it and lose the text?";
+const cancels =
+  "A file is still on its way. Close this and cancel it? What you wrote is kept as a draft.";

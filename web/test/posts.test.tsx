@@ -167,7 +167,9 @@ test("offers nothing that is not possible yet", async () => {
   await open(
     timeline([
       post({
-        reactions: [{ reaction: "\u2764", url: "", count: 2, mine: true }],
+        reactions: [
+          { reaction: "\u2764", url: "", count: 2, mine: true, usable: true },
+        ],
       }),
       post({
         id: "n2",

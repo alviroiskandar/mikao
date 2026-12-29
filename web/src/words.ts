@@ -13,6 +13,7 @@ export interface Vocabulary {
   Like: string;
   /** What the account has added to a note. */
   reaction: string;
+  Reaction: string;
   /** What somebody has done to a note who reacted. */
   reactedTo: string;
   /** Whether it matters with what somebody has reacted. */
@@ -36,6 +37,7 @@ const vocabularies: Record<Words, Vocabulary> = {
     Renoted: "Renoted",
     Like: "Like",
     reaction: "reaction",
+    Reaction: "Reaction",
     reactedTo: "reacted to",
     reactionsDiffer: true,
     posted: "posted a note",
@@ -68,6 +70,7 @@ const vocabularies: Record<Words, Vocabulary> = {
     Renoted: "Boosted",
     Like: "Favourite",
     reaction: "favourite",
+    Reaction: "Favourite",
     reactedTo: "favourited",
     reactionsDiffer: false,
     posted: "posted",

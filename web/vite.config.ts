@@ -16,7 +16,10 @@ export default defineConfig(({ isSsrBuild, mode }) => ({
             ...(!isSsrBuild && { input: "samples/browser.tsx" }),
             output: {
               entryFileNames: "samples.js",
-              assetFileNames: "samples[extname]",
+              assetFileNames: ({ names }) =>
+                names[0]?.endsWith(".woff2")
+                  ? "[name][extname]"
+                  : "samples[extname]",
             },
           },
         }

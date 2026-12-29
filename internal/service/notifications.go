@@ -292,9 +292,9 @@ func (c *completion) notifications(a *activeAccount, g *NotificationGroup) {
 			continue
 		}
 		c.names = append(c.names, name)
-		c.fill = append(c.fill, func(urls map[string]string) {
-			if url, ok := urls[name]; ok {
-				g.ReactionURLs[n.Reaction] = url
+		c.fill = append(c.fill, func(known map[string]Emoji) {
+			if emoji, ok := known[name]; ok {
+				g.ReactionURLs[n.Reaction] = emoji.URL
 			}
 		})
 	}

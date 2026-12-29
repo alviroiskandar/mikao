@@ -172,9 +172,9 @@ test("changes of a note show in every tab", async ({
   await page.getByLabel("Search").fill("tada");
   await page.getByRole("button", { name: /tada/ }).first().click();
   for (const tab of [page, second]) {
-    await expect(note(tab, "a note").locator(".reactions li")).toHaveText(
-      /1 \(one is yours\)/,
-    );
+    await expect(
+      note(tab, "a note").getByRole("button", { name: "🎉 1", pressed: true }),
+    ).toBeVisible();
   }
 });
 
