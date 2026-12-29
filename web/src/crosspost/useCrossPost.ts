@@ -80,13 +80,18 @@ export function useCrossPost(
   const sources = useRef(new Map<string, File>());
   const leaving = useRef(new AbortController());
   const latest = useRef(cross);
+  const kept = useRef(true);
   latest.current = cross;
 
   function change(next: CrossDraft) {
     latest.current = next;
     setCross(next);
-    if (next.targets.length > 1 || hasBegun(next)) storage.save(next);
-    else storage.remove(next.key);
+    if (next.targets.length > 1 || hasBegun(next)) {
+      kept.current = storage.save(next);
+    } else {
+      kept.current = true;
+      storage.remove(next.key);
+    }
   }
 
   // The draft of a composer is replaced: by the one that was stored, by an
@@ -379,6 +384,8 @@ export function useCrossPost(
     finished,
     toSend,
     onItsWay,
+    /** Whether the browser has the choice and what became of it, as it is now. */
+    kept: kept.current,
     missing,
     /** Whether something keeps the draft from being sent to all. */
     blocked:

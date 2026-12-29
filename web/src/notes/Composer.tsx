@@ -188,7 +188,13 @@ function Fields({
   );
   useUnsent(uploading || changed);
   useEffect(() =>
-    report?.({ busy, uploading, unsent: changed, kept: kept.current }),
+    report?.({
+      busy,
+      uploading,
+      // What is on its way or unknown is with the draft, and found out later.
+      unsent: changed || cross.active,
+      kept: kept.current && cross.kept,
+    }),
   );
 
   const latest = latestFor(draft.files);

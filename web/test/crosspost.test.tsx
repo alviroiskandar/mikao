@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { accountStorage } from "../src/accounts";
+import { AccountsContext, accountStorage } from "../src/accounts";
+import { Composer, type ComposerState } from "../src/notes/Composer";
 import type {
   AccountSet,
   CrossOutcome,
@@ -37,12 +39,12 @@ import {
 
 const bob = accounts[1] as typeof alice;
 const scheduledPost = scheduledWith();
-const page: Page = {
-  name: "compose",
+const page = {
+  name: "compose" as const,
   data: {
     composer: { textLimit: 3000, fileLimit: 1000, ...limits, target: null },
   },
-};
+} satisfies Page;
 const send = "POST /api/v1/me/crossposts";
 const check = `${send}/check`;
 const outcomes = `${send}/outcomes`;
@@ -243,6 +245,48 @@ test("what does not fit shows before it is sent, and a text of its own", async (
     null,
     "short",
   ]);
+});
+
+test("whoever closes the composer knows whether the choice is kept", async () => {
+  const states: ComposerState[] = [];
+  // The page would have noticed who is logged in.
+  localStorage.setItem("mikao:reader", "carol");
+  document.body.innerHTML = "<main></main>";
+  const root = createRoot(document.body.firstElementChild as Element);
+  await act(async () =>
+    root.render(
+      <AccountsContext value={{ current: alice, all: [alice, bob] }}>
+        <Composer
+          composer={page.data.composer}
+          posted={() => {}}
+          scheduled={() => {}}
+          report={(state) => {
+            states.push(state);
+          }}
+        />
+      </AccountsContext>,
+    ),
+  );
+  await type("Text", "hello");
+  await openChoice();
+  await act(async () => field(bob.address).click());
+  expect(states.at(-1)).toMatchObject({ unsent: true, kept: true });
+  // Nothing says what became of it, and the browser has no room for that.
+  const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new Error("full");
+  });
+  answers.set(
+    send,
+    results(result(alice, "posted"), result(bob, "unknown", because("x"))),
+  );
+  await click(both);
+  full.mockRestore();
+  expect(states.at(-1)).toMatchObject({
+    busy: false,
+    unsent: true,
+    kept: false,
+  });
+  await act(async () => root.unmount());
 });
 
 /** Stands in for uploads, each of which gets an id of its own. */

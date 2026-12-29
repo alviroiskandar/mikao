@@ -106,8 +106,9 @@ export function crossStorage(account: Pick<Account, "id">) {
         return null;
       }
     },
-    save(cross: CrossDraft) {
-      storage.set(storageName, JSON.stringify(cross));
+    /** Returns whether the browser keeps it. */
+    save(cross: CrossDraft): boolean {
+      return storage.set(storageName, JSON.stringify(cross));
     },
     /** Leaves that of another draft. */
     remove(key: string) {
