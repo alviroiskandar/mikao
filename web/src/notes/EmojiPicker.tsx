@@ -1,8 +1,7 @@
 import { SmilePlus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { accountApi } from "../accounts";
-import { ApiError, send } from "../api";
+import { ApiError, sendAs } from "../api";
 import { Problem } from "../Form";
 import type { Account, Emoji, EmojiList } from "../pagedata.gen";
 import { CustomEmoji } from "./Emoji";
@@ -19,7 +18,7 @@ const lists = new Map<string, Promise<Emoji[]>>();
 function customEmojis(account: Account): Promise<Emoji[]> {
   const known = lists.get(account.id);
   if (known) return known;
-  const asked = send<EmojiList>("GET", `${accountApi(account)}/emojis`).then(
+  const asked = sendAs<EmojiList>(account, "GET", "/emojis").then(
     ({ items }) => items,
   );
   lists.set(account.id, asked);

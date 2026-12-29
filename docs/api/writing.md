@@ -6,16 +6,11 @@ error is `not_supported`.
 ## Posting once
 
 A server posts a note as often as it is asked to. So everything that
-makes a note takes two fields that keep it from being made twice, or
-with the wrong account:
-
-- **`key`**, which the client makes up for each draft: 20 to 64 letters,
-  digits or hyphens, such as a random UUID. Store it with the draft
-  before the first request goes out.
-- **`connection`**, the `id` of the
-  [connection](connections.md#connection) that the draft was written
-  for. If that is not the one of the URL, the error is
-  `other_connection`, and nothing is sent.
+makes a note takes a **`key`**, which the client makes up for each draft:
+20 to 64 letters, digits or hyphens, such as a random UUID. Store it with
+the draft before the first request goes out. The header
+[`Mikao-Connection`](README.md#accounts-in-urls) keeps the draft from
+being posted with the wrong account.
 
 A key belongs to one connection; with another one it posts again.
 Posting, renoting and [scheduling](scheduled.md) share it: use a new one
@@ -193,7 +188,6 @@ Posts a note, a reply or a quote, visible to others at once.
 | Field        | Type          | Meaning                                   |
 |--------------|---------------|-------------------------------------------|
 | `key`        | string        | see [Posting once](#posting-once)         |
-| `connection` | string        | see [Posting once](#posting-once)         |
 | `post`       | [Post](#post) | the content                               |
 
 Answers `201` with a [Posted](#posted).
@@ -208,10 +202,10 @@ blocks the account.
 
 ```http
 POST /api/v1/accounts/alice@misskey.example/notes
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 
 {
   "key": "6d3f1b0c-5a0e-4a53-9a4e-1f0f6c1f7f11",
-  "connection": "01a2bfa9-ad18-7c19-a46f-a513978cf6ed",
   "post": {
     "text": "Mine come next week.", "cw": "", "visibility": "public",
     "recipientIds": [], "localOnly": false, "replyId": "n00001",
@@ -278,7 +272,6 @@ same note several times.
 | Field        | Type   | Meaning                                          |
 |--------------|--------|--------------------------------------------------|
 | `key`        | string | see [Posting once](#posting-once)                |
-| `connection` | string | see [Posting once](#posting-once)                |
 | `visibility` | string | `public`, `home` or `followers`, but not wider than that of the note. Empty for the same as the note has |
 
 Answers `201` with a [Posted](#posted). It has the id of the renote,
@@ -288,10 +281,11 @@ The errors are the same as for a note.
 
 ```http
 POST /api/v1/accounts/alice@misskey.example/notes/n00001/renotes
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 
 {
   "key": "0f7a5f0e-33a7-4a0c-8a55-2b1c5e2a9d10",
-  "connection": "01a2bfa9-ad18-7c19-a46f-a513978cf6ed", "visibility": ""
+  "visibility": ""
 }
 ```
 
@@ -358,6 +352,7 @@ also if the account is a moderator.
 
 ```http
 DELETE /api/v1/accounts/alice@misskey.example/notes/n00004
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 ```
 
 ```http
@@ -373,6 +368,7 @@ Answers `204`.
 
 ```http
 DELETE /api/v1/accounts/alice@misskey.example/renotes/n00005
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 ```
 
 ```http
@@ -400,6 +396,7 @@ in the answer.
 
 ```http
 PUT /api/v1/accounts/alice@misskey.example/notes/n00001/reaction
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 
 {"reaction": ":tulip:"}
 ```
@@ -442,6 +439,7 @@ Answers `200` with a [ChangedNote](#changednote).
 
 ```http
 DELETE /api/v1/accounts/alice@misskey.example/notes/n00001/reaction
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 ```
 
 ```http
@@ -489,6 +487,7 @@ Errors: `already_voted`, `poll_ended`.
 
 ```http
 POST /api/v1/accounts/alice@misskey.example/notes/n00002/votes
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 
 {"choice": 1}
 ```

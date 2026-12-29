@@ -22,6 +22,11 @@ const (
 	accountsAPI  = "/api/v1/accounts/"
 )
 
+// connectionHeader has the id of the connection that a page shows. The account
+// in the URL is another one if somebody else has logged in since, in another
+// tab, who has connected the same account.
+const connectionHeader = "Mikao-Connection"
+
 // accounts turns the account in a URL into a connection of whoever is
 // logged in. Whatever has an account in its URL is registered with page
 // or operation, so that nothing can forget whose it is. Somebody else's
@@ -89,6 +94,9 @@ func (a *accounts) serve(r chi.Router, pattern string, inAnyState bool, load acc
 // /api/v1/accounts/<user>@<host><pattern>. The connection may be in any
 // state, as an operation may be what repairs it; the service refuses the
 // others. Every spelling of the account is accepted.
+//
+// Whatever changes something must say in connectionHeader which connection it
+// is meant for. What only reads may.
 func (a *accounts) operation(r chi.Router, method, pattern string, h connectionHandler) {
 	a.operationWithin(r, apiTimeout, method, pattern, h)
 }
@@ -106,6 +114,10 @@ func (a *accounts) operationWithin(r chi.Router, timeout time.Duration, method, 
 		c, err := a.find(r, login, written)
 		if err != nil {
 			return err
+		}
+		shown := r.Header.Get(connectionHeader)
+		if shown != c.ID.String() && (shown != "" || method != http.MethodGet) {
+			return errOtherConnection
 		}
 		return h(w, r, login, c)
 	})

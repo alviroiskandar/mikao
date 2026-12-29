@@ -19,8 +19,8 @@ import (
 	"mikao/internal/web/pagedata"
 )
 
-func submissionBody(c service.Connection, key, post string) string {
-	return fmt.Sprintf(`{"key":%q,"connection":%q,"post":%s}`, key, c.ID, post)
+func submissionBody(key, post string) string {
+	return fmt.Sprintf(`{"key":%q,"post":%s}`, key, post)
 }
 
 const helloPost = `{"text":"hello","visibility":"home"}`
@@ -28,13 +28,12 @@ const helloPost = `{"text":"hello","visibility":"home"}`
 func TestPostByTheAPI(t *testing.T) {
 	s := newConnectedSite(t)
 	c, _ := s.connect(s.alice, s.server, "ali")
-	other, _ := s.connect(s.alice, s.other, "ali")
 	b := s.browser().login()
 	path := accountsAPI + c.Address() + "/notes"
 	key := service.NewSubmissionKey()
 	var ids []string
 	for range 2 { // The second is the same request again.
-		w := b.send("POST", path, submissionBody(c, key, helloPost))
+		w := b.send("POST", path, submissionBody(key, helloPost))
 		got := readAs[apitypes.Posted](t, w.Body.Bytes())
 		if w.Code != http.StatusCreated || got.Account != c.Address() || got.Note == nil || got.Note.Text != "hello" || got.Note.Visibility != "home" {
 			t.Errorf("got %d %s", w.Code, w.Body)
@@ -44,21 +43,18 @@ func TestPostByTheAPI(t *testing.T) {
 	if posts := s.server.Posts(); len(posts) != 1 || ids[0] != ids[1] || posts[0].ID != ids[0] || len(s.other.Posts()) != 0 {
 		t.Errorf("got %+v and the ids %v", posts, ids)
 	}
-	checkError(t, "another text", b.send("POST", path, submissionBody(c, key, `{"text":"bye","visibility":"home"}`)), http.StatusConflict, "key_used")
+	checkError(t, "another text", b.send("POST", path, submissionBody(key, `{"text":"bye","visibility":"home"}`)), http.StatusConflict, "key_used")
 
-	// The page shows another connection than the URL leads to.
-	checkError(t, "other connection", b.send("POST", path, submissionBody(other, service.NewSubmissionKey(), helloPost)), http.StatusConflict, "other_connection")
-	checkError(t, "no connection", b.send("POST", path, `{"key":"`+service.NewSubmissionKey()+`","post":`+helloPost+`}`), http.StatusConflict, "other_connection")
-	checkError(t, "no key", b.send("POST", path, submissionBody(c, "", helloPost)), http.StatusUnprocessableEntity, "invalid")
+	checkError(t, "no key", b.send("POST", path, submissionBody("", helloPost)), http.StatusUnprocessableEntity, "invalid")
 
 	b.header.Set("Sec-Fetch-Site", "cross-site")
-	checkError(t, "another site", b.send("POST", path, submissionBody(c, service.NewSubmissionKey(), helloPost)), http.StatusForbidden, "cross_origin")
+	checkError(t, "another site", b.send("POST", path, submissionBody(service.NewSubmissionKey(), helloPost)), http.StatusForbidden, "cross_origin")
 	b.header.Set("Sec-Fetch-Site", "same-origin")
 
 	s.server.Fail("notes/create", misskeytest.FakeFailure{Status: http.StatusInternalServerError, After: true})
 	key = service.NewSubmissionKey()
 	for range 2 {
-		checkError(t, "unknown", b.send("POST", path, submissionBody(c, key, helloPost)), http.StatusServiceUnavailable, "outcome_unknown")
+		checkError(t, "unknown", b.send("POST", path, submissionBody(key, helloPost)), http.StatusServiceUnavailable, "outcome_unknown")
 	}
 	if n := len(s.server.Posts()); n != 2 {
 		t.Errorf("%d notes were posted, want 2", n)
@@ -92,7 +88,7 @@ func TestNoteActionsByTheAPI(t *testing.T) {
 	checkError(t, "second vote", b.send("POST", at+"/notes/"+id+"/votes", `{"choice":0}`), http.StatusConflict, "already_voted")
 	checkError(t, "no choice", b.send("POST", at+"/notes/"+id+"/votes", `{}`), http.StatusUnprocessableEntity, "invalid")
 
-	w = b.send("POST", at+"/notes/"+id+"/renotes", submissionBody(c, service.NewSubmissionKey(), "null"))
+	w = b.send("POST", at+"/notes/"+id+"/renotes", submissionBody(service.NewSubmissionKey(), "null"))
 	renote := readAs[apitypes.Posted](t, w.Body.Bytes())
 	if w.Code != http.StatusCreated || renote.Note.Renote.ID != id {
 		t.Errorf("got %d %s", w.Code, w.Body)
@@ -163,8 +159,8 @@ func rawUpload(t *testing.T, s *connectedSite, server *httptest.Server, c servic
 	for name, value := range b.cookies {
 		cookies = append(cookies, name+"="+value)
 	}
-	_, err = fmt.Fprintf(conn, "POST %s%s/files HTTP/1.1\r\nHost: %s\r\nSec-Fetch-Site: same-origin\r\nContent-Type: %s\r\nCookie: %s\r\n%s\r\n\r\n",
-		accountsAPI, c.Address(), server.Listener.Addr(), uploadType, strings.Join(cookies, "; "), length)
+	_, err = fmt.Fprintf(conn, "POST %s%s/files HTTP/1.1\r\nHost: %s\r\nSec-Fetch-Site: same-origin\r\n%s: %s\r\nContent-Type: %s\r\nCookie: %s\r\n%s\r\n\r\n",
+		accountsAPI, c.Address(), server.Listener.Addr(), connectionHeader, c.ID, uploadType, strings.Join(cookies, "; "), length)
 	if err != nil {
 		t.Fatal(err)
 	}

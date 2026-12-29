@@ -127,7 +127,7 @@ var apiErrors = []struct {
 	{errTooLarge, http.StatusRequestEntityTooLarge, "too_large", "The request is too large."},
 	{errOriginUnknown, http.StatusBadRequest, "origin_unknown", "mikao does not know its own address. Whoever runs it has to set MIKAO_ORIGIN."},
 	{errMiAuthEnded, http.StatusConflict, "miauth_ended", "This approval is not valid any more, or another user of mikao asked for it. Please begin again."},
-	{errOtherConnection, http.StatusConflict, "other_connection", "This page does not belong to an account of yours any more, so nothing was sent now. Please load it again."},
+	{errOtherConnection, http.StatusConflict, "other_connection", "This page does not belong to an account of yours any more, so nothing was changed. Please load it again."},
 	{errUploadType, http.StatusUnsupportedMediaType, "media_type", "A file must be sent with the type application/octet-stream."},
 	{errNoLength, http.StatusLengthRequired, "length_required", "The size of the file must be sent with it."},
 	{errUploadBroken, http.StatusBadRequest, "upload_broken", "The upload broke off. Please try again."},

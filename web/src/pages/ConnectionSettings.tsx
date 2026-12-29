@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { accountPath, explain, hueOf, useAccounts } from "../accounts";
-import { send } from "../api";
+import { send, sendAs } from "../api";
 import {
   ActionButton,
   Confirmation,
@@ -94,7 +94,7 @@ function Item({ connection, tell }: { connection: Connection; tell: Tell }) {
   const address = { address: account };
   // Nothing but waiting helps then.
   const locked = disabledBy === "administrator";
-  const path = `/accounts/${account}`;
+  const shown = shownBy(connection);
   return (
     <section
       className={`connection ${hueOf(connection, all)}`}
@@ -144,7 +144,11 @@ function Item({ connection, tell }: { connection: Connection; tell: Tell }) {
                 <ActionButton
                   title={`Check ${account}`}
                   action={async () => {
-                    const now = await send<Connection>("POST", `${path}/check`);
+                    const now = await sendAs<Connection>(
+                      shown,
+                      "POST",
+                      "/check",
+                    );
                     tell(
                       now.state === "active"
                         ? `The server accepts the access token of ${account}.`
@@ -160,7 +164,7 @@ function Item({ connection, tell }: { connection: Connection; tell: Tell }) {
                 <ActionButton
                   title={`Enable ${account}`}
                   action={async () => {
-                    await send("POST", `${path}/enable`);
+                    await sendAs(shown, "POST", "/enable");
                     tell(`${account} is enabled.`);
                   }}
                 >
@@ -171,7 +175,7 @@ function Item({ connection, tell }: { connection: Connection; tell: Tell }) {
                 <ActionButton
                   title={`Disable ${account}`}
                   action={async () => {
-                    await send("POST", `${path}/disable`);
+                    await sendAs(shown, "POST", "/disable");
                     tell(`${account} is disabled.`);
                   }}
                 >
@@ -189,6 +193,8 @@ function Item({ connection, tell }: { connection: Connection; tell: Tell }) {
   );
 }
 
+const shownBy = ({ id, account }: Connection) => ({ id, address: account });
+
 /** On these servers mikao has what it asked for, and can ask for more. */
 const lacksApproval = ({ software, permissions }: Connection) =>
   software === "mastodon" && permissions.missing.length > 0;
@@ -202,9 +208,10 @@ function Remove({ connection, tell }: { connection: Connection; tell: Tell }) {
       destroys
       question={`Remove ${account}?`}
       action={async () => {
-        const gone = await send<Connection & { keyRevoked: boolean }>(
+        const gone = await sendAs<Connection & { keyRevoked: boolean }>(
+          shownBy(connection),
           "DELETE",
-          `/accounts/${account}`,
+          "",
         );
         tell(
           <>
@@ -227,11 +234,9 @@ function Remove({ connection, tell }: { connection: Connection; tell: Tell }) {
 /** Sends the browser to the server, which sends it back afterwards. */
 async function beginMiAuth(
   leave: (href: string) => void,
-  path: string,
-  body?: object,
+  begun: Promise<{ url: string }>,
 ) {
-  const { url } = await send<{ url: string }>("POST", path, body);
-  leave(url);
+  leave((await begun).url);
 }
 
 function ReplaceKey({
@@ -261,7 +266,9 @@ function ReplaceKey({
       <p>
         <ActionButton
           title={`Approve mikao again for ${account}`}
-          action={() => beginMiAuth(leave, `/accounts/${account}/miauth`)}
+          action={() =>
+            beginMiAuth(leave, sendAs(shownBy(connection), "POST", "/miauth"))
+          }
         >
           <ShieldCheck />
           Approve mikao again on {host}
@@ -276,9 +283,10 @@ function ReplaceKey({
           label="Use this token"
           icon={<Save />}
           submit={async (values, form) => {
-            const now = await send<Connection & { oldKeyRevoked: boolean }>(
+            const now = await sendAs<Connection & { oldKeyRevoked: boolean }>(
+              shownBy(connection),
               "PUT",
-              `/accounts/${account}/key`,
+              "/key",
               { key: values.get("key") },
             );
             form.reset();
@@ -347,7 +355,7 @@ function Connect({ tell }: { tell: Tell }) {
         submit={(values) => {
           const server = values.get("server");
           return connect(server, "Continue on the server", () =>
-            beginMiAuth(leave, "/me/miauth", { server }),
+            beginMiAuth(leave, send("POST", "/me/miauth", { server })),
           );
         }}
       >

@@ -178,14 +178,20 @@ test("a double click posts once, and so does a repeated request", async ({
   const request = await sent;
   // As a proxy might, or a browser after a lost connection.
   const again = await page.evaluate(
-    async ([url, body]) => {
-      const headers = { "Content-Type": "application/json" };
+    async ([url, headers, body]) => {
       const answers = [1, 2, 3].map(() =>
         fetch(url, { method: "POST", headers, body }),
       );
       return (await Promise.all(answers)).map(({ status }) => status);
     },
-    [request.url(), request.postData() ?? ""] as const,
+    [
+      request.url(),
+      {
+        "Content-Type": "application/json",
+        "Mikao-Connection": request.headers()["mikao-connection"] ?? "",
+      },
+      request.postData() ?? "",
+    ] as const,
   );
   expect(again).toEqual([201, 201, 201]);
   expect(await postsBy(account)).toHaveLength(1);

@@ -13,6 +13,7 @@ import type {
   ReadMark,
   View,
 } from "../src/pagedata.gen";
+import { checkConnection } from "./connection";
 import { accounts, bobOf, connection, reader } from "./pages";
 
 const alice = accounts[0] as Account;
@@ -97,6 +98,7 @@ beforeEach(() => {
   vi.stubGlobal("scrollTo", vi.fn());
   vi.stubGlobal("scrollBy", vi.fn());
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    checkConnection(url, init);
     asked.push(init?.body ? `${url} ${init.body}` : url);
     const answer = answers[url];
     if (answer === undefined) throw new Error(`unexpected: ${url}`);

@@ -24,7 +24,6 @@ that is no error.
 | Field        | Type   | Meaning                                          |
 |--------------|--------|--------------------------------------------------|
 | `key`        | string | of the draft, see [Posting once](writing.md#posting-once) |
-| `connection` | string | see [Posting once](writing.md#posting-once)      |
 | `at`         | time   | when to post it: at most 366 days ahead, and at most 5 minutes ago, which means at once |
 | `post`       | [Post](writing.md#post) | the content                     |
 | `files`      | list of [ScheduledFile](#scheduledfile) | describes those in `fileIds` of `post`, in the same order |
@@ -43,10 +42,10 @@ note](writing.md#post-apiv1accountsaccountnotes).
 
 ```http
 POST /api/v1/accounts/alice@misskey.example/scheduled
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 
 {
   "key": "b8a3d2e4-91a5-4c1b-8f63-7d0e5c2b9a44",
-  "connection": "01a2bfa9-ad18-7c19-a46f-a513978cf6ed",
   "at": "2027-01-01T12:00:00Z",
   "post": {
     "text": "See you at the market!", "cw": "", "visibility": "home",
@@ -104,6 +103,7 @@ Answers `200` with the [ScheduledPost](#scheduledpost).
 
 ```http
 PUT /api/v1/accounts/alice@misskey.example/scheduled/01a2bfa9-b014-7081-9ad8-6ae28270d344
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 
 {
   "version": 1, "at": "2027-01-01T15:30:00Z",
@@ -160,6 +160,7 @@ Answers `200` with the [ScheduledPost](#scheduledpost).
 
 ```http
 DELETE /api/v1/accounts/alice@misskey.example/scheduled/01a2bfa9-b014-7081-9ad8-6ae28270d344?version=2
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 ```
 
 ```http
@@ -188,6 +189,7 @@ Answers `200` with the [ScheduledPost](#scheduledpost), which is
 
 ```http
 POST /api/v1/accounts/alice@misskey.example/scheduled/01a2bfa9-b27b-7b70-883a-2070d52a2f1f/retry
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 
 {"version": 2}
 ```
@@ -227,6 +229,7 @@ the user knows of the problem `other_audience` of a `posted` one.
 
 ```http
 POST /api/v1/accounts/alice@misskey.example/scheduled/01a2bfa9-c6e4-7f33-b506-329ce1c66fe4/resolve
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 
 {"version": 2, "posted": true}
 ```

@@ -19,14 +19,8 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
-import {
-  accountApi,
-  accountStorage,
-  explain,
-  problemOf,
-  useAccounts,
-} from "../accounts";
-import { ApiError, send } from "../api";
+import { accountStorage, explain, problemOf, useAccounts } from "../accounts";
+import { ApiError, sendAs } from "../api";
 import { ActionButton, ConfirmButton, Problem } from "../Form";
 import { Link, useNavigate } from "../Link";
 import { useAccountPages } from "../notes/account";
@@ -187,14 +181,14 @@ function Item({ post, account, usable, tell }: ItemProps) {
   const pages = useAccountPages();
   const { reload } = useNavigate();
   const { id, state, at, version, problem, retryAt } = post;
-  const path = `${accountApi(account)}/scheduled/${id}`;
+  const path = `/scheduled/${id}`;
   const when = new Date(at).getTime();
   const now = useNow();
 
   async function act(method: "POST" | "DELETE", to: string, body?: object) {
     tell("");
     try {
-      await send(method, path + to, body);
+      await sendAs(account, method, path + to, body);
     } catch (error) {
       // The scheduler or another tab was faster. The page shows with what.
       if (

@@ -174,6 +174,42 @@ func TestAccountsOfOthers(t *testing.T) {
 	}
 }
 
+// Two users of one browser can have connected the same account. A page that the
+// first one has left open must not act on what belongs to the second.
+func TestPagesOfAnotherConnection(t *testing.T) {
+	s := newConnectedSite(t)
+	bob := s.add("bob", authz.User)
+	mine, _ := s.connect(s.alice, s.server, "ali")
+	theirs, _ := s.connect(bob, s.server, "ali")
+	b := s.browser().loginAs("bob")
+	changes := 0
+	err := chi.Walk(s.Handler.(chi.Routes), func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
+		if !strings.HasPrefix(route, accountsAPI) || method == "HEAD" || method == "OPTIONS" || strings.HasSuffix(route, "/stream") {
+			return nil
+		}
+		path := strings.NewReplacer("{account}", mine.Address(), "{id}", uuid.New().String()).Replace(route)
+		asked := len(s.server.Calls())
+		b.header.Set(connectionHeader, mine.ID.String())
+		checkError(t, method+" "+route, b.send(method, path, "{}"), http.StatusConflict, "other_connection")
+		if method != http.MethodGet {
+			changes++
+			b.header.Set(connectionHeader, "")
+			checkError(t, method+" "+route+" without a connection", b.send(method, path, "{}"), http.StatusConflict, "other_connection")
+		}
+		if calls := s.server.Calls()[asked:]; len(calls) > 0 {
+			t.Errorf("%s %s: the server was asked %v", method, route, calls)
+		}
+		return nil
+	})
+	if err != nil || changes < 20 {
+		t.Errorf("%d changes, %v", changes, err)
+	}
+	b.header.Set(connectionHeader, theirs.ID.String())
+	if w := b.send("POST", accountsAPI+theirs.Address()+"/disable", ""); w.Code != http.StatusOK && w.Code != http.StatusNoContent {
+		t.Errorf("their own page: got %d %s", w.Code, w.Body)
+	}
+}
+
 func TestUnusableAccounts(t *testing.T) {
 	s := newConnectedSite(t)
 	owner, commandLine := service.AsUser(s.alice.ID), service.AsCommandLine("test")

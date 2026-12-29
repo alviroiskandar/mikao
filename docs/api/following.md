@@ -83,6 +83,7 @@ Errors: `blocked`, `blocking`, `server_blocked`, `user_moved`,
 
 ```http
 POST /api/v1/accounts/alice@misskey.example/users/idbob/follow
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 ```
 
 ```http
@@ -120,6 +121,7 @@ Answers `200` with a [FollowChange](#followchange).
 
 ```http
 DELETE /api/v1/accounts/alice@misskey.example/users/idbob/follow
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 ```
 
 ```http
@@ -158,6 +160,7 @@ Answers `200` with a [FollowChange](#followchange).
 
 ```http
 DELETE /api/v1/accounts/alice@misskey.example/users/iderin/follow-request
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 ```
 
 ```http
@@ -232,6 +235,7 @@ to any more, also because it was answered before.
 
 ```http
 POST /api/v1/accounts/alice@misskey.example/follow-requests/iddave/accept
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 ```
 
 ```http
@@ -246,6 +250,7 @@ Answers `204`. The error is the same.
 
 ```http
 POST /api/v1/accounts/alice@misskey.example/follow-requests/iderin/reject
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 ```
 
 ```http

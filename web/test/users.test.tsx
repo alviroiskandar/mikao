@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { noteWith } from "../samples/notes";
 import { App } from "../src/App";
 import type { Page, Profile, View } from "../src/pagedata.gen";
+import { checkConnection } from "./connection";
 import { accounts, bobOf, profileWith, reader, relation } from "./pages";
 
 const alice = accounts[0] as View["accounts"][0];
@@ -48,6 +49,7 @@ async function open(view: View) {
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    checkConnection(url, init);
     const request = `${init?.method ?? "GET"} ${url}`;
     asked(request);
     const answer = answers[request];

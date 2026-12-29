@@ -1,5 +1,5 @@
-import { accountApi, useAccounts } from "../accounts";
-import { ApiError, send } from "../api";
+import { useAccounts } from "../accounts";
+import { ApiError, sendAs } from "../api";
 import type {
   Account,
   ChangedNote,
@@ -8,9 +8,6 @@ import type {
   Reaction,
 } from "../pagedata.gen";
 import { useReportNote } from "./changes";
-
-const noteApi = (account: Account, id: string) =>
-  `${accountApi(account)}/notes/${encodeURIComponent(id)}`;
 
 /** Whether an account has written a note. Names are not case-sensitive. */
 export const isOwn = ({ author }: Note, { address }: Account) =>
@@ -76,7 +73,7 @@ export function useNoteWrites(note: Note) {
   const { current } = useAccounts();
   const report = useReportNote();
   if (!current?.can.write) return null;
-  const path = noteApi(current, note.id);
+  const path = `/notes/${encodeURIComponent(note.id)}`;
 
   async function change(expected: Note, ask: () => Promise<ChangedNote>) {
     report(note.id, expected);
@@ -95,26 +92,30 @@ export function useNoteWrites(note: Note) {
     react: (reaction: string, url: string) =>
       change(
         withReaction(note, { reaction: reaction.replace(/:$/, "@.:"), url }),
-        () => send("PUT", `${path}/reaction`, { reaction }),
+        () => sendAs(current, "PUT", `${path}/reaction`, { reaction }),
       ),
     unreact: () =>
       change(withReaction(note, null), () =>
-        send("DELETE", `${path}/reaction`),
+        sendAs(current, "DELETE", `${path}/reaction`),
       ),
     /** Shows only when it is done, as it cannot be taken back. */
     async vote(choice: number) {
-      const { note: now } = await send<ChangedNote>("POST", `${path}/votes`, {
-        choice,
-      });
+      const { note: now } = await sendAs<ChangedNote>(
+        current,
+        "POST",
+        `${path}/votes`,
+        {
+          choice,
+        },
+      );
       report(note.id, now ?? withVote(note, choice));
     },
     /** key must stay the same until it is known whether it was renoted. */
     async renote(key: string) {
       let posted: Posted;
       try {
-        posted = await send<Posted>("POST", `${path}/renotes`, {
+        posted = await sendAs<Posted>(current, "POST", `${path}/renotes`, {
           key,
-          connection: current.id,
         });
       } catch (error) {
         if (error instanceof ApiError && error.code in unclearRenote) {
@@ -127,15 +128,15 @@ export function useNoteWrites(note: Note) {
     },
     /** Takes back a renote of the note, by the id of the renote. */
     async takeBack(renoteId: string) {
-      const renotes = `${accountApi(current)}/renotes`;
-      await send("DELETE", `${renotes}/${encodeURIComponent(renoteId)}`);
+      const renote = `/renotes/${encodeURIComponent(renoteId)}`;
+      await sendAs(current, "DELETE", renote);
       report(note.id, {
         ...note,
         renotesCount: Math.max(note.renotesCount - 1, 0),
       });
       report(renoteId, null);
     },
-    remove: () => send("DELETE", path),
+    remove: () => sendAs(current, "DELETE", path),
     reportRemoved: () => report(note.id, null),
     reportReply: () =>
       report(note.id, { ...note, repliesCount: note.repliesCount + 1 }),

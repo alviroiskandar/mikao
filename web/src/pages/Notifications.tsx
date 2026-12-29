@@ -10,8 +10,8 @@ import {
 } from "lucide-react";
 import { useContext, useEffect, useRef, useState } from "react";
 
-import { accountApi, useAccounts } from "../accounts";
-import { ApiError, send } from "../api";
+import { useAccounts } from "../accounts";
+import { ApiError, sendAs } from "../api";
 import { ActionButton, LoadLink } from "../Form";
 import { useKept } from "../kept";
 import { Link, useNavigate } from "../Link";
@@ -102,9 +102,10 @@ export function Notifications({ data }: { data: Data }) {
       const asked = latest.current.newest;
       if (current === null) return "all";
       const query = asked === null ? "" : `?since=${encodeURIComponent(asked)}`;
-      const found = await send<NotificationPage>(
+      const found = await sendAs<NotificationPage>(
+        current,
         "GET",
-        `${accountApi(current)}/notifications${query}`,
+        `/notifications${query}`,
       );
       const fits = addNew((last) => ({
         ...withNewer(last, found, asked),
@@ -137,9 +138,10 @@ export function Notifications({ data }: { data: Data }) {
   async function mark() {
     if (current === null) return;
     const seen = list.newest;
-    const { marked, newer, unchecked } = await send<ReadMark>(
+    const { marked, newer, unchecked } = await sendAs<ReadMark>(
+      current,
       "POST",
-      `${accountApi(current)}/notifications/read`,
+      `/notifications/read`,
       { seen: seen ?? "" },
     );
     const arrived = newer.items.length;
@@ -182,9 +184,10 @@ export function Notifications({ data }: { data: Data }) {
 
   async function load(asked: string) {
     if (current === null) return;
-    const found = await send<NotificationPage>(
+    const found = await sendAs<NotificationPage>(
+      current,
       "GET",
-      `${accountApi(current)}/notifications?until=${encodeURIComponent(asked)}`,
+      `/notifications?until=${encodeURIComponent(asked)}`,
     );
     setKept((last) =>
       withOlder(last.data === data ? last : list, found, asked),

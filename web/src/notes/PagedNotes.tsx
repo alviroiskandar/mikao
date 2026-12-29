@@ -6,8 +6,8 @@ import {
 } from "lucide-react";
 import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 
-import { accountApi, useAccounts } from "../accounts";
-import { send } from "../api";
+import { useAccounts } from "../accounts";
+import { sendAs } from "../api";
 import { LoadLink } from "../Form";
 import { useKept } from "../kept";
 import { Link, useNavigate } from "../Link";
@@ -93,7 +93,7 @@ export function PagedNotes({
 
   async function ask(query: string): Promise<NotePage> {
     if (current === null) return { items: [], next: null, newer: null };
-    return send<NotePage>("GET", accountApi(current) + source + query);
+    return sendAs<NotePage>(current, "GET", source + query);
   }
 
   // What one comes back to stays as one left it, until one asks for more.

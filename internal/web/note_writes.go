@@ -80,17 +80,6 @@ func (n *noteWrites) emojis(w http.ResponseWriter, r *http.Request, login servic
 type submission struct {
 	// Key is made up by the page for this one note; see service.Post.
 	Key string `json:"key"`
-	// Connection is the id of the one that the page shows. The account in
-	// the URL is another one if somebody else has logged in since, in
-	// another tab, who has connected an account of the same name.
-	Connection string `json:"connection"`
-}
-
-func (s submission) check(c service.Connection) error {
-	if s.Connection != c.ID.String() {
-		return errOtherConnection
-	}
-	return nil
 }
 
 func (n *noteWrites) post(w http.ResponseWriter, r *http.Request, login service.Login, c service.Connection) error {
@@ -99,9 +88,6 @@ func (n *noteWrites) post(w http.ResponseWriter, r *http.Request, login service.
 		Post service.Post `json:"post"`
 	}
 	if err := decode(w, r, &input); err != nil {
-		return err
-	}
-	if err := input.check(c); err != nil {
 		return err
 	}
 	posted, err := n.service.Post(r.Context(), login.Actor(), c.ID, input.Key, input.Post)
@@ -117,9 +103,6 @@ func (n *noteWrites) renote(w http.ResponseWriter, r *http.Request, login servic
 		Visibility misskey.Visibility `json:"visibility"`
 	}
 	if err := decode(w, r, &input); err != nil {
-		return err
-	}
-	if err := input.check(c); err != nil {
 		return err
 	}
 	posted, err := n.service.Renote(r.Context(), login.Actor(), c.ID, input.Key, chi.URLParam(r, "id"), input.Visibility)

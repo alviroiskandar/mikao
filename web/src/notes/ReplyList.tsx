@@ -1,5 +1,5 @@
-import { accountApi, useAccounts } from "../accounts";
-import { send } from "../api";
+import { useAccounts } from "../accounts";
+import { sendAs } from "../api";
 import { LoadLink } from "../Form";
 import { useKept } from "../kept";
 import { Link } from "../Link";
@@ -32,8 +32,12 @@ export function ReplyList({ to, given, depth }: Props) {
 
   async function load(after: string) {
     if (current === null) return;
-    const path = `${accountApi(current)}/notes/${encodeURIComponent(to.id)}`;
-    const found = await send<Replies>("GET", `${path}/replies${after}`);
+    const path = `/notes/${encodeURIComponent(to.id)}`;
+    const found = await sendAs<Replies>(
+      current,
+      "GET",
+      `${path}/replies${after}`,
+    );
     const known = new Set(replies?.items.map(({ note }) => note.id));
     const fresh = found.items.filter(({ note }) => !known.has(note.id));
     const items = [...(replies?.items ?? []), ...fresh];

@@ -127,6 +127,7 @@ be repeated without harm.
 
 ```http
 POST /api/v1/accounts/alice@misskey.example/notifications/read
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 
 {"seen": "m00002"}
 ```

@@ -1,6 +1,6 @@
 import { Check, UserRoundMinus, UserRoundPlus, X } from "lucide-react";
-import { accountApi, useAccounts } from "../accounts";
-import { ApiError, send } from "../api";
+import { useAccounts } from "../accounts";
+import { ApiError, sendAs } from "../api";
 import { ActionButton, ConfirmButton } from "../Form";
 import { useNavigate } from "../Link";
 import { NeedsApproval, useLacks } from "../NeedsApproval";
@@ -33,10 +33,7 @@ export function FollowButton({ profile, changed }: FollowProps) {
   const change = async (method: "POST" | "DELETE", what: string) => {
     const path = `/users/${encodeURIComponent(user.id)}/${what}`;
     try {
-      const after = await send<FollowChange>(
-        method,
-        accountApi(current) + path,
-      );
+      const after = await sendAs<FollowChange>(current, method, path);
       // It was changed, but how it is now has to be asked for again.
       if (after.profile === null) reload();
       else changed(after.profile);
@@ -104,7 +101,7 @@ export function AnswerButtons({ userId, acct, answered }: AnswerProps) {
   async function answer(how: Answer) {
     if (current === null) return;
     const path = `/follow-requests/${encodeURIComponent(userId)}/${how}`;
-    await send("POST", accountApi(current) + path);
+    await sendAs(current, "POST", path);
     answered(how);
   }
   return (

@@ -269,6 +269,7 @@ disabled is not checked.
 
 ```http
 POST /api/v1/accounts/alice@misskey.example/check
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 ```
 
 ```http
@@ -305,6 +306,7 @@ disabled.
 
 ```http
 POST /api/v1/accounts/alice@misskey.example/disable
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 ```
 
 ```http
@@ -340,6 +342,7 @@ enabled.
 
 ```http
 POST /api/v1/accounts/alice@misskey.example/enable
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 ```
 
 ```http
@@ -375,6 +378,7 @@ administrator has disabled the connection.
 
 ```http
 POST /api/v1/accounts/alice@misskey.example/miauth
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 ```
 
 ```http
@@ -403,6 +407,7 @@ harm.
 
 ```http
 PUT /api/v1/accounts/alice@misskey.example/key
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 
 {"key": "..."}
 ```
@@ -443,6 +448,7 @@ came, a second request answers 404 once the connection is gone.
 
 ```http
 DELETE /api/v1/accounts/dave@misskey.example
+Mikao-Connection: 01a2bfa9-b07e-7775-b6ea-9acc69707820
 ```
 
 ```http
@@ -474,7 +480,7 @@ DELETE /api/v1/accounts/dave@misskey.example
 
 | Field         | Type           | Meaning                                 |
 |---------------|----------------|-----------------------------------------|
-| `id`          | string         | of the connection. Operations that make a note take it as `connection` |
+| `id`          | string         | of the connection, for the header [`Mikao-Connection`](README.md#accounts-in-urls) |
 | `owner`       | [Owner](#owner) | the user of mikao                      |
 | `software`    | string         | what the server runs. One of `misskey` and `mastodon`. Forks of Misskey count as `misskey` |
 | `account`     | string         | `<user>@<host>`, as in URLs             |

@@ -186,7 +186,7 @@ test("a renote names the account, and is sent once", async () => {
   );
   await confirmIt();
   const [first, second] = asked.map(({ body }) => body);
-  expect(first).toEqual({ key: expect.any(String), connection: "1" });
+  expect(first).toEqual({ key: expect.any(String) });
   expect(second).toEqual(first);
   expect(text()).toContain("It is public now.");
   expect(text()).toContain("2 renotes");

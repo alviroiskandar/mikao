@@ -70,7 +70,6 @@ const button = "Post as alice@misskey.example";
 
 interface Sent {
   key: string;
-  connection: string;
   post: { text: string; [name: string]: unknown };
 }
 const sent = () =>
@@ -94,7 +93,6 @@ test("a note is posted from the account that the composer names", async () => {
   expect(sent()).toEqual([
     {
       key: expect.stringMatching(/^[0-9a-f-]{36}$/),
-      connection: "1",
       post: {
         text: "hello",
         cw: "",
@@ -570,6 +568,7 @@ test("files are uploaded one by one, described, and posted by their ids", async 
   const [first] = FakeRequest.all as [FakeRequest];
   expect(first.url).toBe(`POST ${api}/files`);
   expect(first.headers).toEqual({
+    "Mikao-Connection": "1",
     "Content-Type": "application/octet-stream",
     "Content-Disposition":
       "attachment; filename*=UTF-8''%E5%86%99%20%27a%27.png",

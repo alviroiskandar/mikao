@@ -114,6 +114,9 @@ func (b *browser) send(method, path, body string) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(method, path, strings.NewReader(body))
 	r.RemoteAddr = b.address
 	r.Header.Set("Content-Type", "application/json")
+	if id := b.connectionAt(path); id != "" && method != http.MethodGet {
+		r.Header.Set(connectionHeader, id)
+	}
 	maps.Copy(r.Header, b.header)
 	for name, value := range b.cookies {
 		r.AddCookie(&http.Cookie{Name: name, Value: value})
@@ -128,6 +131,28 @@ func (b *browser) send(method, path, body string) *httptest.ResponseRecorder {
 		}
 	}
 	return w
+}
+
+// connectionAt returns the id of the connection that an operation is about, as
+// a page of it would know it, or nothing.
+func (b *browser) connectionAt(path string) string {
+	b.site.t.Helper()
+	if !strings.HasPrefix(path, accountsAPI) {
+		return ""
+	}
+	written, _ := accountIn(path, accountsAPI)
+	written, _, _ = strings.Cut(written, "?")
+	r := httptest.NewRequest(http.MethodGet, accountsAPI+written, nil)
+	for name, value := range b.cookies {
+		r.AddCookie(&http.Cookie{Name: name, Value: value})
+	}
+	w := httptest.NewRecorder()
+	b.site.ServeHTTP(w, r)
+	var connection struct{ ID string }
+	if w.Code == http.StatusOK {
+		_ = json.Unmarshal(w.Body.Bytes(), &connection)
+	}
+	return connection.ID
 }
 
 func object(pairs ...string) string {

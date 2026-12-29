@@ -10,6 +10,7 @@ import type {
   Page,
   View,
 } from "../src/pagedata.gen";
+import { checkConnection } from "./connection";
 import { connection, managed, noAccounts, reader } from "./pages";
 
 let root: Root;
@@ -78,6 +79,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  for (const [url, init] of fetched.mock.calls) checkConnection(`${url}`, init);
   await act(async () => root.unmount());
   vi.resetAllMocks();
   sessionStorage.clear();

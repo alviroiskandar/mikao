@@ -1,6 +1,7 @@
-import { forgetAccounts } from "./accounts";
+import { accountApi, forgetAccounts } from "./accounts";
+import type { Account } from "./pagedata.gen";
 
-/** Why a request to the JSON API failed; docs/design/06-web.md. */
+/** Why a request to the JSON API failed; docs/api/README.md. */
 export class ApiError extends Error {
   constructor(
     readonly code: string,
@@ -18,13 +19,15 @@ export async function send<T = void>(
   method: "GET" | "POST" | "PUT" | "DELETE",
   path: string,
   body?: object,
+  headers?: Record<string, string>,
 ): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {
       method,
+      ...(headers && { headers }),
       ...(body && {
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...headers },
         body: JSON.stringify(body),
       }),
     });
@@ -34,6 +37,25 @@ export async function send<T = void>(
   if (response.status === 204) return undefined as T;
   return answerOf(response.status, await response.text().catch(() => ""));
 }
+
+/** The account that a page shows, whoever is logged in by now. */
+type Shown = Pick<Account, "id" | "address">;
+
+/**
+ * Tells which connection a request is meant for. If somebody else has logged in
+ * since, who has connected the same account, the address leads to theirs. mikao
+ * refuses the request then.
+ */
+const connectionOf = ({ id }: Shown) => ({ "Mikao-Connection": id });
+
+/** Is send for an operation of an account; path is what follows it. */
+export const sendAs = <T = void>(
+  account: Shown,
+  method: Parameters<typeof send>[0],
+  path: string,
+  body?: object,
+): Promise<T> =>
+  send(method, accountApi(account) + path, body, connectionOf(account));
 
 function answerOf<T>(status: number, text: string): T {
   let error: { code: string; message: string };
@@ -59,10 +81,11 @@ interface Upload {
 }
 
 /**
- * Sends a file as the body of a request. fetch does not tell how far it has
+ * Sends a file as the body of a request of an account. fetch does not tell how far it has
  * got.
  */
 export function sendFile<T>(
+  account: Shown,
   path: string,
   file: File,
   { progress, signal }: Upload,
@@ -70,7 +93,10 @@ export function sendFile<T>(
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     const cancel = () => request.abort();
-    request.open("POST", `/api/v1${path}`);
+    request.open("POST", `/api/v1${accountApi(account)}${path}`);
+    for (const [name, value] of Object.entries(connectionOf(account))) {
+      request.setRequestHeader(name, value);
+    }
     request.setRequestHeader("Content-Type", "application/octet-stream");
     request.setRequestHeader(
       "Content-Disposition",

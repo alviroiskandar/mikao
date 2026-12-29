@@ -14,8 +14,8 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Acting } from "../Acting";
-import { accountApi, useAccounts } from "../accounts";
-import { ApiError, send } from "../api";
+import { useAccounts } from "../accounts";
+import { ApiError, sendAs } from "../api";
 import { ActionButton, Problem, useReady } from "../Form";
 import { Address } from "../frame/AccountSwitcher";
 import type {
@@ -179,9 +179,10 @@ function Fields({
         sensitive,
         file: same
           ? file
-          : await send<NoteFile>(
+          : await sendAs<NoteFile>(
+              account,
               "PUT",
-              `${accountApi(account)}/files/${encodeURIComponent(file.id)}`,
+              `/files/${encodeURIComponent(file.id)}`,
               { description, sensitive },
             ),
       });
@@ -191,27 +192,32 @@ function Fields({
 
   /** Asks mikao to do with the draft what its author wants. */
   async function ask(sending: Draft, at: Date | null) {
-    const base = accountApi(account);
     if (edited && at) {
       const { id, version } = edited;
       const plan = planOf(sending, target, at);
-      const answer = await send<ScheduledPost>(
+      const answer = await sendAs<ScheduledPost>(
+        account,
         "PUT",
-        `${base}/scheduled/${id}`,
+        `/scheduled/${id}`,
         { version, ...plan },
       );
       return () => scheduled(answer);
     }
-    const which = { key: sending.key, connection: account.id };
+    const { key } = sending;
     if (at) {
-      const answer = await send<ScheduledPost>("POST", `${base}/scheduled`, {
-        ...which,
-        ...planOf(sending, target, at),
-      });
+      const answer = await sendAs<ScheduledPost>(
+        account,
+        "POST",
+        "/scheduled",
+        {
+          key,
+          ...planOf(sending, target, at),
+        },
+      );
       return () => scheduled(answer);
     }
-    const answer = await send<Posted>("POST", `${base}/notes`, {
-      ...which,
+    const answer = await sendAs<Posted>(account, "POST", "/notes", {
+      key,
       post: postOf(sending, target),
     });
     return () => posted(answer);
@@ -625,9 +631,10 @@ function Recipients({ account, target, chosen, change }: RecipientsProps) {
   async function add() {
     if (name.trim() === "") return;
     const query = `?name=${encodeURIComponent(name)}`;
-    const { id, username, host } = await send<MisskeyUser>(
+    const { id, username, host } = await sendAs<MisskeyUser>(
+      account,
       "GET",
-      `${accountApi(account)}/recipients${query}`,
+      `/recipients${query}`,
     );
     if (!chosen.some((user) => user.id === id)) {
       change([...chosen, { id, username, host }]);

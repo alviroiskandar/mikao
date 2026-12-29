@@ -1,8 +1,8 @@
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { accountApi, useAccounts } from "../accounts";
-import { ApiError, send } from "../api";
+import { useAccounts } from "../accounts";
+import { ApiError, sendAs } from "../api";
 import { Problem } from "../Form";
 import type {
   Composer as ComposerData,
@@ -33,14 +33,12 @@ export function ComposeHere({
   const { current } = useAccounts();
   const [composer, setComposer] = useState<ComposerData | null>(null);
   const [error, setError] = useState("");
-  const source =
-    current &&
-    `${accountApi(current)}/composer?${quote ? "quote" : "reply"}=${encodeURIComponent(noteId)}`;
+  const source = `/composer?${quote ? "quote" : "reply"}=${encodeURIComponent(noteId)}`;
 
   useEffect(() => {
-    if (source === null) return;
+    if (current === null) return;
     let gone = false;
-    send<ComposerData>("GET", source).then(
+    sendAs<ComposerData>(current, "GET", source).then(
       (found) => gone || setComposer(found),
       (caught) => {
         if (gone) return;
@@ -52,7 +50,7 @@ export function ComposeHere({
     return () => {
       gone = true;
     };
-  }, [source]);
+  }, [current, source]);
 
   return (
     <div className="composer-place">

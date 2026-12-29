@@ -1,8 +1,8 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useContext } from "react";
 
-import { accountApi, useAccounts } from "../accounts";
-import { send } from "../api";
+import { useAccounts } from "../accounts";
+import { sendAs } from "../api";
 import { LoadLink } from "../Form";
 import { useKept } from "../kept";
 import { Link } from "../Link";
@@ -34,9 +34,10 @@ export function usePaged<T extends { user: MisskeyUser }>(
   async function load() {
     const asked = list.next;
     if (current === null || asked === null) return;
-    const found = await send<Part<T>>(
+    const found = await sendAs<Part<T>>(
+      current,
       "GET",
-      `${accountApi(current)}${source}?after=${encodeURIComponent(asked)}`,
+      `${source}?after=${encodeURIComponent(asked)}`,
     );
     setKept((last) => {
       const now = last.page === page ? last.list : page;

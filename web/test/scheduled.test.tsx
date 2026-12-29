@@ -94,7 +94,6 @@ test("a note is scheduled for the time that the clocks show here", async () => {
   expect(sent(`POST ${api}/scheduled`)).toEqual([
     {
       key: expect.stringMatching(/^[0-9a-f-]{36}$/),
-      connection: "1",
       at: "2027-10-31T01:30:00.000Z",
       post: expect.objectContaining({ text: "later" }),
       files: [],

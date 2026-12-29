@@ -174,9 +174,12 @@ Unicode.
   nobody has connected. That holds for administrators as well.
 - Two users can have connected the same account. If the browser has
   changed hands since the page was loaded, the same URL means the
-  connection of the other user. So operations that make a note also take
-  the id of the [connection](connections.md#connection), and so does the
-  stream.
+  connection of the other user. So every operation of an account but
+  `GET` takes the header `Mikao-Connection` with the `id` of the
+  [connection](connections.md#connection) that the page shows. If it is
+  missing or not the one of the URL, the error is `other_connection`, and
+  nothing is changed. With `GET` the header may be left out. The
+  [stream](stream.md) has the id in its URL.
 - An operation that needs the server of the account is refused if the
   connection is disabled or its access token is not valid any more; see
   [below](#connections-and-their-servers).
@@ -327,6 +330,7 @@ The operations do not repeat them.
 
 | Code                        | Status | Meaning                             |
 |-----------------------------|--------|-------------------------------------|
+| `other_connection`          | 409    | the header `Mikao-Connection` does not have the connection of the URL. Nothing was changed |
 | `connection_disabled`       | 409    | the user has disabled the connection |
 | `disabled_by_administrator` | 403    | an administrator has, and only one can enable it |
 | `key_refused`               | 409    | the server does not accept the access token any more. The connection needs [a new one](connections.md#put-apiv1accountsaccountkey) |
@@ -364,7 +368,6 @@ asked for.
 
 | Code                 | Status | Meaning                                    |
 |----------------------|--------|--------------------------------------------|
-| `other_connection`   | 409    | the `connection` in the body is not the one of the URL. Nothing was sent |
 | `still_sending`      | 409    | the note with this `key` is just being posted |
 | `key_used`           | 409    | another content was sent with this `key`   |
 | `already_scheduled`  | 409    | the draft with this `key` was scheduled    |

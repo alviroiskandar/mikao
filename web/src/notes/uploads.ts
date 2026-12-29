@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 
-import { accountApi } from "../accounts";
 import { ApiError, sendFile } from "../api";
 import type { Account, NoteFile } from "../pagedata.gen";
 
@@ -54,11 +53,10 @@ export function useUploads(
     if (account === null || signal.aborted) return;
     try {
       change(id, { part: 0 });
-      const stored = await sendFile<NoteFile>(
-        `${accountApi(account)}/files`,
-        file,
-        { signal, progress: (part) => change(id, { part }) },
-      );
+      const stored = await sendFile<NoteFile>(account, "/files", file, {
+        signal,
+        progress: (part) => change(id, { part }),
+      });
       if (signal.aborted) return;
       arrived.current(stored);
       remove(id);

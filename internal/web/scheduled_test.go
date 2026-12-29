@@ -24,13 +24,13 @@ func TestScheduledByTheAPI(t *testing.T) {
 	planned := func(text string) string {
 		return fmt.Sprintf(`"at":%q,"post":{"text":%q,"visibility":"home"},"files":[],"recipients":[]`, at.Format(time.RFC3339), text)
 	}
-	create := func(connection service.Connection, key string) string {
-		return fmt.Sprintf(`{"key":%q,"connection":%q,%s}`, key, connection.ID, planned("hello"))
+	create := func(key string) string {
+		return fmt.Sprintf(`{"key":%q,%s}`, key, planned("hello"))
 	}
 	key := service.NewSubmissionKey()
 	var made apitypes.ScheduledPost
 	for range 2 { // The second is the same request again.
-		w := b.send("POST", path, create(c, key))
+		w := b.send("POST", path, create(key))
 		got := readAs[apitypes.ScheduledPost](t, w.Body.Bytes())
 		if w.Code != http.StatusCreated || got.State != service.ScheduledPending || !got.At.Equal(at) || got.Post.Text != "hello" ||
 			made.ID != "" && got.ID != made.ID {
@@ -38,12 +38,11 @@ func TestScheduledByTheAPI(t *testing.T) {
 		}
 		made = got
 	}
-	checkError(t, "other connection", b.send("POST", path, create(other, service.NewSubmissionKey())), http.StatusConflict, "other_connection")
-	checkError(t, "posting it as well", b.send("POST", accountsAPI+c.Address()+"/notes", submissionBody(c, key, helloPost)), http.StatusConflict, "already_scheduled")
-	checkError(t, "no time", b.send("POST", path, submissionBody(c, service.NewSubmissionKey(), helloPost)), http.StatusUnprocessableEntity, "invalid")
+	checkError(t, "posting it as well", b.send("POST", accountsAPI+c.Address()+"/notes", submissionBody(key, helloPost)), http.StatusConflict, "already_scheduled")
+	checkError(t, "no time", b.send("POST", path, submissionBody(service.NewSubmissionKey(), helloPost)), http.StatusUnprocessableEntity, "invalid")
 	// As for posting at once: somebody else's page must not schedule.
 	b.header.Set("Sec-Fetch-Site", "cross-site")
-	checkError(t, "another site", b.send("POST", path, create(c, service.NewSubmissionKey())), http.StatusForbidden, "cross_origin")
+	checkError(t, "another site", b.send("POST", path, create(service.NewSubmissionKey())), http.StatusForbidden, "cross_origin")
 	b.header.Set("Sec-Fetch-Site", "same-origin")
 
 	one := path + "/" + made.ID

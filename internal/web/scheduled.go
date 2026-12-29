@@ -77,9 +77,6 @@ func (s *scheduled) create(w http.ResponseWriter, r *http.Request, login service
 	if err := decode(w, r, &input); err != nil {
 		return err
 	}
-	if err := input.check(c); err != nil {
-		return err
-	}
 	made, err := s.service.Schedule(r.Context(), login.Actor(), c.ID, input.Key, input.At, input.content())
 	if err != nil {
 		return err

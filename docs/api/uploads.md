@@ -37,6 +37,7 @@ field `file` if it is empty or larger than the known limit. After
 
 ```http
 POST /api/v1/accounts/alice@misskey.example/files
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 Content-Type: application/octet-stream
 Content-Disposition: attachment; filename*=UTF-8''tulips.png
 Content-Length: 19
@@ -70,6 +71,7 @@ set each time, so a missing one empties what was there.
 
 ```http
 PUT /api/v1/accounts/alice@misskey.example/files/f00001
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 
 {"description": "Red tulips in a row", "sensitive": false}
 ```

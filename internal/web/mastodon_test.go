@@ -71,7 +71,7 @@ func TestRoutesOfAMastodonAccount(t *testing.T) {
 			return nil
 		}
 		path := strings.NewReplacer("{account}", c.Address(), "{id}", id, "{acct}", "bob").Replace(route) + "?name=@bob"
-		w := b.send(method, path, `{"connection":"`+c.ID.String()+`","seen":"1","key":"`+strings.Repeat("k", 32)+`","choice":0,"reaction":"\u2764"}`)
+		w := b.send(method, path, `{"seen":"1","key":"`+strings.Repeat("k", 32)+`","choice":0,"reaction":"\u2764"}`)
 		calls := server.Calls()
 		if slices.Contains(reads, rest) && method == "GET" {
 			// The id is that of the post, which is no user.

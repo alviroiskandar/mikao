@@ -137,6 +137,11 @@ else's account.
   `pageInAnyState`, like that of the scheduled posts. If it returns the service's or
   Misskey's error for this, that has the same effect.
 - An operation is called in every state, because some repair it.
+- Somebody else may have logged in since a page was loaded, in another tab,
+  who has connected the same account. The URL then leads to their connection.
+  So `sendAs` in `web/src/api.ts` tells the id of the connection that the page
+  shows, in the header `Mikao-Connection`, and `operation` refuses every change
+  that does not have the right one. Only the id tells the two apart.
 - The view says as `account` whose page it is. The header shows it, the
   title begins with it, and `AccountPath` and `useAccounts` give it to
   components.
@@ -264,13 +269,8 @@ which reads the other note again. Its heading and its button name the
 account that posts, and it says to whom a reply goes. It offers only the
 visibilities that the service allows, and begins with the widest of them.
 
-Each request that makes a note has
-
-- `key`, which belongs to the draft
-  ([section 5](05-misskey-access.md)), and
-- `connection`, the id of the connection that the page shows. If that is not
-  the one of the URL, nothing is posted. Somebody else may have logged in
-  since, in another tab, with an account of the same name.
+Each request that makes a note has the `key` of its draft
+([section 5](05-misskey-access.md)).
 
 What the composer does depends on the answer:
 

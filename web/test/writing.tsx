@@ -4,6 +4,7 @@ import { vi } from "vitest";
 
 import { App } from "../src/App";
 import type { Page, View } from "../src/pagedata.gen";
+import { checkConnection } from "./connection";
 import { accounts, reader } from "./pages";
 
 export const alice = accounts[0] as View["accounts"][0];
@@ -28,6 +29,7 @@ let root: Root | null = null;
 export function setUp() {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
+    checkConnection(url, init);
     const what = `${init.method ?? "GET"} ${url}`;
     asked.push({ what, body: init.body && JSON.parse(String(init.body)) });
     const answer = answers.get(what);
