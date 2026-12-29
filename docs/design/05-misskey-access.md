@@ -439,6 +439,50 @@ no clear one, and the outcome counts as unknown.
 Reactions need no key: the same one twice is refused, and mikao takes that
 for success. Neither do votes and deletions, which happen once at most.
 
+### With several accounts
+
+`CrossPost` in `internal/service/crosspost.go` has up to ten accounts of a
+user post a new note. Each posts one of its own, through `Post`, with a key
+of its own. There is no record of the whole
+([decision](decisions/2026-12-29-cross-post-keys.md)): what became of it is
+what became of each account.
+
+1. All connections must exist and belong to one user, for whom the actor may
+   use them. Otherwise nothing is done, and nobody learns which is missing.
+2. Keys that were used before are looked up. This comes before all checks: an
+   account that has posted, and was disabled since, must not look as if it had
+   not.
+3. The others are checked. If one does not fit, nothing is sent now, and the
+   author sees which one and why.
+4. They post at once, those on one server one after the other.
+
+An account has one of these outcomes:
+
+| Outcome     | Was it posted? | May it be sent again?                    |
+|-------------|----------------|------------------------------------------|
+| `posted`    | yes            | gives the same note                      |
+| `sending`   | perhaps        | one can ask what became of it            |
+| `unknown`   | perhaps        | only with a new key, if a person says that it was not posted |
+| `refused`   | no             | yes, once the reason is gone             |
+| `not_sent`  | no             | yes; it was fine, but another one was not, or its server was too slow with those before it |
+
+- What several accounts post cannot be undone or be all or nothing: a server
+  can refuse after another one has posted.
+- It goes on if whoever asked goes away or gets tired of waiting.
+- One visibility holds for all. Direct notes, notes that stay on their server,
+  replies, quotes and renotes are refused, as they are about one server.
+- **A text for accounts on several servers cannot name users without their
+  server** ([decision](decisions/2026-12-29-cross-post-texts.md)). An account can
+  have a text of its own. The content warning and the poll are for all.
+- `CheckCrossPost` does step 3 alone, and warns of custom emoji that a server
+  does not have.
+- Each account needs its own copy of a file
+  ([decision](decisions/2026-12-29-cross-post-files.md)).
+- Who follows several of the accounts sees the note several times, and
+  everybody can tell that the accounts belong together. Servers may take it for
+  spam. mikao says the first two, and does nothing against the limits of
+  servers.
+
 ### Who sees it
 
 Before a reply, quote or renote, the service reads the other note and

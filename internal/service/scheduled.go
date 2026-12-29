@@ -71,6 +71,9 @@ type ScheduledContent struct {
 	Post       Post                 `json:"post"`
 	Files      []ScheduledFile      `json:"files"`
 	Recipients []ScheduledRecipient `json:"recipients"`
+	// OwnText means that others were scheduled with it that have another text.
+	// It is left out if not, as the hash of a request covers this.
+	OwnText bool `json:"ownText,omitempty"`
 }
 
 // ScheduledFile describes one of Post.FileIDs.
