@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { noteWith } from "../samples/notes";
 import { App } from "../src/App";
+import { pace } from "../src/live/useNewest";
 import type { NotePage, Page, View } from "../src/pagedata.gen";
 import { accounts, connection, reader } from "./pages";
 
@@ -66,9 +67,12 @@ const json =
 async function open(view: View) {
   root = createRoot(document.body.firstElementChild as Element);
   await act(async () => root.render(<App view={view} leave={leave} />));
+  // There is no stream in these tests, so that one may ask after a while.
+  await act(() => new Promise((done) => setTimeout(done, 5)));
 }
 
 beforeEach(() => {
+  pace.patience = 0;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("fetch", async (url: string) => asked(url));
   vi.stubGlobal("scrollTo", vi.fn());

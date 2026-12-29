@@ -459,6 +459,10 @@ there is no gap, and nothing shows twice.
 - A list of notes holds 200. If one would have to go that is on the screen
   or above, no more are added, as after too large a gap. So it is with more
   than 200 notifications.
+- Only where new notes do not come by themselves is there a button to ask for
+  them: on other parts than the newest, after going back, for accounts without
+  a stream, after a gap, and if the stream takes longer than five seconds.
+  Another one, which is always on the newest part, loads the page again.
 - A late note from another server takes its place among the others.
 - Only the newest part of a timeline and of notifications gets new ones.
   Pages that the document has kept for going back do not, until one asks

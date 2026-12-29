@@ -13,7 +13,7 @@ import { useKept } from "../kept";
 import { Link, useNavigate } from "../Link";
 import { isNeeded, NewAbove, useAbove } from "../live/NewAbove";
 import { LookLink, PageHead } from "../live/PageHead";
-import { useNewest } from "../live/useNewest";
+import { pace, useLasting, useNewest } from "../live/useNewest";
 import type { Note, NotePage, TimelineName } from "../pagedata.gen";
 import { useStill } from "../useStill";
 import { useWords } from "../words";
@@ -103,8 +103,14 @@ export function PagedNotes({
   const [wantsMore, setWantsMore] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   const { above, addAbove } = useAbove(top);
+  /** Whether new notes are added without anybody asking. */
+  const addsThem =
+    timeline !== undefined &&
+    first &&
+    (cameBackTo !== page || wantsMore) &&
+    current?.can.live === true;
   const newest = useNewest<Note>({
-    on: timeline !== undefined && first && (cameBackTo !== page || wantsMore),
+    on: addsThem,
     timeline: timeline ?? null,
     data: page,
     pick: (message) =>
@@ -157,16 +163,24 @@ export function PagedNotes({
   }
 
   const { newer, older } = list;
+  // Nobody has to ask for what comes by itself, unless it does not come.
+  const isStuck = useLasting(
+    newest.state === "waiting",
+    pace.patience,
+    // At the very top, the button would come to stand above the screen.
+    () => scrollY > 0 && holdStill(),
+  );
+  const mayAsk = !addsThem || isStuck || newest.state === "behind" || list.cut;
   return (
     <>
       <PageHead heading={heading} live={newest.state === "live"} what="notes">
-        {newer === null && (
+        {first && (
           <LookLink href={href} follow={reload}>{`Look for ${note}s`}</LookLink>
         )}
       </PageHead>
       {navigation}
       <div className="pager">
-        {newer !== null && (
+        {newer !== null && mayAsk && (
           <LoadLink
             href={`${href}?since=${encodeURIComponent(newer)}`}
             load={() => load("since", newer)}

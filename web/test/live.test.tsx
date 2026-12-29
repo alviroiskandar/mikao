@@ -262,6 +262,21 @@ test("after a gap, what was missed comes first", async () => {
   expect(shown()).toEqual(["n8", "n7", "n6", "n5"]);
 });
 
+test("one can ask for new notes only if they do not come", async () => {
+  const offered = () => text().includes("Show newer notes");
+  answers[`${home}?since=n5`] = [pageOf([]), pageOf([])];
+  await show(timeline(["n5"]));
+  expect(offered()).toBe(false);
+  expect(text()).toContain("Look for notes");
+  await begin();
+  await wait(2 * pace.patience);
+  expect(offered()).toBe(false);
+  await end();
+  expect(offered()).toBe(false);
+  await wait(pace.patience);
+  expect(offered()).toBe(true);
+});
+
 test("a gap that is too large is not hidden", async () => {
   answers[`${home}?since=n10`] = [pageOf(["n11"])];
   answers[`${home}?since=n11`] = [pageOf(["n12"])];
