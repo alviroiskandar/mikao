@@ -224,8 +224,10 @@ list of emoji.
 Whatever shows notes on a page uses `NoteItem`. It adds the buttons,
 which are all in `NoteActions` and offer only what the note allows, and
 shows the note as it is now: what `useReportNote` was told of a change
-or a deletion applies to every place where the page has the note, also
-inside others.
+or a deletion applies wherever the account has the note, also inside
+others and on its other pages. `web/src/notes/memory.ts` keeps the last 500
+changes of each account in the memory of the document. A note that was
+asked for after a change was made shows as it came.
 
 `PagedNotes` shows any list of notes that goes on in both directions. It
 takes the first part from the page's data, and more from an operation

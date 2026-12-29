@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 
+import { tell } from "./happened";
 import type { Account, ConnectionState, Party, View } from "./pagedata.gen";
 
 /** The accounts of the reader. */
@@ -96,6 +97,7 @@ export function forgetAccounts() {
   } catch {
     // Then there is nothing.
   }
+  tell({ what: "forgotten" });
 }
 
 /** Whether something is kept for any account, which a logout would lose. */

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { AccountsContext, accountPath, noticeReader } from "./accounts";
 import { Frame } from "./frame/Frame";
@@ -8,6 +8,7 @@ import { StreamContext, useDocumentStream } from "./live/context";
 import { useNavigation } from "./navigation";
 import { AccountPath } from "./notes/account";
 import { NoteChanges } from "./notes/changes";
+import { NoteMemory, NoteMemoryContext } from "./notes/memory";
 import type { View } from "./pagedata.gen";
 import { type Head, headOf, PageContent } from "./pages";
 import { UnreadContext, useUnreadCounts } from "./unread";
@@ -35,7 +36,9 @@ export function App({
   const stream = useDocumentStream(view, live);
   const unread = useUnreadCounts(view, counts, stream);
   const main = useRef<HTMLElement>(null);
+  const [notes] = useState(() => new NoteMemory());
 
+  useLayoutEffect(() => notes.listen(), [notes]);
   // Before the effects of the page, which may read what is kept.
   useLayoutEffect(() => noticeReader(view), [view]);
   useEffect(() => applyHead(headOf(view)), [view]);
@@ -57,9 +60,11 @@ export function App({
                 <main ref={main} tabIndex={-1} aria-busy={loading}>
                   <ReaderContext value={view.user}>
                     <KeptContext value={kept}>
-                      <NoteChanges key={visit} page={view.page}>
-                        <PageContent page={view.page} />
-                      </NoteChanges>
+                      <NoteMemoryContext value={notes}>
+                        <NoteChanges key={visit}>
+                          <PageContent page={view.page} />
+                        </NoteChanges>
+                      </NoteMemoryContext>
                     </KeptContext>
                   </ReaderContext>
                 </main>

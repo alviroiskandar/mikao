@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { accountApi } from "./accounts";
 import type { Kept } from "./kept";
 import { type Navigation, pathOf } from "./Link";
+import { noteAnswer } from "./notes/memory";
 import type { Account, Connection, View } from "./pagedata.gen";
 import { isKnown } from "./pages";
 import { currentPosition, type Position, restorePosition } from "./position";
@@ -13,6 +14,7 @@ import { mayLeave } from "./unsent";
 
 async function fetchView(href: string, signal: AbortSignal): Promise<View> {
   const url = new URL(href, location.href);
+  const at = performance.now();
   const response = await fetch(`/api/v1/pages${url.pathname}${url.search}`, {
     signal,
   });
@@ -25,6 +27,7 @@ async function fetchView(href: string, signal: AbortSignal): Promise<View> {
   if (!isKnown(view.page)) {
     throw new Error("page is newer than this script");
   }
+  noteAnswer(view, at);
   return view;
 }
 
