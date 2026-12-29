@@ -245,7 +245,7 @@ func (a *acting) checkNotifications() {
 	a.call(a.other, "POST", "/api/v1/statuses/"+own.ID+"/reblog", nil, nil)
 	a.call(a.other, "POST", "/api/v1/statuses", map[string]any{"status": "@carol yes " + text, "in_reply_to_id": own.ID}, &reply)
 	defer a.call(a.other, "DELETE", "/api/v1/statuses/"+reply.ID, nil, nil)
-	page := waitFor("three notifications", func(p api.NotificationPage) bool { return len(p.Items) == 3 })
+	page := waitFor("three notifications", func(p api.NotificationPage) bool { return len(p.Items) == 3 && p.Unread != nil && *p.Unread == 3 })
 	kinds := map[api.NotificationType]api.Notification{}
 	for _, n := range page.Items {
 		kinds[n.Type] = n
@@ -261,8 +261,8 @@ func (a *acting) checkNotifications() {
 	if n := kinds["reply"].Note; n == nil || n.ID != reply.ID || n.Reply == nil || n.Reply.Note == nil || n.Reply.Note.ID != own.ID {
 		t.Errorf("the reply: got %s", asText(kinds["reply"]))
 	}
-	if *page.Unread != 3 || page.Next != nil {
-		t.Errorf("got %d unread ones, next %v", *page.Unread, page.Next)
+	if page.Next != nil {
+		t.Errorf("got the next page %v", page.Next)
 	}
 	older := read(service.NotificationsRequest{Until: *page.Newest})
 	newer, err := a.f.ReadNotifications(ctx, a.as, a.c.ID, service.NotificationsRequest{Since: page.Items[2].ID})
