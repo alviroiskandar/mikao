@@ -158,7 +158,9 @@ They are a compose project of their own, `mikao-mastodon` in
   that other tests show how mikao works without them.
 - `mastodontest.Fake` answers like Mastodon for connecting accounts, reading
   and writing with them, notifications and following, and sends whatever a test
-  puts into a post. It refuses what the scopes of a token do not allow.
+  puts into a post. It opens streams only after `SetStreaming`, too, and tells
+  through them only what a test has it tell. It refuses what the scopes of a
+  token do not allow.
 - Browser tests cover rendering with and without the renderer, and two
   accounts in two tabs. They fail on anything the browser complains
   about, such as blocked content or differing renderings. Each worker has

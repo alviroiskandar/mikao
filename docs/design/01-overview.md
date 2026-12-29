@@ -26,7 +26,7 @@ misskey.io runs ([decision](decisions/2026-12-29-supported-forks.md)).
 
 With accounts on Mastodon servers from 4.7.0 on
 ([decision](decisions/2026-12-29-oldest-mastodon.md)), it does the same, but for
-updates while a page is open and for what Mastodon does not have.
+what Mastodon does not have.
 
 ## Later
 
@@ -35,7 +35,6 @@ updates while a page is open and for what Mastodon does not have.
 - Automation: actions run by rules and conditions, and convenient
   control of bot accounts.
 - Further forks of Misskey.
-- [Live updates with accounts on Mastodon servers](../todo/mastodon.md).
 
 The design leaves room for automation in one way only: every action on
 an account goes through one service (section 2) that takes the
@@ -45,3 +44,7 @@ acting party as an argument. Nothing else is built for it in advance.
 
 - Being a server or taking part in federation.
 - Keeping an archive of what servers have (section 8).
+- With accounts on Mastodon servers: editing posts, bookmarks, lists, editing
+  filters, and Mastodon's own scheduled posts.
+- Other software with Mastodon's API. GoToSocial, for one, ignores both the key
+  that keeps a post from being made twice and the list of whom it may go to.

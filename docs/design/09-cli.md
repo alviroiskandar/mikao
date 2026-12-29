@@ -57,14 +57,14 @@ arrive.
   `--json` too, as a program cannot tell from the entries.
 - It ends when the account cannot be used any more.
 - The audit log has one entry for all of it.
-- Meanwhile, others can see the account as online
+- While there is no stream, it asks once a minute.
+- Meanwhile, others can see the account as online, on a Misskey server
   ([section 5](05-misskey-access.md)).
 
 ### Mastodon
 
-With an account on a Mastodon server, nothing follows with `--follow`
-yet. That ends with the exit code 4 and asks the server nothing, as do
-commands that need another approval.
+With an account on a Mastodon server, commands that need another
+approval end with the exit code 4 and ask the server nothing.
 `account show` says what a connection lacks, and `account set-key` gets
 it.
 
