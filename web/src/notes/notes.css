@@ -254,6 +254,16 @@
   aspect-ratio: auto;
 }
 
+/* What an action leads to comes below the buttons. */
+.note-result {
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.note-result > * {
+  margin: 0.3rem 0 0.6rem;
+}
+
 .note .poll ul {
   display: grid;
   gap: 0.4rem;
@@ -270,10 +280,6 @@
   overflow: hidden;
   border-radius: 12px;
   background: var(--tint);
-}
-
-.poll li:not(:has(button)) {
-  padding-right: 0.9rem;
 }
 
 .poll li > * {
@@ -353,6 +359,10 @@
   box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 
+.poll li:not(:has(button)) {
+  padding-right: 0.9rem;
+}
+
 .reaction .emoji {
   max-width: 10rem;
   height: 1.5em;
@@ -424,6 +434,10 @@
   text-decoration: none;
 }
 
+.more-menu > summary {
+  list-style: none;
+}
+
 /* The number belongs to the button, if there is one. */
 .note-actions > :is(a, button):is(:hover, [aria-expanded="true"]),
 .act:has(> :is(a, button):is(:hover, [aria-expanded="true"])),
@@ -439,10 +453,6 @@
 
 .act > .done {
   color: var(--accent);
-}
-
-.more-menu > summary {
-  list-style: none;
 }
 
 .more-menu > summary::-webkit-details-marker {
@@ -533,16 +543,6 @@
   .more-menu {
     margin-left: auto;
   }
-}
-
-/* What an action leads to comes below the buttons. */
-.note-result {
-  color: var(--text);
-  font-size: 1rem;
-}
-
-.note-result > * {
-  margin: 0.3rem 0 0.6rem;
 }
 
 /* Replies, and those to them inside. */

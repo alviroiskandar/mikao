@@ -29,10 +29,6 @@
   margin-right: 0.4rem;
 }
 
-.user-item p:empty {
-  display: none;
-}
-
 .user-item .actions {
   margin-top: 0.5rem;
 }
@@ -117,4 +113,8 @@
   display: flex;
   align-items: center;
   gap: 0.4rem;
+}
+
+.user-item p:empty {
+  display: none;
 }

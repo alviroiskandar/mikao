@@ -26,8 +26,7 @@
   color: inherit;
 }
 
-.bar > .plain:hover,
-.who:hover {
+.bar > .plain:hover {
   background: rgb(255 255 255 / 16%);
 }
 
@@ -90,6 +89,10 @@
   text-align: left;
 }
 
+.who:hover {
+  background: rgb(255 255 255 / 16%);
+}
+
 .who .account {
   flex: 1;
 }
@@ -112,11 +115,6 @@
 /* What waits for the other accounts. */
 .elsewhere {
   flex: none;
-}
-
-.elsewhere .unread:not(.problems) {
-  background: #fff;
-  color: #1d1c21;
 }
 
 /* Both parts of the address matter more than the name, which the list has. */
@@ -182,7 +180,7 @@
   color: var(--accent);
 }
 
-.navigation [aria-current] .pill {
+.navigation a[aria-current] .pill {
   background: var(--tint-strong);
 }
 
@@ -196,6 +194,11 @@
   top: 3px;
   left: calc(50% + 6px);
   box-shadow: 0 0 0 2px var(--background);
+}
+
+.elsewhere .unread:not(.problems) {
+  background: #fff;
+  color: #1d1c21;
 }
 
 @media (max-width: 699px) {
@@ -498,6 +501,7 @@
   }
 
   .inside .bar > .who {
+    position: relative;
     flex-wrap: wrap;
     align-self: start;
     gap: 10px;
@@ -542,10 +546,6 @@
     position: absolute;
     top: 30px;
     right: 14px;
-  }
-
-  .who {
-    position: relative;
   }
 
   .inside .navigation {
