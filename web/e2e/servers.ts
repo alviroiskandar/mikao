@@ -129,6 +129,7 @@ interface FakeNote {
   onlyFor?: string;
   replyId?: string;
   renoteId?: string;
+  reactions?: Record<string, number>;
   /** Further fields, as Misskey calls them. */
   more?: object;
 }

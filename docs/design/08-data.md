@@ -17,6 +17,9 @@ Choices of accounts that a user has saved are in `account_sets` and
 they are removed. A set says with how many it was saved, so that its owner
 learns of that. It has no text or other settings.
 
+The last 30 emoji that were used with a connection are in `recent_emojis`
+([decision](decisions/2026-12-29-recent-emoji.md)).
+
 MiAuth requests that are not completed are there too, for half an hour:
 Redis may lose them, and the user would have to begin again.
 

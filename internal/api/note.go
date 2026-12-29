@@ -181,6 +181,12 @@ type Reaction struct {
 	URL      string `json:"url"` // of a custom emoji, or empty
 	Count    int    `json:"count"`
 	Mine     bool   `json:"mine"` // the account reacted with it
+	// Usable means that the account can react with the same emoji, or with
+	// the one at OwnURL.
+	Usable bool `json:"usable"`
+	// OwnURL is of the custom emoji of the account's server that has the same
+	// name as this one of another server, if the account can use it.
+	OwnURL string `json:"ownUrl,omitzero"`
 }
 
 // NewNote presents a note that internal/service returned. This is the
@@ -296,20 +302,38 @@ func newNoteRef(id string, n *misskey.Note, detailed bool, depth int) *NoteRef {
 	return &NoteRef{ID: n.ID, Note: &note}
 }
 
+// heart is how Misskey writes a like.
+const heart = "\u2764"
+
 // newReactions puts the most frequent reactions first. Those that are
 // equally frequent have a fixed order, so that they do not change places.
 func newReactions(n misskey.Note) []Reaction {
 	result := make([]Reaction, 0, len(n.Reactions))
-	for reaction, count := range n.Reactions {
+	onlyLikes := newAccepts(n.ReactionAcceptance) == AcceptsLikes
+	for text, count := range n.Reactions {
 		if count <= 0 {
 			continue
 		}
-		result = append(result, Reaction{
-			Reaction: reaction,
-			URL:      n.ReactionEmojis[strings.Trim(reaction, ":")],
+		reaction := Reaction{
+			Reaction: text,
+			URL:      n.ReactionEmojis[strings.Trim(text, ":")],
 			Count:    count,
-			Mine:     reaction == n.MyReaction,
-		})
+			Mine:     text == n.MyReaction,
+		}
+		name, host, isCustom := strings.Cut(strings.Trim(text, ":"), "@")
+		switch {
+		case onlyLikes:
+			reaction.Usable = text == heart
+		case !isCustom:
+			reaction.Usable = service.IsEmoji(text)
+		default:
+			var url string
+			url, reaction.Usable = n.UsableEmojis[name]
+			if host != "." {
+				reaction.OwnURL = url
+			}
+		}
+		result = append(result, reaction)
 	}
 	slices.SortFunc(result, func(a, b Reaction) int {
 		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Reaction, b.Reaction))

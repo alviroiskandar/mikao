@@ -110,7 +110,8 @@ test("hidden media loads only when it is shown", async ({ page, samples }) => {
 
   // With the keyboard alone, and again until React listens.
   await expect(async () => {
-    await button.press("Enter", { timeout: 500 });
+    // Its name is another one once it has worked, also if that took longer.
+    if (await button.isVisible()) await button.press("Enter", { timeout: 500 });
     await expect(warned.getByText("Cake!")).toBeVisible({ timeout: 200 });
   }).toPass();
   await expect(warned.getByRole("img", { name: "Image" })).toBeVisible();
@@ -162,3 +163,47 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     else expect(animations).toBeGreaterThan(10);
   });
 }
+
+test("emoji are pictures of mikao's own, and digits stay digits", async ({
+  page,
+  samples,
+}) => {
+  await page.goto(samples);
+  await page.evaluate(() => document.fonts.ready);
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send("DOM.enable");
+  await devtools.send("CSS.enable");
+  const { root } = await devtools.send("DOM.getDocument");
+  /** How many signs of an element come from which font. */
+  const fontsOf = async (selector: string) => {
+    const { nodeId } = await devtools.send("DOM.querySelector", {
+      nodeId: root.nodeId,
+      selector,
+    });
+    const { fonts } = await devtools.send("CSS.getPlatformFontsForNode", {
+      nodeId,
+    });
+    return fonts.filter(({ familyName }) => familyName.includes("Twemoji"));
+  };
+  const text = sample(page, "Emoji").locator(".mfm");
+  await text.evaluate((element) => element.setAttribute("id", "text"));
+  // Five emoji, each a single picture, and nothing else.
+  expect(await fontsOf("#text")).toMatchObject([{ glyphCount: 5 }]);
+  for (const sign of ["\u2764", "1️⃣"]) {
+    const reaction = page.locator(".reaction").getByText(sign, { exact: true });
+    await reaction.evaluate((element) => element.setAttribute("id", "sign"));
+    expect(await fontsOf("#sign")).toMatchObject([{ glyphCount: 1 }]);
+    await reaction.evaluate((element) => element.removeAttribute("id"));
+  }
+});
+
+test("a page without emoji does not load their pictures", async ({ page }) => {
+  const fonts: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "font") fonts.push(request.url());
+  });
+  await page.goto("/login");
+  await expect(page.getByLabel("Password")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  expect(fonts).toEqual([]);
+});

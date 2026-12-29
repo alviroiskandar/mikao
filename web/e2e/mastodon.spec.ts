@@ -259,9 +259,7 @@ async function answer(page: Page, address: string, id: string, mark: string) {
   await question
     .getByRole("button", { name: "Favourite", exact: true })
     .click();
-  await question
-    .getByRole("button", { name: "Take back your favourite" })
-    .click();
+  await question.getByRole("button", { name: "Remove Favourite" }).click();
   await question.getByRole("button", { name: "Boost" }).click();
   await confirm(page, "Boost");
   await expect(main).toContainText(`Boosted as ${address}.`);

@@ -89,7 +89,8 @@ GET /api/v1/accounts/alice@misskey.example/timelines/global
         {
           "reaction": ":tulip@.:",
           "url": "https://misskey.example/media/avatar.svg",
-          "count": 2, "mine": false
+          "count": 2, "mine": false,
+          "usable": true
         }
       ],
       "accepts": "all"
@@ -156,7 +157,8 @@ GET /api/v1/accounts/alice@misskey.example/notes/n00001/replies
               {
                 "reaction": ":tulip@.:",
                 "url": "https://misskey.example/media/avatar.svg",
-                "count": 2, "mine": false
+                "count": 2, "mine": false,
+                "usable": true
               }
             ],
             "accepts": "all"
@@ -216,7 +218,8 @@ GET /api/v1/accounts/alice@misskey.example/users/idbob/notes
         {
           "reaction": ":tulip@.:",
           "url": "https://misskey.example/media/avatar.svg",
-          "count": 2, "mine": false
+          "count": 2, "mine": false,
+          "usable": true
         }
       ],
       "accepts": "all"
@@ -258,7 +261,8 @@ GET /api/v1/accounts/alice@misskey.example/users/idbob/notes/with-replies
         {
           "reaction": ":tulip@.:",
           "url": "https://misskey.example/media/avatar.svg",
-          "count": 2, "mine": false
+          "count": 2, "mine": false,
+          "usable": true
         }
       ],
       "accepts": "all"
@@ -375,6 +379,8 @@ A user of a server, not of mikao.
 | `url`      | string  | of a custom emoji, or empty                       |
 | `count`    | number  |                                                   |
 | `mine`     | boolean | the account has reacted with it                   |
+| `usable`   | boolean | the account can react with the same emoji, or with that of `ownUrl` |
+| `ownUrl`   | string, optional | of the custom emoji of the account's server with the same name as this one of another server, if the account can use it |
 
 ### ContentNode
 

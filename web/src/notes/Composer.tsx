@@ -57,10 +57,22 @@ import {
 import { EmojiPicker } from "./EmojiPicker";
 import { lengthOf, withNames } from "./length";
 import { newPoll, PollFields } from "./PollFields";
+import { reportUsed } from "./recent";
 import { useUploads } from "./uploads";
 import { isOwn } from "./writes";
 
 const visibilities: Visibility[] = ["public", "home", "followers", "specified"];
+
+export interface ComposerState {
+  /** The draft is being sent. */
+  busy: boolean;
+  /** Files are on their way, which stops when the composer goes. */
+  uploading: boolean;
+  /** Something is written that was not sent. */
+  unsent: boolean;
+  /** The browser has it as a draft, as it is now. */
+  kept: boolean;
+}
 
 interface Props {
   composer: ComposerData;
@@ -74,6 +86,8 @@ interface Props {
   editsAll?: boolean;
   /** Closes the composer. The draft is kept. */
   close?: () => void;
+  /** Tells whoever may close the composer what would be lost. */
+  report?: (state: ComposerState) => void;
 }
 
 /** Writes a note with the account of the page, a reply or a quote. */
@@ -92,6 +106,7 @@ function Fields({
   edited,
   editsAll = false,
   close,
+  report,
 }: Props & { account: Account }) {
   const { target, textLimit, cwLimit, maxFiles } = composer;
   const { can } = account;
@@ -108,6 +123,7 @@ function Fields({
   const [picking, setPicking] = useState(false);
   const running = useRef(false);
   const loaded = useRef(false);
+  const kept = useRef(true);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const inPlace = close !== undefined;
 
@@ -146,7 +162,7 @@ function Fields({
     // The first time, the draft that is stored has not been read yet.
     if (loaded.current) {
       if (edited && !changed) storage.remove(draft);
-      else storage.save(draft);
+      else kept.current = storage.save(draft);
     }
     loaded.current = true;
   }, [draft]);
@@ -171,6 +187,9 @@ function Fields({
     },
   );
   useUnsent(uploading || changed);
+  useEffect(() =>
+    report?.({ busy, uploading, unsent: changed, kept: kept.current }),
+  );
 
   const latest = latestFor(draft.files);
 
@@ -442,8 +461,9 @@ function Fields({
           <button
             type="button"
             className="tool"
+            aria-haspopup="dialog"
             aria-expanded={picking}
-            onClick={() => setPicking(!picking)}
+            onClick={() => setPicking(true)}
           >
             <SmilePlus />
             Emoji
@@ -478,7 +498,18 @@ function Fields({
             <span className="visually-hidden"> characters</span>
           </small>
         </div>
-        {picking && <EmojiPicker account={account} pick={insert} />}
+        {picking && (
+          <EmojiPicker
+            account={account}
+            title="Emoji for the text"
+            pick={(emoji) => {
+              insert(emoji);
+              reportUsed(account, emoji);
+            }}
+            close={() => setPicking(false)}
+            next={textarea}
+          />
+        )}
         <label className="field">
           <span>Who can see it</span>
           <span className="with-icon">

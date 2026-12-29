@@ -3,8 +3,11 @@ package service_test
 import (
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
+	"uuid"
 
+	"mikao/internal/api"
 	"mikao/internal/authz"
 	"mikao/internal/misskey"
 	"mikao/internal/misskeytest"
@@ -79,6 +82,9 @@ func TestReactions(t *testing.T) {
 		want("take back", n, err, "", 0)
 	}
 
+	// Unicode counts it as a letter.
+	_, err = f.React(t.Context(), actor, c.ID, ids[0], "\u2139\ufe0f")
+	must(t, err)
 	for _, reaction := range []string{"", "a", ":", "::", ":a b:", ":cat@remote.example:", "👍 👍", "good👍", "1"} {
 		_, err = f.React(t.Context(), actor, c.ID, ids[0], reaction)
 		wantInputError(t, reaction, err, "reaction", "")
@@ -148,4 +154,98 @@ func TestWritingDropsTheCache(t *testing.T) {
 	_, err = f.Post(t.Context(), actor, c.ID, service.NewSubmissionKey(), public("x"))
 	wantError(t, "no answer", err, misskey.ErrOutcomeUnknown)
 	f.wantProfile("after an unknown outcome", c, "ali", 1)
+}
+
+func TestReactionsThatCanBeUsed(t *testing.T) {
+	t.Parallel()
+	f := newCached(t, nil)
+	urls := map[string]string{}
+	for name, details := range map[string]map[string]any{
+		"cat": {}, "rude": {"isSensitive": true}, "here": {"localOnly": true},
+		"vip": {"roleIdsThatCanBeUsedThisEmojiAsReaction": []string{"r1"}},
+	} {
+		urls[name] = "https://media.example/" + name + ".png"
+		f.server.SetEmojiDetails(name, details)
+	}
+	f.server.SetEmojis(urls)
+	alice := f.add("alice", authz.User)
+	actor := service.AsUser(alice.ID)
+	c, _ := f.connect(alice, f.server, "ali")
+	reactions := map[string]int{
+		"\u2764": 1, "1\ufe0f\u20e3": 1, "\u2139": 1, ":cat@.:": 1, ":cat@b.example:": 1, ":dog@b.example:": 1,
+		":gone@.:": 1, ":rude@.:": 1, ":here@.:": 1, ":vip@.:": 1,
+	}
+	accepting := func(by, what string) string {
+		return f.server.AddNotes(misskeytest.FakeNote{By: by, Text: "x", Reactions: reactions, More: map[string]any{"reactionAcceptance": what}})[0]
+	}
+	for _, test := range []struct{ what, note, want string }{
+		{"all", accepting("uma", ""), "1\ufe0f\u20e3 :cat@.: :cat@b.example: :here@.: :rude@.: \u2139 \u2764"},
+		{"nothing sensitive", accepting("uma", "nonSensitiveOnly"), "1\ufe0f\u20e3 :cat@.: :cat@b.example: :here@.: \u2139 \u2764"},
+		{"only likes", accepting("uma", "likeOnly"), "\u2764"},
+	} {
+		thread, err := f.ReadThread(t.Context(), actor, c.ID, test.note, "")
+		must(t, err)
+		var usable []string
+		for _, r := range api.NewNote(thread.Note).Reactions {
+			if r.Usable {
+				usable = append(usable, r.Reaction)
+			}
+			if (r.OwnURL != "") != (r.Reaction == ":cat@b.example:" && test.what != "only likes") {
+				t.Errorf("%s: %s has the picture %q", test.what, r.Reaction, r.OwnURL)
+			}
+		}
+		slices.Sort(usable)
+		if got := strings.Join(usable, " "); got != test.want {
+			t.Errorf("%s: got %q, want %q", test.what, got, test.want)
+		}
+	}
+}
+
+func TestRecentEmojis(t *testing.T) {
+	t.Parallel()
+	f := newCached(t, nil)
+	f.server.SetEmojis(map[string]string{"cat": "https://media.example/cat.png"})
+	alice, bob := f.add("alice", authz.User), f.add("bob", authz.User)
+	actor := service.AsUser(alice.ID)
+	c, _ := f.connect(alice, f.server, "ali")
+	other, _ := f.connect(alice, f.server, "ally")
+	want := func(what string, id uuid.UUID, emojis ...string) {
+		t.Helper()
+		got, err := f.RecentEmojis(t.Context(), actor, id)
+		if err != nil || got == nil || !slices.Equal(got, emojis) {
+			t.Errorf("%s: got %q, %v, want %q", what, got, err, emojis)
+		}
+	}
+	want("at first", c.ID)
+	ids := f.server.AddNotes(
+		misskeytest.FakeNote{By: "uma", Text: "x"},
+		misskeytest.FakeNote{By: "uma", Text: "x", More: map[string]any{"reactionAcceptance": "likeOnly"}},
+	)
+	react := func(note, reaction string) error {
+		_, err := f.React(t.Context(), actor, c.ID, note, reaction)
+		return err
+	}
+	must(t, react(ids[0], ":cat:"))
+	must(t, react(ids[0], "❤️"))
+	must(t, react(ids[1], "👍"))
+	wantInputError(t, "unknown", react(ids[0], ":dog:"), "reaction", "")
+	want("reactions, but not a like where nothing else is accepted", c.ID, "\u2764", ":cat:")
+	use := func(id uuid.UUID, emoji string) error { return f.UseEmoji(t.Context(), actor, id, emoji) }
+	must(t, use(c.ID, "👩\u200d❤️\u200d👩"))
+	must(t, use(c.ID, ":cat@.:"))
+	want("in texts, each once", c.ID, ":cat:", "👩\u200d❤️\u200d👩", "\u2764")
+	want("another account", other.ID)
+
+	for i := range 40 {
+		must(t, use(c.ID, string(rune(0x1f600+i))))
+	}
+	got, err := f.RecentEmojis(t.Context(), actor, c.ID)
+	must(t, err)
+	if len(got) != 30 || got[0] != string(rune(0x1f600+39)) {
+		t.Errorf("got %q", got)
+	}
+	wantInputError(t, "no emoji", use(c.ID, "good"), "emoji", "")
+	_, err = f.RecentEmojis(t.Context(), service.AsUser(bob.ID), c.ID)
+	wantError(t, "somebody else's", err, service.ErrNotFound)
+	wantError(t, "using somebody else's", f.UseEmoji(t.Context(), service.AsUser(bob.ID), c.ID, "👍"), service.ErrNotFound)
 }

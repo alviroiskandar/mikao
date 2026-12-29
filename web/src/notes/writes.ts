@@ -9,6 +9,7 @@ import type {
 } from "../pagedata.gen";
 import { type Vocabulary, wordsOf } from "../words";
 import { useReportNote } from "./changes";
+import { plainEmoji } from "./choices";
 
 /** Whether an account has written a note. Names are not case-sensitive. */
 export const isOwn = ({ author }: Note, { address }: Account) =>
@@ -40,7 +41,7 @@ export function withReaction(
             ? { ...same, count: same.count + 1, mine: true }
             : reaction,
         )
-      : [...others, { ...mine, count: 1, mine: true }],
+      : [...others, { ...mine, count: 1, mine: true, usable: true }],
   };
 }
 
@@ -94,7 +95,10 @@ export function useNoteWrites(note: Note) {
     account: current,
     react: (reaction: string, url: string) =>
       change(
-        withReaction(note, { reaction: reaction.replace(/:$/, "@.:"), url }),
+        withReaction(note, {
+          reaction: plainEmoji(reaction).replace(/:$/, "@.:"),
+          url,
+        }),
         () => sendAs(current, "PUT", `${path}/reaction`, { reaction }),
       ),
     unreact: () =>

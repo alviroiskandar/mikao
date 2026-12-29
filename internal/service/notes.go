@@ -157,16 +157,16 @@ func (a *activeAccount) checkAnswer(answer any) error {
 // at once, as that may have to wait for the server.
 type completion struct {
 	names []string
-	fill  []func(urls map[string]string)
+	fill  []func(known map[string]Emoji)
 }
 
 func (c *completion) finish(ctx context.Context, a *activeAccount) {
 	if len(c.names) == 0 || a.SendsEmojis() {
 		return
 	}
-	urls := a.emojiURLs(ctx, c.names)
+	known := a.emojisNamed(ctx, c.names)
 	for _, fill := range c.fill {
-		fill(urls)
+		fill(known)
 	}
 }
 
@@ -214,11 +214,11 @@ func (c *completion) emojis(into *map[string]string, texts ...string) {
 		return
 	}
 	c.names = append(c.names, names...)
-	c.fill = append(c.fill, func(urls map[string]string) {
+	c.fill = append(c.fill, func(known map[string]Emoji) {
 		found := map[string]string{}
 		for _, name := range names {
-			if url, ok := urls[name]; ok {
-				found[name] = url
+			if emoji, ok := known[name]; ok {
+				found[name] = emoji.URL
 			}
 		}
 		*into = found
@@ -226,26 +226,38 @@ func (c *completion) emojis(into *map[string]string, texts ...string) {
 }
 
 // reactions adds the emoji of this server, whose host is ".", to those of
-// others.
+// others, and finds out which of all the account can react with: also in place
+// of one of another server that has the same name.
 func (c *completion) reactions(n *misskey.Note) {
 	const own = "@."
-	var names []string
+	var names, ownNames []string
 	for reaction := range n.Reactions {
-		if name, ok := strings.CutSuffix(strings.Trim(reaction, ":"), own); ok {
-			names = append(names, name)
+		name, host, ok := strings.Cut(strings.Trim(reaction, ":"), "@")
+		if !ok {
+			continue
+		}
+		names = append(names, name)
+		if host == "." {
+			ownNames = append(ownNames, name)
 		}
 	}
 	if len(names) == 0 {
 		return
 	}
 	c.names = append(c.names, names...)
-	c.fill = append(c.fill, func(urls map[string]string) {
+	c.fill = append(c.fill, func(known map[string]Emoji) {
 		if n.ReactionEmojis == nil {
 			n.ReactionEmojis = map[string]string{}
 		}
+		for _, name := range ownNames {
+			if emoji, ok := known[name]; ok {
+				n.ReactionEmojis[name+own] = emoji.URL
+			}
+		}
+		n.UsableEmojis = map[string]string{}
 		for _, name := range names {
-			if url, ok := urls[name]; ok {
-				n.ReactionEmojis[name+own] = url
+			if emoji, ok := known[name]; ok && emoji.usableFor(n) {
+				n.UsableEmojis[name] = emoji.URL
 			}
 		}
 	})

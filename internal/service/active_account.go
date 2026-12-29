@@ -142,22 +142,21 @@ const (
 	emojiWait = 2 * time.Second
 )
 
-// emojiURLs returns the URLs of those of the names that are custom emoji
-// of the account's server. After the first time it only looks them up in
-// memory. A page is of use without them, so there is no error: if the
-// server does not answer soon, none is found, and the answer serves the
-// next page.
-func (a *activeAccount) emojiURLs(ctx context.Context, names []string) map[string]string {
+// emojisNamed returns those of the names that are custom emoji of the
+// account's server. After the first time it only looks them up in memory. A
+// page is of use without them, so there is no error: if the server does not
+// answer soon, none is found, and the answer serves the next page.
+func (a *activeAccount) emojisNamed(ctx context.Context, names []string) map[string]Emoji {
 	ctx, cancel := context.WithTimeout(ctx, emojiWait)
 	defer cancel()
-	found := map[string]string{}
+	found := map[string]Emoji{}
 	all, err := a.service.emojis.Get(ctx, a.connection.OwnerID, a.origin)
 	if err != nil {
 		return found // The cache has logged it.
 	}
 	for _, name := range names {
-		if url, ok := all.urls[name]; ok {
-			found[name] = url
+		if at, ok := all.byName[name]; ok {
+			found[name] = all.list[at]
 		}
 	}
 	return found
@@ -169,7 +168,8 @@ func (a *activeAccount) lacksEmoji(ctx context.Context, name string) bool {
 	ctx, cancel := context.WithTimeout(ctx, emojiWait)
 	defer cancel()
 	all, err := a.service.emojis.Get(ctx, a.connection.OwnerID, a.origin)
-	return err == nil && !all.cut && all.urls[name] == ""
+	_, exists := all.byName[name]
+	return err == nil && !all.cut && !exists
 }
 
 func (s *Service) loadMeta(ctx context.Context, server netguard.Origin) (misskey.Meta, error) {
@@ -204,9 +204,9 @@ type Emoji struct {
 
 // emojiList has the emoji of a server.
 type emojiList struct {
-	urls map[string]string // by name
-	list []Emoji           // in the server's order
-	cut  bool              // there are more
+	list   []Emoji        // in the server's order
+	byName map[string]int // where they are in list
+	cut    bool           // there are more
 }
 
 // ListEmojis returns the custom emoji of the account's server, which can be
@@ -231,7 +231,7 @@ func (s *Service) emojisFor(kind Software) *cache.Servers[emojiList] {
 // loadEmojis returns the emoji of a server. Those beyond maxEmojis are left
 // out.
 func (s *Service) loadEmojis(ctx context.Context, server netguard.Origin) (emojiList, error) {
-	all := emojiList{urls: map[string]string{}}
+	all := emojiList{byName: map[string]int{}}
 	size := 0
 	_, err := s.describing(server).Emojis(ctx, func(e misskey.Emoji) { all.add(e, &size) })
 	if err != nil {
@@ -244,7 +244,7 @@ func (s *Service) loadEmojis(ctx context.Context, server netguard.Origin) (emoji
 // strangers tells none. Whoever knows the name of an emoji can write it all the
 // same.
 func (s *Service) loadMastodonEmojis(ctx context.Context, server netguard.Origin) (emojiList, error) {
-	all := emojiList{urls: map[string]string{}}
+	all := emojiList{byName: map[string]int{}}
 	size := 0
 	client := mastodon.New(s.guard, server, mastodon.Secret{}).WaitingOut(func() func() { return func() {} })
 	_, err := client.Emojis(ctx, func(e mastodon.Emoji) {
@@ -263,7 +263,7 @@ func (all *emojiList) add(e misskey.Emoji, size *int) {
 	emoji := Emoji{
 		Name: e.Name, URL: mediaURL(e.URL), Sensitive: e.Sensitive, LocalOnly: e.LocalOnly, Restricted: len(e.ReactionRoleIDs) > 0,
 	}
-	if emoji.URL == "" || len(e.Name) > maxEmojiName || all.urls[e.Name] != "" || all.cut {
+	if _, twice := all.byName[e.Name]; twice || emoji.URL == "" || len(e.Name) > maxEmojiName || all.cut {
 		return
 	}
 	if len(e.Category) <= maxEmojiName {
@@ -278,7 +278,7 @@ func (all *emojiList) add(e misskey.Emoji, size *int) {
 		all.cut = true
 		return
 	}
-	all.urls[emoji.Name] = emoji.URL
+	all.byName[emoji.Name] = len(all.list)
 	all.list = append(all.list, emoji)
 }
 

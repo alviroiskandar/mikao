@@ -551,7 +551,9 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
           note: noteWith({
             text: "Alone",
             visibility: "followers",
-            reactions: [{ reaction: "👍", url: "", count: 1, mine: true }],
+            reactions: [
+              { reaction: "👍", url: "", count: 1, mine: true, usable: true },
+            ],
             hasPoll: true,
             poll: {
               multiple: false,

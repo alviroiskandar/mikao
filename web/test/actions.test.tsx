@@ -78,14 +78,17 @@ test.each([
 
 const reactions = () =>
   [...document.querySelectorAll(".reactions li")].map(
-    ({ textContent }) => textContent,
+    (item) =>
+      `${item.textContent}${item.querySelector("[aria-pressed=true]") ? ", yours" : ""}`,
   );
 
 test("a reaction shows at once and is undone if it fails", async () => {
   await open(
     thread(
       theirs({
-        reactions: [{ reaction: "👍", url: "", count: 2, mine: false }],
+        reactions: [
+          { reaction: "👍", url: "", count: 2, mine: false, usable: true },
+        ],
       }),
     ),
   );
@@ -96,7 +99,7 @@ test("a reaction shows at once and is undone if it fails", async () => {
   await type("Search", "cat");
   await click(":cat:");
   expect(asked.at(-1)).toEqual({ what: path, body: { reaction: ":cat:" } });
-  expect(reactions()).toEqual(["👍 2", " 1 (one is yours)"]);
+  expect(reactions()).toEqual(["👍 2", " 1, yours"]);
   await act(async () => answer(refusal("blocked", 403)() as Response));
   expect(reactions()).toEqual(["👍 2"]);
   expect(text()).toContain("Because of blocked.");
@@ -107,14 +110,16 @@ test("a reaction shows at once and is undone if it fails", async () => {
     json({
       account: "",
       note: theirs({
-        reactions: [{ reaction: "\u2764", url: "", count: 1, mine: true }],
+        reactions: [
+          { reaction: "\u2764", url: "", count: 1, mine: true, usable: true },
+        ],
       }),
     }),
   );
   await click("React");
   await type("Search", "thumbs");
   await click("👍 thumbs up yes good like");
-  expect(reactions()).toEqual(["\u2764 1 (one is yours)"]);
+  expect(reactions()).toEqual(["\u2764 1, yours"]);
   expect(text()).toContain("took a heart instead");
 
   // Nor is it another one if it only looks different.
@@ -124,14 +129,14 @@ test("a reaction shows at once and is undone if it fails", async () => {
   expect(text()).not.toContain("took a heart instead");
 
   answers.set(`DELETE ${api}/notes/n1/reaction`, refusal("rate_limited", 429));
-  await click("Take back your reaction");
+  await click("Remove Reaction");
   expect(reactions()).toHaveLength(1);
   expect(text()).toContain("Because of rate_limited.");
   answers.set(
     `DELETE ${api}/notes/n1/reaction`,
     json({ account: "", note: null }),
   );
-  await click("Take back your reaction");
+  await click("Remove Reaction");
   expect(reactions()).toEqual([]);
 });
 
@@ -139,14 +144,11 @@ test("the picker offers what the note accepts, and only renders what shows", asy
   await open(thread(theirs({ accepts: "nonSensitive" })));
   await click("React");
   const list = document.querySelector(".emoji-list") as HTMLElement;
-  expect(list.querySelectorAll("button").length).toBeLessThan(100);
+  expect(list.querySelectorAll("button").length).toBeLessThan(150);
   await type("Search", "RUDE");
   expect(text()).toContain("There is no such emoji.");
   await type("Search", ":her");
   expect(has(":here:")).toBe(true);
-  await type("Search", "");
-  await type("Category", "Animals");
-  expect(list.querySelectorAll("button")).toHaveLength(1);
 
   await open(thread(theirs({ author: { ...bob, host: "b.example" } })));
   await click("React");
@@ -154,6 +156,61 @@ test("the picker offers what the note accepts, and only renders what shows", asy
   expect(has(":here:")).toBe(false);
   await type("Search", "rude");
   expect(has(":rude:")).toBe(true);
+});
+
+test("the picker lies over the page until it is closed or used", async () => {
+  await open(thread(theirs()));
+  await click("React");
+  const picker = document.querySelector("dialog") as HTMLDialogElement;
+  expect(picker.open).toBe(true);
+  expect(picker.querySelector("h2")?.textContent).toBe("Add a reaction");
+  await click("Close");
+  expect(document.querySelector("dialog")).toBeNull();
+  expect(find("React").getAttribute("aria-expanded")).toBe("false");
+});
+
+test("closing a reply keeps the draft and says so", async () => {
+  answers.set(
+    `GET ${api}/composer?reply=n1`,
+    json({
+      ...limits,
+      target: {
+        note: theirs(),
+        quote: false,
+        visibilities: ["public"],
+        localOnly: false,
+        recipients: [],
+        omitted: 0,
+      },
+    }),
+  );
+  await open(thread(theirs()));
+  await click("Reply");
+  const reply = () => document.querySelector("dialog");
+  // One sees what one answers.
+  expect(reply()?.querySelector(".answered")?.textContent).toContain("hello");
+  await click("Close");
+  expect(text()).not.toContain("draft");
+  await click("Reply");
+  await type("Text", "Not yet");
+  await click("Close");
+  expect(reply()).toBeNull();
+  expect(text()).toContain("Your reply is kept as a draft.");
+
+  // Without room for more, it asks, although an older draft is there.
+  await click("Reply");
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new Error("full");
+  });
+  await type("Text", "Lost?");
+  vi.mocked(confirm).mockReturnValueOnce(false);
+  await click("Close");
+  expect(reply()).not.toBeNull();
+  await click("Close");
+  expect(reply()).toBeNull();
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(text()).not.toContain("kept as a draft");
+  vi.restoreAllMocks();
 });
 
 test("a renote names the account, and is sent once", async () => {

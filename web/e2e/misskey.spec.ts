@@ -223,7 +223,9 @@ test("approval on real servers, reading and writing with an account of each", as
 
       await notes.nth(1).locator("a:has(time)").click();
       await expect(tab.locator(".thread-note")).toContainText("Note 32 on");
-      await expect(tab.locator(".thread-note .mine")).toContainText("1");
+      await expect(
+        tab.locator(".thread-note").getByRole("button", { pressed: true }),
+      ).toContainText("1");
       await expect(notes).toContainText(["A reply."]);
       await tab.goBack();
       await expect(notes).toHaveCount(33);
@@ -262,7 +264,9 @@ test("approval on real servers, reading and writing with an account of each", as
       await written.getByRole("button", { name: "React", exact: true }).click();
       await tab.getByLabel("Search").fill("tada");
       await tab.getByRole("button", { name: /tada/ }).click();
-      await expect(written.locator(".mine")).toContainText("1");
+      await expect(
+        written.getByRole("button", { name: "🎉 1", pressed: true }),
+      ).toBeVisible();
 
       // A reply with a poll, a vote in it, and its end.
       await written.getByRole("button", { name: "Reply" }).click();

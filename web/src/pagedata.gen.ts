@@ -263,6 +263,8 @@ export interface Reaction {
   url: string;
   count: number;
   mine: boolean;
+  usable: boolean;
+  ownUrl?: string;
 }
 
 export type Accepts = "all" | "likes" | "nonSensitive";
@@ -740,6 +742,10 @@ export interface Emoji {
 
 export interface EmojiList {
   items: Array<Emoji>;
+}
+
+export interface RecentEmojis {
+  items: Array<string>;
 }
 
 export type StreamMessageType = "live" | "down" | "note" | "changed" | "notification" | "unread" | "alive";

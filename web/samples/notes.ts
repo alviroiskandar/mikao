@@ -93,7 +93,14 @@ export function samples(media: string): Sample[] {
     name: string,
     count: number,
     changes: Partial<Reaction> = {},
-  ): Reaction => ({ reaction: name, url: "", count, mine: false, ...changes });
+  ): Reaction => ({
+    reaction: name,
+    url: "",
+    count,
+    mine: false,
+    usable: true,
+    ...changes,
+  });
 
   const sample = (title: string, changes: Partial<Note>): Sample => ({
     title,
@@ -282,13 +289,22 @@ A long one: \(${"a_1 + ".repeat(40)}b\) that scrolls.`,
         ],
       },
     }),
+    sample("Emoji", {
+      text: "I \u2764 it 😀 👩🏽‍💻 🏳️‍🌈 🇯🇵, 1 of 2 (c) ©",
+    }),
     sample("Reactions", {
       text: "Popular",
       reactions: [
         reaction("👍", 12, { mine: true }),
+        // As Misskey names it, without what makes a sign colourful.
+        reaction("\u2764", 9),
+        reaction("1️⃣", 7),
         reaction(":cat@.:", 5, { url: emojis.cat }),
-        reaction(":wide@remote.example:", 2, { url: emojis.wide }),
-        reaction(":gone@remote.example:", 1),
+        reaction(":wide@remote.example:", 2, {
+          url: emojis.wide,
+          ownUrl: emojis.cat,
+        }),
+        reaction(":gone@remote.example:", 1, { usable: false }),
         ...Array.from({ length: 40 }, (_, i) => reaction(`:e${i}@.:`, 1)),
       ],
     }),

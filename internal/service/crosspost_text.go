@@ -118,10 +118,13 @@ func (a *activeAccount) withoutEmojis(ctx context.Context, names []string) strin
 	defer cancel()
 	list, err := a.service.emojisFor(Software(a.connection.Software)).Get(ctx, a.connection.OwnerID, a.origin)
 	// Some servers tell strangers nothing, which looks as if they had none.
-	if err != nil || list.cut || len(list.urls) == 0 && a.SendsEmojis() {
+	if err != nil || list.cut || len(list.list) == 0 && a.SendsEmojis() {
 		return "" // Nobody knows.
 	}
-	names = slices.DeleteFunc(names, func(name string) bool { return list.urls[name] != "" })
+	names = slices.DeleteFunc(names, func(name string) bool {
+		_, exists := list.byName[name]
+		return exists
+	})
 	if len(names) == 0 {
 		return ""
 	}
