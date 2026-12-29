@@ -295,12 +295,20 @@ This is how it is operated:
 |-------------------------|-------------------|----------------|----------|
 | go on or back           | buttons, dragging | left and right | swiping  |
 | go to the first or last |                   | Home and End   |          |
+| zoom                    | wheel, buttons    | `+` and `-`    | pinching |
+| zoom in, or out again   | double click      | `0` for out    | two taps |
+| move a zoomed photo     | dragging          | the arrow keys | dragging |
 
-The keys belong to the controls of a video while it has the focus. Photos show
-as a whole, but are never enlarged for that.
+At the edge of a zoomed photo, the next step or swipe goes on. The keys belong
+to the controls of a video while it has the focus. Photos show as a whole at
+first, but are never enlarged for that, and "Full size" shows them as large as
+a page would. `zoom.ts` has the arithmetic: what is under the pointer or
+between the fingers stays there, and a photo cannot leave the screen. Over a
+photo, wheel and fingers do not zoom the page; elsewhere the browser's own zoom
+works. Another photo begins as a whole.
 
-Screen readers hear which file shows and its description, and the dialog says
-with which keys it is operated.
+Screen readers hear which file shows, its description and how far it is
+zoomed, and the dialog says with which keys it is operated.
 
 ### Writing notes
 

@@ -466,14 +466,291 @@ for (const [name, width, height] of [
   });
 }
 
+/** Waits until the viewer has loaded the shown photo. */
+async function loaded(page: Page) {
+  await expect(viewer(page)).toBeVisible();
+  await expect(shown(page).getByText("Loading...")).toHaveCount(0);
+}
+
+/** Where the shown photo is on the screen, once it rests. */
+async function box(page: Page) {
+  await settled(page);
+  const found = await shown(page).getByRole("img").boundingBox();
+  if (found === null) throw new Error("no photo");
+  return found;
+}
+type Box = Awaited<ReturnType<typeof box>>;
+
+/** Which part of a photo is at a place, from 0 to 1 in both directions. */
+const under = ({ x, y, width, height }: Box, [atX, atY]: [number, number]) => [
+  (atX - x) / width,
+  (atY - y) / height,
+];
+function expectSame(before: number[], after: number[]) {
+  for (const [i, part] of before.entries()) {
+    expect(after[i]).toBeCloseTo(part, 2);
+  }
+}
+
+test("a photo is zoomed with the mouse and the keys", async ({
+  page,
+  misskeys: [server],
+  problems,
+}) => {
+  await open(page, server, [
+    { id: "a" },
+    { id: "b" },
+    { id: "film", type: "video/webm" },
+  ]);
+  await photo(page, "a").click();
+  await loaded(page);
+  const fits = await box(page);
+  const button = (name: string) =>
+    viewer(page).getByRole("button", { name, exact: true });
+
+  // The wheel goes to where the pointer is, and Ctrl does not zoom the page.
+  const at: [number, number] = [fits.x + 200, fits.y + 150];
+  await page.mouse.move(...at);
+  await page.mouse.wheel(0, -300);
+  await expect
+    .poll(async () => (await box(page)).width)
+    .toBeGreaterThan(fits.width * 1.8);
+  let now = await box(page);
+  expectSame(under(fits, at), under(now, at));
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -30);
+  await page.keyboard.up("Control");
+  await expect
+    .poll(async () => (await box(page)).width)
+    .toBeGreaterThan(now.width * 1.1);
+  expect(await page.evaluate(() => devicePixelRatio)).toBe(1);
+  await expect(viewer(page).getByText(/^Zoom \d+%$/)).toBeAttached();
+
+  // Dragging moves it, but not away, and its end is no click.
+  now = await box(page);
+  await page.waitForTimeout(450);
+  const drag = async (x: number, y: number) => {
+    await page.mouse.move(...at);
+    await page.mouse.down();
+    await page.mouse.move(at[0] + x / 2, at[1] + y / 2);
+    await page.mouse.move(at[0] + x, at[1] + y);
+    await page.mouse.up();
+  };
+  await drag(60, 40);
+  const moved = await box(page);
+  expect(moved.x).toBeCloseTo(now.x + 60, 0);
+  expect(moved.y).toBeCloseTo(now.y + 40, 0);
+  await drag(900, 500);
+  await drag(900, 500);
+  const area = await page.locator(".viewer-area").boundingBox();
+  expect((await box(page)).x).toBeCloseTo(area?.x ?? -1, 0);
+  expect((await box(page)).y).toBeCloseTo(area?.y ?? -1, 0);
+  await expect(place(page)).toHaveText("1 of 3");
+
+  // The keys move it, and go on at its edge.
+  const { x } = await box(page);
+  await page.keyboard.press("ArrowRight");
+  expect((await box(page)).x).toBeLessThan(x - 100);
+  await expect(place(page)).toHaveText("1 of 3");
+  for (let i = 0; i < 12; i++) await page.keyboard.press("ArrowRight");
+  await expect(place(page)).not.toHaveText("1 of 3");
+  await page.keyboard.press("Home");
+  await expect(place(page)).toHaveText("1 of 3");
+  expect(await box(page)).toEqual(fits);
+
+  await page.keyboard.press("+");
+  expect((await box(page)).width).toBeCloseTo(fits.width * 1.5, 0);
+  await page.keyboard.press("-");
+  expect((await box(page)).width).toBeCloseTo(fits.width, 0);
+  await button("Zoom in").click();
+  await button("Zoom in").click();
+  await page.keyboard.press("0");
+  expect(await box(page)).toEqual(fits);
+  await button("Full size").click();
+  expect((await box(page)).width).toBeCloseTo(2400, 0);
+  await button("Whole image").click();
+  await page.mouse.dblclick(...at);
+  now = await box(page);
+  expect(now.width).toBeGreaterThan(fits.width * 1.9);
+  expectSame(under(fits, at), under(now, at));
+
+  // Another size of the window keeps it on the screen.
+  await page.setViewportSize({ width: 500, height: 800 });
+  now = await box(page);
+  expect(now.x).toBeLessThanOrEqual(0);
+  expect(now.x + now.width).toBeGreaterThanOrEqual(499);
+  await page.mouse.dblclick(250, 400);
+  expect((await box(page)).width).toBeCloseTo(500, 0);
+
+  // A wheel that began over the photo stays with it, though the photo gets
+  // smaller than that. Otherwise the page would zoom with the rest of it.
+  const turned = (...places: string[]) =>
+    page.evaluate(
+      (places) =>
+        places.map((place) => {
+          const event = new WheelEvent("wheel", {
+            deltaY: 100,
+            ctrlKey: true,
+            bubbles: true,
+            cancelable: true,
+          });
+          document.querySelector(place)?.dispatchEvent(event);
+          return event.defaultPrevented;
+        }),
+      places,
+    );
+  const over = ".viewer-picture";
+  const beside = ".viewer-slide";
+  expect(await turned(over, beside, beside)).toEqual([true, true, true]);
+  await page.waitForTimeout(400);
+  expect(await turned(beside)).toEqual([false]);
+
+  // Videos are not zoomed.
+  await page.keyboard.press("End");
+  await expect(place(page)).toHaveText("3 of 3");
+  await expect(button("Zoom in")).toHaveCount(0);
+  expect(serious(problems)).toEqual([]);
+});
+
+test("nothing moves by itself for those who want less motion", async ({
+  page,
+  misskeys: [server],
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, server, [{ id: "a" }, { id: "b" }]);
+  await photo(page, "a").click();
+  await loaded(page);
+  for (const key of ["+", "0", "ArrowRight"]) {
+    await page.keyboard.press(key);
+    const moving = await page.evaluate(() =>
+      document
+        .querySelector("dialog")
+        ?.getAnimations({ subtree: true })
+        .filter((animation) => animation instanceof CSSTransition),
+    );
+    expect(moving).toEqual([]);
+  }
+});
+
+test.describe("two fingers", () => {
+  test.use({
+    viewport: { width: 360, height: 740 },
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  test("zoom a photo, and one moves it", async ({
+    page,
+    misskeys: [server],
+  }) => {
+    await open(page, server, [{ id: "a" }, { id: "b" }]);
+    await photo(page, "a").tap();
+    await loaded(page);
+    const touch = await fingers(page);
+    const fits = await box(page);
+    const y = fits.y + fits.height / 2;
+    const left = (now: Box) => now.x + now.width;
+
+    // The middle of the fingers goes from 180 to 200, and takes along what is
+    // there, while they get three times as far from each other.
+    await touch("touchStart", [
+      [150, y],
+      [210, y],
+    ]);
+    await touch("touchMove", [
+      [130, y],
+      [250, y],
+    ]);
+    await touch("touchMove", [
+      [110, y],
+      [290, y],
+    ]);
+    // Moves are drawn with the next frame.
+    await expect
+      .poll(async () => (await box(page)).width)
+      .toBeCloseTo(fits.width * 3);
+    let now = await box(page);
+    expectSame(under(fits, [180, y]), under(now, [200, y]));
+    // The one that stays moves it on.
+    await touch("touchEnd", [[290, y, 1]]);
+    await touch("touchMove", [[140, y]]);
+    await expect.poll(async () => (await box(page)).x).toBeCloseTo(now.x + 30);
+    await touch("touchEnd", []);
+    await expect(viewer(page)).toBeVisible();
+    // The page itself has not changed its size.
+    expect(await page.evaluate(() => visualViewport?.scale)).toBe(1);
+
+    // A swipe moves it until its edge is there, and only the next one goes on.
+    const swipe = async () => {
+      // Beside the button for the next one.
+      await touch("touchStart", [[290, y]]);
+      for (const x of [210, 110, 10]) await touch("touchMove", [[x, y]]);
+      await touch("touchEnd", []);
+    };
+    for (let i = 0; i < 4; i++) {
+      now = await box(page);
+      if (left(now) < 361) break;
+      await swipe();
+      await expect(place(page)).toHaveText("1 of 2");
+    }
+    expect(left(await box(page))).toBeCloseTo(360, 0);
+    await swipe();
+    await expect(place(page)).toHaveText("2 of 2");
+    expect((await box(page)).width).toBeCloseTo(360, 0);
+
+    // Two taps zoom in, and out again.
+    await page.touchscreen.tap(100, y);
+    await page.touchscreen.tap(100, y);
+    expect((await box(page)).width).toBeGreaterThan(700);
+    await page.waitForTimeout(400);
+    await page.touchscreen.tap(100, y);
+    await page.touchscreen.tap(100, y);
+    expect((await box(page)).width).toBeCloseTo(360, 0);
+  });
+});
+
+test.describe("two taps with less motion", () => {
+  test.use({
+    viewport: { width: 360, height: 740 },
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  test("zoom out beside the photo and do not close it", async ({
+    page,
+    misskeys: [server],
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, server, [{ id: "a" }]);
+    await photo(page, "a").tap();
+    await loaded(page);
+    const fits = await box(page);
+    for (let i = 0; i < 4; i++) await page.keyboard.press("+");
+    await page.waitForTimeout(450);
+    // The whole photo does not reach that far.
+    const y = fits.y - 40;
+    expect((await box(page)).y).toBeLessThan(y);
+    await page.touchscreen.tap(180, y);
+    await page.touchscreen.tap(180, y);
+    expect(await box(page)).toEqual(fits);
+    await expect(viewer(page)).toBeVisible();
+    // The next one there is beside it.
+    await page.touchscreen.tap(180, y);
+    await expect(viewer(page)).toHaveCount(0);
+  });
+});
+
 type Touch = "touchStart" | "touchMove" | "touchEnd";
 
-/** Moves fingers on the screen, which Playwright has no function for. */
+/**
+ * Moves fingers on the screen, which Playwright has no function for. At the
+ * end one names those that leave it, or none for all.
+ */
 async function fingers(page: Page) {
   const client = await page.context().newCDPSession(page);
-  return (type: Touch, points: [number, number][]) =>
+  return (type: Touch, points: [x: number, y: number, id?: number][]) =>
     client.send("Input.dispatchTouchEvent", {
       type,
-      touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+      touchPoints: points.map(([x, y, id], i) => ({ x, y, id: id ?? i })),
     });
 }

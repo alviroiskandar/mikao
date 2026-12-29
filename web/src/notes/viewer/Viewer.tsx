@@ -3,7 +3,11 @@ import {
   ChevronRight,
   ExternalLink,
   EyeOff,
+  Maximize,
+  Minimize,
   X,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import {
   type MouseEvent,
@@ -24,9 +28,23 @@ import { Film } from "./Film";
 import { Photo } from "./Photo";
 import type { Places } from "./places";
 import { useBack } from "./useBack";
-import { useGestures } from "./useGestures";
+import { placeIn, useGestures } from "./useGestures";
+import { useWheel, useZoom } from "./useZoom";
 import "./viewer.css";
-import { fitted, type Size } from "./zoom";
+import {
+  type Frame,
+  fitted,
+  frameOf,
+  goesOn,
+  largest,
+  movedBy,
+  type Size,
+  whole,
+  zoomed,
+} from "./zoom";
+
+/** How much one step of the keys and the buttons zooms. */
+const step = 1.5;
 
 export interface ViewerProps {
   /** Images and videos of a note, at least one. */
@@ -76,13 +94,39 @@ export function Viewer({
     sensitive && !uncovered.has(id);
   const covered = isCovered(file);
 
+  /** The size that the browser has found, or else the one of the file. */
+  function sizeOf(other: NoteFile): Size | null {
+    const { width, height } = found.get(other.id)?.size ?? other;
+    return width > 0 && height > 0 ? { width, height } : null;
+  }
+  const size = sizeOf(file);
+  const isPicture =
+    kindOf(file) === "image" &&
+    (!found.get(file.id)?.failed || webUrl(file.thumbnailUrl) !== null);
+  const frame: Frame | null =
+    area && size && isPicture && !covered ? frameOf(size, area) : null;
+  const { view, latest, change, spoken } = useZoom(file.id, frame);
+
   function go(to: number) {
     const next = files[Math.min(Math.max(to, 0), last)];
-    if (next) setShown(next.id);
+    if (next === undefined || next.id === file.id) return;
+    setShown(next.id);
   }
-  const { moved, isGesture, handlers } = useGestures({
+  const { moved, held, isGesture, handlers } = useGestures({
     has: (by) => files[index + by] !== undefined,
     go: (by) => go(index + by),
+    frame,
+    view: latest,
+    change,
+  });
+  const zoom = (factor: number) =>
+    frame &&
+    change(zoomed(latest.current, latest.current.scale * factor, frame));
+  useWheel(measure, (factor, event) => {
+    if (frame === null || measure.current === null) return;
+    const at = placeIn(measure.current, event);
+    const { scale } = latest.current;
+    change(zoomed(latest.current, scale * factor, frame, at));
   });
 
   function learn(id: string, more: Found) {
@@ -103,11 +147,41 @@ export function Viewer({
     return () => element?.close();
   }, []);
 
+  /** Returns whether the key has zoomed the photo or moved an enlarged one. */
+  function zoomKey({ key, target, repeat }: KeyboardEvent, frame: Frame) {
+    if (key === "+" || key === "=") zoom(step);
+    else if (key === "-") zoom(1 / step);
+    else if (key === "0") change(whole);
+    else {
+      const now = latest.current;
+      const [x, y] = {
+        ArrowLeft: [-1, 0],
+        ArrowRight: [1, 0],
+        ArrowUp: [0, -1],
+        ArrowDown: [0, 1],
+      }[key] ?? [0, 0];
+      if (now.scale === 1 || (!x && !y)) return false;
+      // A long description scrolls with them.
+      if (y && target instanceof Element && target.closest(".viewer-about")) {
+        return false;
+      }
+      // At its edge they go on, but not while the key is held.
+      if (x && !goesOn(now, x < 0 ? -1 : 1, frame)) return repeat;
+      const by = {
+        x: (-(x ?? 0) * frame.area.width) / 4,
+        y: (-(y ?? 0) * frame.area.height) / 4,
+      };
+      change(movedBy(now, by, frame));
+    }
+    return true;
+  }
+
   function key(event: KeyboardEvent) {
     // Such belong to the browser.
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     // The controls of a video use the same keys.
     if (event.target instanceof HTMLMediaElement) return;
+    if (frame && zoomKey(event, frame)) return event.preventDefault();
     const to = {
       ArrowLeft: index - 1,
       ArrowRight: index + 1,
@@ -163,15 +237,60 @@ export function Viewer({
       <p id={`${id}status`} className="visually-hidden" role="status">
         {status.filter(Boolean).join(". ")}
       </p>
+      <p className="visually-hidden" role="status">
+        {spoken}
+      </p>
       <p id={`${id}help`} hidden>
         {files.length > 1 &&
           "The arrow keys show the next and the previous one, Home and End the first and the last. "}
+        {frame &&
+          "Plus and minus zoom, and 0 shows the whole image. The arrow keys move an image that is zoomed, and go on at its edge. With fingers, pinch or tap twice. "}
         Escape closes this.
       </p>
       <div className="viewer-bar">
         <span className="viewer-place" aria-hidden="true">
           {place}
         </span>
+        {frame && (
+          <>
+            <Tool
+              label="Zoom out"
+              hint="-"
+              keys="-"
+              disabled={view.scale === 1}
+              onClick={() => zoom(1 / step)}
+            >
+              <ZoomOut />
+            </Tool>
+            {view.scale === 1 ? (
+              <Tool
+                label="Full size"
+                disabled={frame.full <= 1}
+                onClick={() => zoom(frame.full)}
+              >
+                <Maximize />
+              </Tool>
+            ) : (
+              <Tool
+                label="Whole image"
+                hint="0"
+                keys="0"
+                onClick={() => change(whole)}
+              >
+                <Minimize />
+              </Tool>
+            )}
+            <Tool
+              label="Zoom in"
+              hint="+"
+              keys="Plus"
+              disabled={view.scale >= largest(frame)}
+              onClick={() => zoom(step)}
+            >
+              <ZoomIn />
+            </Tool>
+          </>
+        )}
         {!covered && url && (
           <External url={url} className="button plain" title="Original">
             <ExternalLink />
@@ -186,7 +305,14 @@ export function Viewer({
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: as above */}
       <div
         ref={measure}
-        className={moved === null ? "viewer-area" : "viewer-area moving"}
+        className={[
+          "viewer-area",
+          moved !== null && "moving",
+          held && "held",
+          view.scale > 1 && "zoomed",
+        ]
+          .filter(Boolean)
+          .join(" ")}
         onClick={click}
         {...handlers}
       >
@@ -194,20 +320,16 @@ export function Viewer({
           const address = webUrl(other.url);
           // Those beside it are there before one goes on.
           if (Math.abs(i - index) > 1 || address === null) return null;
-          const { size: real, failed = false } = found.get(other.id) ?? {};
-          const known = real ?? other;
+          const known = sizeOf(other);
           const isVideo = kindOf(other) === "video";
           // Small photos stay as they are, but videos fill the screen.
           const most = isVideo ? Number.POSITIVE_INFINITY : 1;
           const props = {
             file: other,
             url: address,
-            size:
-              area && known.width > 0 && known.height > 0
-                ? fitted(known, area, most)
-                : null,
+            size: area && known ? fitted(known, area, most) : null,
             current: i === index,
-            failed,
+            failed: found.get(other.id)?.failed ?? false,
             loaded: (size: Size) => learn(other.id, { size }),
             fail: () => learn(other.id, { failed: true }),
           };
@@ -235,7 +357,7 @@ export function Viewer({
               ) : isVideo ? (
                 <Film {...props} places={places} />
               ) : (
-                <Photo {...props} />
+                <Photo {...props} view={i === index ? view : whole} />
               )}
             </div>
           );
@@ -291,8 +413,10 @@ const words = {
 
 interface ToolProps {
   label: string;
-  /** The key that does the same, by its name in the browser. */
-  keys: string;
+  /** The key that does the same, as one reads it on the keyboard. */
+  hint?: string;
+  /** The same by its name in the browser. */
+  keys?: string;
   className?: string;
   /** It keeps the focus, for one may go back at once. */
   disabled?: boolean;
@@ -302,6 +426,7 @@ interface ToolProps {
 
 function Tool({
   label,
+  hint,
   keys,
   className = "",
   disabled = false,
@@ -312,7 +437,7 @@ function Tool({
     <button
       type="button"
       className={`plain ${className}`}
-      title={label}
+      title={hint ? `${label} (${hint})` : label}
       aria-keyshortcuts={keys}
       aria-disabled={disabled}
       onClick={() => disabled || onClick()}
@@ -330,8 +455,11 @@ function useArea() {
   useLayoutEffect(() => {
     const element = measure.current;
     if (element === null) return;
-    const read = () =>
-      setArea({ width: element.clientWidth, height: element.clientHeight });
+    const read = () => {
+      const { clientWidth: width, clientHeight: height } = element;
+      // It has none until the dialog is open, and nothing can fit into that.
+      setArea(width > 0 && height > 0 ? { width, height } : null);
+    };
     const observer = new ResizeObserver(read);
     observer.observe(element);
     return () => observer.disconnect();

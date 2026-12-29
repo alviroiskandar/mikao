@@ -4,13 +4,14 @@ import type { NoteFile } from "../../pagedata.gen";
 import { External } from "../External";
 import { browsersShow } from "../files";
 import { webUrl } from "../url";
-import type { Size } from "./zoom";
+import type { Size, View } from "./zoom";
 
 interface Props {
   file: NoteFile;
   url: URL;
   /** How large it shows, or null if nobody knows its size. */
   size: Size | null;
+  view: View;
   /** Whether it is the one that is looked at. */
   current: boolean;
   failed: boolean;
@@ -24,6 +25,7 @@ export function Photo({
   file,
   url,
   size,
+  view: { scale, x, y },
   current,
   failed,
   loaded,
@@ -40,7 +42,14 @@ export function Photo({
       {(!missing || preview) && (
         <div
           className={size ? "viewer-picture" : "viewer-picture unsized"}
-          style={size ?? undefined}
+          style={
+            size
+              ? {
+                  ...size,
+                  transform: `translate(${x}px, ${y}px) scale(${scale})`,
+                }
+              : undefined
+          }
         >
           {preview && !ready && (
             <img

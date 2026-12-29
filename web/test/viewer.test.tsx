@@ -29,6 +29,8 @@ const film = (id: string, changes: Partial<NoteFile> = {}) =>
   });
 
 let root: Root;
+/** Tells the viewer that its size has changed. */
+let measured = () => {};
 const play = vi.fn(async () => {});
 
 beforeEach(() => {
@@ -38,6 +40,7 @@ beforeEach(() => {
     class {
       constructor(private tell: () => void) {}
       observe() {
+        measured = this.tell;
         this.tell();
       }
       disconnect() {}
@@ -60,6 +63,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   play.mockClear();
 });
 
@@ -251,4 +255,63 @@ test("a note that changes does not close the viewer", async () => {
   expect(status()).toBe("Image. About b");
   await show();
   expect(viewer()).toBeNull();
+});
+
+/** Gives everything a size, without which nothing can be zoomed. */
+function withSizes() {
+  vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(300);
+  vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(300);
+}
+
+test("zooming works after a moment without a size", async () => {
+  await show(file("a"));
+  await click("a.image");
+  // Not laid out yet, everything has the size 0.
+  await act(async () => measured());
+  withSizes();
+  await act(async () => measured());
+  await press("+");
+  const picture = viewer()?.querySelector<HTMLElement>(".viewer-picture");
+  expect(picture?.style.transform).toMatch(/^translate\(0px.*scale\(1\.5\)$/);
+});
+
+test("if the note loses a zoomed image, the next one is not", async () => {
+  withSizes();
+  await show(file("a"), file("b"));
+  await click("a.image");
+  await press("End");
+  await press("+");
+  const transform = () =>
+    viewer()?.querySelector<HTMLElement>(
+      ".viewer-slide:not([inert]) .viewer-picture",
+    )?.style.transform;
+  expect(transform()).toContain("scale(1.5)");
+  await show(file("a"));
+  expect(status()).toBe("Image. About a");
+  expect(transform()).toContain("scale(1)");
+});
+
+test("what cannot be zoomed has no buttons for it", async () => {
+  withSizes();
+  const names = () =>
+    [...(viewer()?.querySelectorAll(".viewer-bar button") ?? [])].map(
+      ({ textContent }) => textContent,
+    );
+  await show(file("a"), file("b", { sensitive: true }), film("c"));
+  await click("a.image");
+  expect(names()).toEqual(["Zoom out", "Full size", "Zoom in", "Close"]);
+  await press("+");
+  expect(names()).toEqual(["Zoom out", "Whole image", "Zoom in", "Close"]);
+  const picture = viewer()?.querySelector<HTMLElement>(".viewer-picture");
+  expect(picture?.style.transform).toContain("scale(1.5)");
+  // With Ctrl it is for the browser.
+  await press("0", { ctrlKey: true });
+  expect(names()).toContain("Whole image");
+  // Another one begins as a whole, and the covered one has nothing to zoom.
+  await press("End");
+  expect(names()).toEqual(["Close"]);
+  await press("ArrowLeft");
+  expect(names()).toEqual(["Close"]);
+  await press("Home");
+  expect(names()).toContain("Full size");
 });
