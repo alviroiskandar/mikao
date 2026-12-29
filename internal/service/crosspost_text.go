@@ -68,7 +68,7 @@ func bareNames(connections []ownedConnection, p CrossPost) []error {
 		if name := bareName(common.parts()); name != "" {
 			errs[i] = &InputError{"note", fmt.Sprintf("names %s in its content warning or poll, who is somebody else on each server; write %s@%s, for example", name, name, c.Host)}
 		} else if name := bareName(p.Post.parts()); name != "" && p.Targets[i].Text == nil && len(sharing) > 1 {
-			errs[i] = &InputError{"text", fmt.Sprintf("names %s, who is somebody else on each server; write %s@%s, for example, or give this account a text of its own", name, name, c.Host)}
+			errs[i] = &InputError{"text", fmt.Sprintf("names %s, who is somebody else on each server; write %s@%s, for example, or give the accounts on other servers another text", name, name, c.Host)}
 		}
 	}
 	return errs
