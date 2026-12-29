@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -76,7 +77,7 @@ func runCommand(t *testing.T, code int, stdin string, args ...string) (out, errO
 		t.Errorf("%q: exit code %d with the messages %q", args, code, e.String())
 	}
 	// What several accounts did is a result, also if some of them did not.
-	partly := code == exitPartly || code == exitUnknown && args[0] == "crosspost"
+	partly := code == exitPartly || code == exitUnknown && (args[0] == "crosspost" || slices.Contains(args, "--everywhere"))
 	if code != exitOK && !partly && o.Len() > 0 {
 		t.Errorf("%q: failed but printed %q", args, o.String())
 	}

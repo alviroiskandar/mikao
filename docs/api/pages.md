@@ -41,7 +41,8 @@ GET /api/v1/pages/
   "accounts": [
     {
       "id": "01a2bfa9-ad18-7c19-a46f-a513978cf6ed",
-      "address": "alice@misskey.example", "displayName": "",
+      "address": "alice@misskey.example", "userId": "idalice",
+      "displayName": "",
       "avatarUrl": "", "scheduledProblems": 0,
       "can": {
         "timelines": ["home", "local", "social", "global"],
@@ -175,6 +176,7 @@ A connection of the reader, in short.
 |---------------------|-------------------------|--------------------------|
 | `id`                | string                  | of the [connection](connections.md#connection) |
 | `address`           | string                  | `<user>@<host>`, as in URLs |
+| `userId`            | string                  | of the account on its server |
 | `displayName`       | string                  | may be empty             |
 | `avatarUrl`         | string                  | may be empty             |
 | `scheduledProblems` | number                  | scheduled posts that wait for a decision of the user |

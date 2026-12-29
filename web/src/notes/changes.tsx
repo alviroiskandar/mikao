@@ -12,13 +12,20 @@ import { useStream } from "../live/context";
 import type { Note, NoteRef } from "../pagedata.gen";
 import { useStill } from "../useStill";
 import { type Changes, isNewer, NoteMemoryContext } from "./memory";
+import { nameIn, nameOn } from "./original";
 
 const none: Changes = new Map();
 
+/** Whether a note was deleted that another account may have written. */
+type IsRemoved = (note: Note | Pick<NoteRef, "id">) => boolean;
+const nothing: IsRemoved = () => false;
+const noNames: ReadonlySet<string> = new Set();
+
 const ChangesContext = createContext<{
   changes: Changes;
+  isRemoved: IsRemoved;
   report: (id: string, note: Note | null) => void;
-}>({ changes: none, report: () => {} });
+}>({ changes: none, isRemoved: nothing, report: () => {} });
 
 /**
  * Returns a function that tells of a change of a note that the reader has
@@ -28,14 +35,22 @@ const ChangesContext = createContext<{
 export const useReportNote = () => useContext(ChangesContext).report;
 
 /** Returns a note as it is now, or null if it was deleted. */
-export const useChanged = (note: Note) =>
-  changed(note, useContext(ChangesContext).changes);
+export function useChanged(note: Note) {
+  const { changes, isRemoved } = useContext(ChangesContext);
+  return changed(note, changes, isRemoved);
+}
 
 /** Gives the notes inside it the changes that their account has seen. */
 export function NoteChanges({ children }: { children: ReactNode }) {
   const { current } = useAccounts();
-  const notes = useContext(NoteMemoryContext).of(current?.id ?? "");
+  const memory = useContext(NoteMemoryContext);
+  const notes = memory.of(current?.id ?? "");
   const changes = useSyncExternalStore(notes.subscribe, notes.all, () => none);
+  const removed = useSyncExternalStore(
+    memory.subscribe,
+    memory.removed,
+    () => noNames,
+  );
   const stream = useStream();
   const holdStill = useStill();
   useEffect(
@@ -51,9 +66,20 @@ export function NoteChanges({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       changes,
+      isRemoved:
+        removed.size === 0 || current === null
+          ? nothing
+          : (note: Parameters<IsRemoved>[0]) => {
+              // Of one that was not loaded, only its id on this server is known.
+              const name =
+                "author" in note
+                  ? nameOn(note, current)
+                  : nameIn(current, note.id);
+              return name !== null && removed.has(name);
+            },
       report: (id: string, note: Note | null) => notes.report(id, note),
     }),
-    [changes, notes],
+    [changes, removed, current, notes],
   );
   return <ChangesContext value={value}>{children}</ChangesContext>;
 }
@@ -73,22 +99,34 @@ const shownIn = (note: Note): string[] => [
   ),
 ];
 
-export function changed(note: Note, changes: Changes): Note | null {
-  if (changes.size === 0) return note;
+export function changed(
+  note: Note,
+  changes: Changes,
+  isRemoved = nothing,
+): Note | null {
+  if (isRemoved(note)) return null;
+  if (changes.size === 0 && isRemoved === nothing) return note;
   const change = changes.get(note.id);
   if (change?.note === null) return null;
   const now = change && isNewer(change, note) ? change.note : null;
   // What a note refers to stays, and is loaded less deep inside another.
   return {
     ...(now ?? note),
-    reply: changedRef(note.reply, changes),
-    renote: changedRef(note.renote, changes),
+    reply: changedRef(note.reply, changes, isRemoved),
+    renote: changedRef(note.renote, changes, isRemoved),
   };
 }
 
-function changedRef(ref: NoteRef | null, changes: Changes): NoteRef | null {
+function changedRef(
+  ref: NoteRef | null,
+  changes: Changes,
+  isRemoved: IsRemoved,
+): NoteRef | null {
   if (ref === null) return null;
-  const note = ref.note && changed(ref.note, changes);
-  const deleted = ref.deleted || changes.get(ref.id)?.note === null;
+  const note = ref.note && changed(ref.note, changes, isRemoved);
+  const deleted =
+    ref.deleted ||
+    changes.get(ref.id)?.note === null ||
+    isRemoved(ref.note ?? ref);
   return { id: ref.id, deleted, note };
 }

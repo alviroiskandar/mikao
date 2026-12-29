@@ -649,3 +649,27 @@
     rotate: 1turn;
   }
 }
+
+/* The notes that were posted together, one account below the other. */
+.deleted-copies {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.2rem;
+  margin-top: var(--space);
+}
+
+.deleted-copies > legend {
+  font-weight: 600;
+}
+
+.deleted-copies > div > :not(label) {
+  margin-left: 2rem;
+}
+
+/* What is about to be deleted. */
+.deleted-note {
+  margin: 0;
+  padding: 0.5rem 0.8rem;
+  border-left: 4px solid var(--border);
+  overflow-wrap: anywhere;
+}

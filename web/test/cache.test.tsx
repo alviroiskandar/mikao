@@ -779,6 +779,7 @@ test.each([
   ["/me/crossposts", "timeline scheduled"],
   ["/me/crossposts/check", "timeline scheduled"],
   ["/me/crossposts/outcomes", "timeline scheduled"],
+  ["/me/crossposts/deletions", "timeline scheduled"],
   ["/me/crossposts/scheduled", "timeline"],
   ["/me/crossposts/scheduled/cancel", "timeline"],
   ["/me/account-sets", "timeline scheduled"],

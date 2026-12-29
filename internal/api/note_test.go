@@ -60,7 +60,7 @@ func TestNoteJSON(t *testing.T) {
 	full.MyReaction = ":cat@.:"
 	full.RepliesCount, full.RenoteCount = 3, -1
 	full.ReactionAcceptance = "nonSensitiveOnly"
-	head := authorJSON("a") + `"hidden":false,"visibility":"home","localOnly":true,"channel":"Cooking","url":"https://remote.example/n/1",`
+	head := authorJSON("a") + `"hidden":false,"visibility":"home","localOnly":true,"channel":"Cooking","url":"https://remote.example/n/1","uri":"https://remote.example/n/1",`
 	reactions := `"repliesCount":3,"renotesCount":0,"reactions":[` +
 		`{"reaction":":cat@.:","url":"https://media.example/cat.png","count":7,"mine":true,"usable":false},` +
 		`{"reaction":":b@remote.example:","url":"https://media.example/b.png","count":2,"mine":false,"usable":true,"ownUrl":"https://media.example/own.png"},` +
