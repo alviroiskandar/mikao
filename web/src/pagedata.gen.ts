@@ -610,6 +610,7 @@ export interface Abilities {
   votesTogether: boolean;
   sensitiveNotes: boolean;
   keepsFiles: boolean;
+  markup: boolean;
   notifications: boolean;
   followsMoved: boolean;
   live: boolean;

@@ -102,6 +102,16 @@ func TestCrossPostChecksForMastodon(t *testing.T) {
 	wantInputError(t, "a poll without an end", results[1].Err, "poll", "must have an end")
 	wantOutcomes(t, "too long", check(m.cross(public(strings.Repeat("x", 501))), nil), notSent, refused)
 
+	for text, warned := range map[string]bool{
+		"**bold**": true, "$[tada x]": true, "[a](https://x.example)": true, "<small>x</small>": true, "```\nx\n```": true,
+		"2 * 3 ** 4": false, "$5 [a]": false, "a < b > c": false, "plain": false,
+	} {
+		results := check(m.cross(public(text)), nil)
+		wantOutcomes(t, text, results, notSent, notSent)
+		if len(results[0].Warnings) != 0 || (len(results[1].Warnings) == 1) != warned {
+			t.Errorf("%q: got %q and %q", text, results[0].Warnings, results[1].Warnings)
+		}
+	}
 	if got := check(m.cross(public(":blob: :nope:")), nil)[1].Warnings; len(got) != 1 || !strings.Contains(got[0], ":nope:,") {
 		t.Errorf("got %q", got)
 	}

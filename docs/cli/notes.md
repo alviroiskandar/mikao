@@ -453,7 +453,7 @@ quotes are not possible.
 - Files are uploaded once for each account. For a later time, mind that a
   Mastodon server deletes them after a day.
 - The accounts can be on Misskey and Mastodon servers. Warnings say if a
-  server lacks an emoji of the text.
+  server lacks an emoji of the text or shows markup as it is written.
 - Who follows several of the accounts sees the note several times, and
   everybody can tell that they belong together.
 

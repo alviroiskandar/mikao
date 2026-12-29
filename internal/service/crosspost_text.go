@@ -19,6 +19,9 @@ var (
 	textName = regexp.MustCompile(`(^|[^A-Za-z0-9])@([A-Za-z0-9_](?:[A-Za-z0-9_.\-]*[A-Za-z0-9_])?)(@[\pL\pN])?`)
 	// textEmoji finds names of custom emoji; what is around them decides.
 	textEmoji = regexp.MustCompile(`(?i):[a-z0-9_+\-]+:`)
+	// textMarkup finds what is most likely meant as Misskey's markup: effects,
+	// bold text, code, links with a label, and its tags.
+	textMarkup = regexp.MustCompile("(?s)\\$\\[[a-z0-9]|\\*\\*[^*\\s]|```|\\]\\(https?://|</?(?:center|small|plain|i|b|s)>")
 )
 
 // parts returns all of a note in which servers look for names and emoji.
@@ -98,6 +101,9 @@ func customEmojis(text string) []string {
 // think. It waits a little for the server at most.
 func (a *activeAccount) warnings(ctx context.Context, p Post) []string {
 	var said []string
+	if !a.can().Markup && textMarkup.MatchString(p.CW+"\n"+p.Text) {
+		said = append(said, "The server shows Misskey's markup as it is written.")
+	}
 	if text := a.withoutEmojis(ctx, customEmojis(p.parts())); text != "" {
 		said = append(said, text)
 	}

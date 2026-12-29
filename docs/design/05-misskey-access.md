@@ -475,8 +475,9 @@ An account has one of these outcomes:
   server** ([decision](decisions/2026-12-29-cross-post-texts.md)). An account can
   have a text of its own. The content warning and the poll are for all.
 - `CheckCrossPost` does step 3 alone, and warns of custom emoji that a server
-  does not have. It runs while somebody writes, so it asks a server for nothing
-  that is not kept. Files need not be uploaded for it.
+  does not have, and of Misskey's markup where it shows as it is written
+  (`Abilities.Markup`). It runs while somebody writes, so it asks a server for
+  nothing that is not kept. Files need not be uploaded for it.
 - What is marked as sensitive is so everywhere. Some servers mark the note and
   others each file, so an account gets the mark that its server knows. If the
   whole note is to be sensitive and a file has no mark in the drive of another

@@ -48,7 +48,7 @@ GET /api/v1/pages/
         "write": true, "follow": true, "notifications": true,
         "reactions": true, "namesRecipients": false,
         "votesTogether": false, "sensitiveNotes": false,
-        "keepsFiles": true, "followsMoved": true, "live": true,
+        "keepsFiles": true, "markup": true, "followsMoved": true, "live": true,
         "homeEnds": false, "words": "notes"
       },
       "lacks": [], "state": "active"
@@ -190,6 +190,7 @@ A connection of the reader, in short.
 | `votesTogether` | boolean        | one votes once in a poll, for all choices, and not in one's own |
 | `sensitiveNotes` | boolean       | a note is marked as sensitive, and not each file |
 | `keepsFiles`    | boolean        | a file stays if no note has it        |
+| `markup`        | boolean        | Misskey's markup shows as what it stands for |
 | `notifications` | boolean        |                                       |
 | `followsMoved`  | boolean        | one can also follow a user who has moved |
 | `live`          | boolean        | there is a [stream](stream.md)        |
