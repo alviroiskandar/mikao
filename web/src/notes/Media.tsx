@@ -3,6 +3,7 @@ import {
   type ComponentType,
   type MouseEvent,
   type ReactNode,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -11,7 +12,14 @@ import {
 import { Problem, useReady } from "../Form";
 import type { NoteFile } from "../pagedata.gen";
 import { External } from "./External";
-import { fileName, type Kind, kindOf, viewable } from "./files";
+import {
+  browsersShow,
+  fileName,
+  isAnimated,
+  type Kind,
+  kindOf,
+  viewable,
+} from "./files";
 import { webUrl } from "./url";
 import { moveTo, type Places, placeOf } from "./viewer/places";
 import type { ViewerProps } from "./viewer/Viewer";
@@ -188,7 +196,6 @@ interface ContentProps extends Pick<ItemProps, "file" | "view" | "videos"> {
 function Content({ file, kind, view, videos }: ContentProps): ReactNode {
   const url = webUrl(file.url);
   if (url === null) return <p>{fileName(file)} (no address)</p>;
-  const thumbnail = webUrl(file.thumbnailUrl)?.href;
 
   switch (kind) {
     case "image":
@@ -198,16 +205,7 @@ function Content({ file, kind, view, videos }: ContentProps): ReactNode {
           className="image"
           {...opening(view && ((opener) => view(file, opener)))}
         >
-          <img
-            {...size(file)}
-            src={thumbnail ?? url.href}
-            alt={file.description || "Image without a description"}
-            title={file.description || undefined}
-            lang=""
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-          />
+          <Picture file={file} url={url} />
         </External>
       );
     case "video":
@@ -237,6 +235,62 @@ function Content({ file, kind, view, videos }: ContentProps): ReactNode {
         </div>
       );
   }
+}
+
+/** Animated images up to this size play in the page, in bytes. */
+const maxPlaying = 10_000_000;
+
+/**
+ * An image, by its preview if there is one. That is missing or broken for some
+ * files, as not every server can read each kind, and then the original shows.
+ * Previews do not move, so animated images are their originals, except for
+ * large ones and for readers who want no motion.
+ */
+function Picture({ file, url }: { file: NoteFile; url: URL }) {
+  const [failed, setFailed] = useState<readonly string[]>([]);
+  const preview = webUrl(file.thumbnailUrl)?.href;
+  const original = browsersShow(file) ? url.href : undefined;
+  const plays = isAnimated(file) && file.size > 0 && file.size <= maxPlaying;
+  const known = (plays ? [original, preview] : [preview, original]).filter(
+    (one) => one !== undefined,
+  );
+  const src = known.find((one) => !failed.includes(one)) ?? known.at(-1);
+  const fail = useCallback(
+    (one: string) =>
+      setFailed((last) => (last.includes(one) ? last : [...last, one])),
+    [],
+  );
+  // An image in the document may have failed before React listened.
+  const check = useCallback(
+    (image: HTMLImageElement | null) => {
+      if (image?.complete && image.naturalWidth === 0) {
+        const one = image.currentSrc || image.src;
+        image.decode?.().catch(() => fail(one));
+      }
+    },
+    [fail],
+  );
+  return (
+    <picture>
+      {plays && preview && !failed.includes(preview) && (
+        <source media="(prefers-reduced-motion: reduce)" srcSet={preview} />
+      )}
+      <img
+        {...size(file)}
+        ref={check}
+        src={src ?? url.href}
+        alt={file.description || "Image without a description"}
+        title={file.description || undefined}
+        lang=""
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        onError={({ currentTarget: image }) =>
+          fail(image.currentSrc || image.src)
+        }
+      />
+    </picture>
+  );
 }
 
 /**

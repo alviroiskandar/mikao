@@ -37,6 +37,7 @@ func (n *noteWrites) register(r chi.Router, accounts *accounts) {
 		return writeJSON(w, http.StatusOK, found)
 	})
 	accounts.operation(r, http.MethodGet, "/recipients", n.recipient)
+	accounts.operation(r, http.MethodGet, "/suggestions", n.suggestions)
 	accounts.operation(r, http.MethodGet, "/emojis", n.emojis)
 	accounts.operation(r, http.MethodGet, "/recent-emojis", n.recentEmojis)
 	accounts.operation(r, http.MethodPost, "/recent-emojis", n.useEmoji)
@@ -69,6 +70,14 @@ func (n *noteWrites) recipient(w http.ResponseWriter, r *http.Request, login ser
 		return err
 	}
 	return writeJSON(w, http.StatusOK, apitypes.NewMisskeyUser(found))
+}
+
+func (n *noteWrites) suggestions(w http.ResponseWriter, r *http.Request, login service.Login, c service.Connection) error {
+	found, err := n.service.SuggestUsers(r.Context(), login.Actor(), c.ID, r.URL.Query().Get("name"))
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, apitypes.NewSuggestions(found))
 }
 
 func (n *noteWrites) emojis(w http.ResponseWriter, r *http.Request, login service.Login, c service.Connection) error {

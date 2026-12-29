@@ -4,6 +4,10 @@ On Mastodon, a post tells nobody of itself but those whom its text names. That
 is so for replies, and for private mentions it decides who can read them. What a
 post does not say follows the settings of the account.
 
+(Since 2026-12-30, the composer has
+[the names in the text](2026-12-30-names-in-the-text.md). What follows is so for
+private mentions, the JSON API and the command line.)
+
 **Names.** The recipients are a list, as with Misskey, and mikao writes the names
 that the text lacks in front of it. For a reply, the list begins with its author
 and all whom the other post names.

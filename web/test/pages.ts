@@ -48,6 +48,7 @@ export const everything: Abilities = {
   tellsAll: true,
   showsOnline: true,
   live: true,
+  photosByName: true,
   homeEnds: false,
   words: "notes",
 };
@@ -67,6 +68,7 @@ export const withPosts: Abilities = {
   tellsAll: false,
   showsOnline: false,
   live: true,
+  photosByName: false,
   homeEnds: true,
   words: "posts",
 };
@@ -75,6 +77,7 @@ export const accounts: Account[] = [
   {
     id: "1",
     address: "alice@misskey.example",
+    userId: "a1",
     displayName: "Alice <b>",
     avatarUrl: "https://media.example/alice.png",
     state: "active",
@@ -85,6 +88,7 @@ export const accounts: Account[] = [
   {
     id: "2",
     address: "bob@localhost:3000",
+    userId: "b1",
     displayName: "",
     avatarUrl: "http://localhost:3000/bob.png",
     state: "invalid",

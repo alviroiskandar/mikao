@@ -167,6 +167,7 @@ func newAccount(c service.Connection) pagedata.Account {
 	return pagedata.Account{
 		ID:          c.ID.String(),
 		Address:     c.Address(),
+		UserID:      c.RemoteID,
 		DisplayName: c.DisplayName,
 		AvatarURL:   c.AvatarURL,
 		State:       c.State,

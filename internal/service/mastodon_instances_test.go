@@ -143,7 +143,7 @@ func checkReading(t *testing.T, f *connected, in *mastodontest.Instance, owner s
 		t.Errorf("the quote: got %s", asText(n))
 	}
 	if n := find("a reply to you."); n.Reply == nil || n.Reply.Note == nil || n.Reply.ID != hello.ID ||
-		!strings.Contains(asText(n.Content), `{"kind":"mention","username":"alice"}`) {
+		!strings.Contains(asText(n.Content), `{"kind":"mention","id":"`+hello.Author.ID+`","username":"alice"}`) {
 		t.Errorf("the reply: got %s", asText(n))
 	}
 	if n := find("only you can read this."); n.Visibility != misskey.VisibilitySpecified {

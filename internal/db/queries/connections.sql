@@ -147,3 +147,7 @@ DELETE FROM miauth_sessions WHERE session_hash IN (
     ORDER BY m.expires_at DESC
     OFFSET @kept::int
 );
+
+-- name: ListConnectionsAt :many
+-- Those of an owner on one server.
+SELECT * FROM connections WHERE owner_id = @owner_id AND origin = @origin ORDER BY id;

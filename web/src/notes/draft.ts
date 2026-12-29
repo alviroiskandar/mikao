@@ -11,6 +11,8 @@ import type {
   Visibility,
 } from "../pagedata.gen";
 import type { Schedule } from "../scheduled/time";
+import { withNames } from "./length";
+import { isNamed, namesFor, withoutOthers, written } from "./names";
 
 /** What is written in a composer and was not posted yet. */
 export interface Draft {
@@ -29,6 +31,11 @@ export interface Draft {
   /** The answer was that it is scheduled already, perhaps differently. */
   scheduled: boolean;
   text: string;
+  /**
+   * The names that mikao has written in front of the text of a reply. A draft
+   * without this is of a version that wrote them when it posted a reply.
+   */
+  names?: string;
   /** The content warning, or null without one. */
   cw: string | null;
   visibility: Visibility;
@@ -69,25 +76,21 @@ const keyLifetime = 6 * 24 * 60 * 60 * 1000;
 
 const newKey = () => crypto.randomUUID();
 
-export function newDraft({
-  target,
-  visibility,
-  sensitive,
-  language,
-}: Composer): Draft {
+export function newDraft(
+  { target, visibility, sensitive, language }: Composer,
+  account: Account,
+): Draft {
+  const names = written(namesFor(target, account).names);
   return {
     key: newKey(),
     sentAt: null,
     unknown: false,
     scheduled: false,
-    text: "",
+    text: names,
+    names,
     cw: null,
     visibility,
-    recipients: (target?.recipients ?? []).map(({ id, username, host }) => ({
-      id,
-      username,
-      host,
-    })),
+    recipients: recipientsAtFirst(target),
     localOnly: target?.localOnly ?? false,
     sensitive,
     language,
@@ -97,14 +100,54 @@ export function newDraft({
   };
 }
 
+const recipientsAtFirst = (target: Target | null): Recipient[] =>
+  (target?.recipients ?? []).map(({ id, username, host }) => ({
+    id,
+    username,
+    host,
+  }));
+
+/**
+ * Brings a draft that has no names yet to have them in its text, as mikao
+ * would have written them. One that was sent stays as it was: its key stands for
+ * that, and what became of it may be unknown.
+ */
+function withNamesInText(
+  draft: Draft,
+  target: Target | null,
+  can: Abilities,
+): Draft {
+  const { names: _, ...old } = draft;
+  if (draft.sentAt !== null || draft.unknown || draft.scheduled) return old;
+  const names = "";
+  if (
+    !can.namesRecipients ||
+    target === null ||
+    target.quote ||
+    draft.visibility === "specified"
+  ) {
+    return { ...old, names };
+  }
+  return {
+    ...old,
+    names,
+    text: withNames(draft.text, draft.recipients),
+    recipients: recipientsAtFirst(target),
+  };
+}
+
 // One of an older version must not replace what is there now.
 const keyOf = ({ id, version }: ScheduledPost) => `${id}:${version}`;
 
 /** Makes a draft for changing a scheduled post, but without its time. */
-export function draftOf(edited: ScheduledPost, composer: Composer): Draft {
+export function draftOf(
+  edited: ScheduledPost,
+  composer: Composer,
+  account: Account,
+): Draft {
   const { post, files, recipients } = edited;
-  return {
-    ...newDraft(composer),
+  const draft = {
+    ...newDraft(composer, account),
     key: keyOf(edited),
     ...(post && {
       text: post.text,
@@ -122,6 +165,7 @@ export function draftOf(edited: ScheduledPost, composer: Composer): Draft {
       sensitive: file.sensitive,
     })),
   };
+  return withNamesInText(draft, composer.target, account.can);
 }
 
 /** Makes a note of its own of a draft that may have been posted. */
@@ -133,12 +177,25 @@ export const asAnother = (draft: Draft): Draft => ({
   scheduled: false,
 });
 
+/** The words of a text. */
+const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean);
+
+/** Whether there is nothing in it but names that mikao has written. */
+function isWithoutText({ text, names = "" }: Draft) {
+  const own = wordsIn(names);
+  return wordsIn(text).every((word) => own.includes(word));
+}
+
 /** Whether there is nothing in it that somebody would miss. */
-export const isEmpty = ({ text, cw, files, poll }: Draft) =>
-  text.trim() === "" &&
-  !cw?.trim() &&
-  files.length === 0 &&
-  !poll?.choices.some((choice) => choice.trim() !== "");
+export const isEmpty = (draft: Draft) => {
+  const { cw, files, poll } = draft;
+  return (
+    isWithoutText(draft) &&
+    !cw?.trim() &&
+    files.length === 0 &&
+    !poll?.choices.some((choice) => choice.trim() !== "")
+  );
+};
 
 const nameOf = (target: Target | null) =>
   target === null
@@ -150,7 +207,7 @@ const nameOf = (target: Target | null) =>
  * for changing a scheduled post have it as edited.
  */
 export function draftStorage(
-  account: Pick<Account, "id">,
+  account: Account,
   composer: Composer,
   edited?: ScheduledPost,
 ) {
@@ -163,7 +220,11 @@ export function draftStorage(
     let draft: Draft;
     try {
       // Another version of mikao may have written it.
-      draft = { ...newDraft(composer), ...JSON.parse(stored) };
+      const parsed = JSON.parse(stored);
+      draft = { ...newDraft(composer, account), ...parsed };
+      if (parsed.names === undefined) {
+        draft = withNamesInText(draft, target, account.can);
+      }
     } catch {
       return null;
     }
@@ -194,18 +255,53 @@ export function draftStorage(
 }
 
 /**
- * Those whom the note is for or, where only its text tells somebody of it, who
- * are named in it: for a reply those who take part, whatever its visibility is.
+ * Those whom a direct note is for. Of any other one, the text alone says whom it
+ * names, but for drafts that were sent before it was so.
  */
 export const recipientsOf = (
-  { visibility, recipients }: Draft,
+  { visibility, recipients, names }: Draft,
   target: Target | null,
   { namesRecipients }: Abilities,
 ) =>
   visibility === "specified" ||
-  (namesRecipients && target !== null && !target.quote)
+  (names === undefined && namesRecipients && target !== null && !target.quote)
     ? recipients
     : [];
+
+/**
+ * Makes a note that others were told of a direct one. Of those who take part,
+ * it goes only to whom the text still names, and to those whom the server
+ * includes in any case.
+ */
+export function madeDirect(
+  draft: Draft,
+  target: Target | null,
+  account: Account,
+): Partial<Draft> {
+  const visibility = "specified";
+  if (target === null || target.quote || draft.names === undefined) {
+    return { visibility };
+  }
+  const recipients = recipientsAtFirst(target).filter(
+    (user) =>
+      isNamed(user, draft.text, account) ||
+      (!account.can.namesRecipients && user.id === target.note.author.id),
+  );
+  // Other names that mikao has written would reach users who are not chosen.
+  const text = withoutOthers(draft.text, draft.names, recipients, account);
+  return { visibility, recipients, text };
+}
+
+/** Adds users to the recipients of a draft, as it is by now. */
+export const withRecipients = (draft: Draft, users: Recipient[]): Draft => ({
+  ...draft,
+  recipients: [
+    ...draft.recipients,
+    ...users.filter(
+      ({ id }) => !draft.recipients.some((user) => user.id === id),
+    ),
+  ],
+});
 
 /** What mikao is asked to post. */
 export function postOf(

@@ -45,6 +45,9 @@ type Abilities struct {
 	// ShowsOnline means that others can see the account as online while there is
 	// a stream.
 	ShowsOnline bool `json:"showsOnline"`
+	// PhotosByName means that the server has the photo of a user under
+	// /avatar/@name@host. Elsewhere, Service.UserPhotos finds it.
+	PhotosByName bool `json:"photosByName"`
 	// HomeEnds means that the server keeps only the newest part of a home
 	// timeline.
 	HomeEnds bool `json:"homeEnds"`
@@ -76,7 +79,7 @@ func (s Software) abilities() Abilities {
 	}
 	return Abilities{
 		Timelines: Timelines, Write: true, Follow: true, Notifications: true, FollowsMoved: true, Live: true, TellsAll: true, ShowsOnline: true,
-		Reactions: true, KeepsFiles: true, Markup: true, Words: WordsNotes,
+		Reactions: true, KeepsFiles: true, Markup: true, PhotosByName: true, Words: WordsNotes,
 	}
 }
 

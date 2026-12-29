@@ -13,6 +13,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"mikao/internal/api"
 	"mikao/internal/authz"
 	"mikao/internal/misskeytest"
 )
@@ -198,10 +199,34 @@ func TestDeletingANoteWarns(t *testing.T) {
 	connection, _ := c.connect("alice", c.server, "ali")
 	id := c.server.AddNotes(misskeytest.FakeNote{By: "ali", Text: "mine"})[0]
 	u := startOnTerminal(t, "note", "delete", id, "--account", connection.Account)
-	u.waitFor("replies and quotes by others may be deleted with it. Delete the note "+id+" of "+connection.Account+" for good? [y/N] ", true)
+	u.waitFor("replies and quotes by others may be deleted with it. Delete the note "+id+" (\"mine\") of "+connection.Account+" for good? [y/N] ", true)
 	u.enter("n\n")
 	u.wait(exitRefused)
 	c.run(exitOK, "", "note", "show", id, "--account", connection.Account)
+}
+
+// The question names every note that goes, each on a line of its own.
+func TestDeletingEverywhereAsks(t *testing.T) {
+	c := newAccountCLI(t)
+	ali, _ := c.connect("alice", c.server, "ali")
+	cat, _ := c.connect("alice", c.other, "cat")
+	out, _ := c.run(exitOK, "", "crosspost", "post", "mine", "--account", ali.Account, "--account", cat.Account, "--json")
+	results := decode[api.CrossPostResults](t, out).Results
+	one, two := results[0].NoteID, results[1].NoteID
+	u := startOnTerminal(t, "note", "delete", one, "--account", ali.Account, "--everywhere")
+	u.waitFor("Delete 2 notes for good? [y/N] ", true)
+	for _, line := range []string{ali.Account + ": " + one + " (\"mine\")", cat.Account + ": " + two + " (\"mine\")"} {
+		if !strings.Contains(u.seen(), line) {
+			t.Errorf("%q is not in %q", line, u.seen())
+		}
+	}
+	if strings.Contains(u.seen(), `\u`) {
+		t.Errorf("escaped: %q", u.seen())
+	}
+	u.enter("n\n")
+	u.wait(exitRefused)
+	c.run(exitOK, "", "note", "show", one, "--account", ali.Account)
+	c.run(exitOK, "", "note", "show", two, "--account", cat.Account)
 }
 
 // Before a connection is removed, one learns that its key stays valid.

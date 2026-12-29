@@ -67,7 +67,7 @@ func TestRoutesOfAMastodonAccount(t *testing.T) {
 		if !belongs || method == "HEAD" || method == "OPTIONS" || slices.Contains(manages, method+" "+rest) || rest == "/stream" || strings.HasSuffix(rest, "/social") {
 			return nil
 		}
-		path := strings.NewReplacer("{account}", c.Address(), "{id}", id, "{acct}", "bob").Replace(route) + "?name=@bob"
+		path := strings.NewReplacer("{account}", c.Address(), "{id}", id, "{acct}", "bob").Replace(route) + "?name=@bob&ids=1"
 		w := b.send(method, path, `{"seen":"1","key":"`+strings.Repeat("k", 32)+`","choice":0,"reaction":"\u2764","emoji":"\u2764"}`)
 		text := w.Body.String()
 		if w.Code >= 500 || strings.Contains(text, "not_supported") {

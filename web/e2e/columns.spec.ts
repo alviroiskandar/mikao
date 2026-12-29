@@ -265,6 +265,49 @@ test("a column posts with its own account first, and with others", async ({
   expect(problems).toEqual([]);
 });
 
+test("a note is deleted from the column of another account", async ({
+  page,
+  misskeys,
+  problems,
+}) => {
+  const { accounts } = await start(page, misskeys);
+  const [left, , far] = accounts;
+  const [original = ""] = await far.server.addNotes({
+    by: far.username,
+    text: "Written afar",
+  });
+  // What the other server has of it. Names there are under another domain.
+  await left.server.addNotes({
+    by: far.username,
+    host: "short.example",
+    text: "A copy of it",
+    more: { uri: `${far.server.url}/notes/${original}` },
+  });
+  await arrange(page, "a:0:home", "b:1:home", "c:2:home");
+  await page.setViewportSize({ width: 1600, height: 800 });
+  await page.goto("/columns");
+  const [copy, same, own] = [
+    column(page, "a").getByText("A copy of it"),
+    column(page, "b").getByText("A copy of it"),
+    column(page, "c").getByText("Written afar"),
+  ];
+  for (const text of [copy, same, own]) await expect(text).toBeVisible();
+  const note = column(page, "a").locator("[data-anchor]").first();
+  await note.locator(".more-menu > summary").click();
+  await note.getByRole("button", { name: "Delete" }).click();
+  const question = page.getByRole("alertdialog");
+  await expect(question).toContainText(`Delete this note of ${far.address}?`);
+  await expect(question).toContainText("Written afar");
+  await question.getByRole("button", { name: "Delete" }).click();
+  await expect(question).toHaveCount(0);
+  for (const text of [copy, same, own]) await expect(text).toHaveCount(0);
+  // It is gone, and not only from these pages.
+  await page.reload();
+  await expect(copy).toBeVisible();
+  await expect(own).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
 test("columns are moved and resized with mouse and keyboard", async ({
   page,
   context,

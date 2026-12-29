@@ -34,7 +34,7 @@ import { useAccounts } from "../accounts";
 import { Link } from "../Link";
 import { AccountPath } from "../notes/account";
 import { External } from "../notes/External";
-import { Name } from "../notes/Note";
+import { AvatarLink, Name } from "../notes/Note";
 import { NoteItem } from "../notes/NoteItem";
 import { ReactionEmoji } from "../notes/Reactions";
 import { webUrl } from "../notes/url";
@@ -60,7 +60,13 @@ export function NotificationItem({ about }: { about: Notification }) {
       <p className="notification-what">
         <span className="notification-sign">
           {/* What has no other cause is about the account itself. */}
-          <Avatar url={by[0]?.user.avatarUrl ?? current?.avatarUrl ?? ""} />
+          {by[0] ? (
+            <AvatarLink user={by[0].user}>
+              <Avatar url={by[0].user.avatarUrl} />
+            </AvatarLink>
+          ) : (
+            <Avatar url={current?.avatarUrl ?? ""} />
+          )}
           <span className="notification-type">
             <Icon />
           </span>

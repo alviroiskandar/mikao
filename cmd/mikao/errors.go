@@ -143,6 +143,7 @@ var explanations = []struct {
 	{service.ErrAlreadyVoted, exitRefused, ""},
 	{service.ErrLocalNotesLeave, exitRefused, ""},
 	{service.ErrLocalNotesUnsure, exitRefused, ""},
+	{service.ErrDeletionLimit, exitRefused, ""},
 	{service.ErrNotOwnNote, exitRefused, ""},
 	{service.ErrFileGone, exitNotFound, ""},
 	{errSetShrunk, exitRefused, ""},

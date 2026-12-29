@@ -355,6 +355,16 @@ others and on its other pages. `web/src/notes/memory.ts` keeps the last 500
 changes of each account in the memory of the document. A note that was
 asked for after a change was made shows as it came.
 
+"Delete" is offered for what any account of the reader has written.
+`writerOf` in `web/src/notes/original.ts` finds that out from the note and the
+list of accounts, so a page costs no further call. It can be deceived, so the
+question asks mikao for the original first and shows the start of that, with the
+account that deletes it. What was deleted has one name for all accounts, made of
+the server and the id there, and disappears from the pages and columns of all.
+The question also lists what other accounts have posted together with the note,
+to be deleted with it
+([decision](decisions/2026-12-30-deleting-everywhere.md)).
+
 `PagedNotes` shows any list of notes that goes on in both directions. It
 takes the first part from the page's data, and more from an operation
 that takes the same `until` and `since` and answers `api.NotePage`. Newer
@@ -373,7 +383,15 @@ further ones are on the page of the note they reply to.
 Links that add something in place are `LoadLink`s. They lead to a page
 with the same, so timelines and threads can be read without the script.
 
-Mentions lead to profiles in mikao. Hashtags lead to their page on the
+Names, pictures and mentions of users lead to their profiles in mikao. The
+link of a picture is hidden from keyboards and screen readers, which have
+that of the name beside it. A mention shows the photo of the user (`Mention`).
+Where the server has photos under the names of users (`photosByName`), it
+needs no more than its text. Otherwise the page asks mikao for the photos of
+all mentions together once it shows, and keeps them as long as the document. A
+photo takes the same room before it is there, or if there is none. In moving
+markup and beyond 50 in a text, a mention is a plain link, and in the label
+of a link only text. Hashtags lead to their page on the
 account's server, since mikao has no search.
 
 Formulas in LaTeX, between `\(` and `\)` or `\[` and `\]`, become MathML
@@ -480,10 +498,11 @@ with what the account has set on its server if that is narrower.
 
 With an account on a Mastodon server, by its `can`:
 
-- It lists whom mikao will name in a reply, whoever can see that, and to whom a
-  private mention goes. Each name can be removed. It says that the author of a
-  quoted post can read the quote.
-- It counts as the server does (`length.ts`), with the names in front.
+- It lists to whom a private mention goes. Each name can be removed. It says
+  that the author of a quoted post can read the quote, and that the author of
+  the other post is not told of a reply that does not name them.
+- It counts as the server does (`length.ts`), with the names that mikao will
+  write in front of a private mention.
 - It shows the language of the post, has one mark for all files, and offers for
   polls only the ends that the server allows.
 - With files, it says until when the post can be scheduled. It names those of an
@@ -555,6 +574,39 @@ sent are always the accounts that are shown.
 
 The page of the scheduled posts shows which others belong to one, and changes or
 cancels them together. For changing all, the page of one has `?all`.
+
+### Names in replies
+
+A reply begins with the names of the author and of those whom the other note
+names (`namesFor`), up to 20 besides the author. They are text and count as it
+stands ([decision](decisions/2026-12-30-names-in-the-text.md)).
+
+- `Draft.names` has what mikao wrote. A text of nothing but these is empty: it
+  is not kept, not sent, and nobody is asked about it.
+- A direct note has the list of `Recipients` besides, which decides. `Named`
+  tells of names in the text that are not on it.
+- Without a host, a name in a note means a user of its author's server. The
+  names in a reply have the host of every user who is not on the account's
+  server.
+
+### Suggestions of users
+
+While somebody types a name after "@", `useSuggestions` offers users: first those
+whom the page knows, as the author of the other note, and then those whom the
+account's server finds ([reference](../api/writing.md#get-apiv1accountsaccountsuggestions)).
+
+- It asks after a pause of 0.2 seconds, and keeps the answers for a minute. Only
+  the last question counts, and a failure shows nothing. No other server is
+  asked. Misskey does not find users who have never done anything.
+- An address of e-mail or a path of a URL is no name (`nameAt`). While
+  characters are composed, as in Japanese, the keys belong to that.
+- The enter and tab keys write the marked name, unless it stands there already.
+  Then the line ends, as it would without the list.
+- The list is a popover beside the line (`caretOf`). So it is above a dialog that
+  the field is in, and inside what a keyboard leaves of the screen. The escape
+  key closes the list and not the dialog. The focus stays in the field.
+- If a post goes to several servers, names are written with their host, those of
+  the account's own server too.
 
 ### Drafts
 
@@ -877,6 +929,10 @@ Everything from Misskey is written by strangers.
   the same way. The policy allows `https` only, and the
   hosts in `MIKAO_DEV_MISSKEY_HOSTS`. Without its image, a custom emoji
   shows as its name.
+- An image shows by the preview that the server has made. If there is none or
+  it does not load, as of kinds that the server cannot read, the original
+  shows. GIF and APNG images of up to 10 MB always do, since previews do not
+  move, except for readers who want no motion.
 
 The frontend of Misskey is licensed under the AGPL. No code is copied
 from it. `misskey-js` and `mfm-js` are separate MIT-licensed libraries.

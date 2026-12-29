@@ -41,7 +41,8 @@ GET /api/v1/pages/
   "accounts": [
     {
       "id": "01a2bfa9-ad18-7c19-a46f-a513978cf6ed",
-      "address": "alice@misskey.example", "displayName": "",
+      "address": "alice@misskey.example", "userId": "idalice",
+      "displayName": "",
       "avatarUrl": "", "scheduledProblems": 0,
       "can": {
         "timelines": ["home", "local", "social", "global"],
@@ -49,7 +50,8 @@ GET /api/v1/pages/
         "reactions": true, "namesRecipients": false,
         "votesTogether": false, "sensitiveNotes": false,
         "keepsFiles": true, "markup": true, "followsMoved": true,
-        "live": true, "tellsAll": true, "showsOnline": true, "homeEnds": false, "words": "notes"
+        "live": true, "tellsAll": true, "showsOnline": true,
+        "photosByName": true, "homeEnds": false, "words": "notes"
       },
       "lacks": [], "state": "active"
     }
@@ -175,6 +177,7 @@ A connection of the reader, in short.
 |---------------------|-------------------------|--------------------------|
 | `id`                | string                  | of the [connection](connections.md#connection) |
 | `address`           | string                  | `<user>@<host>`, as in URLs |
+| `userId`            | string                  | of the account on its server |
 | `displayName`       | string                  | may be empty             |
 | `avatarUrl`         | string                  | may be empty             |
 | `scheduledProblems` | number                  | scheduled posts that wait for a decision of the user |
@@ -200,6 +203,7 @@ A connection of the reader, in short.
 | `live`          | boolean        | there is a [stream](stream.md)        |
 | `tellsAll`      | boolean        | the stream tells of reactions, renotes and votes, and of what was read elsewhere, as they happen. Without it, mikao asks for them once a minute |
 | `showsOnline`   | boolean        | others can see the account as online while there is a stream |
+| `photosByName`  | boolean        | the server has the photo of a user under `/avatar/@<name>@<host>`; where not, see [photos](reading.md#get-apiv1accountsaccountphotos) |
 | `homeEnds`      | boolean        | the server keeps only the newest part of the home timeline |
 | `words`         | string         | whose words its users know. One of `notes` and `posts` |
 

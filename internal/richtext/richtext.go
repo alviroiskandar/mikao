@@ -43,7 +43,7 @@ const (
 	KindRuby      ContentKind = "ruby"      // In: inline nodes, and Text, which goes above them
 	KindCode      ContentKind = "code"      // Text
 	KindLink      ContentKind = "link"      // URL, and Text if that is another one
-	KindMention   ContentKind = "mention"   // Username and Host
+	KindMention   ContentKind = "mention"   // ID, Username and Host
 	KindTag       ContentKind = "tag"       // Text, without "#"
 )
 
@@ -62,14 +62,15 @@ type ContentNode struct {
 	Text string      `json:"text,omitempty"`
 	// URL has the scheme http or https and a host, but may be anywhere.
 	URL string `json:"url,omitempty"`
-	// Username and Host name a user, like the author of a note.
+	// ID, Username and Host name a user, like the author of a note.
+	ID       string        `json:"id,omitempty"`
 	Username string        `json:"username,omitempty"`
 	Host     string        `json:"host,omitempty"`
 	In       []ContentNode `json:"in,omitempty"`
 }
 
 // User is somebody whom a text mentions.
-type User struct{ Username, Host string }
+type User struct{ ID, Username, Host string }
 
 // Options says what the server tells of a text besides its HTML. Links are
 // mentions and hashtags by this alone, as anybody can write a class.
@@ -348,7 +349,7 @@ func (r *reader) link(n *html.Node) (ContentNode, bool) {
 	href := attribute(n, "href")
 	if user, ok := r.options.Mentions[href]; ok && href != "" {
 		// Never what the link says, which could be somebody else's name.
-		return ContentNode{Kind: KindMention, Username: user.Username, Host: user.Host}, true
+		return ContentNode{Kind: KindMention, ID: user.ID, Username: user.Username, Host: user.Host}, true
 	}
 	label := strings.TrimSpace(collapse(textOf(n)))
 	if name, ok := strings.CutPrefix(label, "#"); ok {

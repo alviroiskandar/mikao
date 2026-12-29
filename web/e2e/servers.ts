@@ -124,6 +124,8 @@ interface FakeUser {
 
 interface FakeNote {
   by: string;
+  /** The server of the author, if it is another one. */
+  host?: string;
   text?: string;
   cw?: string;
   onlyFor?: string;

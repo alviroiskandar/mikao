@@ -42,6 +42,9 @@ func (s *Service) deleteNote(ctx context.Context, actor Actor, id uuid.UUID, not
 		if err == nil || errors.Is(err, misskey.ErrOutcomeUnknown) {
 			a.changed(ctx)
 		}
+		if err == nil {
+			s.forgetCopy(ctx, id, noteID)
+		}
 		return err
 	})
 }

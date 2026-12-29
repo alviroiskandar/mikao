@@ -51,7 +51,7 @@ func TestSamplesAreCurrent(t *testing.T) {
 		"import type { ContentNode } from \"../src/pagedata.gen\";\n\n" +
 		"export const content = {\n")
 	for _, s := range samples {
-		nodes := Parse(s.source, Options{Mentions: map[string]User{"https://far.example/@eve": {"eve", "far.example"}}, Tags: []string{"mikao"}})
+		nodes := Parse(s.source, Options{Mentions: map[string]User{"https://far.example/@eve": {"2", "eve", "far.example"}}, Tags: []string{"mikao"}})
 		check(t, s.name, nodes)
 		data, err := json.Marshal(nodes)
 		if err != nil {

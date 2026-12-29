@@ -135,7 +135,10 @@ test("HTML is text", () => {
 
 test("mentions lead to mikao's pages, hashtags to the account's server", () => {
   const link = (source: string, host?: string) =>
-    /href="([^"]*)"[^>]*>([^<]*)/.exec(html(source, host))?.slice(1);
+    /href="([^"]*)"[^>]*>(.*)<\/a>/
+      .exec(html(source, host))
+      ?.slice(1)
+      .map((part) => part.replace(/<[^>]*>/g, ""));
   const base = "/a/me@misskey.example";
   expect(link("@bob")).toEqual([`${base}/users/bob`, "@bob"]);
   // Without a host, it is a user of the author's server.

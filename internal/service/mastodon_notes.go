@@ -177,7 +177,7 @@ func (r mastodonReader) options(s mastodon.Status, quoted bool) richtext.Options
 	o := richtext.Options{Mentions: map[string]richtext.User{}, Quotes: quoted}
 	for _, m := range s.Mentions {
 		if name, err := ParseUserName(m.Acct, r.origin.Host()); err == nil {
-			o.Mentions[m.URL] = richtext.User{Username: name.Username, Host: name.Host}
+			o.Mentions[m.URL] = richtext.User{ID: m.ID, Username: name.Username, Host: name.Host}
 		}
 	}
 	for _, tag := range s.Tags {

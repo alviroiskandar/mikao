@@ -278,6 +278,11 @@ func describe(err error) (status int, detail errorDetail, known bool) {
 		}, true
 	}
 	var remote *misskey.Error
+	if errors.Is(err, service.ErrDeletionLimit) {
+		return http.StatusTooManyRequests, errorDetail{
+			Code: "rate_limited", Message: "The server allows an account 30 deletions in half an hour. Please try again in " + soon(retryAfter(err)) + ".",
+		}, true
+	}
 	if errors.As(err, &remote) {
 		if errors.Is(remote.Kind, context.DeadlineExceeded) {
 			err = misskey.ErrUnavailable // It is not mikao that is busy.

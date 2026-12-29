@@ -141,6 +141,20 @@ type EmojiList struct {
 	Items []Emoji `json:"items"`
 }
 
+// Suggestions are users whose names begin with what somebody types.
+type Suggestions struct {
+	Items []MisskeyUser `json:"items"`
+}
+
+// NewSuggestions presents users that internal/service suggests.
+func NewSuggestions(users []misskey.User) Suggestions {
+	result := Suggestions{Items: make([]MisskeyUser, 0, len(users))}
+	for _, u := range users {
+		result.Items = append(result.Items, NewMisskeyUser(u))
+	}
+	return result
+}
+
 // RecentEmojis has the emoji that were last used with an account, the newest
 // first: emoji, and ":name:" for custom ones of its server.
 type RecentEmojis struct {

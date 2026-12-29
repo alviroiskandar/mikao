@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"mikao/internal/netguard"
@@ -126,6 +127,15 @@ func (c *Client) Account(ctx context.Context, id string) (Account, error) {
 // server knows them already.
 func (c *Client) LookupAccount(ctx context.Context, acct string) (Account, error) {
 	return readOne[Account](ctx, c, request{path: "/api/v1/accounts/lookup", query: url.Values{"acct": {acct}}})
+}
+
+// SearchAccounts finds users by the beginning of a name, or a part of what they
+// call themselves. It asks no other server.
+func (c *Client) SearchAccounts(ctx context.Context, text string, limit int) ([]Account, error) {
+	p, err := readPage[Account](ctx, c, request{path: "/api/v1/accounts/search", query: url.Values{
+		"q": {text}, "limit": {strconv.Itoa(limit)}, "resolve": {"false"},
+	}})
+	return p.Items, err
 }
 
 // ResolveAccount is LookupAccount for users of other servers that the server

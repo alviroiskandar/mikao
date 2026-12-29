@@ -356,7 +356,11 @@ func (m mastodonServer) made(s mastodon.Status) misskey.Note {
 
 // DeleteNote deletes the files, too.
 func (m mastodonServer) DeleteNote(ctx context.Context, id string) error {
-	return fromMastodon(m.client.DeleteStatus(ctx, id))
+	err := fromMastodon(m.client.DeleteStatus(ctx, id))
+	if errors.Is(err, misskey.ErrRateLimited) {
+		return &RefusalError{ErrDeletionLimit, err}
+	}
+	return err
 }
 
 // Unrenote makes one call to the server.

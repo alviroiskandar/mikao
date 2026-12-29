@@ -97,6 +97,9 @@ test("two accounts in two tabs", async ({
       avatar.evaluate((image: HTMLImageElement) => image.naturalWidth),
     )
     .toBeGreaterThan(0);
+  await avatar.click();
+  await expect(page).toHaveURL(/\/users\//);
+  await expect(page.locator(".profile")).toBeVisible();
   expect(serious(problems)).toEqual([]);
 });
 

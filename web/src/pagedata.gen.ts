@@ -302,6 +302,7 @@ export interface ContentNode {
   kind: ContentKind;
   text?: string;
   url?: string;
+  id?: string;
   username?: string;
   host?: string;
   in?: Array<ContentNode>;
@@ -325,6 +326,7 @@ export interface Note {
   localOnly: boolean;
   channel: string;
   url: string;
+  uri?: string;
   cw: string | null;
   text: string;
   emojis: Record<string, string>;
@@ -645,6 +647,7 @@ export interface Abilities {
   live: boolean;
   tellsAll: boolean;
   showsOnline: boolean;
+  photosByName: boolean;
   homeEnds: boolean;
   words: Words;
 }
@@ -652,6 +655,7 @@ export interface Abilities {
 export interface Account {
   id: string;
   address: string;
+  userId: string;
   displayName: string;
   avatarUrl: string;
   scheduledProblems: number;
@@ -689,6 +693,10 @@ export interface Reader {
 
 export interface FollowChange {
   profile: Profile | null;
+}
+
+export interface UserPhotos {
+  items: Record<string, string>;
 }
 
 export interface ReadMark {
@@ -754,6 +762,32 @@ export interface AccountSets {
   items: Array<AccountSet>;
 }
 
+export interface NoteCopy {
+  connection: string;
+  account: string;
+  id: string;
+  note: Note | null;
+  problem: CrossPostProblem | null;
+}
+
+export interface NoteCopies {
+  items: Array<NoteCopy>;
+}
+
+export type DeletionOutcome = "deleted" | "gone" | "unknown" | "stays";
+
+export interface Deletion {
+  connection: string;
+  account: string;
+  id: string;
+  outcome: DeletionOutcome;
+  problem: CrossPostProblem | null;
+}
+
+export interface Deletions {
+  results: Array<Deletion>;
+}
+
 export interface ChangedNote {
   account: string;
   note: Note | null;
@@ -775,6 +809,10 @@ export interface EmojiList {
 
 export interface RecentEmojis {
   items: Array<string>;
+}
+
+export interface Suggestions {
+  items: Array<MisskeyUser>;
 }
 
 export type StreamMessageType = "live" | "down" | "note" | "changed" | "notification" | "unread" | "alive";

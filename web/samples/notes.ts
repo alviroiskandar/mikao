@@ -215,6 +215,16 @@ A long one: \(${"a_1 + ".repeat(40)}b\) that scrolls.`,
       text: "With a description",
       files: [file({ description: "A sun over two hills" })],
     }),
+    sample("An image whose preview is broken", {
+      files: [
+        file({
+          name: "moving.avif",
+          type: "image/avif",
+          thumbnailUrl: `${media}/missing.svg`,
+          description: "Hills again",
+        }),
+      ],
+    }),
     sample("Several images, one sensitive", {
       files: [
         file({ name: "1.png" }),

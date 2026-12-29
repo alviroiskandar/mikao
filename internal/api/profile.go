@@ -203,3 +203,9 @@ type AnsweredRequest struct {
 func NewAnsweredRequest(user service.UserName, accepted bool) AnsweredRequest {
 	return AnsweredRequest{user.String(), accepted}
 }
+
+// UserPhotos has the URLs of the photos of users by their ids. Users without a
+// photo, and those whom the server does not know, are missing.
+type UserPhotos struct {
+	Items map[string]string `json:"items"`
+}

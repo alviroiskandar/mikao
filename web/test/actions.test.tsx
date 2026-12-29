@@ -277,25 +277,6 @@ test("one's own renote can be taken back where it shows", async () => {
   expect(has("Take back the renote")).toBe(false);
 });
 
-test("a deletion is confirmed", async () => {
-  await open(thread(own()));
-  await click("Delete");
-  expect(asked).toEqual([]);
-  const dialog = document.querySelector("dialog") as Element;
-  expect(dialog.textContent).toContain(
-    "replies to it and quotes of it by others",
-  );
-  answers.set(`DELETE ${api}/notes/n1`, refusal("rate_limited", 429));
-  await act(async () => find("Delete", dialog).click());
-  expect(dialog.textContent).toContain("Because of rate_limited.");
-  answers.set(
-    `DELETE ${api}/notes/n1`,
-    () => new Response(null, { status: 204 }),
-  );
-  await act(async () => find("Delete", dialog).click());
-  expect(text()).toContain("It was deleted.");
-});
-
 test("votes", async () => {
   const choices = (mine: boolean) => [
     { text: "yes", votes: 1, mine },

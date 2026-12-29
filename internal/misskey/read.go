@@ -127,6 +127,19 @@ func (c *Client) UserByName(ctx context.Context, username, host string) (UserDet
 	return readOne[UserDetail](ctx, c, "users/show", params)
 }
 
+// SearchUsers finds users whose names begin with username, those whom the
+// account follows first. The host is the beginning of one, "." for this server,
+// or empty for all. It asks no other server.
+func (c *Client) SearchUsers(ctx context.Context, username, host string, limit int) ([]User, error) {
+	page, err := readPage[User](ctx, c, "users/search-by-username-and-host", struct {
+		Username string `json:"username"`
+		Host     string `json:"host,omitempty"`
+		Limit    int    `json:"limit"`
+		Detail   bool   `json:"detail"`
+	}{username, host, limit, false})
+	return page.Items, err
+}
+
 // UserNotes returns the notes of a user, renotes included. Without
 // withReplies, Misskey leaves out most replies to others, but not all: it
 // does not filter what it has to read from its database.

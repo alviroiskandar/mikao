@@ -53,15 +53,19 @@ var Pages = []Data{
 // Parts lists types that components use but no page's data contains.
 var Parts = []any{
 	api.FollowChange{},
+	api.UserPhotos{},
 	api.ReadMark{},
 	api.UnreadCounts{},
 	service.Post{},
 	api.Posted{},
 	api.CrossPostResults{},
 	api.AccountSets{},
+	api.NoteCopies{},
+	api.Deletions{},
 	api.ChangedNote{},
 	api.EmojiList{},
 	api.RecentEmojis{},
+	api.Suggestions{},
 	api.StreamMessage{},
 	api.StreamRequest{},
 }
@@ -425,7 +429,9 @@ type Account struct {
 	// is stored under it.
 	ID string `json:"id"`
 	// Address is <user>@<host>.
-	Address     string `json:"address"`
+	Address string `json:"address"`
+	// UserID is the id of the account on its server.
+	UserID      string `json:"userId"`
 	DisplayName string `json:"displayName"` // may be empty
 	AvatarURL   string `json:"avatarUrl"`   // may be empty
 	// ScheduledProblems is how many scheduled posts have failed or are

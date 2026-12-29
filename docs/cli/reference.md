@@ -1017,6 +1017,16 @@ Use "mikao note [command] --help" for more information about a command.
 Delete a note that the account has written. With the id of a renote, this takes
 it back. It asks first; without a terminal it needs --yes.
 
+The id can also be that of a copy which the server of the account has of a note
+by another account of the same user. The original is deleted then, as the account
+that has written it, which the output names.
+
+If several accounts posted the note together, only that of the one account is
+deleted, and the others are named. With --everywhere theirs are deleted too. What
+becomes of each is printed, and the exit code is 7 if some were not deleted. One
+whose server cannot show it stays. mikao does not know what was posted together
+before it had this command, unless it was scheduled.
+
 Depending on the server, replies to the note and quotes of it are deleted with
 it, also those by others.
 
@@ -1024,8 +1034,9 @@ Usage:
   mikao note delete <id> --account <account> [flags]
 
 Flags:
-  -h, --help   help for delete
-      --yes    do not ask
+      --everywhere   also delete what other accounts have posted together with it
+  -h, --help         help for delete
+      --yes          do not ask
 
 Global Flags:
       --account string   the account to use, as <user>@<host> or by the id of the connection

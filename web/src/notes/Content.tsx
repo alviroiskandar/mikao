@@ -6,6 +6,7 @@ import { type AccountPages, acct, useAccountPages } from "./account";
 import { Collapsible, type Extent, Foldable, isLong } from "./Collapsible";
 import { External } from "./External";
 import { Formula } from "./Formula";
+import { Mention, maxPills } from "./Mention";
 import { emoji, join, maxFormulas } from "./Mfm";
 import { describeUrl, webUrl } from "./url";
 import "./content.css";
@@ -65,6 +66,7 @@ export function splitAtFormulas(text: string): string[] {
 
 class Renderer {
   private images = maxImages;
+  private pills = maxPills;
   private formulas = maxFormulas;
 
   constructor(
@@ -120,7 +122,10 @@ class Renderer {
           </ruby>
         );
       case "mention": {
-        const { username = "", host = "" } = node;
+        const { id, username = "", host = "" } = node;
+        if (--this.pills >= 0) {
+          return <Mention id={id} username={username} host={host} />;
+        }
         return (
           <Link href={this.pages.user(username, host)}>
             @{acct(username, host)}
