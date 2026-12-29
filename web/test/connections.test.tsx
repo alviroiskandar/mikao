@@ -343,7 +343,6 @@ test("a token of before leads to a new approval", async () => {
   expect(text()).toContain("see notifications");
   expect(text()).toContain("follow, unfollow and answer follow requests");
   expect(text()).toContain("The connection stays as it is");
-  expect(text()).toContain("write access to posts");
   expect(isOpen()).toBe(true);
 
   // It does not work as before then.

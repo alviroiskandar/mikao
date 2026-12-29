@@ -291,14 +291,15 @@ Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 
 ### ScheduledFile
 
-What to show for a file, as mikao may not read the drive of the account.
+What to show for a file, as mikao cannot always ask the server about it.
 
 | Field         | Type    | Meaning                          |
 |---------------|---------|----------------------------------|
 | `id`          | string  | has to be the one in `fileIds`   |
 | `name`        | string  |                                  |
-| `description` | string  | at most 512 characters           |
+| `description` | string  | at most `descriptionLimit` characters |
 | `sensitive`   | boolean |                                  |
+| `keptUntil`   | time or null, optional | as the answer to the [upload](uploads.md) had it, for people. mikao does not rely on it |
 
 ### ScheduledRecipient
 

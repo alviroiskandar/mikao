@@ -4,7 +4,8 @@ A file belongs to the drive of one account. For a note of several accounts, the
 browser or the command line uploads it to each, one after the other. The browser
 does that for the other accounts when the note is sent: until then the author may
 still change the choice, and each copy that is not used stays in a drive. If one
-upload fails, nobody posts.
+upload fails, nobody posts. It also gives the copies as long a life as possible
+on servers that delete files which no note has.
 
 It costs the time and traffic of the author for each account. If the note is
 not posted in the end, a copy stays in each drive, as always. The browser has

@@ -97,20 +97,27 @@ func customEmojis(text string) []string {
 // warnings says what the account's server will not show as its author may
 // think. It waits a little for the server at most.
 func (a *activeAccount) warnings(ctx context.Context, p Post) []string {
-	names := customEmojis(p.parts())
-	// A server that sends the URLs of emoji with each note has no list here.
-	if len(names) == 0 || a.SendsEmojis() {
-		return nil
+	var said []string
+	if text := a.withoutEmojis(ctx, customEmojis(p.parts())); text != "" {
+		said = append(said, text)
+	}
+	return said
+}
+
+func (a *activeAccount) withoutEmojis(ctx context.Context, names []string) string {
+	if len(names) == 0 {
+		return ""
 	}
 	ctx, cancel := context.WithTimeout(ctx, emojiWait)
 	defer cancel()
-	list, err := a.service.emojis.Get(ctx, a.connection.OwnerID, a.origin)
-	if err != nil || list.cut {
-		return nil // Nobody knows.
+	list, err := a.service.emojisFor(Software(a.connection.Software)).Get(ctx, a.connection.OwnerID, a.origin)
+	// Some servers tell strangers nothing, which looks as if they had none.
+	if err != nil || list.cut || len(list.urls) == 0 && a.SendsEmojis() {
+		return "" // Nobody knows.
 	}
 	names = slices.DeleteFunc(names, func(name string) bool { return list.urls[name] != "" })
 	if len(names) == 0 {
-		return nil
+		return ""
 	}
-	return []string{fmt.Sprintf("The server has no emoji :%s:, so the name shows as text.", strings.Join(names, ":, :"))}
+	return fmt.Sprintf("The server has no emoji :%s:, so the name shows as text.", strings.Join(names, ":, :"))
 }

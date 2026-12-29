@@ -109,7 +109,7 @@ func TestOAuth(t *testing.T) {
 	got, err := f.CompleteOAuth(t.Context(), owner, back(f.mastodon.Approve(t, "ali", page)))
 	must(t, err)
 	c := got.Connection
-	all := []misskey.Permission{"read:account", "read:notifications", "write:notifications", "write:following"}
+	all := []misskey.Permission{"read:account", "read:notifications", "write:notifications", "write:following", "write:notes", "write:drive", "write:reactions", "write:votes"}
 	if got.Err != nil || c.OwnerID != alice.ID || c.Address() != "Ali@"+f.mastodon.Host || c.RemoteID != "42" || c.DisplayName != "A." ||
 		c.Software != service.SoftwareMastodon || c.State != service.StateActive ||
 		!slices.Equal(c.Permissions.Granted, all) || len(c.Permissions.Missing) > 0 {

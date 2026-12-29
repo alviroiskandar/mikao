@@ -16,7 +16,8 @@ import { accountPath, hueOf } from "../accounts";
 import { ActionButton } from "../Form";
 import { Address } from "../frame/AccountSwitcher";
 import { Link } from "../Link";
-import { type Draft, lengthOf } from "../notes/draft";
+import type { Draft } from "../notes/draft";
+import { lengthOf } from "../notes/length";
 import type { Account } from "../pagedata.gen";
 import { Sets } from "./Sets";
 import "./crosspost.css";
@@ -231,6 +232,13 @@ function Row({ target, cross, draft }: RowProps) {
               {hint}
             </Says>
           ))}
+          {draft.files.length > 0 && cross.limits[target.id]?.sensitive && (
+            <small>
+              Its files are marked as sensitive, as the settings of the account
+              on its server say.
+            </small>
+          )}
+          <GivenLanguage target={target} cross={cross} draft={draft} />
           {!isFirst && <OwnText target={target} cross={cross} draft={draft} />}
           {!isFirst && (
             <div className="actions">
@@ -274,11 +282,24 @@ function Says({ sign, problem = false, children }: SaysProps) {
   );
 }
 
+/** The server gets a language with each note, which its author should know. */
+function GivenLanguage({ target, cross, draft }: RowProps) {
+  const language = cross.limits[target.id]?.language;
+  if (!language || draft.language) return null;
+  return (
+    <small>
+      Its language is given as {language}, as the settings of the account on its
+      server say.
+    </small>
+  );
+}
+
 function OwnText({ target, cross, draft }: RowProps) {
   const { text, id } = target;
   if (text === null) return null;
-  const limit = cross.limits[id]?.textLimit ?? 0;
-  const length = lengthOf(text);
+  const rules = cross.limits[id];
+  const limit = rules?.textLimit ?? 0;
+  const length = lengthOf(text, draft.cw, rules ?? { urlLength: 0 });
   return (
     <div className="crosspost-text">
       <label className="field">

@@ -60,7 +60,11 @@ export async function tearDown() {
   root = null;
 }
 
-export async function open(page: Page, user: View["user"] = reader("carol")) {
+export async function open(
+  page: Page,
+  user: View["user"] = reader("carol"),
+  account = alice,
+) {
   await tearDown();
   document.body.innerHTML = "<div></div>";
   root = createRoot(document.body.firstElementChild as Element);
@@ -68,7 +72,7 @@ export async function open(page: Page, user: View["user"] = reader("carol")) {
     theme: "system",
     user,
     page,
-    account: user && alice,
+    account: user && account,
     accounts: user ? accounts : [],
   };
   await act(async () => root?.render(<App view={view} leave={leave} />));

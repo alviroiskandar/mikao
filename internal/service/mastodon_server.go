@@ -22,11 +22,10 @@ const (
 	repliedWait = 5 * time.Second
 )
 
-// mastodonServer is a remoteServer that runs Mastodon. It cannot do all of it
-// yet.
+// mastodonServer is a remoteServer that runs Mastodon. What changes notes is in
+// mastodon_writes.go.
 type mastodonServer struct {
 	mastodonKey
-	onlyReads
 	origin netguard.Origin
 	self   string // the id of the account
 	// instance describes the server, mostly from the cache; see
@@ -51,6 +50,11 @@ func (m mastodonServer) LocalTimeline(ctx context.Context, p misskey.Paging) (mi
 
 func (m mastodonServer) GlobalTimeline(ctx context.Context, p misskey.Paging) (misskey.Page[misskey.Note], error) {
 	return m.publicTimeline(ctx, false, p)
+}
+
+// SocialTimeline does not exist there.
+func (mastodonServer) SocialTimeline(context.Context, misskey.Paging) (misskey.Page[misskey.Note], error) {
+	return misskey.Page[misskey.Note]{}, ErrNoTimeline
 }
 
 func (m mastodonServer) publicTimeline(ctx context.Context, local bool, p misskey.Paging) (misskey.Page[misskey.Note], error) {
@@ -447,37 +451,6 @@ func withCode(err error, code string) error {
 	return err
 }
 
-// onlyReads answers what mikao cannot do yet, which is to write, with accounts on some servers.
+// OpenStream is what mikao cannot do yet with accounts on these servers.
 // Abilities say so before anything gets here.
-type onlyReads struct{}
-
-func (onlyReads) SocialTimeline(context.Context, misskey.Paging) (misskey.Page[misskey.Note], error) {
-	return misskey.Page[misskey.Note]{}, ErrNoTimeline
-}
-
-func (onlyReads) Limits(context.Context) Limits { return Limits{} }
-
-// LocalNotes: Mastodon has no posts that stay on their server.
-func (onlyReads) LocalNotes(context.Context, bool) (LocalNotes, error) { return LocalNotesLeave, nil }
-
-// Searchability is empty: Mastodon does not ask for it with a post.
-func (onlyReads) Searchability(context.Context) misskey.Searchability { return "" }
-
-func (onlyReads) CreateNote(context.Context, misskey.NewNote) (misskey.Note, error) {
-	return misskey.Note{}, ErrNotSupported
-}
-
-func (onlyReads) DeleteNote(context.Context, string) error    { return ErrNotSupported }
-func (onlyReads) React(context.Context, string, string) error { return ErrNotSupported }
-func (onlyReads) Unreact(context.Context, string) error       { return ErrNotSupported }
-func (onlyReads) Vote(context.Context, string, int) error     { return ErrNotSupported }
-
-func (onlyReads) Upload(context.Context, misskey.NewFile) (misskey.DriveFile, error) {
-	return misskey.DriveFile{}, ErrNotSupported
-}
-
-func (onlyReads) DescribeFile(context.Context, string, string, bool) (misskey.DriveFile, error) {
-	return misskey.DriveFile{}, ErrNotSupported
-}
-
-func (onlyReads) OpenStream(context.Context) (serverStream, error) { return nil, ErrNotSupported }
+func (mastodonServer) OpenStream(context.Context) (serverStream, error) { return nil, ErrNotSupported }

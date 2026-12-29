@@ -49,7 +49,7 @@ func TestCrossPostByTheAPI(t *testing.T) {
 		return readAs[apitypes.CrossPostResults](t, w.Body.Bytes())
 	}
 	body := crossBody(helloPost, keys, ali, cat)
-	if got := send("/check", body+`,"later":false`).Results; len(got) != 2 || got[0].Outcome != service.CrossNotSent || got[0].Problem != nil {
+	if got := send("/check", body+`,"at":null`).Results; len(got) != 2 || got[0].Outcome != service.CrossNotSent || got[0].Problem != nil {
 		t.Errorf("got %+v", got)
 	}
 	s.other.Fail("notes/create", misskeytest.FakeFailure{Status: http.StatusBadGateway, After: true})

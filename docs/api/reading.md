@@ -307,6 +307,7 @@ GET /api/v1/accounts/alice@misskey.example/users/idbob/notes/with-replies
 | `editedAt`     | time or null, optional | when it was changed last       |
 | `quoteState`   | string, optional | why a quoted note is not in `renote`. One of `pending`, `refused`, `deleted`, `muted` and `unavailable` |
 | `renoted`      | boolean, optional | the account has renoted it. Without it, the account has not, or the server does not tell |
+| `quotable`     | string, optional | whether the account may quote it, if its server has rules for that. One of `yes`, `asks` and `no`. With `asks`, the author has to agree before others see what is quoted |
 | `filtered`     | [Filtered](#filtered) or null, optional | filters of the account match it |
 
 ### NoteRef
@@ -345,6 +346,7 @@ A user of a server, not of mikao.
 | `sensitive`    | boolean |                                               |
 | `width`        | number  | in pixels, or 0 if unknown                    |
 | `height`       | number  | likewise                                      |
+| `keptUntil`    | time or null, optional | when the server deletes a file that was uploaded, if no note has it by then |
 
 ### Poll
 
@@ -355,6 +357,7 @@ A user of a server, not of mikao.
 | `choices`     | list of [PollChoice](#pollchoice) | their order counts for [voting](writing.md#post-apiv1accountsaccountnotesidvotes) |
 | `votesHidden` | boolean, optional | the server tells the votes only at the end. They are 0 until then |
 | `voters`      | number or null, optional | how many users have voted     |
+| `closed`      | boolean, optional | the account cannot vote, or not any more |
 
 ### PollChoice
 

@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -66,6 +68,7 @@ type reservedPost struct {
 	claim  uuid.UUID
 	owner  uuid.UUID
 	server string
+	words  Words
 }
 
 // RunScheduler sends scheduled posts until ctx ends, and then only finishes
@@ -152,7 +155,7 @@ func (s *Service) reserve(ctx context.Context, running map[uuid.UUID]reservedPos
 			return err
 		}
 		c, err := q.GetConnection(ctx, p.ConnectionID)
-		p.owner, p.server = c.OwnerID, c.Origin
+		p.owner, p.server, p.words = c.OwnerID, c.Origin, Software(c.Software).abilities().Words
 		return err
 	})
 	return p, err
@@ -218,13 +221,17 @@ func (a *activeAccount) postScheduled(ctx, finishing context.Context, p reserved
 	if time.Now().Round(0).Sub(began.Round(0)) > pauseLimit {
 		return Posted{}, errPaused
 	}
+	// The same for the same content, also if its owner has said meanwhile that
+	// it was not posted.
+	key := sha256.Sum256(append(p.ID[:], p.Content...))
+	note.Key = hex.EncodeToString(key[:])
 	made, err := a.CreateNote(sending, note)
 	if err == nil || errors.Is(err, misskey.ErrOutcomeUnknown) {
 		after, cancel := detached(finishing)
 		defer cancel()
 		a.changed(after)
 	}
-	return Posted{ID: made.ID, Warning: otherAudience(note, made)}, err
+	return Posted{ID: made.ID, Warning: otherAudience(a.can().Words, note, made)}, err
 }
 
 // beginSending writes down that a post is being sent, if it is still wanted
@@ -311,17 +318,17 @@ func (s *Service) writeOutcome(ctx context.Context, p reservedPost, posted Poste
 			// again by itself.
 		}
 	}
-	return finish(ScheduledFailed, found.name, detailOf(err), pending, sending, unknown)
+	return finish(ScheduledFailed, found.name, detailOf(p.words, err), pending, sending, unknown)
 }
 
 // detailOf returns more about an error than its problem tells, in words
 // that are safe to show.
-func detailOf(err error) string {
+func detailOf(words Words, err error) string {
 	var input *InputError
 	var remote *misskey.Error
 	switch {
 	case errors.As(err, &input):
-		return "The " + input.Error() + "."
+		return "The " + words.SayInput(input) + "."
 	case errors.As(err, &remote) && errors.Is(remote.Kind, misskey.ErrRefused):
 		return remote.Code
 	}

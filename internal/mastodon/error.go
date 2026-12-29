@@ -70,6 +70,9 @@ type Error struct {
 	// Code is that of OAuth for the error, such as "invalid_grant", or
 	// empty.
 	Code string
+	// Unexpected has the names of users, as in Account.Acct, whom a post names
+	// though NewStatus.AllowedMentions does not have them.
+	Unexpected []string
 	// Message is Mastodon's explanation, in any language. It is for logs.
 	Message string
 	// Detail describes a failure that Mastodon did not explain. It is for
@@ -158,6 +161,23 @@ func explanation(body []byte, secrets []Secret) (code, message string, isMastodo
 		code, message = message, answer.Description
 	}
 	return code, clean(message, secrets), true
+}
+
+// unexpected returns whom Error.Unexpected is about.
+func unexpected(body []byte, secrets []Secret) (names []string) {
+	var answer struct {
+		Accounts []struct {
+			Acct string `json:"acct"`
+		} `json:"unexpected_accounts"`
+	}
+	const most = 50
+	if json.Unmarshal(body, &answer) != nil {
+		return nil
+	}
+	for _, a := range answer.Accounts[:min(len(answer.Accounts), most)] {
+		names = append(names, clean(a.Acct, secrets))
+	}
+	return names
 }
 
 // kindOf classifies an error answer. Only Mastodon itself can blame the

@@ -59,7 +59,7 @@ var problems = []problem{
 	{name: ProblemUnusable, err: ErrNotAllowed, unusable: true},
 	{name: ProblemUnusable, err: ErrNotFound, unusable: true},
 
-	{name: "file_gone", err: ErrFileGone, text: "A file is not in the drive of the account any more."},
+	{name: "file_gone", err: ErrFileGone, text: "A file is not on the server any more."},
 	{name: "blocked", err: ErrBlocked, text: "The author of the other note blocks the account."},
 	{name: "prohibited_words", err: ErrProhibitedWords, text: "The server does not allow some of the words."},
 	{name: "too_many_mentions", err: ErrTooManyMentions, text: "The server does not allow so many mentions."},
@@ -67,6 +67,7 @@ var problems = []problem{
 	{name: "not_to_pass_on", err: ErrChannelOnly},
 	{name: "local_notes_leave", err: ErrLocalNotesLeave, text: "It is to stay on the server, but this server sends every note to other servers too."},
 	{name: "local_notes_unsure", err: ErrLocalNotesUnsure, text: "It is to stay on the server, but the server does not say whether it would keep it to itself."},
+	{name: "not_to_pass_on", err: ErrNotToQuote},
 	{name: "note_gone", err: ErrNoteHidden, text: "The note that it replies to or quotes was deleted, or cannot be read any more."},
 	{name: "note_gone", err: misskey.ErrNotFound},
 	{name: "permission_missing", err: misskey.ErrPermissionMissing, text: "The access token of the account does not allow this."},
@@ -75,6 +76,7 @@ var problems = []problem{
 	{name: "account_gone", err: misskey.ErrAccountMoved},
 	{name: "refused", err: misskey.ErrRefused, text: "The server refused it."},
 
+	{name: "file_not_ready", err: ErrFileNotReady, retry: true, text: "The server still worked on a file."},
 	{name: problemRateLimited, err: misskey.ErrRateLimited, retry: true, text: "The server does not allow so many notes at once."},
 	{name: problemServer, err: misskey.ErrUnavailable, retry: true, text: "The server could not be reached."},
 	{name: problemServer, err: misskey.ErrNotMisskey, retry: true},

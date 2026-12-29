@@ -3,8 +3,9 @@ import { useState } from "react";
 import { hueOf, useAccounts } from "../accounts";
 import { ApiError, send } from "../api";
 import { Address } from "../frame/AccountSwitcher";
-import { type Draft, lengthOf, postOf } from "../notes/draft";
+import { type Draft, postOf } from "../notes/draft";
 import type {
+  Account,
   CrossPostResults,
   ScheduledPost,
   ScheduledTogether,
@@ -19,7 +20,11 @@ export type EditingAll = ReturnType<typeof useEditAll>;
  * Has a composer change all posts that were scheduled together, and not only
  * that of the account of the page. Files stay as they are.
  */
-export function useEditAll(edited: ScheduledPost | undefined, all: boolean) {
+export function useEditAll(
+  account: Account,
+  edited: ScheduledPost | undefined,
+  all: boolean,
+) {
   const together = edited?.together ?? [];
   const others = together.filter((one) => one.id !== edited?.id);
   const waiting = others.filter(stillWaits);
@@ -46,7 +51,7 @@ export function useEditAll(edited: ScheduledPost | undefined, all: boolean) {
       "/me/crossposts/scheduled",
       {
         at: at.toISOString(),
-        post: commonOf(postOf(sending, null)),
+        post: commonOf(postOf(sending, null, account.can)),
         posts: together
           .filter((one) => one.id === edited.id || stillWaits(one))
           .map(named),
@@ -120,7 +125,7 @@ export function EditAll({
                     <button type="button" onClick={() => write(one.id, null)}>
                       Use the text above
                     </button>
-                    <small>{lengthOf(text)} characters</small>
+                    <small>{Array.from(text).length} characters</small>
                   </div>
                 </div>
               )}

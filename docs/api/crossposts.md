@@ -31,6 +31,12 @@ If the accounts are on several servers, a text that all have must not
 name a user without the server, such as `@bob`: that is somebody else on
 each. The same goes for the content warning and the poll.
 
+Some servers mark a note as sensitive with all its files, and others each
+file. An account of the first kind (`sensitiveNotes` in its
+[Abilities](pages.md#abilities)) gets the mark if `sensitive` of the post or
+of one of its files is true. For the others, the files must have been
+[marked](uploads.md) in the drive, and say so here.
+
 ### What became of it
 
 The answer has a [result](#crosspostresult) for each account, in the
@@ -113,13 +119,13 @@ POST /api/v1/me/crossposts
 
 Says for each account whether it could post this now, and what its server
 would show differently. Nothing is posted. It does not look at the keys,
-which can be empty. Accounts that fit are `not_sent`.
+which can be empty, nor whether the files exist: they need not be uploaded. Accounts that fit are `not_sent`.
 
 | Field     | Type                          | Meaning                    |
 |-----------|-------------------------------|----------------------------|
 | `post`    | [Post](writing.md#post)       | as above                   |
 | `targets` | list of [targets](#what-is-posted) | as above              |
-| `later`   | boolean                       | whether it is to be scheduled: a server that cannot be reached now is no problem then |
+| `at`      | time or null                  | when it is to be posted, or null for now. For a later time, a server that cannot be reached now is no problem, but files that it deletes before are |
 
 Answers `200` with [CrossPostResults](#crosspostresults).
 
@@ -138,7 +144,7 @@ POST /api/v1/me/crossposts/check
       "key": "", "text": null, "files": []
     }
   ],
-  "later": false
+  "at": null
 }
 ```
 

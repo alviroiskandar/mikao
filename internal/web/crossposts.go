@@ -66,8 +66,8 @@ func (c *crossposts) answer(w http.ResponseWriter, r *http.Request, results []se
 	if err != nil {
 		return err
 	}
-	return writeJSON(w, http.StatusOK, apitypes.NewCrossPostResults(results, func(err error) apitypes.CrossPostProblem {
-		_, detail, known := describe(err)
+	return writeJSON(w, http.StatusOK, apitypes.NewCrossPostResults(results, func(of service.Connection, err error) apitypes.CrossPostProblem {
+		_, detail, known := describe(aboutAccount(of, err))
 		if !known && !errors.Is(err, context.Canceled) {
 			c.log.Error("a cross post failed for an account", "path", r.URL.Path, "error", err)
 		}
@@ -88,12 +88,13 @@ func (c *crossposts) post(w http.ResponseWriter, r *http.Request, login service.
 func (c *crossposts) check(w http.ResponseWriter, r *http.Request, login service.Login) error {
 	var input struct {
 		crossPost
-		Later bool `json:"later"`
+		// At is when to post it, or null for now.
+		At *time.Time `json:"at"`
 	}
 	if err := decode(w, r, &input); err != nil {
 		return err
 	}
-	results, err := c.service.CheckCrossPost(r.Context(), login.Actor(), input.asked(), input.Later)
+	results, err := c.service.CheckCrossPost(r.Context(), login.Actor(), input.asked(), input.At)
 	return c.answer(w, r, results, err)
 }
 

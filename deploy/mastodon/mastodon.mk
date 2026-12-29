@@ -48,19 +48,20 @@ mastodon-reset:
 	rm -f $(addprefix $(MIKAO_MASTODON_STATE)/,ca.crt password credentials.json credentials.json.lock)
 
 # Mastodon allows few registrations of applications and logins for each
-# address, which repeated tests would use up.
+# address, and few posts for each account, which repeated tests would use up.
 mastodon-forget-limits:
 	for name in current oldest; do \
 		$(MASTODON_COMPOSE) exec -T $$name-redis sh -c \
-			'redis-cli --scan --pattern "*rack::attack*" | xargs -r redis-cli del' >/dev/null || exit 1; \
+			'redis-cli --scan --pattern "*rack::attack*" | xargs -r redis-cli del; redis-cli --scan --pattern "*rate_limit:*" | xargs -r redis-cli del' >/dev/null || exit 1; \
 	done
 
-# Runs the tests that need the instances; "make mastodon-up" comes first.
+# Runs the tests that need the instances; "make mastodon-up" comes first. The
+# packages run one after the other, as they act with the same accounts.
 test-mastodon: mastodon-forget-limits | $(CACHE)
 	$(RUN) $(GO_IMAGE) go mod download
 	POSTGRES_IMAGE=$(POSTGRES_IMAGE) REDIS_IMAGE=$(REDIS_IMAGE) TEST_NETWORK=mikao-mastodon \
 		scripts/with-test-servers.sh $(MASTODON_RUN) -- $(GO_IMAGE) \
-		go test -race -count=1 -timeout 5m -tags mastodon -run '^TestMastodon' ./internal/mastodon ./internal/service ./cmd/mikao
+		go test -race -count=1 -p 1 -timeout 5m -tags mastodon -run '^TestMastodon' ./internal/mastodon ./internal/service ./cmd/mikao
 
 # Connects accounts on the pages of the instances and reads with them, in a
 # browser.

@@ -5,11 +5,13 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -98,7 +100,7 @@ func (a *activeAccount) submit(ctx context.Context, key string, content any, wis
 		return a.submitted(ctx, keyHash, contentHash, wish)
 	}
 
-	posted, err := a.post(ctx, prepare)
+	posted, err := a.post(ctx, hex.EncodeToString(contentHash), prepare)
 	// What the account can do is over; writing it down must not fail for
 	// lack of time.
 	ctx, cancel = detached(ctx)
@@ -120,11 +122,14 @@ func (a *activeAccount) submit(ctx context.Context, key string, content any, wis
 	return posted, err
 }
 
-func (a *activeAccount) post(ctx context.Context, prepare func(context.Context) (misskey.NewNote, error)) (Posted, error) {
+// post posts a note. key tells the server that it is the same note, if a
+// request arrives there twice. That is not what keeps mikao from posting twice.
+func (a *activeAccount) post(ctx context.Context, key string, prepare func(context.Context) (misskey.NewNote, error)) (Posted, error) {
 	note, err := prepare(ctx)
 	if err != nil {
 		return Posted{}, err
 	}
+	note.Key = key
 	made, err := a.CreateNote(ctx, note)
 	if err != nil {
 		return Posted{}, err
@@ -135,7 +140,7 @@ func (a *activeAccount) post(ctx context.Context, prepare func(context.Context) 
 // posted presents a note that exists. Nothing about it is an error: that
 // would look as if it had not been posted.
 func (a *activeAccount) posted(ctx context.Context, asked misskey.NewNote, n misskey.Note) Posted {
-	return Posted{ID: n.ID, Note: a.presentable(ctx, n), Warning: otherAudience(asked, n)}
+	return Posted{ID: n.ID, Note: a.presentable(ctx, n), Warning: otherAudience(a.can().Words, asked, n)}
 }
 
 // presentable completes a note, or returns nil if it cannot be shown.
@@ -150,7 +155,7 @@ func (a *activeAccount) presentable(ctx context.Context, n misskey.Note) *misske
 // otherAudience says how the audience of a note that was made differs from
 // what was asked for, or returns nothing. mikao asks for nothing that it knows
 // a server to change, but servers have rules of their own, and new ones.
-func otherAudience(asked misskey.NewNote, made misskey.Note) string {
+func otherAudience(words Words, asked misskey.NewNote, made misskey.Note) string {
 	if made.Visibility == "" {
 		return "" // The server did not describe the note.
 	}
@@ -158,9 +163,9 @@ func otherAudience(asked misskey.NewNote, made misskey.Note) string {
 	if asked.Visibility != "" && made.Visibility != asked.Visibility {
 		now := "something that mikao does not know"
 		if slices.Contains(fromWidest, made.Visibility) {
-			now = `"` + string(made.Visibility) + `"`
+			now = `"` + words.Visibility(made.Visibility) + `"`
 		}
-		said = append(said, fmt.Sprintf("The server has changed who can see the note: that is %s now, and not %q.", now, asked.Visibility))
+		said = append(said, words.Say("The server has changed who can see the note: that is ")+now+" now, and not "+strconv.Quote(words.Visibility(asked.Visibility))+".")
 	}
 	switch {
 	case asked.LocalOnly && !made.LocalOnly:
@@ -168,10 +173,35 @@ func otherAudience(asked misskey.NewNote, made misskey.Note) string {
 	case made.LocalOnly && !asked.LocalOnly:
 		said = append(said, "The server keeps the note to itself: nobody on other servers gets it.")
 	}
+	said = append(said, otherNames(asked, made)...)
 	if len(said) == 0 {
 		return ""
 	}
-	return strings.Join(append(said, "If you do not want that, delete the note."), " ")
+	return strings.Join(append(said, words.Say("If you do not want that, delete the note.")), " ")
+}
+
+// otherNames compares whom a note names with whom it should, where that decides
+// who gets it.
+func otherNames(asked misskey.NewNote, made misskey.Note) (said []string) {
+	if made.Extra == nil || made.IsPureRenote() {
+		return nil
+	}
+	missing := len(asked.VisibleUserIDs)
+	var others []string
+	for _, user := range made.Extra.Mentions {
+		if slices.Contains(asked.VisibleUserIDs, user.ID) {
+			missing--
+		} else if user.ID != made.User.ID {
+			others = append(others, "@"+acct(user))
+		}
+	}
+	if asked.Visibility == misskey.VisibilitySpecified && len(others) > 0 {
+		said = append(said, "The server has sent it to users whom you did not choose: "+strings.Join(others, ", ")+".")
+	}
+	if missing > 0 {
+		said = append(said, fmt.Sprintf("The server has not told all whom you chose: %d of %d do not get it, perhaps because the account blocks them.", missing, len(asked.VisibleUserIDs)))
+	}
+	return said
 }
 
 // submitted returns what became of an earlier request with the same key.

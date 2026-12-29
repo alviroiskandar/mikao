@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 	"uuid"
@@ -115,9 +116,10 @@ func AllCross(results []CrossResult, outcome CrossOutcome) bool {
 	return true
 }
 
-// contentFor returns what one account posts. The lists are never nil: a draft
-// that one account was asked to post alone must be the same content here.
-func (p CrossPost) contentFor(t CrossTarget) ScheduledContent {
+// contentFor returns what one account posts, which can do what can says. The
+// lists are never nil: a draft that one account was asked to post alone must be
+// the same content here.
+func (p CrossPost) contentFor(t CrossTarget, can Abilities) ScheduledContent {
 	post := p.Post
 	if t.Text != nil {
 		post.Text = *t.Text
@@ -125,7 +127,10 @@ func (p CrossPost) contentFor(t CrossTarget) ScheduledContent {
 	post.RecipientIDs, post.FileIDs = []string{}, []string{}
 	for _, f := range t.Files {
 		post.FileIDs = append(post.FileIDs, f.ID)
+		post.Sensitive = post.Sensitive || f.Sensitive
 	}
+	// Where each file has a mark of its own, that is what counts; see fits.
+	post.Sensitive = post.Sensitive && can.SensitiveNotes && len(t.Files) > 0
 	return ScheduledContent{Post: post, Files: t.Files, OwnText: t.Text != nil}
 }
 
@@ -153,6 +158,15 @@ func (p CrossPost) check() error {
 		seen[t.ConnectionID] = true
 	}
 	return nil
+}
+
+// contents returns what each account posts.
+func (p CrossPost) contents(connections []ownedConnection) []ScheduledContent {
+	contents := make([]ScheduledContent, len(p.Targets))
+	for i, t := range p.Targets {
+		contents[i] = p.contentFor(t, connections[i].present().Abilities())
+	}
+	return contents
 }
 
 func (p CrossPost) checkKeys() error {
@@ -213,55 +227,107 @@ func each(n int, do func(i int)) {
 	doing.Wait()
 }
 
-// checkCross finds out whether the accounts could post this now, but for those that
-// skip names. It asks no server to do anything.
-func (s *Service) checkCross(ctx context.Context, action Action, p CrossPost, connections []ownedConnection, results []CrossResult, skip func(i int) bool) error {
-	bare := bareNames(connections, p)
+// crossCheck is what checkCross looks at.
+type crossCheck struct {
+	action Action
+	// at is the time to post, or nil for now.
+	at *time.Time
+	// uploaded means that the ids are those of files. Otherwise they only stand
+	// for files that each account will get.
+	uploaded bool
+	// skip has the accounts that are not looked at, or is nil.
+	skip []bool
+}
+
+// checkCross finds out whether the accounts could post this. It asks no server
+// to do anything, and returns the contents as they are to be stored.
+func (s *Service) checkCross(ctx context.Context, check crossCheck, p CrossPost, connections []ownedConnection, results []CrossResult) ([][]byte, error) {
+	bare, contents := bareNames(connections, p), p.contents(connections)
+	stored := make([][]byte, len(results))
 	each(len(results), func(i int) {
-		if skip != nil && skip(i) {
+		if check.skip != nil && check.skip[i] {
 			return
 		}
-		err := s.fits(ctx, action, p.contentFor(p.Targets[i]), connections[i], bare[i], &results[i])
+		var err error
+		if p.Post.Sensitive && !connections[i].present().Abilities().SensitiveNotes &&
+			slices.ContainsFunc(p.Targets[i].Files, func(f ScheduledFile) bool { return !f.Sensitive }) {
+			err = &InputError{"files", "are to be sensitive, but are not marked so in the drive of this account"}
+		} else {
+			stored[i], err = s.fits(ctx, check, contents[i], connections[i], bare[i], &results[i])
+		}
 		if err != nil {
 			results[i].fails(explainRefusal(err))
 		}
 	})
-	return ctx.Err()
+	return stored, ctx.Err()
 }
 
-func (s *Service) fits(ctx context.Context, action Action, content ScheduledContent, c ownedConnection, bare error, result *CrossResult) error {
+func (s *Service) fits(ctx context.Context, check crossCheck, content ScheduledContent, c ownedConnection, bare error, result *CrossResult) ([]byte, error) {
 	// First what the author has to do something about in any case.
 	if err := c.usable(); err != nil {
-		return err
+		return nil, err
 	}
-	if err := Software(c.Software).abilities().allow(action); err != nil {
-		return err
+	if err := Software(c.Software).abilities().allow(check.action); err != nil {
+		return nil, err
 	}
-	if err := c.present().approved(action); err != nil {
-		return err
+	if err := c.present().approved(check.action); err != nil {
+		return nil, err
 	}
-	if _, err := content.check(); err != nil {
-		return err
+	encoded, err := content.check()
+	if err != nil {
+		return nil, err
 	}
 	if bare != nil {
-		return bare
+		return nil, bare
 	}
 	a, err := s.activeAccount(c.Connection)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	result.Warnings = a.warnings(ctx, content.Post)
-	if action == ActionConnectionPost {
-		_, err = a.newNote(ctx, content.Post)
-		return err
+	switch {
+	case !check.uploaded:
+		return nil, a.mayFit(ctx, check.at, content.Post)
+	case check.at != nil:
+		return a.checkPost(ctx, *check.at, content, encoded)
 	}
-	return a.checkPost(ctx, content.Post)
+	_, err = a.newNote(ctx, content.Post)
+	return encoded, err
 }
 
-// CheckCrossPost says for each account whether it could post its note now,
-// and what its server would show differently. The outcome is CrossNotSent or
-// CrossRefused. Keys are not looked at.
-func (s *Service) CheckCrossPost(ctx context.Context, actor Actor, p CrossPost, later bool) ([]CrossResult, error) {
+// mayFit is newNote for a post whose files are not uploaded yet.
+func (a *activeAccount) mayFit(ctx context.Context, at *time.Time, p Post) error {
+	if err := newConnection(a.connection, "").CheckPost(p); err != nil {
+		return err
+	}
+	if err := a.Limits(ctx).Check(p); err != nil {
+		return err
+	}
+	if len(p.FileIDs) > 0 {
+		// They would be uploaded now.
+		if last := time.Now().Add(mastodonFileLife - sentWithin); at != nil && !a.can().KeepsFiles && at.After(last) {
+			return &FilesExpireError{last}
+		}
+		if isBlank(p.Text) {
+			return nil // Without the files, there is nothing.
+		}
+		p.FileIDs, p.Sensitive = nil, false
+	}
+	if p.Language == "" {
+		p.Language = "en" // Any will do. Asking the server costs a call each time.
+	}
+	_, err := a.newNote(ctx, p)
+	if err != nil && at != nil && classify(explainRefusal(err)).retry {
+		return nil
+	}
+	return err
+}
+
+// CheckCrossPost says for each account whether it could post its note, now or
+// at a time, and what its server would show differently. The outcome is
+// CrossNotSent or CrossRefused. Keys are not looked at, and files need not be
+// uploaded.
+func (s *Service) CheckCrossPost(ctx context.Context, actor Actor, p CrossPost, at *time.Time) ([]CrossResult, error) {
 	if err := p.check(); err != nil {
 		return nil, err
 	}
@@ -269,11 +335,12 @@ func (s *Service) CheckCrossPost(ctx context.Context, actor Actor, p CrossPost, 
 	if err != nil {
 		return nil, err
 	}
-	action := ActionConnectionPost
-	if later {
-		action = ActionConnectionSchedule
+	check := crossCheck{action: ActionConnectionPost, at: at}
+	if at != nil {
+		check.action = ActionConnectionSchedule
 	}
-	return results, s.checkCross(ctx, action, p, connections, results, nil)
+	_, err = s.checkCross(ctx, check, p, connections, results)
+	return results, err
 }
 
 // CrossPost has several accounts post a note at once. It never posts twice
@@ -298,18 +365,18 @@ func (s *Service) CrossPost(ctx context.Context, actor Actor, p CrossPost) ([]Cr
 	}
 	// Before anything that can refuse: an account that has posted, and was
 	// disabled since, must not look as if it had not.
-	known := make([]bool, len(results))
+	known, contents := make([]bool, len(results)), p.contents(connections)
 	for i, t := range p.Targets {
-		if known[i], err = s.lookUpCross(ctx, t, p.contentFor(t).Post, &results[i]); err != nil {
+		if known[i], err = s.lookUpCross(ctx, t, contents[i].Post, &results[i]); err != nil {
 			return nil, err
 		}
 	}
 	each(len(results), func(i int) {
 		if results[i].Outcome == CrossPosted && connections[i].usable() == nil {
-			s.describePosted(ctx, actor, p, i, &results[i])
+			s.describePosted(ctx, actor, p.Targets[i], contents[i].Post, &results[i])
 		}
 	})
-	if err := s.checkCross(ctx, ActionConnectionPost, p, connections, results, func(i int) bool { return known[i] }); err != nil {
+	if _, err := s.checkCross(ctx, crossCheck{action: ActionConnectionPost, uploaded: true, skip: known}, p, connections, results); err != nil {
 		return nil, err
 	}
 	for i := range results {
@@ -317,14 +384,12 @@ func (s *Service) CrossPost(ctx context.Context, actor Actor, p CrossPost) ([]Cr
 			return results, nil
 		}
 	}
-	return s.sendCross(ctx, actor, p, results, known), nil
+	return s.sendCross(ctx, actor, p.Targets, contents, results, known), nil
 }
 
 // describePosted reads a note that was posted before, as far as that is
 // possible: its author has to know if others see it than they wanted.
-func (s *Service) describePosted(ctx context.Context, actor Actor, p CrossPost, i int, result *CrossResult) {
-	t := p.Targets[i]
-	content := p.contentFor(t).Post
+func (s *Service) describePosted(ctx context.Context, actor Actor, t CrossTarget, content Post, result *CrossResult) {
 	keyHash, contentHash, err := submissionHashes(t.Key, content)
 	if err != nil {
 		return
@@ -339,7 +404,7 @@ func (s *Service) describePosted(ctx context.Context, actor Actor, p CrossPost, 
 }
 
 // sendCross posts what is not known to be posted. To one server it is one after the other.
-func (s *Service) sendCross(ctx context.Context, actor Actor, p CrossPost, results []CrossResult, known []bool) []CrossResult {
+func (s *Service) sendCross(ctx context.Context, actor Actor, targets []CrossTarget, contents []ScheduledContent, results []CrossResult, known []bool) []CrossResult {
 	byServer := map[string][]int{}
 	for i, r := range results {
 		if !known[i] {
@@ -354,20 +419,20 @@ func (s *Service) sendCross(ctx context.Context, actor Actor, p CrossPost, resul
 	outcomes := make(chan done, len(results))
 	sending, waiting := context.WithoutCancel(ctx), 0
 	until := time.Now().Add(crossPostBegins)
-	for _, targets := range byServer {
-		waiting += len(targets)
-		first := make([]CrossResult, len(targets))
-		for n, i := range targets {
+	for _, places := range byServer {
+		waiting += len(places)
+		first := make([]CrossResult, len(places))
+		for n, i := range places {
 			first[n] = results[i]
 		}
 		go func() {
-			for n, i := range targets {
+			for n, i := range places {
 				result := first[n]
 				if time.Now().After(until) {
 					result.Outcome = CrossNotSent
 				} else {
-					t := p.Targets[i]
-					result.submitted(s.Post(sending, actor, t.ConnectionID, t.Key, p.contentFor(t).Post))
+					t := targets[i]
+					result.submitted(s.Post(sending, actor, t.ConnectionID, t.Key, contents[i].Post))
 				}
 				outcomes <- done{i, result}
 			}

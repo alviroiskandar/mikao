@@ -3,8 +3,8 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
+	"strings"
 
 	"mikao/internal/misskey"
 	"mikao/internal/service"
@@ -64,8 +64,34 @@ func errorOf(c service.Connection, err error) error {
 	if err == nil || errors.Is(err, errDeclined) || errors.As(err, &usage) || errors.As(err, &input) {
 		return err
 	}
-	return fmt.Errorf("%s: %w", c.Address(), err)
+	return aboutAccount(c, err)
 }
+
+// accountError is an error with an account, told in the words that the users
+// of its server know.
+type accountError struct {
+	account service.Connection
+	err     error
+}
+
+func aboutAccount(c service.Connection, err error) error { return &accountError{c, err} }
+
+func (e *accountError) Error() string {
+	text, words := e.err.Error(), e.account.Abilities().Words
+	var input *service.InputError
+	if errors.As(e.err, &input) {
+		text = strings.Replace(text, input.Error(), words.SayInput(input), 1)
+	}
+	// Only the sentences of mikao: a server can have written the rest.
+	for _, known := range explanations {
+		if errors.Is(e.err, known.err) {
+			text = strings.Replace(text, known.err.Error(), words.Say(known.err.Error()), 1)
+		}
+	}
+	return e.account.Address() + ": " + text
+}
+
+func (e *accountError) Unwrap() error { return e.err }
 
 var errDeclined = errors.New("not confirmed; nothing was changed")
 
@@ -112,6 +138,9 @@ var explanations = []struct {
 	{errAcceptedMeanwhile, exitRefused, ""},
 	{service.ErrNoteHidden, exitRefused, ""},
 	{service.ErrNotToPassOn, exitRefused, ""},
+	{service.ErrNotToQuote, exitRefused, ""},
+	{service.ErrFileNotReady, exitRefused, "; try again in a moment"},
+	{service.ErrAlreadyVoted, exitRefused, ""},
 	{service.ErrLocalNotesLeave, exitRefused, ""},
 	{service.ErrLocalNotesUnsure, exitRefused, ""},
 	{service.ErrNotOwnNote, exitRefused, ""},

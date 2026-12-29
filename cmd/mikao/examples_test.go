@@ -294,7 +294,7 @@ func TestCheckArguments(t *testing.T) {
 		{"user list --nothing", false},
 		{"user list more", false},
 		{"note post hello", false},
-		{"note react 1 --account a@b", false},
+		{"note react --account a@b", false},
 		{"timeline home --limit many --account a@b", false},
 		{"timeline home --follow --limit 3 --account a@b", false},
 	} {

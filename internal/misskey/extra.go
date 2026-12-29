@@ -29,11 +29,34 @@ type NoteExtra struct {
 	// many have voted, if that is known.
 	VotesHidden bool
 	Voters      *int
+	// VoteClosed means that the account cannot vote in the poll, or not any
+	// more, as in its own ones.
+	VoteClosed bool
+	// Mentions are the users whom the note names.
+	Mentions []User
+	// Quotable says whether the account may quote the note.
+	Quotable Quotable
 }
 
 // UnmarshalJSON reads nothing. What a server sends under this name is not
 // what this package promises: a tree could have any size, for one.
 func (*NoteExtra) UnmarshalJSON([]byte) error { return nil }
+
+// Quotable says whether an account may quote a note. It is empty where the
+// server has no rules for that but the visibility.
+type Quotable string
+
+// The answers.
+const (
+	QuotableYes  Quotable = "yes"
+	QuotableAsks Quotable = "asks" // the author has to agree afterwards
+	QuotableNo   Quotable = "no"
+)
+
+// Values returns the answers as text, for the TypeScript of the pages.
+func (Quotable) Values() []string {
+	return []string{string(QuotableYes), string(QuotableAsks), string(QuotableNo)}
+}
 
 // QuoteState says why a quoted note is not there. It is empty if it is, or if
 // a note quotes none.

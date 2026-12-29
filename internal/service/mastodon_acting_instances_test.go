@@ -27,10 +27,17 @@ type before struct {
 // with an application and a token for that alone.
 func connectBefore(t *testing.T, f *connected, in *mastodontest.Instance, owner service.User, username string) before {
 	t.Helper()
-	i := slices.IndexFunc(in.Users, func(a mastodontest.Account) bool { return a.Username == username })
 	scopes := strings.Join(mastodon.ReadScopes, " ")
 	token, err := in.NewToken(t.Context(), username, scopes)
 	must(t, err)
+	return before{insertConnection(t, f, in, owner, username, in.URL, scopes, token, "{read:account}"), token}
+}
+
+// insertConnection connects an account without asking its server. mikao then
+// calls it at origin.
+func insertConnection(t *testing.T, f *connected, in *mastodontest.Instance, owner service.User, username, origin, scopes, token, permissions string) service.Connection {
+	t.Helper()
+	i := slices.IndexFunc(in.Users, func(a mastodontest.Account) bool { return a.Username == username })
 	encrypt := func(text string, place []byte) secret.Value {
 		t.Helper()
 		value, err := secret.NewKeyring(f.keyFile).Encrypt([]byte(text), place)
@@ -40,21 +47,23 @@ func connectBefore(t *testing.T, f *connected, in *mastodontest.Instance, owner 
 	app, id := uuid.NewV7(), uuid.NewV7()
 	appSecret, key := encrypt(in.App.ClientSecret, append([]byte("oauth application "), app[:]...)), encrypt(token, id[:])
 	f.exec(`INSERT INTO oauth_apps (id, owner_id, origin, callback, scopes, client_id, encrypted_secret, encryption_key_id)
-		VALUES ($1, $2, $3, 'urn:ietf:wg:oauth:2.0:oob', $4, $5, $6, $7)`, app, owner.ID, in.URL, scopes, in.App.ClientID, appSecret.Data, appSecret.KeyID)
+		VALUES ($1, $2, $3, 'urn:ietf:wg:oauth:2.0:oob', $4, $5, $6, $7)`, app, owner.ID, origin, scopes, in.App.ClientID, appSecret.Data, appSecret.KeyID)
 	f.exec(`INSERT INTO connections (id, owner_id, origin, remote_id, username, display_name, avatar_url, encrypted_key, encryption_key_id,
 			permissions_granted, permissions_missing, permissions_unknown, software, app_id)
-		VALUES ($1, $2, $3, $4, $5, '', '', $6, $7, '{read:account}', '{}', '{}', 'mastodon', $8)`,
-		id, owner.ID, in.URL, in.Users[i].ID, username, key.Data, key.KeyID, app)
+		VALUES ($1, $2, $3, $4, $5, '', '', $6, $7, $9, '{}', '{}', 'mastodon', $8)`,
+		id, owner.ID, origin, in.Users[i].ID, username, key.Data, key.KeyID, app, permissions)
 	c, err := f.GetConnection(t.Context(), service.AsUser(owner.ID), id)
 	must(t, err)
-	return before{c, token}
+	return c
 }
 
 func checkBefore(t *testing.T, f *connected, in *mastodontest.Instance, owner service.User, b before) {
 	t.Helper()
 	ctx, as := t.Context(), service.AsUser(owner.ID)
 	checked, err := f.CheckConnection(ctx, as, b.c.ID)
-	if err != nil || checked.State != service.StateActive || !slices.Equal(checked.Lacks(), []misskey.Permission{"read:notifications", "write:notifications", "write:following"}) {
+	if err != nil || checked.State != service.StateActive || !slices.Equal(checked.Lacks(), []misskey.Permission{
+		"read:notifications", "write:notifications", "write:following", "write:notes", "write:drive", "write:reactions", "write:votes",
+	}) {
 		t.Errorf("got %+v, %v", checked, err)
 	}
 	_, err = f.ReadTimeline(ctx, as, b.c.ID, service.TimelineLocal, service.NotesRequest{})
@@ -236,7 +245,7 @@ func (a *acting) checkNotifications() {
 	a.call(a.other, "POST", "/api/v1/statuses/"+own.ID+"/reblog", nil, nil)
 	a.call(a.other, "POST", "/api/v1/statuses", map[string]any{"status": "@carol yes " + text, "in_reply_to_id": own.ID}, &reply)
 	defer a.call(a.other, "DELETE", "/api/v1/statuses/"+reply.ID, nil, nil)
-	page := waitFor("three notifications", func(p api.NotificationPage) bool { return len(p.Items) == 3 })
+	page := waitFor("three notifications", func(p api.NotificationPage) bool { return len(p.Items) == 3 && p.Unread != nil && *p.Unread == 3 })
 	kinds := map[api.NotificationType]api.Notification{}
 	for _, n := range page.Items {
 		kinds[n.Type] = n
@@ -252,8 +261,8 @@ func (a *acting) checkNotifications() {
 	if n := kinds["reply"].Note; n == nil || n.ID != reply.ID || n.Reply == nil || n.Reply.Note == nil || n.Reply.Note.ID != own.ID {
 		t.Errorf("the reply: got %s", asText(kinds["reply"]))
 	}
-	if *page.Unread != 3 || page.Next != nil {
-		t.Errorf("got %d unread ones, next %v", *page.Unread, page.Next)
+	if page.Next != nil {
+		t.Errorf("got the next page %v", page.Next)
 	}
 	older := read(service.NotificationsRequest{Until: *page.Newest})
 	newer, err := a.f.ReadNotifications(ctx, a.as, a.c.ID, service.NotificationsRequest{Since: page.Items[2].ID})

@@ -46,8 +46,10 @@ GET /api/v1/pages/
       "can": {
         "timelines": ["home", "local", "social", "global"],
         "write": true, "follow": true, "notifications": true,
-        "followsMoved": true, "live": true, "homeEnds": false,
-        "words": "notes"
+        "reactions": true, "namesRecipients": false,
+        "votesTogether": false, "sensitiveNotes": false,
+        "keepsFiles": true, "followsMoved": true, "live": true,
+        "homeEnds": false, "words": "notes"
       },
       "lacks": [], "state": "active"
     }
@@ -183,6 +185,11 @@ A connection of the reader, in short.
 | `timelines`     | list of string | that the server has                   |
 | `write`         | boolean        | posting, now or later, reacting, voting and deleting |
 | `follow`        | boolean        | following, and answering requests     |
+| `reactions`     | boolean        | one can react with any emoji, and not only with a heart |
+| `namesRecipients` | boolean      | a note reaches only those whom it names; see [Mastodon servers](writing.md#mastodon-servers) |
+| `votesTogether` | boolean        | one votes once in a poll, for all choices, and not in one's own |
+| `sensitiveNotes` | boolean       | a note is marked as sensitive, and not each file |
+| `keepsFiles`    | boolean        | a file stays if no note has it        |
 | `notifications` | boolean        |                                       |
 | `followsMoved`  | boolean        | one can also follow a user who has moved |
 | `live`          | boolean        | there is a [stream](stream.md)        |

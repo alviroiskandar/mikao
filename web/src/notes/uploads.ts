@@ -20,7 +20,7 @@ const mebibyte = 1 << 20;
  */
 export function useUploads(
   account: Account | null,
-  limit: number,
+  limitOf: (file: File) => number,
   done: (file: NoteFile, source: File) => void,
 ) {
   const [uploads, setUploads] = useState<Upload[]>([]);
@@ -73,6 +73,7 @@ export function useUploads(
   function add(files: File[]) {
     for (const file of files) {
       const id = ++made.current;
+      const limit = limitOf(file);
       // mikao refuses these too, but only after they were sent.
       const error =
         file.size === 0

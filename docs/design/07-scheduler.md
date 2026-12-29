@@ -83,6 +83,8 @@ holds up no other.
 - The same request again gives the posts of the first time. If only some of
   its keys were used before, or for something else, nothing is scheduled.
 - Each counts for the limit of 200.
+- One time holds for all. If the server of one account deletes the files before
+  it, nothing is scheduled, and the author sees which account is the reason.
 - **Changing several** at once changes all that were named or none. If one was
   posted meanwhile, or is being sent, its author decides about the rest.
 - **Cancelling several** cancels all that still wait or have failed, whatever the

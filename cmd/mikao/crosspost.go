@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"uuid"
 
 	"github.com/spf13/cobra"
@@ -185,11 +186,15 @@ scheduled or none is.` + crosspostHelp + timeHelp,
 		for _, c := range connections {
 			t := service.CrossTarget{ConnectionID: c.ID, Key: service.NewSubmissionKey(), Text: texts[c.Address()]}
 			for i := range flags.files {
-				t.Files = append(t.Files, service.ScheduledFile{ID: strconv.Itoa(i)}) // for the check
+				t.Files = append(t.Files, service.ScheduledFile{ID: strconv.Itoa(i), Sensitive: flags.sensitive}) // for the check
 			}
 			p.Targets = append(p.Targets, t)
 		}
-		results, err := s.CheckCrossPost(ctx, s.actor, p, flags.later != nil)
+		var when *time.Time
+		if flags.later != nil {
+			when = &at.at
+		}
+		results, err := s.CheckCrossPost(ctx, s.actor, p, when)
 		if err != nil {
 			return err
 		}
@@ -200,6 +205,9 @@ scheduled or none is.` + crosspostHelp + timeHelp,
 			for _, warning := range r.Warnings {
 				_, _ = fmt.Fprintln(cmd.ErrOrStderr(), r.Connection.Address()+":", escape(warning, ""))
 			}
+		}
+		if err := markFiles(cmd, s, flags, connections, p.Targets); err != nil {
+			return err
 		}
 		if err := uploadToAll(cmd, s, flags, connections, p.Targets); err != nil {
 			return err
@@ -234,7 +242,32 @@ func uploadToAll(cmd *cobra.Command, s session, flags *postFlags, connections []
 				return fmt.Errorf("%s: %s: %w%s", c.Address(), path, err, stay)
 			}
 			uploads++
+			// A server that marks the note says nothing of a file.
+			sensitive := targets[i].Files[n].Sensitive
 			targets[i].Files[n] = service.ScheduledFileOf(file)
+			targets[i].Files[n].Sensitive = sensitive
+		}
+	}
+	return nil
+}
+
+// markFiles says which files are sensitive where the server marks the note and
+// not each file: as the command line says, or else as the account has set.
+func markFiles(cmd *cobra.Command, s session, flags *postFlags, connections []service.Connection, targets []service.CrossTarget) error {
+	for i, c := range connections {
+		if len(flags.files) == 0 || !c.Abilities().SensitiveNotes {
+			continue
+		}
+		sensitive := flags.sensitive
+		if !cmd.Flags().Changed("sensitive") {
+			rules, err := s.ReadPostRules(cmd.Context(), s.actor, c.ID)
+			if err != nil {
+				return aboutAccount(c, err)
+			}
+			sensitive = rules.Defaults.Sensitive
+		}
+		for n := range targets[i].Files {
+			targets[i].Files[n].Sensitive = sensitive
 		}
 	}
 	return nil
@@ -251,8 +284,9 @@ func (e *crossError) Error() string { return e.message }
 // presentCross prints what became of each account. verb says what was to be
 // done, such as "posted". The error has the exit code for all of them.
 func presentCross(cmd *cobra.Command, results []service.CrossResult, verb string) error {
-	list := api.NewCrossPostResults(results, func(err error) api.CrossPostProblem {
-		message, _ := explain(context.Background(), err)
+	list := api.NewCrossPostResults(results, func(c service.Connection, err error) api.CrossPostProblem {
+		message, _ := explain(context.Background(), aboutAccount(c, err))
+		message = strings.TrimPrefix(message, c.Address()+": ") // It stands before it.
 		return api.CrossPostProblem{Message: message}
 	})
 	var text noteText

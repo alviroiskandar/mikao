@@ -128,7 +128,9 @@ const definitions: { [N in Page["name"]]: Definition<DataOf<N>> } = {
   },
   compose: {
     Component: Compose,
-    head: ({ composer }) => ({ title: `${titleOfComposer(composer)} - mikao` }),
+    head: ({ composer }, words) => ({
+      title: `${titleOfComposer(composer, words)} - mikao`,
+    }),
   },
   scheduled: {
     Component: Scheduled,

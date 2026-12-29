@@ -9,6 +9,7 @@ import type {
   CrossPostResults,
   NoteFile,
 } from "../pagedata.gen";
+import { chosen } from "../scheduled/time";
 import {
   alone,
   type CrossDraft,
@@ -19,6 +20,7 @@ import {
   hasBegun,
   isDone,
   isOnItsWay,
+  isSensitive,
   isUnknown,
   type Stored,
   type Target,
@@ -40,6 +42,12 @@ const looks = 30;
 export interface Opinion {
   problem: string;
   hints: string[];
+}
+
+/** When a draft is to be posted, or null for now or if that is not clear yet. */
+function chosenTime({ schedule }: Draft): string | null {
+  const at = schedule && chosen(schedule).at;
+  return at ? at.toISOString() : null;
 }
 
 export type CrossPosting = ReturnType<typeof useCrossPost>;
@@ -126,9 +134,11 @@ export function useCrossPost(
   });
   const content = active
     ? JSON.stringify({
-        post: commonOf(postOf(draft, null)),
-        targets: usable.map((target) => targetOf(target, draft)),
-        later: draft.schedule !== null,
+        post: commonOf(postOf(draft, null, account.can)),
+        targets: usable.map((target) =>
+          targetOf(target, draft, account, limits[target.id]),
+        ),
+        at: chosenTime(draft),
       })
     : "";
   // biome-ignore lint/correctness/useExhaustiveDependencies: content has all that counts
@@ -224,19 +234,29 @@ export function useCrossPost(
   }
 
   /** Gives each account that has none yet a copy of the files. */
-  async function upload(sending: Draft) {
+  async function upload(sending: Draft, at: Date | null) {
+    // A scheduled post can be sent up to an hour late.
+    const goesOut = at ? at.getTime() + 60 * 60_000 : Date.now();
     for (const { id } of latest.current.targets.slice(1)) {
-      for (const { file, description, sensitive } of sending.files) {
+      for (const { file, description, sensitive: own } of sending.files) {
         const target = latest.current.targets.find((one) => one.id === id);
         const of = target && accountOf(target);
         if (!target || !of || !canBeSent(target)) continue;
+        // Where whole notes are marked, a file cannot be.
+        const sensitive =
+          !of.can.sensitiveNotes && isSensitive(sending, own, account);
         let stored: Stored | undefined = target.files[file.id];
+        // Its server deletes it before the note goes out, or has done so.
+        if (stored?.keptUntil && Date.parse(stored.keptUntil) < goesOut) {
+          stored = undefined;
+        }
         const update = (now: NoteFile) => {
           stored = {
             id: now.id,
             name: now.name,
             description: now.description,
             sensitive: now.sensitive,
+            keptUntil: now.keptUntil ?? null,
           };
           const kept = stored;
           change({
@@ -291,15 +311,17 @@ export function useCrossPost(
   /** Posts or schedules the draft with all accounts that have not done so yet. */
   async function submit(sending: Draft, at: Date | null) {
     try {
-      await upload(sending);
+      await upload(sending, at);
     } finally {
       setUploading("");
     }
     const now = latest.current.targets.filter(canBeSent);
     const body = {
       ...(at && { at: at.toISOString() }),
-      post: commonOf(postOf(sending, null)),
-      targets: now.map((target) => targetOf(target, sending)),
+      post: commonOf(postOf(sending, null, account.can)),
+      targets: now.map((target) =>
+        targetOf(target, sending, account, limits[target.id]),
+      ),
     };
     const before = latest.current;
     // Written down first: if the page goes now, nothing may look as if it had

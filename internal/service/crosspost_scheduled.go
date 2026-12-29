@@ -96,9 +96,9 @@ func (s *Service) CrossSchedule(ctx context.Context, actor Actor, at time.Time, 
 	}
 	requests := make([]scheduleRequest, len(results))
 	encoded := make([][]byte, len(results))
+	contents := p.contents(connections)
 	for i, t := range p.Targets {
-		content := p.contentFor(t)
-		if encoded[i], err = content.check(); err != nil {
+		if encoded[i], err = contents[i].check(); err != nil {
 			results[i].fails(err)
 			continue
 		}
@@ -125,7 +125,9 @@ func (s *Service) CrossSchedule(ctx context.Context, actor Actor, at time.Time, 
 	if err := CheckScheduleTime(at); err != nil {
 		return nil, err
 	}
-	if err := s.checkCross(ctx, ActionConnectionSchedule, p, connections, results, nil); err != nil {
+	// The keys go with what was asked for, not with what is stored.
+	stored, err := s.checkCross(ctx, crossCheck{action: ActionConnectionSchedule, at: &at, uploaded: true}, p, connections, results)
+	if err != nil {
 		return nil, err
 	}
 	if someRefused(results) {
@@ -165,7 +167,7 @@ func (s *Service) CrossSchedule(ctx context.Context, actor Actor, at time.Time, 
 		if n+int64(len(results)) > MaxScheduled {
 			return ErrTooManyScheduled
 		}
-		return op.createCross(ctx, at, requests, encoded, results)
+		return op.createCross(ctx, at, requests, stored, results)
 	})
 }
 
@@ -333,7 +335,8 @@ func (s *Service) EditCrossScheduled(ctx context.Context, actor Actor, at time.T
 			return nil, err
 		}
 	}
-	if err := s.checkCross(ctx, ActionConnectionEditScheduled, p, connections, results, nil); err != nil {
+	stored, err := s.checkCross(ctx, crossCheck{action: ActionConnectionEditScheduled, at: &at, uploaded: true}, p, connections, results)
+	if err != nil {
 		return nil, err
 	}
 	if someRefused(results) {
@@ -354,12 +357,8 @@ func (s *Service) EditCrossScheduled(ctx context.Context, actor Actor, at time.T
 					return err
 				}
 			}
-			encoded, err := p.contentFor(p.Targets[i]).check()
-			if err != nil {
-				return err
-			}
 			changed, err := op.changeScheduled(ctx, c, posts[i].ID, func(_ ownedConnection, now ScheduledPost, row *db.ChangeScheduledPostParams) error {
-				row.State, row.DueAt, row.Content = string(ScheduledPending), at, encoded
+				row.State, row.DueAt, row.Content = string(ScheduledPending), at, stored[i]
 				// The files are those of this version.
 				return now.allows(versions[i], editable...)
 			})

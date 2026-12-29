@@ -377,11 +377,13 @@ asked for.
 | `already_scheduled`  | 409    | the draft with this `key` was scheduled    |
 | `note_hidden`        | 403    | the account may not read the other note    |
 | `not_to_pass_on`     | 403    | the note may not be renoted or quoted      |
+| `not_to_quote`       | 403    | the author does not let the account quote the note |
 | `channel_only`       | 403    | the note may not leave its channel         |
 | `local_notes_leave`  | 422    | the note is to stay on the server, but the server sends every note to others |
 | `local_notes_unsure` | 422    | the same, but the server does not say whether it does |
 | `not_own_note`       | 403    | somebody else has written the note         |
-| `file_gone`          | 409    | a file is not in the drive of the account any more |
+| `file_gone`          | 409    | a file is not on the server any more       |
+| `file_not_ready`     | 409    | the server still works on a file. Nothing was sent; try again in a moment |
 | `prohibited_words`   | 409    | the server does not allow some of the words |
 | `too_many_mentions`  | 409    | the server does not allow so many mentions |
 | `already_voted`      | 409    | the account has voted already              |
@@ -407,6 +409,7 @@ asked for.
 
 | Code                  | Status | Meaning                                   |
 |-----------------------|--------|-------------------------------------------|
+| `files_expire`        | 422    | the server would have deleted a file by that time. Like `invalid`, with the field `time` |
 | `too_many_scheduled`  | 409    | the user has 200 posts that wait or have failed |
 | `scheduled_changed`   | 409    | the post has another `version` by now     |
 | `scheduled_pending`   | 409    | it waits for its time, so this is not possible |

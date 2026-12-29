@@ -20,6 +20,7 @@ import {
 } from "../Form";
 import { Link } from "../Link";
 import type { Emoji, Note } from "../pagedata.gen";
+import { useWords } from "../words";
 import { useAccountPages } from "./account";
 import { ComposeHere } from "./ComposeHere";
 import { Counts, Original, RenotesCount, RepliesCount } from "./Counts";
@@ -36,12 +37,13 @@ interface Props {
 /** The buttons for a note, on every page. */
 export function NoteActions({ note, renote }: Props) {
   const writes = useNoteWrites(note);
+  const words = useWords();
   if (writes !== null && note === renote) {
     return isOwn(note, writes.account) ? (
       <div className="note-actions">
         <ActionButton action={() => writes.takeBack(note.id)}>
           <Undo2 />
-          <span>Take back the renote</span>
+          <span>Take back the {words.renote}</span>
         </ActionButton>
       </div>
     ) : null;
@@ -65,6 +67,7 @@ const heart = "\u2764";
 
 function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
   const { account } = writes;
+  const words = useWords();
   const pages = useAccountPages();
   const ready = useReady();
   const [open, setOpen] = useState<Open>(null);
@@ -127,11 +130,11 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
           <RepliesCount note={note} />
         </span>
         <span className="act">
-          {passable && !renoteId && (
+          {passable && !renoteId && !note.renoted && (
             <ConfirmButton
-              label="Renote"
+              label={words.Renote}
               icon={<Repeat2 />}
-              question={`Renote as ${account.address}?`}
+              question={`${words.Renote} as ${account.address}?`}
               action={async () => {
                 renoteKey.current ||= crypto.randomUUID();
                 const posted = await writes.renote(renoteKey.current);
@@ -141,33 +144,37 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
               done={() => {
                 const { id, warning } = newRenote.current;
                 setRenoted(id);
-                setSaid({ text: `Renoted as ${account.address}.`, warning });
+                setSaid({
+                  text: `${words.Renoted} as ${account.address}.`,
+                  warning,
+                });
               }}
             >
               <p>
                 {note.visibility === "followers"
-                  ? "Your followers will see this note again."
-                  : "Your followers will see this note, and so can everybody else."}
+                  ? `Your followers will see this ${words.note} again.`
+                  : `Your followers will see this ${words.note}, and so can everybody else.`}
               </p>
             </ConfirmButton>
           )}
-          {renoteId && (
+          {(renoteId || note.renoted) && (
             <ActionButton
               className="done"
               action={async () => {
-                await writes.takeBack(renoteId);
+                if (renoteId) await writes.takeBack(renoteId);
+                else await writes.takeBackMine();
                 setRenoted("");
-                setSaid({ text: "The renote is taken back." });
+                setSaid({ text: `The ${words.renote} is taken back.` });
               }}
             >
               <Repeat2 />
-              <span className="word">Take back the renote</span>
+              <span className="word">Take back the {words.renote}</span>
             </ActionButton>
           )}
           {!passable && note.renotesCount > 0 && <Repeat2 />}
           <RenotesCount note={note} />
         </span>
-        {passable && (
+        {passable && note.quotable !== "no" && (
           <Link
             href={pages.compose("quote", note.id)}
             follow={() => toggle("quote")}
@@ -187,7 +194,7 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
               onClick={() => react([heart, ""])}
             >
               <Heart />
-              <span className="word">Like</span>
+              <span className="word">{words.Like}</span>
             </button>
           )
         ) : (
@@ -206,7 +213,7 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
           <button
             type="button"
             disabled={!ready}
-            aria-label="Take back your reaction"
+            aria-label={`Take back your ${words.reaction}`}
             onClick={() => react(null)}
           >
             <Undo2 />
@@ -233,7 +240,7 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
                 label="Delete"
                 icon={<Trash2 />}
                 destroys
-                question={`Delete this note of ${account.address}?`}
+                question={`Delete this ${words.note} of ${account.address}?`}
                 action={writes.remove}
                 done={writes.reportRemoved}
               >

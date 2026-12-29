@@ -36,7 +36,7 @@ type CrossPostResults struct {
 }
 
 // NewCrossPostResults presents results. explain describes the error of one.
-func NewCrossPostResults(results []service.CrossResult, explain func(error) CrossPostProblem) CrossPostResults {
+func NewCrossPostResults(results []service.CrossResult, explain func(service.Connection, error) CrossPostProblem) CrossPostResults {
 	list := CrossPostResults{Results: []CrossPostResult{}}
 	for _, r := range results {
 		one := CrossPostResult{
@@ -48,7 +48,7 @@ func NewCrossPostResults(results []service.CrossResult, explain func(error) Cros
 			one.Scheduled = &p
 		}
 		if r.Err != nil {
-			problem := explain(r.Err)
+			problem := explain(r.Connection, r.Err)
 			one.Problem = &problem
 		}
 		list.Results = append(list.Results, one)

@@ -27,6 +27,14 @@ type NewNote struct {
 	RenoteID     string        `json:"renoteId,omitempty"`
 	FileIDs      []string      `json:"fileIds,omitempty"`
 	Poll         *NewPoll      `json:"poll,omitempty"`
+
+	// What follows is for servers of other kinds. Misskey is not told.
+
+	// Key is the same for the same note, and never for another one.
+	Key string `json:"-"`
+	// Sensitive is about all files, where a file has no mark of its own.
+	Sensitive bool   `json:"-"`
+	Language  string `json:"-"`
 }
 
 // NewPoll is a poll to post.
@@ -35,6 +43,8 @@ type NewPoll struct {
 	Multiple bool
 	// ExpiresAt is zero for a poll without an end.
 	ExpiresAt time.Time
+	// OpenFor is the same as a duration, which Misskey does not take.
+	OpenFor time.Duration
 }
 
 // MarshalJSON gives the form Misskey expects, with the time as a number.

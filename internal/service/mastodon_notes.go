@@ -53,6 +53,12 @@ func (r mastodonReader) note(s mastodon.Status) (misskey.Note, bool) {
 	}
 
 	n.ReplyID = s.InReplyToID
+	for _, m := range s.Mentions {
+		if name, err := ParseUserName(m.Acct, r.origin.Host()); err == nil {
+			n.Extra.Mentions = append(n.Extra.Mentions, misskey.User{ID: m.ID, Username: name.Username, Host: name.Host})
+		}
+	}
+	n.Extra.Quotable = quotableOf(s.QuoteApproval)
 	filter := r.filter(s)
 	if filter.hide {
 		return hiddenNote(n, filter.titles), true
@@ -80,6 +86,21 @@ func (r mastodonReader) note(s mastodon.Status) (misskey.Note, bool) {
 		n.MyReaction = heart // a favourite
 	}
 	return n, true
+}
+
+// quotableOf says whether the account may quote a post. A server without quotes
+// says nothing of it.
+func quotableOf(q *mastodon.QuoteApproval) misskey.Quotable {
+	if q == nil {
+		return misskey.QuotableNo
+	}
+	switch q.CurrentUser {
+	case "automatic":
+		return misskey.QuotableYes
+	case "manual", "unknown": // The server lets one try.
+		return misskey.QuotableAsks
+	}
+	return misskey.QuotableNo
 }
 
 // hiddenNote has nothing of a note but its place in a thread.
@@ -168,7 +189,8 @@ func (r mastodonReader) options(s mastodon.Status, quoted bool) richtext.Options
 func (r mastodonReader) poll(n *misskey.Note, p mastodon.Poll) {
 	n.HasPoll = true
 	n.Poll = &misskey.Poll{Multiple: p.Multiple, ExpiresAt: p.ExpiresAt}
-	n.Extra.Voters = p.VotersCount
+	// One has always voted in one's own, says the server.
+	n.Extra.Voters, n.Extra.VoteClosed = p.VotersCount, p.Voted || p.Expired
 	for i, option := range p.Options {
 		choice := misskey.PollChoice{Text: option.Title, IsVoted: slices.Contains(p.OwnVotes, i)}
 		if option.VotesCount == nil {

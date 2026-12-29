@@ -10,7 +10,14 @@ import type {
   Page,
   ScheduledPost,
 } from "../src/pagedata.gen";
-import { accounts, limits, scheduledWith } from "./pages";
+import {
+  accounts,
+  everything,
+  limits,
+  reader,
+  scheduledWith,
+  withPosts,
+} from "./pages";
 import {
   alice,
   answers,
@@ -236,6 +243,103 @@ test("what does not fit shows before it is sent, and a text of its own", async (
     null,
     "short",
   ]);
+});
+
+/** Stands in for uploads, each of which gets an id of its own. */
+class Upload {
+  static urls: string[] = [];
+  static expired = false;
+  upload = {};
+  status = 201;
+  responseText = "";
+  onload = () => {};
+  open(_: string, url: string) {
+    Upload.urls.push(url);
+  }
+  setRequestHeader() {}
+  abort() {}
+  send() {
+    this.responseText = JSON.stringify({
+      ...{ id: `f${Upload.urls.length}`, name: "a.png", type: "image/png" },
+      ...{ size: 1, url: "", thumbnailUrl: "", width: 0, height: 0 },
+      ...{ description: "", sensitive: false },
+      ...(Upload.expired && { keptUntil: "2026-01-01T00:00:00Z" }),
+    });
+    this.onload();
+  }
+}
+const attach = () =>
+  act(async () => {
+    const input = field("Attach files");
+    const file = new File(["a"], "a.png", { type: "image/png" });
+    Object.defineProperty(input, "files", {
+      value: [file],
+      configurable: true,
+    });
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
+test.each([
+  ["a note that is marked", withPosts, everything],
+  ["a file that is marked", everything, withPosts],
+])("%s stays so on both kinds of servers", async (_, page0, other) => {
+  vi.stubGlobal("XMLHttpRequest", Upload);
+  Upload.urls = [];
+  const account = { ...alice, can: page0 };
+  bob.can = other;
+  await open(page, reader("carol"), account);
+  await type("Text", "x");
+  await attach();
+  const mark = page0.sensitiveNotes ? "The files are sensitive" : "Sensitive";
+  await act(async () => field(mark).click());
+  await openChoice();
+  await act(async () => field(bob.address).click());
+  const marked = { id: "f1", name: "a.png", description: "", sensitive: true };
+  answers.set(
+    `PUT /api/v1/accounts/${alice.address}/files/f1`,
+    json({ ...marked }),
+  );
+  answers.set(
+    `PUT /api/v1/accounts/${bob.address}/files/f2`,
+    json({ ...marked, id: "f2" }),
+  );
+  answers.set(
+    send,
+    results(result(alice, "posted"), result(bob, "refused", because("x"))),
+  );
+  await click(both);
+  // Only a server that marks files is told of each.
+  const told = asked.filter(({ what }) => what.startsWith("PUT"));
+  expect(told.map(({ what }) => what.split("/").at(-1))).toEqual([
+    page0.sensitiveNotes ? "f2" : "f1",
+  ]);
+  const [sent] = asked
+    .filter(({ what }) => what === send)
+    .map(({ body }) => body as { targets: { files: object[] }[] });
+  expect(sent?.targets.map(({ files }) => files)).toMatchObject([
+    [{ id: "f1", sensitive: true }],
+    [{ id: "f2", sensitive: true }],
+  ]);
+  // The other account has its copy already.
+  await click("Post as the account left");
+  expect(Upload.urls).toHaveLength(2);
+  bob.can = everything;
+});
+
+test("a copy that the server has deleted since is uploaded again", async () => {
+  vi.stubGlobal("XMLHttpRequest", Upload);
+  Upload.urls = [];
+  await write("x");
+  await attach();
+  Upload.expired = true;
+  answers.set(
+    send,
+    results(result(alice, "posted"), result(bob, "refused", because("x"))),
+  );
+  await click(both);
+  Upload.expired = false;
+  await click("Post as the account left");
+  expect(Upload.urls).toHaveLength(3);
 });
 
 const saved = (changes: Partial<AccountSet>): AccountSet => ({

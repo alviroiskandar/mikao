@@ -167,6 +167,9 @@ If a command fails, look at the timeline before you repeat it, unless
 its message says plainly that the note was not posted.
 [Which errors are safe](scripts.md#posting-once).
 
+What is said here holds for Misskey and its forks. See also what is
+different [with Mastodon accounts](#with-mastodon-accounts).
+
 ### Who can see it
 
 | `--visibility` | Who                                                       |
@@ -248,7 +251,7 @@ Posted as alice@misskey.example:
 - Repeat `--file` for several files. The first `--description` belongs
   to the first file, and so on. `--sensitive` marks all of them.
 - If the note is refused after a file was uploaded, the file stays in
-  the drive of the account. The command says so.
+  the drive of the account, but for Mastodon. The command says so.
 
 ### Polls, votes and reactions
 
@@ -287,6 +290,28 @@ Reacted as alice@misskey.example:
         Today's cat sleeps on the keyboard.
         1 reply, ❤ 1 (one is yours)
 ```
+
+### With Mastodon accounts
+
+- A new post takes its visibility and its language from the settings of
+  the account on its server, unless you give `--visibility`. So do
+  replies and quotes, but never wider than the other post.
+- What Mastodon calls quiet public is `home`, and a private mention is
+  `specified`.
+- A post tells nobody of itself but those whom its text names. mikao
+  writes the names for you, in front of the text: those of `--to`, and
+  in a reply the author and all whom the other post names.
+- A private mention goes to those of `--to` and, as a reply, to those who
+  take part. If the text names somebody else, nothing is posted.
+- The author of a post that you quote is told of it, and can read yours
+  even if it is only for followers.
+- `--sensitive` is about the post with all its files. Without it, the
+  settings of the account count; `--sensitive=false` says no.
+- Polls need `--open-for`. One votes only once: name all choices that you
+  want, as in `mikao note vote <id> 1 3`.
+- `note react <id>` makes a post a favourite.
+- The server deletes a file after a day if no post has it. So a post with
+  files can be scheduled at most 23 hours ahead.
 
 ### Deleting
 
@@ -425,7 +450,10 @@ quotes are not possible.
   refuses it if the accounts are on several.
 - `--text news@another.example="New release!"` gives one account a text of
   its own.
-- Files are uploaded once for each account.
+- Files are uploaded once for each account. For a later time, mind that a
+  Mastodon server deletes them after a day.
+- The accounts can be on Misskey and Mastodon servers. Warnings say if a
+  server lacks an emoji of the text.
 - Who follows several of the accounts sees the note several times, and
   everybody can tell that they belong together.
 

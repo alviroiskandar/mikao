@@ -15,6 +15,7 @@ const titles: Record<string, string> = {
   rate_limited: "Too many requests",
   note_hidden: "Not allowed",
   not_to_pass_on: "Not allowed",
+  not_to_quote: "Not allowed",
 };
 
 /** These are nothing that the server has said. */

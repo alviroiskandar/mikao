@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 import { useState } from "react";
 
-import { ConfirmButton } from "../Form";
+import { ConfirmButton, useReady } from "../Form";
 import type { Note, Poll as PollData } from "../pagedata.gen";
 import { Time } from "../Time";
 import { useNow } from "../useNow";
@@ -11,8 +11,15 @@ import { useNoteWrites } from "./writes";
 interface Props {
   poll: PollData;
   emojis: Record<string, string>;
-  /** Votes for the choice with this index, as the account that is named. */
-  vote?: { as: string; send: (choice: number) => Promise<void> };
+  /**
+   * Votes for the choices with these indexes, as the account that is named:
+   * once for all of them if together is true, and otherwise for one at a time.
+   */
+  vote?: {
+    as: string;
+    together: boolean;
+    send: (...chosen: number[]) => Promise<void>;
+  };
 }
 
 /** A poll in which the account of the page can vote. */
@@ -23,7 +30,11 @@ export function OpenPoll({ note, poll }: { note: Note; poll: PollData }) {
       poll={poll}
       emojis={note.emojis}
       {...(writes && {
-        vote: { as: writes.account.address, send: writes.vote },
+        vote: {
+          as: writes.account.address,
+          together: writes.account.can.votesTogether,
+          send: writes.vote,
+        },
       })}
     />
   );
@@ -35,6 +46,8 @@ const maxChoices = 10;
 /** The state of a poll. */
 export function Poll({ poll, emojis, vote }: Props) {
   const [all, setAll] = useState(false);
+  const [chosen, setChosen] = useState<number[]>([]);
+  const ready = useReady();
   const now = useNow();
   const total = poll.choices.reduce((sum, { votes }) => sum + votes, 0);
   // Where several choices are allowed, the parts are those of the voters.
@@ -42,8 +55,17 @@ export function Poll({ poll, emojis, vote }: Props) {
   const whole = voters !== null && poll.multiple ? voters : total;
   const end = poll.expiresAt;
   const ended = end !== null && now !== null && Date.parse(end) <= now;
+  const several = poll.multiple && vote?.together === true;
   const open =
-    !ended && (poll.multiple || !poll.choices.some(({ mine }) => mine));
+    !ended &&
+    !poll.closed &&
+    ((poll.multiple && !several) || !poll.choices.some(({ mine }) => mine));
+  const toggle = (index: number, on: boolean) =>
+    setChosen((last) =>
+      on
+        ? [...last, index].sort((a, b) => a - b)
+        : last.filter((i) => i !== index),
+    );
   return (
     <div className="poll">
       <ul>
@@ -63,7 +85,18 @@ export function Poll({ poll, emojis, vote }: Props) {
                   </span>
                 )}
               </span>
-              {vote && open && !mine && (
+              {vote && open && several && (
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    aria-label={`Choose ${text}`}
+                    disabled={!ready}
+                    checked={chosen.includes(index)}
+                    onChange={(event) => toggle(index, event.target.checked)}
+                  />
+                </label>
+              )}
+              {vote && open && !several && !mine && (
                 <ConfirmButton
                   label="Vote"
                   icon={<Check />}
@@ -83,6 +116,24 @@ export function Poll({ poll, emojis, vote }: Props) {
           ),
         )}
       </ul>
+      {vote && open && several && chosen.length > 0 && (
+        <ConfirmButton
+          label="Vote"
+          icon={<Check />}
+          question={`Vote as ${vote.as}?`}
+          action={() => vote.send(...chosen)}
+        >
+          <p>You choose:</p>
+          <ul>
+            {chosen.map((index) => (
+              <li key={index}>
+                <bdi>{poll.choices[index]?.text}</bdi>
+              </li>
+            ))}
+          </ul>
+          <p>A vote cannot be taken back, and you can vote only once.</p>
+        </ConfirmButton>
+      )}
       {!all && poll.choices.length > maxChoices && (
         <button type="button" onClick={() => setAll(true)}>
           {count(poll.choices.length - maxChoices, "more choice")}

@@ -6,7 +6,13 @@ export interface Vocabulary {
   note: string;
   Note: string;
   renote: string;
+  Renote: string;
   renoted: string;
+  Renoted: string;
+  /** What the button says that adds a heart, if a note takes nothing else. */
+  Like: string;
+  /** What the account has added to a note. */
+  reaction: string;
   /** What somebody has done to a note who reacted. */
   reactedTo: string;
   /** Whether it matters with what somebody has reacted. */
@@ -15,6 +21,8 @@ export interface Vocabulary {
   posted: string;
   Reactions: string;
   visibilities: Record<Visibility, string>;
+  /** The same for choosing one, with who can see the note. */
+  audiences: Record<Visibility, string>;
   timelines: Record<TimelineName, string>;
 }
 
@@ -23,7 +31,11 @@ const vocabularies: Record<Words, Vocabulary> = {
     note: "note",
     Note: "Note",
     renote: "renote",
+    Renote: "Renote",
     renoted: "renoted",
+    Renoted: "Renoted",
+    Like: "Like",
+    reaction: "reaction",
     reactedTo: "reacted to",
     reactionsDiffer: true,
     posted: "posted a note",
@@ -33,6 +45,12 @@ const vocabularies: Record<Words, Vocabulary> = {
       home: "Home",
       followers: "Followers",
       specified: "Direct",
+    },
+    audiences: {
+      public: "Public: everybody",
+      home: "Home: everybody, but only in home timelines",
+      followers: "Followers only",
+      specified: "Direct: only the users you choose",
     },
     timelines: {
       home: "Home",
@@ -45,7 +63,11 @@ const vocabularies: Record<Words, Vocabulary> = {
     note: "post",
     Note: "Post",
     renote: "boost",
+    Renote: "Boost",
     renoted: "boosted",
+    Renoted: "Boosted",
+    Like: "Favourite",
+    reaction: "favourite",
     reactedTo: "favourited",
     reactionsDiffer: false,
     posted: "posted",
@@ -55,6 +77,12 @@ const vocabularies: Record<Words, Vocabulary> = {
       home: "Quiet public",
       followers: "Followers",
       specified: "Private mention",
+    },
+    audiences: {
+      public: "Public: everybody",
+      home: "Quiet public: everybody, but not in public timelines",
+      followers: "Followers, and the users whom it names",
+      specified: "Private mention: only the users you choose",
     },
     timelines: {
       home: "Home",

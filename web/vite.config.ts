@@ -24,7 +24,10 @@ export default defineConfig(({ isSsrBuild, mode }) => ({
         ? {
             outDir: "dist-renderer",
             copyPublicDir: false,
-            rollupOptions: { output: { entryFileNames: "renderer.js" } },
+            rollupOptions: {
+              // All in one, also what browsers load only when they need it.
+              output: { entryFileNames: "renderer.js", codeSplitting: false },
+            },
             // Readable stack traces are all the renderer logs about errors.
             minify: false,
           }

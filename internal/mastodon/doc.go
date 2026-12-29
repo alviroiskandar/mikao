@@ -1,6 +1,6 @@
 // Package mastodon calls the HTTP API of a Mastodon server: what it takes
 // to connect an account, to read timelines, threads, users and notifications,
-// and to follow users.
+// to follow users, and to post.
 //
 // Failures are *Error and of one of the kinds listed there, which follow
 // from the status and the headers of an answer. The text of an error is of

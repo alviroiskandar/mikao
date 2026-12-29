@@ -2,6 +2,7 @@ import { accountStorage } from "../accounts";
 import type { Draft } from "../notes/draft";
 import type {
   Account,
+  Composer,
   CrossOutcome,
   CrossPostResult,
   NoteFile,
@@ -36,7 +37,7 @@ export interface Target {
 /** A file that was uploaded, as its server describes it. */
 export type Stored = Pick<
   NoteFile,
-  "id" | "name" | "description" | "sensitive"
+  "id" | "name" | "description" | "sensitive" | "keptUntil"
 >;
 
 /** The accounts that post a draft, that of the page first. */
@@ -126,14 +127,33 @@ export function whyNot(account: Account): string {
   return "";
 }
 
+/**
+ * Whether a file is to be sensitive. The server of the page's account may mark
+ * whole notes, and that of another one files.
+ */
+export const isSensitive = (draft: Draft, sensitive: boolean, page: Account) =>
+  sensitive || (page.can.sensitiveNotes && draft.sensitive);
+
 /** What mikao is asked to post with one of the accounts. */
-export const targetOf = (target: Target, draft: Draft) => ({
+export const targetOf = (
+  target: Target,
+  draft: Draft,
+  page: Account,
+  /** What the account has set, unless it is that of the page. */
+  set?: Pick<Composer, "sensitive">,
+) => ({
   connection: target.id,
   key: target.key ?? draft.key,
   text: target.text,
   files: draft.files.map(({ file, description, sensitive }): ScheduledFile => {
-    const { id, name } = target.files[file.id] ?? file;
-    return { id, name, description, sensitive };
+    const { id, name, keptUntil } = target.files[file.id] ?? file;
+    return {
+      id,
+      name,
+      description,
+      sensitive: isSensitive(draft, sensitive, page) || set?.sensitive === true,
+      ...(keptUntil && { keptUntil }),
+    };
   }),
 });
 

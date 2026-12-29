@@ -203,7 +203,7 @@ func TestCrossPostNeedsOnesOwnAccounts(t *testing.T) {
 			return err
 		},
 		"check": func(p service.CrossPost) error {
-			_, err := c.CheckCrossPost(t.Context(), c.actor, p, false)
+			_, err := c.CheckCrossPost(t.Context(), c.actor, p, nil)
 			return err
 		},
 		"look up": func(p service.CrossPost) error {
@@ -366,7 +366,7 @@ func TestNamesWithoutServer(t *testing.T) {
 	c := newCrossing(t)
 	check := func(p service.CrossPost) []service.CrossResult {
 		t.Helper()
-		return must1(c.CheckCrossPost(t.Context(), c.actor, p, false))
+		return must1(c.CheckCrossPost(t.Context(), c.actor, p, nil))
 	}
 	for _, text := range []string{"hi @bob", "@bob: hi", "(@bob)", "日本@bob", "@bob@ hi", "@a.b", "@bob@x.example @eve", "/@bob"} {
 		wantOutcomes(t, text, check(c.all(text)), refused, refused, refused)
@@ -406,7 +406,7 @@ func TestCrossPostWarnings(t *testing.T) {
 		"https://x.example/:a:": {"", ""},
 		"x:a:":                  {"", ""},
 	} {
-		results := must1(c.CheckCrossPost(t.Context(), c.actor, cross(public(text), c.c, c.far), true))
+		results := must1(c.CheckCrossPost(t.Context(), c.actor, cross(public(text), c.c, c.far), nil))
 		wantOutcomes(t, text, results, notSent, notSent)
 		for i, names := range want {
 			got := strings.Join(results[i].Warnings, " ")

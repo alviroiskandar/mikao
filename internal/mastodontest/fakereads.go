@@ -179,12 +179,13 @@ func (f *Fake) statusObject(s FakeStatus) object {
 		o["quote"] = quote
 	}
 	maps.Copy(o, s.More)
+	f.addWritten(o, s)
 	return o
 }
 
 func isRead(path string) bool {
-	return path == "/api/v2/search" || path == "/api/v2/notifications/policy" ||
-		slices.ContainsFunc([]string{"timelines", "statuses", "accounts", "notifications", "markers", "follow_requests"}, func(part string) bool {
+	return path == "/api/v2/search" || path == "/api/v2/notifications/policy" || path == "/api/v2/media" ||
+		slices.ContainsFunc([]string{"timelines", "statuses", "accounts", "notifications", "markers", "follow_requests", "polls", "media", "preferences"}, func(part string) bool {
 			return strings.HasPrefix(path, "/api/v1/"+part)
 		})
 }
@@ -200,6 +201,9 @@ func (f *Fake) read(w http.ResponseWriter, r *http.Request) (int, any) {
 	if !slices.Contains(grant.scopes, scopeOf(r)) {
 		w.Header().Set("WWW-Authenticate", `Bearer realm="Doorkeeper", error="insufficient_scope"`)
 		return http.StatusForbidden, object{"error": "x"}
+	}
+	if status, found := f.write(r, grant.name); status != 0 {
+		return status, found
 	}
 	if status, found := f.follow(w, r, grant.name); status != 0 {
 		return status, found
@@ -243,6 +247,14 @@ func (f *Fake) read(w http.ResponseWriter, r *http.Request) (int, any) {
 			return http.StatusOK, f.thread(*s, all)
 		}
 		return http.StatusOK, f.statusObject(*s)
+	case r.URL.Path == "/api/v1/accounts":
+		found := []object{}
+		for _, name := range f.knownNames() {
+			if slices.Contains(q["id[]"], f.userID(name)) {
+				found = append(found, f.userObject(name))
+			}
+		}
+		return http.StatusOK, found
 	case r.URL.Path == "/api/v1/accounts/relationships":
 		found := []object{}
 		for _, id := range q["id[]"] {

@@ -223,6 +223,29 @@
   object-fit: contain;
 }
 
+.film {
+  position: relative;
+  width: fit-content;
+}
+
+.film:has(> .unsized) {
+  width: auto;
+}
+
+/* It leaves the controls free. */
+.film-opener {
+  position: absolute;
+  inset: 0 0 min(5rem, 50%);
+  min-height: 0;
+  border: 0;
+  border-radius: var(--radius);
+}
+
+.film-opener,
+.film-opener:hover {
+  background: none;
+}
+
 .media .unsized {
   width: 100%;
   aspect-ratio: 16 / 9;
