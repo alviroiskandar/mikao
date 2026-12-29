@@ -11,8 +11,8 @@ mikao is being built: users can log in, also with a code from an
 authenticator app as a second step, change their password, end their
 sessions, connect accounts, read timelines, threads, profiles
 and notifications with them, follow users, post, reply, renote, react
-and vote, at once or at a later time. New notes and notifications appear
-on open pages by themselves. Administrators manage users and their
+and vote, at once or at a later time. Formulas in LaTeX show as such. New
+notes and notifications appear on open pages by themselves. Administrators manage users and their
 connections, read the audit log and change the system settings. All of
 this is possible on the command line too.
 
