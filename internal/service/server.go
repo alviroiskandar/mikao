@@ -58,6 +58,13 @@ type remoteServer interface {
 
 	UserByID(ctx context.Context, id string) (misskey.UserDetail, error)
 	UserByName(ctx context.Context, username, host string) (misskey.UserDetail, error)
+	// SearchUsers finds users whose names begin with username, and whose host
+	// begins with host, "." for the account's server or empty for all. It never
+	// asks other servers.
+	SearchUsers(ctx context.Context, username, host string, limit int) ([]misskey.User, error)
+	// Photos returns the URLs of the photos of users by their ids, for one call.
+	// It is not for servers with Abilities.PhotosByName.
+	Photos(ctx context.Context, ids []string) (map[string]string, error)
 	// UserNotes without withReplies leaves out replies to others.
 	UserNotes(ctx context.Context, id string, withReplies bool, p misskey.Paging) (misskey.Page[misskey.Note], error)
 	Followers(ctx context.Context, id string, p misskey.Paging) (misskey.Page[misskey.Following], error)
@@ -180,6 +187,11 @@ func (m misskeyServer) RejectFollowRequest(ctx context.Context, id string) error
 
 // SendsEmojis is false: Misskey leaves out those of its own users.
 func (misskeyServer) SendsEmojis() bool { return false }
+
+// Photos is not supported: they have addresses with the names of the users.
+func (misskeyServer) Photos(context.Context, []string) (map[string]string, error) {
+	return nil, ErrNotSupported
+}
 
 // detailsWait limits how long somebody waits for the limits of a server. A
 // page should not wait long for details it can do without.

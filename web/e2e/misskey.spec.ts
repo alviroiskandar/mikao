@@ -46,6 +46,13 @@ test.setTimeout(60_000 * Math.max(2, instances.length));
 const dot =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
+/**
+ * The photos of mentions are asked for with https, which these servers do not
+ * speak. All others that mikao connects do.
+ */
+const withoutPhotos = (problems: string[]) =>
+  problems.filter((text) => !text.includes("net::ERR_SSL_PROTOCOL_ERROR"));
+
 const password = "correct horse battery staple";
 
 async function call(at: Instance, token: string, endpoint: string, body = {}) {
@@ -337,7 +344,7 @@ test("approval on real servers, reading and writing with an account of each", as
         (tabs[(i + 1) % tabs.length] as Page).getByText(`Live on ${at.name}.`),
       ).toHaveCount(0);
     }
-    expect(problems).toEqual([]);
+    expect(withoutPhotos(problems)).toEqual([]);
   } finally {
     for (const [at, { id }] of made) await removeAccount(at, id);
   }
@@ -413,7 +420,7 @@ for (const at of instances) {
       await expect(
         noteIn("a").getByRole("button", { name: "🎉 1", pressed: true }),
       ).toHaveCount(0);
-      expect(problems).toEqual([]);
+      expect(withoutPhotos(problems)).toEqual([]);
     } finally {
       for (const { id } of made) await removeAccount(at, id);
     }

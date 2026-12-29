@@ -366,6 +366,134 @@ test("a direct reply names those who get it", async () => {
   });
 });
 
+test("a reply begins with the author and whom the note names", async () => {
+  const author = {
+    ...noteWith({}).author,
+    id: "u1",
+    username: "bob",
+    host: "far.example",
+  };
+  const text =
+    "@alice@misskey.example @eve, @Eve@far.example and @carol@misskey.example: `@code` mail@x.example";
+  await open(about({ note: noteWith({ id: "n1", author, text }) }));
+  // Without a host, a name is one of the author's server.
+  const names = "@bob@far.example @eve@far.example @carol ";
+  expect(field("Text").value).toBe(names);
+  expect(find(button)).toHaveProperty("disabled", true);
+  // Nothing was written yet, so nothing is kept or asked.
+  expect(accountStorage(alice).get("draft:reply:n1")).toBeNull();
+  await type("Text", "@eve@far.example ");
+  expect(accountStorage(alice).get("draft:reply:n1")).toBeNull();
+  await type("Text", `${names}hi`);
+  await open(
+    about({ note: noteWith({ id: "n1", author, text }) }, { textLimit: 100 }),
+  );
+  expect(field("Text").value).toBe(`${names}hi`);
+  answers.set(post, json(posted, 201));
+  await click(button);
+  expect(sent()[0]?.post).toMatchObject({
+    text: `${names}hi`,
+    recipientIds: [],
+  });
+});
+
+test("not too many are named, and a quote names nobody", async () => {
+  const text = Array.from({ length: 30 }, (_, i) => `@u${i}`).join(" ");
+  const author = { ...noteWith({}).author, id: "u1", username: "bob" };
+  const note = noteWith({ id: "n1", author, text });
+  await open(about({ note }));
+  expect(field("Text").value.trim().split(" ")).toHaveLength(21);
+  expect(document.querySelector("form")?.textContent).toContain(
+    "10 more whom the other note names are left out.",
+  );
+  await open(about({ note, quote: true }));
+  expect(field("Text").value).toBe("");
+  await open(about({ note: noteWith({ id: "n2", text: "mine" }) }));
+  expect(field("Text").value).toBe("");
+});
+
+test("a direct reply names only those who get it", async () => {
+  const author = { ...noteWith({}).author, id: "u1", username: "bob" };
+  const vic = { ...author, id: "u9", username: "vic" };
+  await open(
+    about({
+      note: noteWith({
+        id: "n1",
+        author,
+        visibility: "specified",
+        text: "do not tell @mallory@far.example",
+      }),
+      visibilities: ["specified"],
+      recipients: [author, vic],
+    }),
+  );
+  expect(field("Text").value).toBe("@bob @vic ");
+  await click("Remove @vic");
+  expect(field("Text").value).toBe("@bob ");
+  await type("Text", "@bob what about @mallory@far.example");
+  expect(document.querySelector("form")?.textContent).toContain(
+    "@mallory@far.example, who is not among those who get it. A user of another server may get it all the same.",
+  );
+});
+
+test("a direct note tells of every name that Misskey finds", async () => {
+  await open(compose());
+  await type("Who can see it", "specified");
+  const form = () => document.querySelector("form")?.textContent;
+  for (const text of ["ねえ@eve@far.example", "a/@eve@far.example"]) {
+    await type("Text", text);
+    expect(form()).toContain("The note also names @eve@far.example, who is");
+  }
+  await type("Text", "`@eve@far.example` me@far.example");
+  expect(form()).not.toContain("also names");
+  await act(async () => field("Content warning").click());
+  await type("Content warning", "for @ann@far.example");
+  await act(async () => field("Poll").click());
+  await type("Choice 1", "@bob@far.example");
+  expect(form()).toContain("@ann@far.example, @bob@far.example, who are not");
+});
+
+test("a reply made direct does not keep names that mikao wrote", async () => {
+  const author = { ...noteWith({}).author, id: "u1", username: "bob" };
+  const note = noteWith({ id: "n1", author, text: "@eve@far.example ?" });
+  await open(about({ note, recipients: [author] }));
+  expect(field("Text").value).toBe("@bob @eve@far.example ");
+  await type("Text", "@bob @eve@far.example not for @ann@far.example");
+  await type("Who can see it", "specified");
+  expect(field("Text").value).toBe("@bob not for @ann@far.example");
+  // Of one's own names one is told.
+  expect(document.querySelector("form")?.textContent).toContain(
+    "also names @ann@far.example, who is not",
+  );
+});
+
+test("whoever was removed does not come back with somebody else", async () => {
+  const author = { ...noteWith({}).author, id: "u1", username: "bob" };
+  const vic = { ...author, id: "u9", username: "vic" };
+  await open(
+    about({
+      note: noteWith({ id: "n1", author, visibility: "specified" }),
+      visibilities: ["specified"],
+      recipients: [author, vic],
+    }),
+  );
+  await type("Text", "@bob @vic and @eve");
+  let answer: (response: Response) => void = () => {};
+  answers.set(
+    `GET ${api}/recipients?name=%40eve`,
+    () => new Promise((done) => (answer = done)),
+  );
+  await click("Send it to this user, too");
+  await click("Remove @vic");
+  const eve = { ...author, id: "u5", username: "eve" };
+  await act(async () => answer(Response.json(eve)));
+  expect(has("Remove @eve")).toBe(true);
+  expect(has("Remove @vic")).toBe(false);
+  answers.set(post, json(posted, 201));
+  await click(button);
+  expect(sent()[0]?.post).toMatchObject({ recipientIds: ["u1", "u5"] });
+});
+
 test("a reply to a channel can be outside of it", async () => {
   const note = noteWith({ id: "n1", channel: "Cooking" });
   await open(about({ note }, { localNotes: "leave" }));

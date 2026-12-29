@@ -98,7 +98,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("fetch", async (url: string) => {
     asked(url);
-    return Response.json({ accounts: [] });
+    return Response.json({ accounts: [], items: {} });
   });
   vi.stubGlobal(
     "WebSocket",
@@ -116,9 +116,12 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await act(async () => root?.unmount());
-  // The numbers of notifications, but no stream.
+  // The numbers of notifications, and photos, but no stream.
   for (const [url] of asked.mock.calls) {
-    expect(url).toBe("/api/v1/me/unread-notifications");
+    expect([
+      "/api/v1/me/unread-notifications",
+      "/api/v1/accounts/alice@social.example/photos?ids=2",
+    ]).toContain(url);
   }
   vi.unstubAllGlobals();
   asked.mockReset();

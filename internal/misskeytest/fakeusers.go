@@ -78,15 +78,16 @@ func unrelate(list *[]fakeRelation, from, to string) bool {
 // userEndpoints has the endpoints that answerUsers answers, with the
 // permissions they need.
 var userEndpoints = map[string]string{
-	"users/show":                "",
-	"users/followers":           "",
-	"users/following":           "",
-	"following/create":          "write:following",
-	"following/delete":          "write:following",
-	"following/requests/list":   "read:following",
-	"following/requests/accept": "write:following",
-	"following/requests/reject": "write:following",
-	"following/requests/cancel": "write:following",
+	"users/show":                        "",
+	"users/search-by-username-and-host": "",
+	"users/followers":                   "",
+	"users/following":                   "",
+	"following/create":                  "write:following",
+	"following/delete":                  "write:following",
+	"following/requests/list":           "read:following",
+	"following/requests/accept":         "write:following",
+	"following/requests/reject":         "write:following",
+	"following/requests/cancel":         "write:following",
 }
 
 func answersUsers(endpoint string) bool {
@@ -129,6 +130,16 @@ func (f *Fake) answerUsers(endpoint string, body []byte, key *FakeKey) (answer a
 		}), ""
 	}
 
+	if endpoint == "users/search-by-username-and-host" {
+		found := []map[string]any{}
+		for _, u := range f.users {
+			fits := u.Host == "" && params.Host == "." || params.Host != "." && strings.HasPrefix(u.Host, params.Host)
+			if fits && !u.Missing && strings.HasPrefix(strings.ToLower(u.Username), strings.ToLower(params.Username)) {
+				found = append(found, f.profile(u, key))
+			}
+		}
+		return found[:min(len(found), limit)], ""
+	}
 	if params.UserID == "" && (params.Username == "" || endpoint != "users/show") {
 		return nil, "INVALID_PARAM"
 	}

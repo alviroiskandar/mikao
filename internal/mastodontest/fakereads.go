@@ -267,6 +267,15 @@ func (f *Fake) read(w http.ResponseWriter, r *http.Request) (int, any) {
 			found = append(found, relation)
 		}
 		return http.StatusOK, found
+	case r.URL.Path == "/api/v1/accounts/search":
+		found := []object{}
+		for _, name := range f.knownNames() {
+			if u := f.reads.users[name]; strings.HasPrefix("@"+strings.ToLower(name), strings.ToLower(q.Get("q"))) && (u == nil || !u.Unknown) {
+				found = append(found, f.userObject(name))
+			}
+		}
+		limit, _ := strconv.Atoi(q.Get("limit"))
+		return http.StatusOK, found[:min(len(found), limit)]
 	case r.URL.Path == "/api/v1/accounts/lookup", r.URL.Path == "/api/v2/search":
 		acct, searches := q.Get("acct"), strings.TrimPrefix(q.Get("q"), "@")
 		found := []object{}

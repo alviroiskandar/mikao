@@ -42,6 +42,7 @@ func (u *users) register(r chi.Router, accounts *accounts) {
 
 	accounts.page(r, "/follow-requests", u.requestsPage)
 	accounts.operation(r, http.MethodGet, "/follow-requests", u.requests)
+	accounts.operation(r, http.MethodGet, "/photos", u.photos)
 	accounts.operation(r, http.MethodPost, "/follow-requests/{id}/accept", answerRequest(u.service.AcceptFollowRequest))
 	accounts.operation(r, http.MethodPost, "/follow-requests/{id}/reject", answerRequest(u.service.RejectFollowRequest))
 }
@@ -185,4 +186,13 @@ func answerRequest(answer func(context.Context, service.Actor, uuid.UUID, servic
 		w.WriteHeader(http.StatusNoContent)
 		return nil
 	}
+}
+
+// photos has the ids in the query, parted by commas.
+func (u *users) photos(w http.ResponseWriter, r *http.Request, login service.Login, c service.Connection) error {
+	found, err := u.service.UserPhotos(r.Context(), login.Actor(), c.ID, strings.Split(r.URL.Query().Get("ids"), ","))
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, apitypes.UserPhotos{Items: found})
 }

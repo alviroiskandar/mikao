@@ -428,3 +428,29 @@ func TestMisskeyWritingWithoutPermission(t *testing.T) {
 		}
 	})
 }
+
+// The page says of a name in a direct note that is not among the recipients
+// that only a user of another server may get it.
+func TestMisskeyNameInDirectNote(t *testing.T) {
+	eachMisskey(t, func(t *testing.T, m *onMisskey) {
+		c, err := m.connectKey(m.account.Token)
+		must(t, err)
+		chosen, named := m.in.NewAccount(t), m.in.NewAccount(t)
+		note := m.mustPost(c, service.Post{
+			Text: "@" + chosen.Username + " what about @" + named.Username, Visibility: misskey.VisibilitySpecified, RecipientIDs: []string{chosen.ID},
+		})
+		for _, reader := range []struct {
+			account misskeytest.Account
+			reads   bool
+		}{{chosen, true}, {named, false}} {
+			var got struct {
+				Text     *string `json:"text"`
+				IsHidden bool    `json:"isHidden"`
+			}
+			err := m.in.Call(t.Context(), reader.account.Token, "notes/show", map[string]string{"noteId": note.ID}, &got)
+			if reads := err == nil && !got.IsHidden && got.Text != nil && *got.Text != ""; reads != reader.reads {
+				t.Errorf("@%s: got %+v, %v", reader.account.Username, got, err)
+			}
+		}
+	})
+}

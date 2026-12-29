@@ -50,7 +50,7 @@ GET /api/v1/pages/
         "reactions": true, "namesRecipients": false,
         "votesTogether": false, "sensitiveNotes": false,
         "keepsFiles": true, "markup": true, "followsMoved": true, "live": true,
-        "homeEnds": false, "words": "notes"
+        "photosByName": true, "homeEnds": false, "words": "notes"
       },
       "lacks": [], "state": "active"
     }
@@ -200,6 +200,7 @@ A connection of the reader, in short.
 | `notifications` | boolean        |                                       |
 | `followsMoved`  | boolean        | one can also follow a user who has moved |
 | `live`          | boolean        | there is a [stream](stream.md)        |
+| `photosByName`  | boolean        | the server has the photo of a user under `/avatar/@<name>@<host>`; where not, see [photos](reading.md#get-apiv1accountsaccountphotos) |
 | `homeEnds`      | boolean        | the server keeps only the newest part of the home timeline |
 | `words`         | string         | whose words its users know. One of `notes` and `posts` |
 

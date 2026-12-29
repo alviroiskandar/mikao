@@ -3,6 +3,7 @@ import { act } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { noteWith } from "../samples/notes";
+import { accountStorage } from "../src/accounts";
 import type {
   Account,
   Composer,
@@ -129,21 +130,121 @@ test("a post begins with the settings of the account, which show", async () => {
   ]);
 });
 
-test("a reply shows whom it names, and counts the names", async () => {
+test("a reply begins with the names, and what is there counts", async () => {
   await open(about({}));
-  expect(text()).toContain("These users are told of it.");
-  expect(text()).toContain("@eve@far.example");
+  expect(field("Text").value).toBe("@bob @eve@far.example ");
+  // They are text and nothing else. Nobody has written anything yet.
+  expect(has("Remove @bob")).toBe(false);
+  expect(find(button)).toHaveProperty("disabled", true);
   // The names of users count without their hosts.
-  expect(text()).toContain("9 of 500 characters");
+  expect(text()).toContain("10 of 500 characters");
+  await type("Text", "@bob hello");
+  expect(text()).not.toContain("will not be told");
   await type("Text", "hello @eve@far.example");
-  expect(text()).toContain("15 of 500 characters");
-  await click("Remove @eve@far.example");
+  expect(text()).toContain("@bob will not be told of this reply");
   await send();
   expect(sent()[0]).toMatchObject({
+    text: "hello @eve@far.example",
     visibility: "public",
-    recipientIds: ["7"],
+    recipientIds: [],
     replyId: "n1",
   });
+});
+
+test("a private reply goes to the list, and the text agrees with it", async () => {
+  await open(
+    about({ visibilities: ["specified"] }, { visibility: "specified" }),
+  );
+  expect(field("Text").value).toBe("@bob @eve@far.example ");
+  await type("Text", "@bob @eve@far.example hello @eve@far.example");
+  await click("Remove @eve@far.example");
+  // Only the names in front are mikao's. The other one is told of.
+  expect(field("Text").value).toBe("@bob hello @eve@far.example");
+  expect(text()).toContain("The post also names @eve@far.example");
+  expect(text()).toContain(
+    "If this user exists, it cannot be posted like this.",
+  );
+  await type("Text", "hello");
+  expect(text()).not.toContain("also names");
+  // Whoever is on the list gets it, whatever the text says.
+  await send();
+  expect(sent()[0]).toMatchObject({ text: "hello", recipientIds: ["7"] });
+});
+
+test("a name that is typed into a private post can be added", async () => {
+  await open(compose());
+  await type("Who can see it", "specified");
+  expect(text()).toContain("Nobody but you will see it.");
+  await type("Text", "@Alice says to @dave and @Dave: mail me@example.com");
+  expect(text()).toContain("The post also names @dave, who is not among");
+  answers.set(`GET ${api}/recipients?name=%40dave`, json(user("9", "dave")));
+  await click("Send it to this user, too");
+  expect(text()).not.toContain("also names");
+  expect(has("Remove @dave")).toBe(true);
+  // The server does not look for names there.
+  await check("Content warning");
+  await type("Content warning", "about @eve");
+  expect(text()).not.toContain("also names");
+  await send();
+  expect(sent()[0]).toMatchObject({ recipientIds: ["9"] });
+});
+
+test("a reply made private goes only to those whom it still names", async () => {
+  await open(about({}));
+  await type("Text", "@eve@far.example between us");
+  await type("Who can see it", "specified");
+  expect(has("Remove @bob")).toBe(false);
+  expect(has("Remove @eve@far.example")).toBe(true);
+  await type("Who can see it", "public");
+  expect(has("Remove @eve@far.example")).toBe(false);
+  await type("Text", "@bob @eve@far.example for both");
+  await type("Who can see it", "specified");
+  await send();
+  expect(sent()[0]).toMatchObject({
+    visibility: "specified",
+    recipientIds: ["7", "8"],
+  });
+});
+
+/** A draft as mikao kept it before the names were in the text. */
+const old = {
+  key: "k".repeat(36),
+  sentAt: null,
+  unknown: false,
+  scheduled: false,
+  text: "hello",
+  cw: null,
+  visibility: "public",
+  recipients: [{ id: "8", username: "eve", host: "far.example" }],
+  localOnly: false,
+  files: [],
+  poll: null,
+  schedule: null,
+};
+const keep = (draft: object) =>
+  accountStorage(account).set("draft:reply:n1", JSON.stringify(draft));
+
+test("an older draft gets its names once, and one that was sent none", async () => {
+  // The browser keeps drafts only for the reader whom it knows.
+  await open(compose());
+  keep(old);
+  for (let i = 0; i < 2; i++) {
+    await open(about({}));
+    expect(field("Text").value).toBe("@eve@far.example hello");
+  }
+  await send();
+  expect(sent()[0]).toMatchObject({
+    text: "@eve@far.example hello",
+    recipientIds: [],
+  });
+
+  // The key of this one stands for what was sent.
+  keep({ ...old, sentAt: Date.now() });
+  await open(about({}));
+  expect(field("Text").value).toBe("hello");
+  expect(text()).toContain("mikao writes their names in front of the text");
+  await send();
+  expect(sent()[1]).toMatchObject({ text: "hello", recipientIds: ["8"] });
 });
 
 test("a private mention names exactly those who get it", async () => {
@@ -300,7 +401,7 @@ test("a draft says that the server has deleted its file", async () => {
   expect(text()).toContain("so it has deleted old.png by now");
 });
 
-test("a scheduled post keeps its language and its mark", async () => {
+test("a scheduled post keeps its language and its mark, and has names", async () => {
   const scheduled: ScheduledPost = {
     id: "s1",
     account: "",
@@ -347,7 +448,7 @@ test("a scheduled post keeps its language and its mark", async () => {
   await click("Save as alice@misskey.example");
   expect(asked[0]?.body).toMatchObject({
     version: 3,
-    post: { ...scheduled.post },
-    recipients: scheduled.recipients,
+    post: { ...scheduled.post, text: "@bob hello", recipientIds: [] },
+    recipients: [],
   });
 });

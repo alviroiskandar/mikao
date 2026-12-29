@@ -272,6 +272,31 @@ GET /api/v1/accounts/alice@misskey.example/users/idbob/notes/with-replies
 }
 ```
 
+## Photos of users
+
+### `GET /api/v1/accounts/{account}/photos`
+
+The photos of users whom texts mention, where these do not tell them. It
+takes one call to the server.
+
+| Parameter | Meaning                                                    |
+|-----------|------------------------------------------------------------|
+| `ids`     | 1 to 40 ids of different users, parted by commas           |
+
+Answers `200` with [UserPhotos](#userphotos). With `photosByName` in
+[`can`](pages.md#abilities), it is refused: these servers have an address
+with the name for each photo.
+
+```http
+GET /api/v1/accounts/alice@mastodon.example/photos?ids=1001,1002
+```
+
+```http
+200 OK
+
+{"items": {"1001": "https://mastodon.example/media/avatar.svg"}}
+```
+
 ## Types
 
 ### NotePage
@@ -392,6 +417,7 @@ A part of a text. Its kind says which of the other fields it has.
 | `kind`     | string           | One of `paragraph`, `pre`, `quote`, `list`, `orderedList`, `item`, `cut`, `text`, `break`, `bold`, `italic`, `underline`, `strike`, `ruby`, `code`, `link`, `mention` and `tag`. After `cut`, the text went on but was too long |
 | `text`     | string, optional |                                          |
 | `url`      | string, optional | of a link, with `http` or `https`        |
+| `id`       | string, optional | of the user of a mention                 |
 | `username` | string, optional | of a mention                             |
 | `host`     | string, optional | of a mention                             |
 | `in`       | list of [ContentNode](#contentnode), optional | what is inside |
@@ -425,3 +451,9 @@ A part of a text. Its kind says which of the other fields it has.
 |-----------|---------------|--------------------------------------------|
 | `note`    | [Note](#note) | a reply or a quote                         |
 | `replies` | [Replies](#replies) or null | those to this one, or null if they were not loaded |
+
+### UserPhotos
+
+| Field   | Type          | Meaning                                  |
+|---------|---------------|------------------------------------------|
+| `items` | map of string | URLs by the ids of the users. Those without a photo, or unknown to the server, are missing |
