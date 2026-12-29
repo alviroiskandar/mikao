@@ -183,18 +183,26 @@ func (f *Fake) statusObject(s FakeStatus) object {
 }
 
 func isRead(path string) bool {
-	return path == "/api/v2/search" || slices.ContainsFunc([]string{"timelines", "statuses", "accounts"}, func(part string) bool {
-		return strings.HasPrefix(path, "/api/v1/"+part)
-	})
+	return path == "/api/v2/search" || path == "/api/v2/notifications/policy" ||
+		slices.ContainsFunc([]string{"timelines", "statuses", "accounts", "notifications", "markers", "follow_requests"}, func(part string) bool {
+			return strings.HasPrefix(path, "/api/v1/"+part)
+		})
 }
 
-// read answers what reads with a token. It returns a status, and an object or
-// a list.
+// read answers whatever takes a token. It returns a status, and an object or a
+// list.
 func (f *Fake) read(w http.ResponseWriter, r *http.Request) (int, any) {
 	grant := f.tokens[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")]
 	if grant == nil {
 		w.Header().Set("WWW-Authenticate", `Bearer realm="Doorkeeper", error="invalid_token"`)
 		return http.StatusUnauthorized, object{"error": "x"}
+	}
+	if !slices.Contains(grant.scopes, scopeOf(r)) {
+		w.Header().Set("WWW-Authenticate", `Bearer realm="Doorkeeper", error="insufficient_scope"`)
+		return http.StatusForbidden, object{"error": "x"}
+	}
+	if status, found := f.follow(w, r, grant.name); status != 0 {
+		return status, found
 	}
 	q := r.URL.Query()
 	sees := func(s FakeStatus) bool { return s.OnlyFor == "" || s.OnlyFor == grant.name || s.By == grant.name }
