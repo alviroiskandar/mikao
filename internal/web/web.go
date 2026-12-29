@@ -36,7 +36,8 @@ func contentSecurityPolicy(plainHosts []string) string {
 		media += " http://" + host
 	}
 	return "default-src 'none'; " +
-		"script-src 'self'; style-src 'self'; connect-src 'self'; " +
+		"script-src 'self'; style-src 'self'; font-src 'self'; " +
+		"connect-src 'self'; " +
 		"img-src 'self' " + media + "; media-src " + media + "; " +
 		"base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 }

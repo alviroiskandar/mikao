@@ -5,6 +5,8 @@ import type { AddressInfo } from "node:net";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 
+import { provideLatex } from "../src/notes/Formula";
+import * as latex from "../src/notes/latex";
 import { images } from "./media";
 import { samples } from "./notes";
 import { Samples } from "./Samples";
@@ -14,11 +16,12 @@ import { Samples } from "./Samples";
 
 /** That of internal/web/web.go; web/e2e/notes.spec.ts compares them. */
 const policy =
-  "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https:; media-src https:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+  "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' https:; media-src https:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 const types: Record<string, string> = {
   "/samples.js": "text/javascript",
   "/samples.css": "text/css",
+  "/samples.woff2": "font/woff2",
 };
 
 function documentOf(origin: string, theme: string): string {
@@ -40,6 +43,7 @@ function documentOf(origin: string, theme: string): string {
 `;
 }
 
+provideLatex(latex);
 const server = createServer((request, response) => {
   const origin = `http://${request.headers.host}`;
   const { pathname, searchParams } = new URL(request.url ?? "/", origin);

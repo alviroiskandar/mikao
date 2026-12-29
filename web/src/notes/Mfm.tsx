@@ -14,6 +14,7 @@ import { useBrowserStyle } from "./browser";
 import { CustomEmoji } from "./Emoji";
 import { External } from "./External";
 import { type Effect, effects } from "./effects";
+import { Formula } from "./Formula";
 import "./mfm.css";
 import { Time } from "../Time";
 import { describeUrl, webUrl } from "./url";
@@ -39,6 +40,8 @@ const maxEffects = 200;
 /** Further custom emoji show their name. Each can have a long URL. */
 const maxImages = 80;
 const maxPlainImages = 5;
+/** Further formulas show as their source. */
+export const maxFormulas = 100;
 /** What nested scales may multiply to. */
 const maxScale = 25;
 
@@ -145,6 +148,7 @@ class Renderer {
   private elements = maxElements;
   private effects = maxEffects;
   private images = maxImages;
+  private formulas = maxFormulas;
 
   constructor(
     private emojis: Record<string, string>,
@@ -196,15 +200,10 @@ class Renderer {
             <code>{node.props.code}</code>
           </pre>
         );
-      // Formulas show as their source, as in Misskey.
       case "mathInline":
-        return <code dir="ltr">{node.props.formula}</code>;
+        return this.formula(node.props.formula, false, around);
       case "mathBlock":
-        return (
-          <pre dir="ltr">
-            <code>{node.props.formula}</code>
-          </pre>
-        );
+        return this.formula(node.props.formula, true, around);
       case "search":
         return search(node.props.query);
       case "mention":
@@ -227,6 +226,19 @@ class Renderer {
       default:
         return sourceOf(node);
     }
+  }
+
+  /** What is no formula shows as its source, as all are in Misskey. */
+  private formula(source: string, block: boolean, around: Surroundings) {
+    const code = <code dir="ltr">{source}</code>;
+    const plain = block ? <pre dir="ltr">{code}</pre> : code;
+    // The label of a link shows nothing that could pass for its host.
+    if (around.inLink || --this.formulas < 0) return plain;
+    return (
+      <Formula source={source} block={block}>
+        {plain}
+      </Formula>
+    );
   }
 
   private mention(name: string, host: string | null, around: Surroundings) {

@@ -11,10 +11,12 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource/stix-two-math": "6.0.0",
     "mfm-js": "0.29.0",
     "qr": "0.7.2",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "temml": "0.14.1"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",

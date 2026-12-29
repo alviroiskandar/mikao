@@ -29,9 +29,10 @@ test.each([
   ["~~a~~", "<s>a</s>"],
   ["<small>a</small>", "<small>a</small>"],
   ["`<b>`", '<code dir="ltr">&lt;b&gt;</code>'],
-  ["\\(x\\)", '<code dir="ltr">x</code>'],
+  ["\\(\\oops\\)", '<code dir="ltr">\\oops</code>'],
   ["```\na\n```", '<pre dir="ltr"><code>a</code></pre>'],
-  ["\\[x\\]", '<pre dir="ltr"><code>x</code></pre>'],
+  ["\\[\\oops\\]", '<pre dir="ltr"><code dir="ltr">\\oops</code></pre>'],
+  ["\\(x\\)", '<span class="formula" dir="ltr"><math><mi>x</mi></math></span>'],
   ["> a\n> > b", "<blockquote>a<blockquote>b</blockquote></blockquote>"],
   ["<center>a</center>", '<div class="mfm-center">a</div>'],
   ["<plain>**a**</plain>", "**a**"],
@@ -48,6 +49,82 @@ test.each([
   ["$[ruby **a** b]", "<ruby><b>a</b><rp>(</rp><rt>b</rt><rp>)</rp></ruby>"],
 ])("%j", (source, expected) => {
   expect(html(source)).toBe(expected);
+});
+
+test("formulas become MathML", () => {
+  expect(html(String.raw`\(\frac{a}{2}\)`)).toContain(
+    "<mfrac><mi>a</mi><mn>2</mn></mfrac>",
+  );
+  expect(html(String.raw`\[\sum_{i=1}^n i\]`)).toMatch(
+    /^<span class="formula formula-block" dir="ltr"><math display="block".*<munderover>/,
+  );
+});
+
+test("formulas bring neither HTML nor links nor styles", () => {
+  for (const source of [
+    String.raw`\href{https://evil.example}{x}`,
+    String.raw`\href{javascript:alert(1)}{x}`,
+    String.raw`\url{https://evil.example}`,
+    String.raw`\includegraphics{https://evil.example/x.png}`,
+    String.raw`\class{note}{x}`,
+    String.raw`\id{root}{x}`,
+    String.raw`\style{position:fixed}{x}`,
+    String.raw`\text{<img src=x onerror=alert(1)>}`,
+    String.raw`\color{red}{x}\label{root}`,
+    String.raw`\begin{array}{|c|}\hline a\\\hline\end{array}`,
+  ]) {
+    // The policy blocks style attributes in documents.
+    expect(html(`\\(${source}\\)`)).not.toMatch(/<(a|img)|\b(id|style|href)=/);
+  }
+});
+
+test("a formula in the label of a link shows its source", () => {
+  expect(html("[\\(x\\)](https://a.example)")).not.toContain("<math");
+});
+
+test("formulas that take too much show their source", () => {
+  for (const source of [
+    "x".repeat(2001),
+    String.raw`\raisebox{-99em}{x}`,
+    `${"{".repeat(41)}x${"}".repeat(41)}`,
+    `${"\\left(".repeat(41)}x${"\\right)".repeat(41)}`,
+    String.raw`\def\a{\a}\a`,
+    String.raw`\def\a{xxxxxxxxxx}\def\b{\a\a\a\a\a\a\a\a\a\a}${"\\b".repeat(40)}`,
+  ]) {
+    expect(html(`\\(${source}\\)`)).toMatch(/^<code dir="ltr">/);
+  }
+  expect(html("\\(x\\) ".repeat(101)).match(/<math/g)).toHaveLength(100);
+  // One does not define anything for another.
+  expect(html(String.raw`\(\gdef\a{b}\a\) \(\a\)`)).toMatch(
+    /<code dir="ltr">\\a<\/code>$/,
+  );
+});
+
+test("any formula renders, and soon", () => {
+  const parts =
+    "\\frac|{|}|^|_|&|\\\\|\\left(|\\right)|\\sqrt|x|1|\\begin{matrix}|\\end{matrix}|\\bf|\\color{red}|\\displaystyle|\\text{a}|\\hat|\\over|\\sum|\\ce{|\\cancel|$|'|\\tag{1}|\\hline|\ud800".split(
+      "|",
+    );
+  let seed = 1;
+  const pick = (from: string[]) => {
+    seed = (seed * 48271) % 2147483647;
+    return from[seed % from.length] ?? "";
+  };
+  const sources = parts.map((part) => part.repeat(2000 / part.length));
+  for (let run = 0; run < 200; run++) {
+    const some = [pick(parts), pick(parts), pick(parts)];
+    let source = "";
+    while (source.length < 1900) source += pick(run % 2 ? some : parts);
+    sources.push(source);
+  }
+  let slowest = 0;
+  for (const source of sources) {
+    const start = process.cpuUsage();
+    html(`\\(${source}\\)`);
+    slowest = Math.max(slowest, process.cpuUsage(start).user / 1000);
+  }
+  // Usually below 30 ms of computing.
+  expect(slowest).toBeLessThan(400);
 });
 
 test("HTML is text", () => {

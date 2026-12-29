@@ -65,6 +65,51 @@ test("a reply with an attachment", async ({
   expect(serious(problems)).toEqual([]);
 });
 
+test("a formula, whose script loads only with the first one", async ({
+  page,
+  misskeys: [server],
+  problems,
+  rendered,
+}) => {
+  const [account] = (await start(page, server)) as [Account];
+  await server.addNotes({
+    by: "uma",
+    onlyFor: account.username,
+    text: String.raw`So \(\frac{a}{b}\) is it.`,
+  });
+  const scripts: string[] = [];
+  page.on("request", (request) => {
+    if (/latex-.*\.js/.test(request.url())) scripts.push(request.url());
+  });
+  await page.goto(`${account.base}/scheduled`);
+  await page.waitForLoadState("networkidle");
+  expect(scripts).toEqual([]);
+
+  // In the page that is open, and in a document that comes with it.
+  await page
+    .getByRole("navigation", { name: "This account" })
+    .getByRole("link", { name: "Home", exact: true })
+    .click();
+  const fraction = page
+    .locator("[data-anchor]")
+    .filter({ hasText: "is it." })
+    .locator("math mfrac");
+  await expect(fraction).toBeVisible();
+  expect(scripts).toHaveLength(1);
+  await page.reload();
+  await expect(fraction).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.fonts.check('16px "STIX Two Math"')),
+    )
+    .toBe(true);
+  if (rendered) {
+    const html = await (await page.request.get(page.url())).text();
+    expect(html).toContain("<mfrac>");
+  }
+  expect(serious(problems)).toEqual([]);
+});
+
 test("two accounts in two tabs post separately", async ({
   page,
   context,

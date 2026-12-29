@@ -207,6 +207,14 @@ with the same, so timelines and threads can be read without the script.
 Mentions lead to profiles in mikao. Hashtags lead to their page on the
 account's server, since mikao has no search.
 
+Formulas in LaTeX, between `\(` and `\)` or `\[` and `\]`, become MathML
+([decision](decisions/2026-12-29-formulas.md)). `web/src/notes/latex.ts` makes
+the elements out of what the library has read, and lets through only the
+elements, attributes and styles that it names. What is no formula, or takes too
+much, shows as its source. The library is half as large as the rest of the
+script, so browsers load it with the first formula they show. The script waits
+for it before React takes over a page that comes with one.
+
 `make web-samples` shows samples of notes in a browser. They are the
 ones the tests use, and not part of the build. Those of posts of Mastodon
 servers begin with hostile HTML in `internal/richtext/samples_test.go`, and

@@ -105,6 +105,24 @@ afterEach(async () => {
   asked.mockReset();
 });
 
+test("formulas in posts can have line breaks and be wrong", () => {
+  const html = (...nodes: ContentNode[]) =>
+    renderToString(<Content nodes={nodes} emojis={{}} />);
+  const words = (text: string): ContentNode => ({ kind: "text", text });
+  expect(html(words("a \\[x +"), { kind: "break" }, words("y\\] b"))).toMatch(
+    /a <span class="formula formula-block".*<mi>y<\/mi>.* b<\/div>$/,
+  );
+  // It is no paragraph of its own, which a paragraph could not contain.
+  expect(html({ kind: "paragraph", in: [words("\\[x\\]")] })).not.toMatch(
+    /<p[^>]*>.*<(div|pre|p)/,
+  );
+  for (const text of ["\\(\\oops\\)", "\\(^o^)/", "\\[x", "costs $1 or $2"]) {
+    expect(html(words(text))).toBe(html(words(text)).replace(/<math/, ""));
+    expect(html(words(text))).toContain(text);
+  }
+  expect(html({ kind: "code", text: "\\(x\\)" })).not.toContain("<math");
+});
+
 test("offers nothing that is not possible yet", async () => {
   await open(
     timeline([
