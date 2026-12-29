@@ -50,8 +50,11 @@ type StreamMessage struct {
 
 // StreamRequest is what an open page wants to be told of.
 type StreamRequest struct {
-	// Timeline is the one that it shows, or null.
-	Timeline *service.TimelineName `json:"timeline"`
+	// Timelines are those that it shows.
+	Timelines []service.TimelineName `json:"timelines"`
+	// Timeline is one more. Pages that were loaded before mikao knew
+	// Timelines have only this.
+	Timeline *service.TimelineName `json:"timeline,omitempty"`
 	// Watch has the ids of notes that it shows since the last time, and
 	// Unwatch of those that it does not show any more.
 	Watch   []string `json:"watch"`

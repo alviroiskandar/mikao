@@ -428,7 +428,7 @@ work as if there were none.
 - `Stream` in `web/src/live/stream.ts` holds it for the document. It goes on
   when the reader goes to another page of the account, and another account
   gets another one.
-- The page says which timeline it shows and which notes, with `follow` and
+- The page says which timelines it shows and which notes, with `follow` and
   `watch`. `NoteItem` does the latter, so changes and deletions show on
   every page that uses it.
 - The address has the id of the connection that the page shows. mikao
