@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -130,6 +131,23 @@ type APIError struct {
 }
 
 func (e *APIError) Error() string { return fmt.Sprintf("%s: status %d: %s", e.Path, e.Status, e.Text) }
+
+// Hosts returns the host of the instance and the one where it has its streams,
+// as netguard.New takes them.
+func (in *Instance) Hosts(ctx context.Context) (string, error) {
+	var about struct {
+		Configuration struct {
+			URLs struct {
+				Streaming string `json:"streaming"`
+			} `json:"urls"`
+		} `json:"configuration"`
+	}
+	if err := in.Call(ctx, "", http.MethodGet, "/api/v2/instance", nil, &about); err != nil {
+		return "", err
+	}
+	streaming := strings.TrimPrefix(about.Configuration.URLs.Streaming, "wss://")
+	return strings.TrimPrefix(in.URL, "https://") + "," + streaming, nil
+}
 
 const callTimeout = 30 * time.Second
 
