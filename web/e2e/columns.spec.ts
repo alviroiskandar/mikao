@@ -250,6 +250,48 @@ test("one goes on and back in each column", async ({
   expect(problems).toEqual([]);
 });
 
+test("a column posts with its own account first, and with others", async ({
+  page,
+  misskeys,
+  problems,
+}) => {
+  const { accounts } = await start(page, misskeys);
+  const [left, right, far] = accounts;
+  await arrange(page, accounts, "a:0:home", "b:1:home", "c:2:home");
+  await page.setViewportSize({ width: 1600, height: 800 });
+  await page.goto("/columns");
+  for (const id of ["a", "b", "c"]) await isLive(page, id);
+  const own = column(page, "b");
+  await own.getByRole("button", { name: /^Write as/ }).click();
+  await own.getByLabel("Text", { exact: true }).fill("From a column");
+  await own.getByText("Post from other accounts too").click();
+  await expect(own.getByRole("checkbox", { name: right.address })).toHaveCount(
+    0,
+  );
+  await own.getByRole("checkbox", { name: far.address }).check();
+  const targets = own.locator(".crosspost-targets > li");
+  await expect(targets).toHaveCount(2);
+  await expect(targets.first()).toContainText(right.address);
+  await expect(targets.last()).toContainText(far.address);
+  expect(await overflowing(page)).toBe(0);
+  await own.getByRole("button", { name: "Post as 2 accounts" }).click();
+  await expect(own.locator(".composer > .notice[role=status]")).toContainText(
+    far.address,
+  );
+  for (const [{ server, username }, count] of [
+    [left, 0],
+    [right, 1],
+    [far, 1],
+  ] as const) {
+    const { posts } = await server.written();
+    const made = posts.filter(({ by }) => by === username);
+    expect(made).toHaveLength(count);
+  }
+  // Nothing of it is in the other columns but the note itself.
+  await expect(column(page, "a").locator(".composer")).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
 test("columns are moved and resized with mouse and keyboard", async ({
   page,
   context,

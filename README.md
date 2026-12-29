@@ -12,6 +12,8 @@ does everything the web interface does.
   LaTeX show as formulas.
 - **Write:** post, reply, renote, react and vote, at once or at a
   later time.
+- **Post with several accounts** at once: choose which, save the choice,
+  and see what became of each.
 - **See several accounts at once,** in columns that you arrange, once you
   turn advanced mode on in the menu.
 - **Follow** users, and answer those who ask to follow you.

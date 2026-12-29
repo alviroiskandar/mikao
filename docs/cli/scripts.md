@@ -95,6 +95,7 @@ timeline without `--since`.
 | 4    | Refused: not allowed, a name that is taken, the last superadmin, a limit or a missing permission on a server, something that is not possible yet with the account, or a question not answered with yes. Nothing was changed, but files that were uploaded for a note stay on the server. |
 | 5    | A server gave no clear answer. It may have been done or not. |
 | 6    | Done, but the result could not be printed, as on a full disk. |
+| 7    | Done with some of several accounts, and surely not with the others. Only for `crosspost`. |
 | 130  | Interrupted. A change may have been made. |
 
 Docker has codes of its own. It also ends with 1 if mikao is not
@@ -103,13 +104,15 @@ running, and with 137 if the container is stopped during a command.
 ### Posting once
 
 **Nothing keeps a note from being posted twice if you run a command
-twice.** This holds for `note post`, `reply`, `quote` and `renote`, and
-for `schedule post`, `reply` and `quote`, which schedule it twice.
+twice.** This holds for `note post`, `reply`, `quote` and `renote`, for
+`crosspost post`, and for `schedule post`, `reply` and `quote`, which
+schedule it twice.
 
 | Code                     | Was it posted? | Run it again?                |
 |--------------------------|----------------|------------------------------|
 | 0, 6                     | yes            | no                           |
 | 2, 3, 4                  | no             | yes, once the reason is gone |
+| 7                        | by some accounts | yes, but only for the accounts that standard error names |
 | 1, 5, 130 and all others | perhaps        | only after you have looked   |
 
 The code 1 is among them although it mostly means that nothing was
@@ -128,6 +131,18 @@ case $code in
 esac
 exit "$code"
 ```
+
+With several accounts, the result of `crosspost post` has what became of
+each. This prints those with which one can try again:
+
+```sh
+mikao crosspost post "Hello" --json --account alice@misskey.example \
+    --account news@another.example |
+    jq -r '.results[] | select(.outcome == "refused" or .outcome == "not_sent") | .account'
+```
+
+After 2, 3 and 4 there is no result, as nothing was posted with any
+account. After 5, look at the accounts that are `unknown` or `sending`.
 
 To look, wait a minute, as a slow server can still post the note after
 the command has ended. Then print the latest notes of the account.

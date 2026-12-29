@@ -21,7 +21,7 @@ const mebibyte = 1 << 20;
 export function useUploads(
   account: Account | null,
   limitOf: (file: File) => number,
-  done: (file: NoteFile) => void,
+  done: (file: NoteFile, source: File) => void,
 ) {
   const [uploads, setUploads] = useState<Upload[]>([]);
   const running = useRef(new Map<number, AbortController>());
@@ -58,7 +58,7 @@ export function useUploads(
         progress: (part) => change(id, { part }),
       });
       if (signal.aborted) return;
-      arrived.current(stored);
+      arrived.current(stored, file);
       remove(id);
     } catch (caught) {
       if (signal.aborted) return;

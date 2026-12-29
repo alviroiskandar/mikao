@@ -330,6 +330,11 @@ func (t *noteText) scheduled(p api.ScheduledPost) {
 	if p.Problem != nil {
 		t.line("Problem: " + p.Problem.Message)
 	}
+	for _, one := range p.Together {
+		if one.ID != p.ID {
+			t.line("Scheduled together with: " + one.Account + ", " + one.ID + " (" + string(one.State) + ")")
+		}
+	}
 	if p.RetryAt != nil {
 		t.line("Next try: " + formatTime(*p.RetryAt))
 	}

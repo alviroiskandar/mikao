@@ -581,6 +581,19 @@ export interface ScheduleProblem {
   message: string;
 }
 
+export interface ScheduledTogether {
+  id: string;
+  connection: string;
+  account: string;
+  state: ScheduledState;
+  at: string;
+  version: number;
+  ownText: boolean;
+  text: string;
+  problem: string;
+  noteId: string;
+}
+
 export interface ScheduledPost {
   id: string;
   account: string;
@@ -595,6 +608,8 @@ export interface ScheduledPost {
   noteId: string;
   createdAt: string;
   changedAt: string;
+  ownText: boolean;
+  together: Array<ScheduledTogether>;
 }
 
 export interface ScheduledPosts {
@@ -610,6 +625,7 @@ export interface EditScheduled {
   post: ScheduledPost;
   composer: Composer | null;
   gone: boolean;
+  all: boolean;
 }
 
 export type Words = "notes" | "posts";
@@ -623,6 +639,7 @@ export interface Abilities {
   votesTogether: boolean;
   sensitiveNotes: boolean;
   keepsFiles: boolean;
+  markup: boolean;
   notifications: boolean;
   followsMoved: boolean;
   live: boolean;
@@ -694,6 +711,45 @@ export interface Posted {
   id: string;
   note: Note | null;
   warning: string;
+}
+
+export type CrossOutcome = "posted" | "scheduled" | "sending" | "unknown" | "refused" | "not_sent";
+
+export interface CrossPostProblem {
+  code?: string;
+  message: string;
+}
+
+export interface CrossPostResult {
+  connection: string;
+  account: string;
+  outcome: CrossOutcome;
+  noteId: string;
+  warning: string;
+  hints: Array<string>;
+  scheduled: ScheduledPost | null;
+  problem: CrossPostProblem | null;
+}
+
+export interface CrossPostResults {
+  results: Array<CrossPostResult>;
+}
+
+export interface AccountSetAccount {
+  connection: string;
+  account: string;
+  state: ConnectionState;
+}
+
+export interface AccountSet {
+  id: string;
+  name: string;
+  accounts: Array<AccountSetAccount>;
+  missing: number;
+}
+
+export interface AccountSets {
+  items: Array<AccountSet>;
 }
 
 export interface ChangedNote {

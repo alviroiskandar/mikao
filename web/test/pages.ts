@@ -42,6 +42,7 @@ export const everything: Abilities = {
   votesTogether: false,
   sensitiveNotes: false,
   keepsFiles: true,
+  markup: true,
   notifications: true,
   followsMoved: true,
   live: true,
@@ -58,6 +59,7 @@ export const withPosts: Abilities = {
   votesTogether: true,
   sensitiveNotes: true,
   keepsFiles: false,
+  markup: false,
   notifications: true,
   followsMoved: false,
   live: false,
@@ -290,6 +292,8 @@ export const scheduledWith = (
   noteId: "",
   createdAt: "2026-12-28T08:00:00Z",
   changedAt: "2026-12-28T08:00:00Z",
+  ownText: false,
+  together: [],
   ...changes,
 });
 const fullPost: ScheduledPost = scheduledWith({
@@ -834,11 +838,13 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
         post: fullPost,
         composer: null,
         gone: false,
+        all: false,
       },
       {
         post: { ...fullPost, state: "failed" },
         composer: { textLimit: 3000, fileLimit: 1000, ...limits, target: null },
         gone: true,
+        all: false,
       },
       {
         post: scheduledWith(),
@@ -856,6 +862,7 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
           },
         },
         gone: false,
+        all: false,
       },
     ],
     "account-unusable": [

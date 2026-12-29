@@ -19,6 +19,7 @@ const (
 	exitRefused     = 4
 	exitUnknown     = 5
 	exitNotShown    = 6
+	exitPartly      = 7
 	exitInterrupted = 130 // what shells report for Ctrl-C
 )
 
@@ -30,6 +31,7 @@ const exitCodesHelp = `Exit codes:
   4    refused, such as a name that is taken; nothing was changed
   5    a server gave no clear answer: it may have been done or not
   6    done, but the result could not be printed
+  7    done with some of several accounts, and surely not with the others
   130  interrupted; a change may have been made`
 
 // usageError is a mistake in how a command was called or answered.
@@ -143,6 +145,8 @@ var explanations = []struct {
 	{service.ErrLocalNotesUnsure, exitRefused, ""},
 	{service.ErrNotOwnNote, exitRefused, ""},
 	{service.ErrFileGone, exitNotFound, ""},
+	{errSetShrunk, exitRefused, ""},
+	{service.ErrTooManySets, exitRefused, `; "mikao crosspost sets delete" makes room`},
 	{service.ErrTooManyScheduled, exitRefused, "; cancel some, or wait"},
 	{service.ErrScheduledPending, exitRefused, ""},
 	{service.ErrScheduledSending, exitRefused, "; look at it again in a moment"},
@@ -187,6 +191,10 @@ func explain(ctx context.Context, err error) (message string, code int) {
 			}
 			return err.Error() + e.hint, e.code
 		}
+	}
+	var cross *crossError
+	if errors.As(err, &cross) {
+		return err.Error(), cross.code
 	}
 	var usage usageError
 	var input *service.InputError

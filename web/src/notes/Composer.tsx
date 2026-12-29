@@ -16,6 +16,9 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Acting } from "../Acting";
 import { useAccounts } from "../accounts";
 import { ApiError, sendAs } from "../api";
+import { CrossPost, CrossPosted, crossLabel } from "../crosspost/CrossPost";
+import { EditAll, useEditAll } from "../crosspost/EditAll";
+import { useCrossPost } from "../crosspost/useCrossPost";
 import { ActionButton, Problem, useReady } from "../Form";
 import { Address } from "../frame/AccountSwitcher";
 import type {
@@ -79,6 +82,8 @@ interface Props {
   scheduled: (post: ScheduledPost) => void;
   /** The scheduled post to change, if it is no new note. */
   edited?: ScheduledPost;
+  /** Whether all that were scheduled with edited are changed too. */
+  editsAll?: boolean;
   /** Closes the composer. The draft is kept. */
   close?: () => void;
   /** Tells whoever may close the composer what would be lost. */
@@ -99,6 +104,7 @@ function Fields({
   posted,
   scheduled,
   edited,
+  editsAll = false,
   close,
   report,
 }: Props & { account: Account }) {
@@ -124,6 +130,17 @@ function Fields({
   const change = (changes: Partial<Draft>) =>
     setDraft((last) => ({ ...last, ...changes }));
 
+  const cross = useCrossPost(
+    account,
+    draft,
+    target === null && !edited && !draft.unknown && !draft.scheduled,
+    () => {
+      storage.remove(draft);
+      setDraft(newDraft(composer));
+      setPicking(false);
+    },
+  );
+  const editing = useEditAll(account, edited, editsAll);
   const changed = edited
     ? before !== "" && JSON.stringify(draft) !== before
     : !isEmpty(draft);
@@ -158,18 +175,26 @@ function Fields({
   } = useUploads(
     account,
     (file) => limitOf(file, composer),
-    (file: NoteFile) =>
+    (file: NoteFile, source) => {
+      cross.keep(file, source);
       setDraft((last) => ({
         ...last,
         files: [
           ...last.files,
           { file, description: file.description, sensitive: file.sensitive },
         ],
-      })),
+      }));
+    },
   );
   useUnsent(uploading || changed);
   useEffect(() =>
-    report?.({ busy, uploading, unsent: changed, kept: kept.current }),
+    report?.({
+      busy,
+      uploading,
+      // What is on its way or unknown is with the draft, and found out later.
+      unsent: changed || cross.active,
+      kept: kept.current && cross.kept,
+    }),
   );
 
   const latest = latestFor(draft.files);
@@ -225,6 +250,10 @@ function Fields({
 
   /** Asks mikao to do with the draft what its author wants. */
   async function ask(sending: Draft, at: Date | null) {
+    if (edited && at && editing.active) {
+      await editing.submit(sending, at);
+      return () => scheduled(edited);
+    }
     if (edited && at) {
       const { id, version } = edited;
       const plan = planOf(sending, target, can, at);
@@ -277,6 +306,12 @@ function Fields({
     let asked = false;
     try {
       sending = { ...draft, files: await describeFiles() };
+      if (cross.active) {
+        asked = true;
+        setDraft(sending);
+        await cross.submit(sending, time?.at ?? null);
+        return;
+      }
       // Written down first: if the page goes now, the draft must not look
       // as if it had never been sent.
       // Changing a post twice does no harm.
@@ -333,6 +368,7 @@ function Fields({
   const label = edited ? "Scheduled post" : labelOf(target, words);
   const Audience = audienceIcons[visibility];
   const discard = () => {
+    cross.forget();
     storage.remove(draft);
     setDraft(newDraft(composer));
     setError("");
@@ -353,6 +389,7 @@ function Fields({
       }}
     >
       <Acting account={account}>{label} as</Acting>
+      <CrossPosted cross={cross} />
       <fieldset disabled={!ready || busy}>
         {target && <About target={target} names={can.namesRecipients} />}
         {cw !== null && (
@@ -383,7 +420,7 @@ function Fields({
             onChange={(event) => change({ text: event.target.value })}
             onPaste={(event) => {
               const files = [...event.clipboardData.files];
-              if (files.length === 0) return;
+              if (files.length === 0 || editing.active) return;
               event.preventDefault();
               attach(files);
             }}
@@ -397,7 +434,7 @@ function Fields({
           />
         )}
         <AttachmentList
-          files={draft.files}
+          files={editing.active ? [] : draft.files}
           uploads={uploads}
           descriptionLimit={composer.descriptionLimit}
           marksEach={!can.sensitiveNotes}
@@ -414,7 +451,7 @@ function Fields({
         )}
         <DeletedFiles files={draft.files} />
         <div className="tools">
-          <label className="tool">
+          <label className="tool" hidden={editing.active}>
             <Paperclip />
             <span>Attach files</span>
             <input
@@ -489,7 +526,14 @@ function Fields({
                 change({ visibility: event.target.value as Visibility })
               }
             >
-              {(target?.visibilities ?? visibilities).map((name) => (
+              {(
+                target?.visibilities ??
+                (cross.active || editing.active
+                  ? visibilities.filter(
+                      (name) => name !== "specified" || name === visibility,
+                    )
+                  : visibilities)
+              ).map((name) => (
                 <option key={name} value={name}>
                   {words.audiences[name]}
                 </option>
@@ -516,12 +560,14 @@ function Fields({
             change={(recipients) => change({ recipients })}
           />
         )}
-        <LocalOnly
-          server={composer.localNotes}
-          chosen={localOnly}
-          forced={target?.localOnly === true}
-          change={(localOnly) => change({ localOnly })}
-        />
+        {((!cross.active && !editing.active) || localOnly) && (
+          <LocalOnly
+            server={composer.localNotes}
+            chosen={localOnly}
+            forced={target?.localOnly === true}
+            change={(localOnly) => change({ localOnly })}
+          />
+        )}
         {draft.language && (
           <p className="muted">
             Its language is given as <Language code={draft.language} />
@@ -543,6 +589,8 @@ function Fields({
             day. The latest possible time is <Time value={latest} exact />.
           </p>
         )}
+        <CrossPost cross={cross} draft={draft} discard={discard} />
+        {editing.active && <EditAll editing={editing} draft={draft} />}
         {error && <Problem text={error} />}
         {unknown ? (
           <Unknown target={target} discard={discard} again={again} />
@@ -561,13 +609,23 @@ function Fields({
               <button
                 type="submit"
                 className="main-button"
-                disabled={uploading || tooLong || isEmpty(draft)}
+                disabled={
+                  uploading ||
+                  tooLong ||
+                  isEmpty(draft) ||
+                  (cross.active && cross.blocked)
+                }
               >
                 {edited ? <Save /> : schedule ? <CalendarClock /> : <Send />}
-                <span>
-                  {edited ? "Save" : schedule ? "Schedule" : "Post"} as{" "}
-                  <Address address={account.address} />
-                </span>
+                {cross.active ? (
+                  <span>{crossLabel(cross, schedule !== null)}</span>
+                ) : (
+                  <span>
+                    {edited ? "Save" : schedule ? "Schedule" : "Post"} as{" "}
+                    <Address address={account.address} />
+                    {editing.active && " and the others"}
+                  </span>
+                )}
               </button>
               {close && (
                 <button type="button" onClick={close}>

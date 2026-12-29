@@ -82,7 +82,8 @@ Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
   ],
   "recipients": [], "problem": null, "retryAt": null, "noteId": "",
   "createdAt": "2026-12-29T02:38:18.642404Z",
-  "changedAt": "2026-12-29T02:38:18.642404Z"
+  "changedAt": "2026-12-29T02:38:18.642404Z",
+  "ownText": false, "together": []
 }
 ```
 
@@ -142,7 +143,8 @@ Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
   ],
   "recipients": [], "problem": null, "retryAt": null, "noteId": "",
   "createdAt": "2026-12-29T02:38:18.642404Z",
-  "changedAt": "2026-12-29T02:38:18.690368Z"
+  "changedAt": "2026-12-29T02:38:18.690368Z",
+  "ownText": false, "together": []
 }
 ```
 
@@ -172,7 +174,8 @@ Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
   "at": "2027-01-01T15:30:00Z", "version": 3, "post": null, "files": [],
   "recipients": [], "problem": null, "retryAt": null, "noteId": "",
   "createdAt": "2026-12-29T02:38:18.642404Z",
-  "changedAt": "2026-12-29T02:38:18.715806Z"
+  "changedAt": "2026-12-29T02:38:18.715806Z",
+  "ownText": false, "together": []
 }
 ```
 
@@ -208,7 +211,8 @@ Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
   },
   "files": [], "recipients": [], "problem": null, "retryAt": null,
   "noteId": "", "createdAt": "2026-12-29T02:38:19.258563Z",
-  "changedAt": "2026-12-29T02:38:24.435384Z"
+  "changedAt": "2026-12-29T02:38:24.435384Z",
+  "ownText": false, "together": []
 }
 ```
 
@@ -243,7 +247,8 @@ Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
   "at": "2026-12-29T02:38:24Z", "version": 3, "post": null, "files": [],
   "recipients": [], "problem": null, "retryAt": null, "noteId": "",
   "createdAt": "2026-12-29T02:38:24.468952Z",
-  "changedAt": "2026-12-29T02:38:29.650494Z"
+  "changedAt": "2026-12-29T02:38:29.650494Z",
+  "ownText": false, "together": []
 }
 ```
 
@@ -266,6 +271,23 @@ Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 | `noteId`     | string         | the note that it became, or empty        |
 | `createdAt`  | time           |                                          |
 | `changedAt`  | time           | when a posted one was posted             |
+| `ownText`    | boolean        | whether others, which were scheduled with it, have another text |
+| `together`   | list of [ScheduledTogether](#scheduledtogether) | all that were [scheduled together](crossposts.md#scheduling), itself included. Empty if it was scheduled alone, and in answers to a change |
+
+### ScheduledTogether
+
+| Field        | Type    | Meaning                                       |
+|--------------|---------|-----------------------------------------------|
+| `id`         | string  | of the scheduled post                         |
+| `connection` | string  | the id of the connection                      |
+| `account`    | string  | that posts it                                 |
+| `state`      | string  | One of `pending`, `sending`, `posted`, `failed`, `unknown` and `cancelled` |
+| `at`         | time    | when to post it                               |
+| `version`    | number  | as above                                      |
+| `ownText`    | boolean | as above                                      |
+| `text`       | string  | empty once it was posted or cancelled         |
+| `problem`    | string  | the sentence about it, or empty               |
+| `noteId`     | string  | the note that it became, or empty             |
 
 ### ScheduledFile
 

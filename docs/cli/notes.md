@@ -429,6 +429,61 @@ To be sent as alice@misskey.example:
 was there after all, it is there twice. `posted` deletes the text and
 sends nothing.
 
+## With several accounts
+
+```console
+$ mikao crosspost post "The new release is out" --account alice@misskey.example --account news@another.example
+alice@misskey.example: posted, note avbnrl65hskc000x
+news@another.example: posted, note avbnrl66hskc000y
+```
+
+The accounts must belong to one user, and there can be ten. The options
+are those of `note post`, but for `--to` and `--local-only`; replies and
+quotes are not possible.
+
+- Nothing is posted before all accounts have been checked. After that, one
+  server can still refuse what others have posted. The exit code is 7
+  then, and the last line names the accounts with which you can
+  [try again](scripts.md#posting-once).
+- **Write names of users with their server**, as in
+  `@bob@misskey.example`. `@bob` is somebody else on each server, so mikao
+  refuses it if the accounts are on several.
+- `--text news@another.example="New release!"` gives one account a text of
+  its own.
+- Files are uploaded once for each account. For a later time, mind that a
+  Mastodon server deletes them after a day.
+- The accounts can be on Misskey and Mastodon servers. Warnings say if a
+  server lacks an emoji of the text or shows markup as it is written.
+- Who follows several of the accounts sees the note several times, and
+  everybody can tell that they belong together.
+
+### Later
+
+With `--at`, each account gets a scheduled post: all of them or none. After
+that, each is sent for itself. `mikao schedule` works with every single
+one, and shows which belong together. These two are for all of them; name
+any one:
+
+```sh
+mikao crosspost edit 01a2bfa7-5d22-773b-a7bb-fedb88a357d2 "New text" --account alice@misskey.example
+mikao crosspost cancel 01a2bfa7-5d22-773b-a7bb-fedb88a357d2 --account alice@misskey.example
+```
+
+If one of them is out already, `edit` changes nothing, unless you add
+`--rest`. `cancel` stops all that it still can, and says which were too
+late.
+
+### Saved choices
+
+```sh
+mikao crosspost sets save "Project news" --account alice@misskey.example --account news@another.example
+mikao crosspost post "The new release is out" --set "Project news"
+mikao crosspost sets list --owner alice
+```
+
+If an account was removed since, nothing is posted with the choice until
+you have saved it again.
+
 ## Following
 
 ```console

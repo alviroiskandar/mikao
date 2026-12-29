@@ -66,8 +66,16 @@ const wrongAfter: [path: RegExp, pages: PageName[]][] = [
     ["timeline", "user-profile", "user-list", "follow-requests"],
   ],
 ];
-/** What belongs to no account and changes none of their pages. */
-const harmless = /^\/me\/columns$/;
+/**
+ * The same for what belongs to no account in particular, and for all of them:
+ * one request can be about several.
+ */
+const wrongForAllAfter: typeof wrongAfter = [
+  [/^\/me\/columns$/, []],
+  [/^\/me\/account-sets(\/|$)/, []],
+  [/^\/me\/crossposts\/scheduled(\/|$)/, ["scheduled"]],
+  [/^\/me\/crossposts(\/|$)/, []],
+];
 
 /**
  * Keeps pages in the memory of the document, so that they show at once when
@@ -137,7 +145,7 @@ export class PageCache {
 
   /** Whether nothing has made a page wrong since it was asked for. */
   isRight({ id }: Account, { name }: Page, moment: number): boolean {
-    return ["", id, `${id} ${name}`].every(
+    return ["", id, `* ${name}`, `${id} ${name}`].every(
       (what) => (this.changes.get(what) ?? 0) <= moment,
     );
   }
@@ -164,18 +172,17 @@ export class PageCache {
 
   /** Is told when a change begins, and again when it has ended. */
   private change(id: string | null, path: string) {
-    if (id === null) {
-      if (!harmless.test(path)) this.clear();
-      return;
-    }
-    const names = wrongAfter.find(([is]) => is.test(path))?.[1];
+    const rules = id === null ? wrongForAllAfter : wrongAfter;
+    const names = rules.find(([is]) => is.test(path))?.[1];
     if (names === undefined) {
-      this.forget({ id });
+      if (id === null) this.clear();
+      else this.forget({ id });
       return;
     }
-    for (const name of names) this.makeWrong(`${id} ${name}`);
+    for (const name of names) this.makeWrong(`${id ?? "*"} ${name}`);
     for (const [key, { page }] of this.pages) {
-      if (key.startsWith(`${id} `) && names.includes(page.name)) {
+      const isOne = id === null || key.startsWith(`${id} `);
+      if (isOne && names.includes(page.name)) {
         this.pages.delete(key);
       }
     }

@@ -327,6 +327,8 @@ test("a scheduled post keeps its language and its mark", async () => {
     noteId: "",
     createdAt: "2026-12-29T00:00:00Z",
     changedAt: "2026-12-29T00:00:00Z",
+    ownText: false,
+    together: [],
   };
   const target = (about({}) as { data: { composer: Composer } }).data.composer
     .target;
@@ -336,6 +338,7 @@ test("a scheduled post keeps its language and its mark", async () => {
       post: scheduled,
       composer: composer({ target }),
       gone: false,
+      all: false,
     },
   });
   expect(text()).toContain("Its language is given as German.");
