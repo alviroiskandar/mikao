@@ -20,7 +20,7 @@ export const states: Record<ScheduledState, string> = {
   posted: "posted",
   failed: "was not posted",
   unknown: "may have been posted or not",
-  cancelled: "cancelled",
+  cancelled: "canceled",
 };
 
 /** Whether it can still be changed or cancelled with others. */

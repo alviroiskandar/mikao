@@ -112,7 +112,7 @@ var (
 	ErrScheduledPosted    = errors.New("the scheduled post was posted already")
 	ErrScheduledFailed    = errors.New("the scheduled post has failed and will not be sent by itself")
 	ErrScheduledUnknown   = errors.New("nobody knows whether the scheduled post was posted")
-	ErrScheduledCancelled = errors.New("the scheduled post was cancelled")
+	ErrScheduledCancelled = errors.New("the scheduled post was canceled")
 	// ErrScheduledChanged means that a scheduled post is not any more what
 	// the actor has seen.
 	ErrScheduledChanged = errors.New("the scheduled post has been changed in the meantime")

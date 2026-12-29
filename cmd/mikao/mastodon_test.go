@@ -342,11 +342,11 @@ func TestWritingOnMastodon(t *testing.T) {
 	out, _ = run(exitOK, "note", "renote", theirs)
 	has("a boost", out, "Boosted as ", "Boost of:")
 	out, _ = run(exitOK, "note", "react", theirs)
-	has("a favourite", out, "Favourited as ")
+	has("a favourite", out, "Favorited as ")
 	_, errOut = run(exitUsage, "note", "react", theirs, "\U0001f44d")
-	has("another reaction", errOut, "which is a favourite")
+	has("another reaction", errOut, "which is a favorite")
 	out, _ = run(exitOK, "note", "unreact", theirs)
-	has("no favourite", out, "Took back the favourite as ")
+	has("no favourite", out, "Took back the favorite as ")
 
 	asked := server.AddStatuses(mastodontest.FakeStatus{By: "bob", HTML: "Which?", More: map[string]any{"poll": map[string]any{
 		"id": "9", "multiple": true, "options": []any{map[string]any{"title": "a"}, map[string]any{"title": "b"}, map[string]any{"title": "c"}},
@@ -430,7 +430,7 @@ func TestFollowingOnMastodon(t *testing.T) {
 	)
 	server.HoldBack(1, 3)
 	out, errOut := run(exitOK, "notifications")
-	want("notifications", out, "@bob favourited a post\n", "@bob boosted a post\n", "@bob posted\n", "ID: "+ids[3]+"\n", "mine",
+	want("notifications", out, "@bob favorited a post\n", "@bob boosted a post\n", "@bob posted\n", "ID: "+ids[3]+"\n", "mine",
 		"warned the account: mark statuses as sensitive\n", "Stop\\u001b[2J", "/disputes/strikes/3\n")
 	want("beside them", errOut, "Unread: 4\n", "not listed: 3, from 1 users", server.URL+"/notifications/requests")
 	run(exitRefused, "notifications", "mark-read", "--seen", ids[2])

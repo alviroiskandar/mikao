@@ -46,7 +46,7 @@ export function AdminNewUser({ data }: { data: Data }) {
             hint="1 to 32 letters (a-z), digits, dots, hyphens and underscores."
           />
           <RoleField label="Role" roles={data.roles} />
-          <p>mikao makes up a password and shows it afterwards.</p>
+          <p>mikao makes up a password and shows it afterward.</p>
         </Form>
       )}
     </>

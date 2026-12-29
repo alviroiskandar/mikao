@@ -279,7 +279,7 @@ The ID of the connection works in place of the address, and needs no
 
 ## What does not work with Mastodon accounts
 
-- `note react` takes a heart only, which makes the post a favourite.
+- `note react` takes a heart only, which makes the post a favorite.
 - `--local-only` is refused: no post stays on its server.
 - There is no `social` timeline.
 

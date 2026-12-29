@@ -309,7 +309,7 @@ Reacted as alice@misskey.example:
   settings of the account count; `--sensitive=false` says no.
 - Polls need `--open-for`. One votes only once: name all choices that you
   want, as in `mikao note vote <id> 1 3`.
-- `note react <id>` makes a post a favourite.
+- `note react <id>` makes a post a favorite.
 - The server deletes a file after a day if no post has it. So a post with
   files can be scheduled at most 23 hours ahead.
 

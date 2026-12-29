@@ -89,6 +89,10 @@ func TestScheduleCommands(t *testing.T) {
 	if got := asJSON("cancel", reply.ID, "--yes"); got.State != service.ScheduledCancelled || got.Post != nil {
 		t.Errorf("got %+v", got)
 	}
+	// People read the American spelling; the value in JSON stays as it is.
+	if out, _ = run(exitOK, "show", reply.ID); !strings.Contains(out, "State: canceled") {
+		t.Errorf("got\n%s", out)
+	}
 
 	out, _ = run(exitOK, "list")
 	if want := `^TIME +STATE +ID +TEXT\n\S+ \S+ \S+ +pending +` + p.ID + ` +new text\n\S+ \S+ \S+ +posted +` + quote.ID + `\n$`; !regexp.MustCompile(want).MatchString(out) {
@@ -116,7 +120,7 @@ func TestScheduleCommands(t *testing.T) {
 		{exitUsage, "text", []string{"edit", p.ID, " "}},
 		{exitNotFound, account, []string{"show", "00000000-0000-4000-8000-000000000000"}},
 		{exitRefused, "waits for its time", []string{"resolve", p.ID, "posted"}},
-		{exitRefused, "cancelled", []string{"edit", reply.ID, "x"}},
+		{exitRefused, "canceled", []string{"edit", reply.ID, "x"}},
 		{exitRefused, "posted already", []string{"cancel", quote.ID, "--yes"}},
 	} {
 		if _, errOut := run(test.code, test.args...); !strings.Contains(errOut, test.says) {

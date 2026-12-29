@@ -116,7 +116,7 @@ func (s *Service) React(ctx context.Context, actor Actor, id uuid.UUID, noteID, 
 	}
 	now, err := s.changeNote(ctx, actor, id, ActionConnectionReact, noteID, func(ctx context.Context, a *activeAccount) (*misskey.Note, error) {
 		if !a.can().Reactions && strings.TrimSuffix(reaction, "\ufe0f") != heart {
-			return nil, &InputError{"reaction", "can only be a heart on this server, which is a favourite"}
+			return nil, &InputError{"reaction", "can only be a heart on this server, which is a favorite"}
 		}
 		if custom != "" && a.lacksEmoji(ctx, custom) {
 			return nil, &InputError{"reaction", "is no emoji of this server"}

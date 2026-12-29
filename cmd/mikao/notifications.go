@@ -78,7 +78,7 @@ func heldBack(held *api.HeldBack) string {
 		says = fmt.Sprintf("The server holds back some that are not listed: %d, from %d users. It shows them here: %s\n", *held.Notifications, *held.Users, held.URL)
 	}
 	if held.Others {
-		says += "By the settings of the account, it also holds back other kinds, such as follows and favourites. It does not say how many.\n"
+		says += "By the settings of the account, it also holds back other kinds, such as follows and favorites. It does not say how many.\n"
 	}
 	return says
 }

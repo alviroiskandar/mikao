@@ -534,7 +534,7 @@ func presentDeletions(cmd *cobra.Command, results []service.Deletion) error {
 }
 
 func noteReactCommand(account *accountFlags) *cobra.Command {
-	cmd := changeNoteCommand(account, "react <id> [reaction] --account <account>", "React to a note", "Reacted", "Favourited", cobra.RangeArgs(1, 2),
+	cmd := changeNoteCommand(account, "react <id> [reaction] --account <account>", "React to a note", "Reacted", "Favorited", cobra.RangeArgs(1, 2),
 		func(cmd *cobra.Command, s session, c service.Connection, args []string) (*misskey.Note, error) {
 			if len(args) > 1 {
 				return s.React(cmd.Context(), s.actor, c.ID, args[0], args[1])
@@ -547,12 +547,12 @@ func noteReactCommand(account *accountFlags) *cobra.Command {
 	cmd.Long = "React to a note with an emoji, or with :name: for a custom one of the account's\n" +
 		"server. It takes the place of the reaction that the account may have there. The\n" +
 		"server takes a heart instead if the note does not accept the reaction.\n\n" +
-		"On Mastodon, this makes the post a favourite, and the reaction can be left out."
+		"On Mastodon, this makes the post a favorite, and the reaction can be left out."
 	return cmd
 }
 
 func noteUnreactCommand(account *accountFlags) *cobra.Command {
-	return changeNoteCommand(account, "unreact <id> --account <account>", "Take back the reaction to a note", "Took back the reaction", "Took back the favourite", cobra.ExactArgs(1),
+	return changeNoteCommand(account, "unreact <id> --account <account>", "Take back the reaction to a note", "Took back the reaction", "Took back the favorite", cobra.ExactArgs(1),
 		func(cmd *cobra.Command, s session, c service.Connection, args []string) (*misskey.Note, error) {
 			return s.Unreact(cmd.Context(), s.actor, c.ID, args[0])
 		})

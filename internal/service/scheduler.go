@@ -58,7 +58,7 @@ const (
 )
 
 var (
-	errWithdrawn = errors.New("the post was changed, cancelled or taken over")
+	errWithdrawn = errors.New("the post was changed, canceled or taken over")
 	errPaused    = errors.New("mikao was paused before it sent the post")
 )
 

@@ -52,18 +52,18 @@ const changed = (changes: Partial<Note>) =>
 beforeEach(setUp);
 afterEach(tearDown);
 
-test("a post is favourited and boosted, in these words", async () => {
+test("a post is favorited and boosted, in these words", async () => {
   await open({ renotesCount: 2, visibility: "home" });
   expect(has("React")).toBe(false);
   answers.set(
     `PUT ${api}/notes/1/reaction`,
     changed({ reactions: heart(1, true) }),
   );
-  await click("Favourite");
+  await click("Favorite");
   expect(asked[0]?.body).toEqual({ reaction: "\u2764" });
   answers.set(`DELETE ${api}/notes/1/reaction`, changed({}));
-  await click("Remove Favourite");
-  expect(has("Favourite")).toBe(true);
+  await click("Remove Favorite");
+  expect(has("Favorite")).toBe(true);
 
   await click("Boost");
   expect(dialog().textContent).toContain("Boost as alice@misskey.example?");
@@ -76,18 +76,18 @@ test("a post is favourited and boosted, in these words", async () => {
   expect(text()).not.toMatch(/renote|\bnote\b/i);
 });
 
-test("a click on the hearts of others favourites a post, too", async () => {
+test("a click on the hearts of others favorites a post, too", async () => {
   await open({ reactions: heart(2) });
   const hearts = () =>
     document.querySelector(".reactions button") as HTMLButtonElement;
-  expect(hearts().title).toBe("Favourite");
+  expect(hearts().title).toBe("Favorite");
   answers.set(
     `PUT ${api}/notes/1/reaction`,
     changed({ reactions: heart(3, true) }),
   );
   await act(async () => hearts().click());
   expect(asked[0]?.body).toEqual({ reaction: "\u2764" });
-  expect(hearts().title).toBe("Remove your favourite");
+  expect(hearts().title).toBe("Remove your favorite");
 });
 
 test("a boost of before is taken back by the id of the post", async () => {
@@ -150,7 +150,7 @@ test("nobody votes in a poll that is closed to them", async () => {
 
 test("a connection of before offers nothing that it lacks", async () => {
   await open({}, { ...account, lacks: ["write:notes", "write:reactions"] });
-  for (const name of ["Reply", "Boost", "Quote", "Favourite", "Delete"]) {
+  for (const name of ["Reply", "Boost", "Quote", "Favorite", "Delete"]) {
     expect(has(name)).toBe(false);
   }
 });

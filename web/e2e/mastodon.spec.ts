@@ -238,10 +238,10 @@ for (const instance of instances) {
         column(page, id).locator("[data-anchor]").filter({ hasText: text });
       await expect(postIn("a")).toBeVisible();
       await postIn("b")
-        .getByRole("button", { name: "Favourite", exact: true })
+        .getByRole("button", { name: "Favorite", exact: true })
         .click();
       await expect(
-        postIn("b").getByRole("button", { name: "Remove Favourite" }),
+        postIn("b").getByRole("button", { name: "Remove Favorite" }),
       ).toBeVisible();
       const by = async () => {
         const path = `/api/v1/statuses/${id}/favourited_by`;
@@ -263,7 +263,7 @@ for (const instance of instances) {
         .click();
       await expect(postIn("a").locator(".note-actions")).toContainText("1");
       await expect(
-        postIn("a").getByRole("button", { name: "Favourite", exact: true }),
+        postIn("a").getByRole("button", { name: "Favorite", exact: true }),
       ).toBeVisible();
       expect(problems.filter((text) => !text.includes("mastodon"))).toEqual([]);
     } finally {
@@ -341,10 +341,8 @@ async function answer(page: Page, address: string, id: string, mark: string) {
   await confirm(page, "Vote");
   await expect(question.getByRole("button", { name: "Vote" })).toHaveCount(0);
 
-  await question
-    .getByRole("button", { name: "Favourite", exact: true })
-    .click();
-  await question.getByRole("button", { name: "Remove Favourite" }).click();
+  await question.getByRole("button", { name: "Favorite", exact: true }).click();
+  await question.getByRole("button", { name: "Remove Favorite" }).click();
   await question.getByRole("button", { name: "Boost" }).click();
   await confirm(page, "Boost");
   await expect(main).toContainText(`Boosted as ${address}.`);
@@ -514,13 +512,13 @@ async function beNotified(page: Page, address: string) {
   await link.click();
   const main = page.getByRole("main");
   await expect(page.locator("h1")).toHaveText("Notifications");
-  await expect(main).toContainText("bob favourited your post");
+  await expect(main).toContainText("bob favorited your post");
   await expect(main).toContainText("bob boosted your post");
   await expect(main).toContainText("bob replied to you");
   await expect(link).not.toContainText("unread");
   // So it is for the server, too.
   await page.reload();
-  await expect(main).toContainText("bob favourited your post");
+  await expect(main).toContainText("bob favorited your post");
   await expect(link).not.toContainText("unread");
 }
 

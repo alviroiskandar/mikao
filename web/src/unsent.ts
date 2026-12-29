@@ -43,7 +43,7 @@ export const hasUnsent = (part?: object) =>
 export const mayLeave = (part?: object) =>
   !hasUnsent(part) ||
   confirm(
-    "You have not posted what you wrote on this page. It is kept as a draft, but uploads that are running will be cancelled. Leave the page?",
+    "You have not posted what you wrote on this page. It is kept as a draft, but uploads that are running will be canceled. Leave the page?",
   );
 
 /** Lets the reader leave without a question, as after a logout. */

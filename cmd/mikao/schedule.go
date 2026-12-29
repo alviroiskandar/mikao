@@ -75,11 +75,20 @@ func scheduleListCommand(account *accountFlags) *cobra.Command {
 				} else if p.NoteID == "" {
 					about = ""
 				}
-				rows = append(rows, []string{formatTime(p.At), string(p.State), p.ID, about})
+				rows = append(rows, []string{formatTime(p.At), stateLabel(p.State), p.ID, about})
 			}
 			return present(cmd, list, rows)
 		}),
 	}
+}
+
+// stateLabel names a state for people. The value itself, which JSON has and
+// the database keeps, is spelled "cancelled".
+func stateLabel[S ~string](state S) string {
+	if string(state) == string(service.ScheduledCancelled) {
+		return "canceled"
+	}
+	return string(state)
 }
 
 func optional(text string) *string {
@@ -273,7 +282,7 @@ func scheduleCancelCommand(account *accountFlags) *cobra.Command {
 			return service.ScheduledPost{}, "", err
 		}
 		p, err := s.CancelScheduled(cmd.Context(), s.actor, c.ID, id, 0)
-		return p, "Cancelled as " + c.Address(), err
+		return p, "Canceled as " + c.Address(), err
 	})
 }
 
@@ -326,13 +335,13 @@ func presentScheduled(cmd *cobra.Command, c service.Connection, done string, sch
 func (t *noteText) scheduled(p api.ScheduledPost) {
 	t.line("ID: " + p.ID)
 	t.line("Time: " + formatTime(p.At))
-	t.line("State: " + string(p.State))
+	t.line("State: " + stateLabel(p.State))
 	if p.Problem != nil {
 		t.line("Problem: " + p.Problem.Message)
 	}
 	for _, one := range p.Together {
 		if one.ID != p.ID {
-			t.line("Scheduled together with: " + one.Account + ", " + one.ID + " (" + string(one.State) + ")")
+			t.line("Scheduled together with: " + one.Account + ", " + one.ID + " (" + stateLabel(one.State) + ")")
 		}
 	}
 	if p.RetryAt != nil {
