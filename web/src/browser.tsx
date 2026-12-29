@@ -19,7 +19,7 @@ if (view.page.name === "columns") await loadColumns();
 if (root.hasChildNodes()) {
   // The first rendering has to be the same as the renderer's.
   if (root.querySelector(".formula")) await loadLatex();
-  hydrateRoot(root, <App view={view} counts live />);
+  hydrateRoot(root, <App view={view} counts live ahead />);
 } else {
-  createRoot(root).render(<App view={view} counts live />);
+  createRoot(root).render(<App view={view} counts live ahead />);
 }

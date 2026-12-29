@@ -105,7 +105,7 @@ const lasting = new Set([
 ]);
 
 /** Says why a page could not be loaded for now, or nothing. */
-function failureOf({ page }: View): string {
+export function failureOf({ page }: View): string {
   if (page.name === "server-error") {
     return "Something went wrong. Please try again in a moment.";
   }
@@ -332,7 +332,15 @@ export function useNavigation(
     const path = pathOf(new URL(href, location.href));
     const account = how === "reload" || anew ? undefined : accountAt(path);
     try {
-      const left = account && cache.take(account, path);
+      let left = account && cache.take(account, path);
+      const arrival = account && !left && cache.arrival(account, path);
+      if (arrival) {
+        // Asking a second time would take longer.
+        setLoading(true);
+        await arrival;
+        if (signal.aborted) return;
+        left = cache.take(account, path);
+      }
       if (account && left) {
         const asksFirst = !cache.isProved();
         if (asksFirst) setLoading(true);

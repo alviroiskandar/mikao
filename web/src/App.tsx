@@ -13,6 +13,7 @@ import { NoteChanges } from "./notes/changes";
 import { NoteMemory, NoteMemoryContext } from "./notes/memory";
 import type { View } from "./pagedata.gen";
 import { type Head, headOf, PageContent } from "./pages";
+import { usePreload } from "./preload";
 import { UnreadContext, useUnreadCounts } from "./unread";
 
 interface Props {
@@ -23,6 +24,8 @@ interface Props {
   counts?: boolean;
   /** Whether to have mikao tell what happens, as in a browser. */
   live?: boolean;
+  /** Whether to load pages before the reader goes there, as in a browser. */
+  ahead?: boolean;
 }
 
 export function App({
@@ -30,10 +33,12 @@ export function App({
   leave = loadDocument,
   counts = false,
   live = false,
+  ahead = false,
 }: Props) {
   const [cache] = useState(() => new PageCache());
   const { view, visit, turn, kept, loaded, loading, isHidden, ...navigation } =
     useNavigation(initial, leave, cache);
+  usePreload(view, cache, ahead);
   const stream = useDocumentStream(view, live);
   const unread = useUnreadCounts(view, counts, stream);
   const main = useRef<HTMLElement>(null);

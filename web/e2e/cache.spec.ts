@@ -127,6 +127,35 @@ for (const streams of [true, false]) {
   });
 }
 
+test("pages show at once that one has not been to", async ({
+  page,
+  misskeys: [server],
+  problems,
+}) => {
+  const account = await start(page, server);
+  await addNotes(account, "first");
+  const loaded = ["local", "global"].map((name) =>
+    page.waitForResponse((response) =>
+      response.url().endsWith(`/api/v1/pages${account.base}/${name}`),
+    ),
+  );
+  await page.goto(`${account.base}/home`);
+  await expect(texts(page)).toHaveText(["first"]);
+  for (const response of await Promise.all(loaded)) await response.finished();
+
+  const release = await holdPages(page);
+  await tab(page, "Local").click();
+  // Nothing answers now, so this is from memory. The note is in Home alone.
+  await expect(heading(page)).toHaveText("Local");
+  await expect(texts(page)).toHaveCount(0);
+  await tab(page, "Global").click();
+  await expect(heading(page)).toHaveText("Global");
+  await tab(page, "Home").click();
+  await expect(texts(page)).toHaveText(["first"]);
+  await release();
+  expect(serious(problems)).toEqual([]);
+});
+
 test("without a stream, a page looks for new notes by itself", async ({
   page,
   misskeys: [server],

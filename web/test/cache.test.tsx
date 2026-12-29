@@ -16,6 +16,7 @@ import type {
   Reply,
   View,
 } from "../src/pagedata.gen";
+import { nextPages, preloading } from "../src/preload";
 import {
   accounts,
   bobOf,
@@ -92,10 +93,12 @@ function later(body: unknown, status = 200) {
   };
 }
 
-async function open(view: View, path = "/home") {
+async function open(view: View, path = "/home", ahead = false) {
   history.replaceState(null, "", base + path);
   root = createRoot(document.body.firstElementChild as Element);
-  await act(async () => root.render(<App view={view} leave={leave} />));
+  await act(async () =>
+    root.render(<App view={view} leave={leave} ahead={ahead} />),
+  );
 }
 
 beforeEach(() => {
@@ -853,5 +856,123 @@ test("the session is proved for a short time, by both clocks", () => {
     throw new Error("not allowed");
   });
   expect(cache.isProved()).toBe(false);
+  end();
+});
+
+/** The pages that are loaded ahead from Home, which other tests go without. */
+function answerAhead() {
+  answers[`${pages}/notifications`] = [json(problem("unavailable", "Down."))];
+  answers[`${pages}/local`] = [json(timeline(["l1"], null, "local"))];
+  answers[`${pages}/social`] = [json(timeline(["s1"]))];
+  answers[`${pages}/global`] = [json(timeline(["g1"]))];
+  answers[`${pages}/users/alice`] = [
+    json(problem("not_found_on_server", "There is none.")),
+  ];
+  answers["/api/v1/pages/a/carol@other.example/home"] = [
+    json(timeline(["c1"], null, "home", other)),
+  ];
+}
+
+test("the pages that one goes to next are there already", async () => {
+  answerAhead();
+  await open(timeline(["n1"]), "/home", true);
+  // The page itself comes first, and is not loaded again.
+  expect(asked).toEqual([]);
+  await wait(preloading.pause);
+  expect(asked).toEqual([
+    `${pages}/notifications`,
+    `${pages}/local`,
+    `${pages}/social`,
+    `${pages}/global`,
+    `${pages}/users/alice`,
+    "/api/v1/pages/a/carol@other.example/home",
+  ]);
+  expect(shown()).toEqual(["n1"]);
+
+  asked = [];
+  const local = later(timeline(["l2", "l1"], null, "local"));
+  answers[`${pages}/local`] = [local.answer];
+  await follow(`${base}/local`);
+  expect(shown()).toEqual(["l1"]);
+  expect(main().getAttribute("aria-busy")).toBe("false");
+  await local.give();
+  expect(shown()).toEqual(["l2", "l1"]);
+  // Nothing is loaded ahead a second time.
+  await wait(preloading.pause);
+  expect(asked.filter((url) => url.includes("/pages/"))).toEqual([
+    `${pages}/local`,
+  ]);
+});
+
+test("who goes to a page that is on its way waits for that", async () => {
+  answerAhead();
+  const local = later(timeline(["l1"], null, "local"));
+  answers[`${pages}/local`] = [local.answer];
+  await open(timeline(["n1"]), "/home", true);
+  await wait(preloading.pause);
+  asked = [];
+  await follow(`${base}/local`);
+  expect(main().getAttribute("aria-busy")).toBe("true");
+  expect(asked.filter((url) => url === `${pages}/local`)).toEqual([]);
+  await local.give();
+  expect(shown()).toEqual(["l1"]);
+});
+
+test("a page that could not be loaded ahead is loaded when one goes there", async () => {
+  answerAhead();
+  answers[`${pages}/local`] = [
+    json(problem("unavailable", "Down.")),
+    json(timeline(["l1"], null, "local")),
+  ];
+  await open(timeline(["n1"]), "/home", true);
+  await wait(preloading.pause);
+  await follow(`${base}/local`);
+  expect(shown()).toEqual(["l1"]);
+});
+
+test("nothing is loaded ahead for somebody else, or to save data", async () => {
+  answerAhead();
+  answers[`${pages}/local`] = [
+    json({ ...timeline(["x1"], null, "local"), user: reader("bob") }),
+    json(timeline(["l1"], null, "local")),
+  ];
+  await open(timeline(["n1"]), "/home", true);
+  await wait(preloading.pause);
+  await follow(`${base}/local`);
+  expect(shown()).toEqual(["l1"]);
+
+  await act(async () => root.unmount());
+  const connection = { configurable: true, value: { saveData: true } };
+  Object.defineProperty(navigator, "connection", connection);
+  document.body.innerHTML = '<div id="root"></div>';
+  asked = [];
+  await open(timeline(["n1"]), "/home", true);
+  await wait(preloading.pause);
+  expect(asked).toEqual([]);
+  Reflect.deleteProperty(navigator, "connection");
+});
+
+test("what an account may not read is not loaded ahead", () => {
+  const paths = (account: Account) =>
+    nextPages(account, [account, other]).map(({ path }) => path);
+  expect(paths(alice)).toContain(`${base}/notifications`);
+  expect(paths({ ...alice, lacks: ["read:notifications"] })).not.toContain(
+    `${base}/notifications`,
+  );
+  // Only what others have can be of use then.
+  expect(paths({ ...alice, state: "disabled" })).toEqual([
+    "/a/carol@other.example/home",
+  ]);
+});
+
+test("pages that were loaded ahead take the place of none", () => {
+  const { cache, end } = cacheOf();
+  for (let i = 0; i < limits.pages; i++) {
+    cache.put(alice, `${i}`, left("timeline"));
+  }
+  const { page, moment, at } = left("timeline");
+  cache.add(alice, "ahead", { page, moment, at });
+  expect(cache.has(alice, "0")).toBe(true);
+  expect(cache.has(alice, "ahead")).toBe(false);
   end();
 });

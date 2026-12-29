@@ -84,6 +84,8 @@ const wrongForAllAfter: typeof wrongAfter = [
 export class PageCache {
   /** By the id of the connection and the path, the oldest first. */
   private pages = new Map<string, Left>();
+  /** Pages that are being loaded before the reader goes there. */
+  private coming = new Map<string, Promise<void>>();
   /** When something was changed last, by what it has made wrong. */
   private changes = new Map<string, number>();
   private proof: { ticks: number; date: number } | null = null;
@@ -137,6 +139,38 @@ export class PageCache {
         this.pages.delete(old);
       }
     }
+  }
+
+  has(account: Account, path: string): boolean {
+    return this.take(account, path) !== undefined;
+  }
+
+  /**
+   * Keeps a page that the reader has not been to. It takes the place of none
+   * where they have been.
+   */
+  add(
+    account: Account,
+    path: string,
+    page: Pick<Left, "page" | "moment" | "at">,
+  ) {
+    if (this.has(account, path) || this.pages.size >= limits.pages) return;
+    const position = { anchor: undefined, top: 0, scrolled: 0 };
+    this.put(account, path, { ...page, kept: new Map(), position });
+  }
+
+  /** Is told that a page is being loaded. Returns when that has ended. */
+  async expect(account: Account, path: string, loading: Promise<void>) {
+    const key = keyOf(account, path);
+    const ended = loading.catch(() => {});
+    this.coming.set(key, ended);
+    await ended;
+    if (this.coming.get(key) === ended) this.coming.delete(key);
+  }
+
+  /** Waits for a page that is being loaded, or returns undefined if none is. */
+  arrival(account: Account, path: string): Promise<void> | undefined {
+    return this.coming.get(keyOf(account, path));
   }
 
   remove(account: Account, path: string) {

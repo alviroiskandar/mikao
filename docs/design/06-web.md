@@ -136,6 +136,17 @@ answer. `PageCache` in `web/src/cache.ts` keeps them, and `useNavigation` in
   of its own: what it makes wrong is so for all accounts. An
   answer that was asked for before a change does not count, and is asked for again.
 
+**Pages that the reader has not been to** are loaded into the same memory
+(`web/src/preload.ts`,
+[decision](decisions/2026-12-30-pages-ahead.md)): half a second after a page of an
+account shows, the notifications, the timelines and the profile of the account, and
+then the first timeline of up to three others, two at a time. They show like
+those that were left, and are asked for again then. A click on one that is
+still on its way waits for it. This happens once for each account that the reader
+turns to, only while somebody looks at the document, and not if the browser is
+to save data. Nothing is marked as read by it: notifications count as read once
+they were on the screen. The columns of advanced mode load only what they show.
+
 A list goes on with the answer (`goesOn` of `useLoaded`) instead of beginning
 again: its beginning becomes what the server has now, and the parts that were
 loaded after it stay. New notes go above what one reads, or to the top of the

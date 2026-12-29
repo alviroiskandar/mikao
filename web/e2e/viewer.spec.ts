@@ -164,7 +164,10 @@ test("going back closes the viewer and stays on the page", async ({
   const { account, add } = await open(page, server, [{ id: "a" }], 12);
   const loads: string[] = [];
   page.on("request", (request) => {
-    if (request.url().includes("/api/v1/pages/")) loads.push(request.url());
+    // Other pages may be loaded ahead.
+    if (request.url().endsWith(`/pages${account.base}/home`)) {
+      loads.push(request.url());
+    }
   });
   const top = () =>
     photo(page, "a").evaluate((element) =>

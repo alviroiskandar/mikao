@@ -30,8 +30,7 @@ export function useAccountPages() {
      * Without a host, the user is one of the account's server. That is the
      * spelling Go uses; any other costs a redirect.
      */
-    user: (username: string, host: string) =>
-      `${base}/users/${encode(acct(username, hostIn(base, host)))}`,
+    user: (username: string, host: string) => userPath(base, username, host),
     /** On the account's own server, as mikao has no search. */
     tag: (tag: string) =>
       webUrl(
@@ -39,6 +38,10 @@ export function useAccountPages() {
       ),
   };
 }
+
+/** The profile of a user on the pages of an account; see AccountPath. */
+export const userPath = (base: string, username: string, host: string) =>
+  `${base}/users/${encode(acct(username, hostIn(base, host)))}`;
 
 export type AccountPages = ReturnType<typeof useAccountPages>;
 
