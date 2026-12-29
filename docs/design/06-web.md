@@ -4,7 +4,8 @@
 
 | URL                              | Page                                  |
 |----------------------------------|---------------------------------------|
-| `/`                              | public front page, or one's accounts |
+| `/`                              | public front page, or one's accounts; in advanced mode it leads to `/columns` |
+| `/accounts`                      | one's accounts, in both modes         |
 | `/columns`                       | [advanced mode](#advanced-mode): several accounts side by side |
 | `/login`                         | login                                 |
 | `/a/<user>@<host>/home`          | home timeline; `local`, `social` and `global` likewise. `?until=<id>` and `?since=<id>` show the notes before and after one |
@@ -210,6 +211,11 @@ does. One can add, move, stack, resize and remove the columns. Its parts are in
 `web/src/advanced/`, which browsers load only for this page
 (`ColumnsPage.tsx`); `lazyPages` in `internal/web/assets.go` has the document
 name its styles.
+
+**Mode.** The menu has the switch. It is a cookie like the theme, so a phone
+can stay simple while a large screen is not. All that it changes is what `/`
+leads to and what the menu offers: the pages of accounts are the same in both
+modes, with the same addresses.
 
 **Accounts.** A column belongs to one account for good. Its head has the
 colour, and always the full address. `ColumnBody` gives the page in it an

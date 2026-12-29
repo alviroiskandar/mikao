@@ -1,7 +1,7 @@
 import { type BrowserContext, expect, type Page } from "@playwright/test";
 
 import { addUser, connect, type Misskey } from "./servers";
-import { test } from "./test";
+import { openMenu, test } from "./test";
 
 const password = "correct horse battery staple";
 const permissions = [
@@ -99,6 +99,55 @@ const overflowing = (page: Page) =>
 test.afterEach(async ({ misskeys }) => {
   // Tests of other files share the servers, and expect no streams.
   for (const server of misskeys) await server.setStreaming(false);
+});
+
+test("advanced mode begins empty and gets columns", async ({
+  page,
+  context,
+  misskeys,
+  problems,
+}) => {
+  const { accounts } = await start(page, misskeys);
+  const [left, , far] = accounts;
+  await left.server.addNotes({ by: "uma", text: "Hello from the left." });
+  await far.server.addNotes({ by: "uma", text: "Hello from afar." });
+  await openMenu(page);
+  await page.getByText("Advanced", { exact: true }).click();
+  await page.waitForURL("/columns");
+  await expect(page.getByRole("main")).toContainText("side by side");
+
+  for (const { address } of [left, far]) {
+    await page
+      .getByRole("main")
+      .getByRole("button", { name: "Add a column" })
+      .last()
+      .click();
+    const form = page.getByRole("navigation", { name: "Add a column" });
+    await form.getByLabel("Account").selectOption({ label: address });
+    await form.getByLabel("Shows").selectOption("Local");
+    await form.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(form).toBeHidden();
+    await expect(
+      page.getByRole("region", { name: `Local of ${address}` }),
+    ).toContainText("Hello from");
+  }
+  await expect.poll(async () => (await stored(context)).places.length).toBe(2);
+
+  // The browser stays in this mode, and the pages of accounts are there.
+  await page.goto("/");
+  await page.waitForURL("/columns");
+  await expect(
+    page.getByRole("region", { name: `Local of ${far.address}` }),
+  ).toContainText("Hello from afar.");
+  await page.goto(`/a/${left.address}/home`);
+  await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
+  await openMenu(page);
+  await page.getByText("Simple", { exact: true }).click();
+  await page.waitForURL("/");
+  await expect(
+    page.getByRole("heading", { name: "Your accounts" }),
+  ).toBeVisible();
+  expect(problems).toEqual([]);
 });
 
 test("columns are live, through one stream for each account", async ({

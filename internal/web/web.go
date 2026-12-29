@@ -105,10 +105,18 @@ func Handler(o Options) (http.Handler, error) {
 		writeError(w, r, o.Log, errNotFound)
 	})
 
+	start := func(r *http.Request, login service.Login) (page, error) {
+		open, err := o.Service.NewConnectionsOpen(r.Context(), login.Actor())
+		return page{data: pagedata.Start{Open: open}}, err
+	}
+	// In advanced mode, "/" leads to the columns.
+	p.handle(r, "/accounts", start)
 	p.handlePublic(r, "/", func(r *http.Request, login *service.Login) (page, error) {
 		if login != nil {
-			open, err := o.Service.NewConnectionsOpen(r.Context(), login.Actor())
-			return page{data: pagedata.Start{Open: open}}, err
+			if isAdvanced(r) {
+				return page{}, &redirectError{columnsPath}
+			}
+			return start(r, *login)
 		}
 		return page{data: pagedata.Front{}, canonical: "/"}, nil
 	})

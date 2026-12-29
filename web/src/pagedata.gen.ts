@@ -6,6 +6,7 @@ export interface View {
   page: Page;
   account: Account | null;
   accounts: Array<Account>;
+  advanced?: boolean;
 }
 
 export type Page =

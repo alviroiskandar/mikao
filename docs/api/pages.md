@@ -63,7 +63,8 @@ for everybody who is logged in.
 
 | Path                             | Page                  | Parameters |
 |----------------------------------|-----------------------|------------|
-| `/`                              | `front` for everybody, `start` for those who are logged in | |
+| `/`                              | `front` for everybody, `start` for those who are logged in. With the cookie `mode=advanced` it leads them to `/columns` | |
+| `/accounts`                      | `start`               |            |
 | `/columns`                       | `columns`             |            |
 | `/login`                         | `login`, for everybody | `next`, where to go afterwards |
 | `/settings/account`              | `account-settings`    |            |
@@ -141,6 +142,7 @@ is as in a [Page](README.md#page).
 | `page`     | [PageData](#pagedata)       |                               |
 | `account`  | [Account](#account) or null | whose page it is, if it is one's |
 | `accounts` | list of [Account](#account) | all of the user, the oldest first, 200 at most |
+| `advanced` | boolean, optional | the browser has the cookie `mode=advanced`, which stands for advanced mode |
 
 ### PageData
 

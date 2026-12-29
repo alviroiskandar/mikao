@@ -134,6 +134,7 @@ func (p *pages) load(r *http.Request, load publicLoader) (shown, error) {
 		found, status = page{data: pagedata.ServerError{}}, http.StatusInternalServerError
 	}
 	view := pagedata.NewView(theme(r), user, found.data)
+	view.Advanced = isAdvanced(r)
 	if account != nil {
 		current := newAccount(*account)
 		for _, other := range accounts {
@@ -270,6 +271,14 @@ func theme(r *http.Request) pagedata.Theme {
 		return pagedata.ThemeSystem
 	}
 	return pagedata.Theme(cookie.Value)
+}
+
+// isAdvanced reports whether this browser shows advanced mode, which is chosen
+// in web/src/frame/ModePicker.tsx. A phone and a large screen of the same user
+// can differ.
+func isAdvanced(r *http.Request) bool {
+	cookie, err := r.Cookie("mode")
+	return err == nil && cookie.Value == "advanced"
 }
 
 // documentTemplate is every page's document. An empty root element tells

@@ -409,6 +409,9 @@ type View struct {
 	Account *Account `json:"account"`
 	// Accounts are those of the user, the oldest first.
 	Accounts []Account `json:"accounts"`
+	// Advanced is whether the reader has turned advanced mode on in this
+	// browser.
+	Advanced bool `json:"advanced,omitempty"`
 }
 
 // Account is an account on some server that the reader has connected.
