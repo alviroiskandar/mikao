@@ -291,9 +291,9 @@ export function Columns({ data }: { data: Data }) {
               // biome-ignore lint/a11y/noNoninteractiveTabindex: see above
               tabIndex={0}
               aria-label="Content"
-              ref={(element) => {
-                scroller.current = element;
-              }}
+              // Never a function: a new one each time would leave it empty while
+              // the page in it settles.
+              ref={scroller}
             >
               <ColumnBody
                 account={account}

@@ -273,6 +273,31 @@ test("links of the account open in the column, others as pages", async () => {
   expect(history.state.columns).toEqual({ a: [other], c: [] });
 });
 
+test("a column scrolls itself, also while all columns are rendered", async () => {
+  const scrollDocument = vi.fn();
+  vi.stubGlobal("scrollTo", scrollDocument);
+  vi.stubGlobal("scrollBy", scrollDocument);
+  await show(layoutOf(column("a", alice)));
+  const thread = `/a/${alice.address}/notes/n1`;
+  answers[`GET /api/v1/pages${thread}`] = () =>
+    viewOf({ name: "not-found", data: {} }, alice);
+  answers[`GET /api/v1/accounts/${alice.address}`] = () => ({
+    id: "1",
+    state: "active",
+  });
+  await click(at("a").querySelector(`a[href="${thread}"]`) as HTMLElement);
+  await act(async () => sockets[0]?.onopen?.());
+  // The number is in the heads, so both happen at once.
+  await act(async () => {
+    button("a", "Back in this column").click();
+    await vi.advanceTimersByTimeAsync(0);
+    sockets[0]?.tell({ type: "unread", unread: 3, followRequests: false });
+    await vi.advanceTimersByTimeAsync(times.request);
+  });
+  expect(notesIn("a")).toEqual(["n2", "n1"]);
+  expect(scrollDocument).not.toHaveBeenCalled();
+});
+
 test("going back in the browser undoes the last step in any column", async () => {
   await show(layoutOf(column("a", alice)));
   const thread = `/a/${alice.address}/notes/n1`;
