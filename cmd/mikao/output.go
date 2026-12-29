@@ -77,7 +77,7 @@ func writeTable(w io.Writer, rows [][]string) error {
 		out.WriteString(strings.TrimRight(line, " ") + "\n")
 	}
 	_, err := io.WriteString(w, out.String())
-	return err
+	return notPrinted(err)
 }
 
 // textWidth returns how many columns a terminal needs for s.
@@ -123,7 +123,7 @@ func encodeJSON(w io.Writer, value any, indent string) error {
 		}
 	}
 	_, err := io.WriteString(w, out.String())
-	return err
+	return notPrinted(err)
 }
 
 // escape makes text from outside safe to print. A terminal obeys control

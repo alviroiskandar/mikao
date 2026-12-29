@@ -104,6 +104,32 @@ services:
     networks: [database]
     mem_limit: 256m
 
+  # Commands that need more than the container of the server has, such as files
+  # to attach: "docker compose run --rm cli note post ...". Neither the port
+  # nor the address of the server is in its way.
+  cli:
+    <<: *mikao
+    profiles: [cli]
+    environment:
+      <<: *database
+      MIKAO_ORIGIN: https://${MIKAO_DOMAIN:?run init.sh first}
+      MIKAO_REDIS_URL: redis://redis:6379
+      MIKAO_KEY_FILE: /keys/mikao.key
+    secrets: [database-password]
+    volumes:
+      - type: bind
+        source: ${MIKAO_DIR:?run init.sh first}/secrets/key
+        target: /keys
+        read_only: true
+        bind: {create_host_path: false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks: [outside, database, cache]
+    mem_limit: 256m
+
   renderer:
     <<: *hardening
     image: ${MIKAO_IMAGE:-mikao}-renderer

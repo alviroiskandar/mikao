@@ -41,7 +41,7 @@ func userOfAccountCommand(flags *accountFlags, use, short string, run func(*cobr
 			if err != nil {
 				return err
 			}
-			return run(cmd, s, c, name)
+			return errorOf(c, run(cmd, s, c, name))
 		}),
 	}
 }
@@ -206,7 +206,7 @@ func followRequestsListCommand(flags *accountFlags) *cobra.Command {
 			}
 			page, err := s.ReadFollowRequests(cmd.Context(), s.actor, c.ID, request)
 			if err != nil {
-				return err
+				return errorOf(c, err)
 			}
 			shown := api.NewPage(page, api.NewFollowRequest)
 			rows := [][]string{{"USER", "NAME"}}

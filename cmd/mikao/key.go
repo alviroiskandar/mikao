@@ -96,6 +96,13 @@ func keyRotateCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			// The rest is done, but whoever goes on as after a success could
+			// delete a key that a backup or a copy still needs.
+			for _, key := range keys {
+				if keyState(key) == "missing" {
+					return fmt.Errorf(`the key file lacks the key %s, so what needs it was left out; the rest is encrypted with the first key, and "mikao key list" shows all`, key.ID)
+				}
+			}
 			for _, key := range keys {
 				if keyState(key) == "unused" {
 					_, _ = fmt.Fprintf(cmd.ErrOrStderr(),

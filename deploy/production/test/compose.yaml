@@ -5,3 +5,7 @@ services:
     environment:
       # The fake server, which test.py starts beside the stack.
       MIKAO_DEV_MISSKEY_HOSTS: misskey.example:3000
+  # As anybody has to who gives mikao variables of their own.
+  cli:
+    environment:
+      MIKAO_DEV_MISSKEY_HOSTS: misskey.example:3000
