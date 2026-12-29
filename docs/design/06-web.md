@@ -316,7 +316,19 @@ zoomed, and the dialog says with which keys it is operated.
 replies and quotes, below the note. Its data comes from `ReadComposer`,
 which reads the other note again. Its heading and its button name the
 account that posts, and it says to whom a reply goes. It offers only the
-visibilities that the service allows, and begins with the widest of them.
+visibilities that the service allows, and begins with the widest of them, or
+with what the account has set on its server if that is narrower.
+
+With an account on a Mastodon server, by its `can`:
+
+- It lists whom mikao will name in a reply, whoever can see that, and to whom a
+  private mention goes. Each name can be removed. It says that the author of a
+  quoted post can read the quote.
+- It counts as the server does (`length.ts`), with the names in front.
+- It shows the language of the post, has one mark for all files, and offers for
+  polls only the ends that the server allows.
+- With files, it says until when the post can be scheduled. It names those of an
+  old draft that the server must have deleted by now.
 
 Each request that makes a note has the `key` of its draft
 ([section 5](05-misskey-access.md)).

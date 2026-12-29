@@ -27,6 +27,11 @@ A post is in one of these states:
 - What the server would refuse is refused when the post is scheduled or
   changed, such as a text that is too long. It is checked again before the
   post is sent.
+- With files, a post of a Mastodon account can be scheduled for 23 hours after
+  their upload at most, as the server deletes them after a day
+  ([decision](decisions/2026-12-29-files-of-scheduled-posts.md)).
+- A post of a Mastodon account that comes without a language gets the one that
+  the account has set now, if the server answers, and not the one of its time.
 
 ## Sending once
 
@@ -37,7 +42,8 @@ them may run, and each may end at any moment.
    owner notices nothing.
 2. It reads what it takes to send it: the limits of the server, whether it
    can keep a note to itself if this one is to stay there, and the note that
-   it replies to or quotes.
+   it replies to or quotes. For a Mastodon server these are also the names of
+   the recipients and whether the files are still there.
 3. One transaction locks the owner, the connection and the post. It looks
    whether the owner is enabled, the connection can be used and still has
    the same key, and the reservation stands. Then it writes `sending`.
@@ -61,7 +67,8 @@ but only as long as the owner has not decided. It cannot make it `pending`.
 What is left: if a process stands still for more than two minutes between
 the last look at the clock and the first byte to the server, and the owner
 says meanwhile that the post was not posted, it is posted twice. Only
-Misskey could prevent that.
+the server could prevent that. Misskey does not; a Mastodon server is given the
+same key again for the same content, and recognizes it for an hour.
 
 The scheduler acts as the owner of the post, through `useConnection` like
 everything else. So it may do nothing that the owner may not.
@@ -75,6 +82,7 @@ both scheduled and posted.
 | What happens                                | The post                      |
 |---------------------------------------------|-------------------------------|
 | The server cannot be reached, or fails before the post is sent | is tried again after 30 seconds, then after twice as long each time, up to 10 minutes |
+| A Mastodon server still works on a file     | is tried again in the same way |
 | The server does not allow so many (429)     | waits as long as the server says, and so do the others of the account |
 | The connection or its owner is disabled, or the key is refused | waits until that is repaired |
 | Any of these lasts for more than an hour    | fails                         |
