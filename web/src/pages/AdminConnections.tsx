@@ -1,3 +1,4 @@
+import { ChevronRight, Power, Unplug, UsersRound } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { send } from "../api";
@@ -8,6 +9,8 @@ import type {
   AdminConnections as Data,
   ManagedConnection,
 } from "../pagedata.gen";
+import { State } from "../State";
+import { Table } from "../Table";
 import { Time } from "../Time";
 import { Unrevoked } from "../Unrevoked";
 
@@ -38,53 +41,52 @@ export function AdminConnections({ data }: { data: Data }) {
       </p>
       {owner && (
         <p>
-          <Link href="/admin/connections">Connections of all users</Link>
+          <Link className="button" href="/admin/connections">
+            <UsersRound />
+            Connections of all users
+          </Link>
         </p>
       )}
       <div role="status">{notice}</div>
       {connections.length === 0 ? (
         <p>There are none here.</p>
       ) : (
-        <div className="table">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">User</th>
-                <th scope="col">Account</th>
-                <th scope="col">State</th>
-                <th scope="col">Connected</th>
-                <th scope="col">Checked</th>
-                <th scope="col">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {connections.map((connection) => (
-                <tr key={connection.id}>
-                  <td>{connection.owner}</td>
-                  <td>{connection.account}</td>
-                  <td>{describe(connection)}</td>
-                  <td>
-                    <Time value={connection.createdAt} />
-                  </td>
-                  <td>
-                    <Time value={connection.checkedAt} />
-                  </td>
-                  <td>
-                    {connection.own ? (
-                      <Link href="/settings/connections">Your own</Link>
-                    ) : (
-                      <Actions connection={connection} tell={tell} />
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table
+          columns={[
+            "Account",
+            "User",
+            "State",
+            "Connected",
+            "Checked",
+            "Actions",
+          ]}
+          rows={connections.map((connection) => ({
+            key: connection.id,
+            cells: [
+              <strong key="account">{connection.account}</strong>,
+              connection.owner,
+              <State key="state" good={connection.state === "active"}>
+                {describe(connection)}
+              </State>,
+              <Time key="connected" value={connection.createdAt} />,
+              <Time key="checked" value={connection.checkedAt} />,
+              connection.own ? (
+                <Link key="own" href="/settings/connections">
+                  Your own
+                </Link>
+              ) : (
+                <Actions key="actions" connection={connection} tell={tell} />
+              ),
+            ],
+          }))}
+        />
       )}
       {next !== null && (
         <p>
-          <Link href={`/admin/connections?${following}`}>More connections</Link>
+          <Link className="button" href={`/admin/connections?${following}`}>
+            More connections
+            <ChevronRight />
+          </Link>
         </p>
       )}
     </>
@@ -117,6 +119,7 @@ function Actions({
             tell(`${what} is no longer disabled by an administrator.`);
           }}
         >
+          <Power />
           Enable
         </ActionButton>
       ) : (
@@ -127,11 +130,14 @@ function Actions({
             tell(`${what} is disabled.`);
           }}
         >
+          <Power />
           Disable
         </ActionButton>
       )}
       <ConfirmButton
         label="Remove"
+        icon={<Unplug />}
+        destroys
         question={`Remove ${what}?`}
         action={async () => {
           const gone = await send<Removed>("DELETE", path);

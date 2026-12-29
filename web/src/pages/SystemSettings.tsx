@@ -1,3 +1,4 @@
+import { Save } from "lucide-react";
 import { useState } from "react";
 
 import { ApiError, send } from "../api";
@@ -41,6 +42,7 @@ function SettingForm({ setting }: { setting: Setting }) {
       <h2>{setting.title}</h2>
       <Form
         label="Save"
+        icon={<Save />}
         submit={async (values) => {
           setState("editing");
           try {

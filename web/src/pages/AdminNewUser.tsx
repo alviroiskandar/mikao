@@ -1,3 +1,4 @@
+import { UserRound, UserRoundPlus } from "lucide-react";
 import { send } from "../api";
 import { Field, Form, RoleField } from "../Form";
 import { GeneratedPassword, type UserWithPassword } from "../GeneratedPassword";
@@ -18,7 +19,8 @@ export function AdminNewUser({ data }: { data: Data }) {
           <p>{created.name} is created.</p>
           <GeneratedPassword {...created} />
           <p>
-            <Link href={`/admin/users/${created.id}`}>
+            <Link className="button" href={`/admin/users/${created.id}`}>
+              <UserRound />
               Go to {created.name}
             </Link>
           </p>
@@ -27,6 +29,7 @@ export function AdminNewUser({ data }: { data: Data }) {
       {!created && (
         <Form
           label="Create user"
+          icon={<UserRoundPlus />}
           submit={async (values) =>
             setCreated(
               await send<UserWithPassword>("POST", "/admin/users", {

@@ -1,3 +1,4 @@
+import { House, Plug } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { accountPath } from "../accounts";
@@ -120,7 +121,10 @@ export function MiAuthReturn({ data }: { data: Data }) {
             Your server has sent you back. The account that you chose there will
             be connected to <strong>{data.user}</strong> on mikao.
           </p>
-          <ActionButton action={complete}>Connect the account</ActionButton>
+          <ActionButton className="main-button" action={complete}>
+            <Plug />
+            Connect the account
+          </ActionButton>
         </>
       )}
       {approval && !failure && !data.user && (
@@ -140,7 +144,10 @@ export function MiAuthReturn({ data }: { data: Data }) {
       )}
       {(approval === null || failure) && (
         <p>
-          <Link href="/settings/connections">Go to your connections</Link>
+          <Link className="button" href="/settings/connections">
+            <Plug />
+            Go to your connections
+          </Link>
         </p>
       )}
     </>
@@ -153,16 +160,19 @@ function Connected({ result }: { result: Result }) {
       <h1>{result.account} is connected</h1>
       <PermissionProblems {...result.permissions} />
       {!result.oldKeyRevoked && <Unrevoked connection={result} />}
-      <ul>
-        <li>
-          <Link href={`${accountPath({ address: result.account })}/home`}>
-            Open the account
-          </Link>
-        </li>
-        <li>
-          <Link href="/settings/connections">Go to your connections</Link>
-        </li>
-      </ul>
+      <p className="actions">
+        <Link
+          className="button main-button"
+          href={`${accountPath({ address: result.account })}/home`}
+        >
+          <House />
+          Open the account
+        </Link>
+        <Link className="button" href="/settings/connections">
+          <Plug />
+          Go to your connections
+        </Link>
+      </p>
     </>
   );
 }

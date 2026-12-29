@@ -1,3 +1,15 @@
+import {
+  KeyRound,
+  Pencil,
+  Plug,
+  Power,
+  RotateCcw,
+  Save,
+  ShieldCheck,
+  Trash2,
+  UserRoundCog,
+  UsersRound,
+} from "lucide-react";
 import { useRef, useState } from "react";
 
 import { send } from "../api";
@@ -36,12 +48,14 @@ export function AdminUser({ data }: { data: Data }) {
       {manage && (
         <p>
           <Link
+            className="button"
             href={
               self
                 ? "/settings/connections"
                 : `/admin/connections?owner=${user.id}`
             }
           >
+            <Plug />
             Connected accounts
           </Link>
         </p>
@@ -80,9 +94,13 @@ function Rename({ data }: { data: Data }) {
   const [renamed, setRenamed] = useState(false);
   return (
     <section>
-      <h2>Name</h2>
+      <h2>
+        <Pencil />
+        Name
+      </h2>
       <Form
         label="Rename"
+        icon={<Save />}
         submit={async (values) => {
           setRenamed(false);
           await send("PUT", `${pathOf(data)}/name`, {
@@ -114,7 +132,10 @@ function ChangeRole({ data }: { data: Data }) {
     chosen !== undefined && roles.includes(chosen) ? chosen : roles[0];
   return (
     <section>
-      <h2>Role</h2>
+      <h2>
+        <UserRoundCog />
+        Role
+      </h2>
       <div className="actions">
         <RoleField
           label="New role"
@@ -124,6 +145,7 @@ function ChangeRole({ data }: { data: Data }) {
         />
         <ConfirmButton
           label="Change role"
+          icon={<Save />}
           question={`Change the role of ${user.name}?`}
           action={() => send("PUT", `${pathOf(data)}/role`, { role })}
           done={ended}
@@ -144,9 +166,13 @@ function ResetPassword({ data }: { data: Data }) {
   const [answer, setAnswer] = useSecret<UserWithPassword>();
   return (
     <section>
-      <h2>Password</h2>
+      <h2>
+        <KeyRound />
+        Password
+      </h2>
       <ConfirmButton
         label="Reset password"
+        icon={<RotateCcw />}
         question={`Reset the password of ${name}?`}
         action={async () =>
           setAnswer(
@@ -178,9 +204,14 @@ function DisableTotp({ data }: { data: Data }) {
   const { reload } = useNavigate();
   return (
     <section>
-      <h2>Second login step</h2>
+      <h2>
+        <ShieldCheck />
+        Second login step
+      </h2>
       <ConfirmButton
         label="Turn off"
+        icon={<Power />}
+        destroys
         question={`Turn the second login step of ${name} off?`}
         action={() => send("POST", `${pathOf(data)}/disable-totp`)}
         done={reload}
@@ -200,24 +231,25 @@ const focus = (element: HTMLElement | null) => element?.focus();
 /** Takes the place of a deleted user whose access tokens may still work. */
 function Unrevoked({ name, accounts }: { name: string; accounts: string[] }) {
   return (
-    <>
-      <section ref={focus} tabIndex={-1} aria-labelledby="unrevoked">
-        <h1 id="unrevoked">{name} is deleted</h1>
-        <p>
-          These accounts were connected, and mikao could not revoke their access
-          tokens. They may still be valid. Their user can revoke them in the
-          settings of the servers.
-        </p>
-        <ul>
-          {accounts.map((account) => (
-            <li key={account}>{account}</li>
-          ))}
-        </ul>
-        <p>
-          <Link href="/admin/users">Go to the list of users</Link>
-        </p>
-      </section>
-    </>
+    <section ref={focus} tabIndex={-1} aria-labelledby="unrevoked">
+      <h1 id="unrevoked">{name} is deleted</h1>
+      <p>
+        These accounts were connected, and mikao could not revoke their access
+        tokens. They may still be valid. Their user can revoke them in the
+        settings of the servers.
+      </p>
+      <ul>
+        {accounts.map((account) => (
+          <li key={account}>{account}</li>
+        ))}
+      </ul>
+      <p>
+        <Link className="button" href="/admin/users">
+          <UsersRound />
+          Go to the list of users
+        </Link>
+      </p>
+    </section>
   );
 }
 
@@ -234,7 +266,10 @@ function Access({ data, left }: AccessProps) {
   const ended = useSessionsEnded(data);
   return (
     <section>
-      <h2>Access</h2>
+      <h2>
+        <Power />
+        Access
+      </h2>
       <div className="actions">
         {user.disabled ? (
           <ActionButton
@@ -243,11 +278,13 @@ function Access({ data, left }: AccessProps) {
               reload();
             }}
           >
+            <Power />
             Enable
           </ActionButton>
         ) : (
           <ConfirmButton
             label="Disable"
+            icon={<Power />}
             question={`Disable ${user.name}?`}
             action={() => send("POST", `${pathOf(data)}/disable`)}
             done={ended}
@@ -261,6 +298,8 @@ function Access({ data, left }: AccessProps) {
         )}
         <ConfirmButton
           label="Delete"
+          icon={<Trash2 />}
+          destroys
           question={`Delete ${user.name} for good?`}
           action={async () => {
             const answer = await send<
