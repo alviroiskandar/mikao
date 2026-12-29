@@ -110,6 +110,26 @@ test("a formula, whose script loads only with the first one", async ({
   expect(serious(problems)).toEqual([]);
 });
 
+test("a formula shows its source if the script for it does not load", async ({
+  page,
+  misskeys: [server],
+}) => {
+  const [account] = (await start(page, server)) as [Account];
+  await server.addNotes({
+    by: "uma",
+    onlyFor: account.username,
+    text: String.raw`So \(\frac{a}{b}\) is it.`,
+  });
+  await page.route(/latex-.*\.js/, (route) => route.abort());
+  await page.goto(`${account.base}/home`);
+  const note = page.locator("[data-anchor]").filter({ hasText: "is it." });
+  await expect(note).toContainText(String.raw`So \frac{a}{b} is it.`);
+  await expect(note.locator("math")).toHaveCount(0);
+  // The page works all the same.
+  await note.getByRole("button", { name: "React" }).click();
+  await expect(note.getByLabel("Search")).toBeVisible();
+});
+
 test("two accounts in two tabs post separately", async ({
   page,
   context,
