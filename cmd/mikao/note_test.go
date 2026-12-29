@@ -113,7 +113,7 @@ Replies:
     The uma (@uma), TIME, public
         ID: n5
         quote
-        Renote of:
+        Quotes:
             The vic (@vic), TIME, public
                 ID: n2
                 Replies to: n1 by @uma: first ...
