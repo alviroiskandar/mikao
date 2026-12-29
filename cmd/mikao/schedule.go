@@ -45,9 +45,9 @@ func scheduledCommand(cmd *cobra.Command, account *accountFlags, run func(*cobra
 		}
 		p, done, err := run(cmd, s, c, id, args[1:])
 		if err != nil {
-			return fmt.Errorf("%s: %w", c.Address(), err)
+			return aboutAccount(c, err)
 		}
-		return presentScheduled(cmd, done, api.NewScheduledPost(c, p))
+		return presentScheduled(cmd, c, done, p)
 	})
 	return cmd
 }
@@ -69,7 +69,7 @@ func scheduleListCommand(account *accountFlags) *cobra.Command {
 			list := api.NewScheduledPosts(c, found)
 			rows := [][]string{{"TIME", "STATE", "ID", "TEXT"}}
 			for _, p := range append(list.Waiting, list.Posted...) {
-				about := "note " + p.NoteID
+				about := c.Abilities().Words.Say("note ") + p.NoteID
 				if p.Post != nil {
 					about = excerpt(api.Note{Text: p.Post.Text, CW: optional(p.Post.CW)})
 				} else if p.NoteID == "" {
@@ -105,6 +105,9 @@ const scheduleWriteHelp = `
 
 The text is an argument, or "-" to read it from standard input. Files are
 uploaded now.
+
+A Mastodon server deletes a file after a day if no post has it, so a post with
+files cannot be scheduled there for more than 23 hours from now.
 
 ` + timeHelp
 
@@ -143,7 +146,7 @@ func schedulePostCommand(account *accountFlags) *cobra.Command {
 		Long:  "Schedule a note of an account." + scheduleWriteHelp,
 		Args:  cobra.MaximumNArgs(1),
 	}
-	flags := addPostFlags(cmd, "default public")
+	flags := addPostFlags(cmd, newNotes)
 	flags.later = addTimeFlag(cmd)
 	addPostRun(cmd, account, flags)
 	return cmd
@@ -187,7 +190,7 @@ empty --cw removes the content warning.
 	changes := addPostFlags(cmd, "default as it is")
 	newTime := addTimeFlag(cmd)
 	var noFiles, noPoll, alone bool
-	cmd.Flags().BoolVar(&noFiles, "no-files", false, "remove the files from the post; they stay in the drive of the account")
+	cmd.Flags().BoolVar(&noFiles, "no-files", false, "remove the files from the post; on Misskey they stay in the drive of the account")
 	cmd.Flags().BoolVar(&noPoll, "no-poll", false, "remove the poll")
 	cmd.Flags().BoolVar(&alone, "no-reply", false, "make a reply or a quote a note of its own, as when the other note is gone")
 	cmd.MarkFlagsMutuallyExclusive("no-files", "file")
@@ -224,7 +227,7 @@ empty --cw removes the content warning.
 		if is("visibility") {
 			post.Visibility = misskey.Visibility(changes.visibility)
 		}
-		if is("to") || post.Visibility != misskey.VisibilitySpecified {
+		if is("to") || post.Visibility != misskey.VisibilitySpecified && !c.Abilities().NamesRecipients {
 			post.RecipientIDs, names.Recipients = nil, nil
 		}
 		if is("local-only") {
@@ -248,7 +251,7 @@ empty --cw removes the content warning.
 		}
 		p, err := s.EditScheduled(cmd.Context(), s.actor, c.ID, id, now.Version, at, changes.content())
 		if err != nil {
-			return fail(fmt.Errorf("%w%s", err, uploaded(len(changes.files))))
+			return fail(fmt.Errorf("%w%s", err, uploaded(c, len(changes.files))))
 		}
 		return p, "Changed as " + c.Address(), nil
 	})
@@ -312,8 +315,9 @@ or now if that is over: if the note was there after all, it is there twice.
 	})
 }
 
-func presentScheduled(cmd *cobra.Command, done string, p api.ScheduledPost) error {
-	var text noteText
+func presentScheduled(cmd *cobra.Command, c service.Connection, done string, scheduled service.ScheduledPost) error {
+	p := api.NewScheduledPost(c, scheduled)
+	text := noteText{words: c.Abilities().Words}
 	text.line(done + ":")
 	text.indented(func() { text.scheduled(p) })
 	return presentText(cmd, p, text.String())
@@ -333,12 +337,12 @@ func (t *noteText) scheduled(p api.ScheduledPost) {
 		t.line(`It may have been posted or not. Look for it, then use "mikao schedule resolve".`)
 	}
 	if p.NoteID != "" {
-		t.line("Note: " + p.NoteID)
+		t.line(t.words.Say("Note: ") + p.NoteID)
 	}
 	if p.Post == nil {
 		return
 	}
-	about := string(p.Post.Visibility)
+	about := t.words.Visibility(p.Post.Visibility)
 	if p.Post.LocalOnly {
 		about += ", local only"
 	}
@@ -354,6 +358,12 @@ func (t *noteText) scheduled(p api.ScheduledPost) {
 	}
 	if p.Post.CW != "" {
 		t.line("Content warning: " + p.Post.CW)
+	}
+	if p.Post.Language != "" {
+		t.line("Language: " + p.Post.Language)
+	}
+	if p.Post.Sensitive {
+		t.line("Its files are sensitive.")
 	}
 	for _, f := range p.Files {
 		text := "File: " + f.Name

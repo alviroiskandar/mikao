@@ -154,6 +154,20 @@ func (s *Service) ReadPostRules(ctx context.Context, actor Actor, id uuid.UUID) 
 	return rules, err
 }
 
+// ReadPostDefaults returns only the settings of an account for new notes. For
+// Misskey, it asks no server.
+func (s *Service) ReadPostDefaults(ctx context.Context, actor Actor, id uuid.UUID) (PostDefaults, error) {
+	var defaults PostDefaults
+	err := s.useConnection(ctx, actor, id, ActionConnectionReadNote, func(ctx context.Context, a *activeAccount) (err error) {
+		if err := a.mayWrite(); err != nil {
+			return err
+		}
+		defaults, err = a.PostDefaults(ctx)
+		return err
+	})
+	return defaults, err
+}
+
 func (a *activeAccount) rules(ctx context.Context) (PostRules, error) {
 	var rules PostRules
 	limits, local := make(chan Limits, 1), make(chan LocalNotes, 1)

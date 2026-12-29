@@ -188,9 +188,8 @@ The server then shows a code; paste it.
 
 ```console
 $ mikao account add mastodon.example --owner alice
-With accounts on Mastodon servers, mikao can read, follow and show notifications,
-but not post so far. The server's page asks for write access to posts all the
-same: marking notifications as read belongs to that there.
+With accounts on Mastodon servers, mikao can do nearly all that it can do with
+Misskey accounts, but notes and notifications cannot be followed as they come.
 Open this page in a browser, log in as the account and approve mikao:
 
   https://mastodon.example/oauth/authorize?client_id=...
@@ -231,7 +230,7 @@ Account:    alice@mastodon.example
 Name:
 Owner:      alice
 State:      active
-Lacks:      read:notifications write:notifications write:following
+Lacks:      write:notes write:drive write:reactions write:votes
             "mikao account set-key" asks the server for that; the connection stays as it is
 Connected:  2026-12-29 02:35:13 +00:00
 Checked:    2026-12-29 02:35:13 +00:00
@@ -280,16 +279,14 @@ The ID of the connection works in place of the address, and needs no
 
 ## What does not work with Mastodon accounts
 
-mikao reads with these accounts, shows notifications and follows. These
-end with the exit code 4 and ask the server nothing:
+- `--follow` ends with the exit code 4 and asks the server nothing.
+- `note react` takes a heart only, which makes the post a favourite.
+- `--local-only` is refused: no post stays on its server.
 
-- `note post`, `reply`, `quote`, `renote`, `delete`, `react`, `unreact`
-  and `vote`
-- all of `mikao schedule`
-- `--follow`
+[Writing](notes.md#with-mastodon-accounts) also differs in some ways.
 
 ```console
-$ mikao note post "Hello" --account alice@mastodon.example
+$ mikao timeline home --follow --account alice@mastodon.example
 mikao: alice@mastodon.example: mikao cannot do this yet with accounts on this server
 ```
 
