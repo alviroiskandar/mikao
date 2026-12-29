@@ -23,6 +23,15 @@ use them.
     - [`mikao completion fish`](#mikao-completion-fish): Generate the autocompletion script for fish
     - [`mikao completion powershell`](#mikao-completion-powershell): Generate the autocompletion script for powershell
     - [`mikao completion zsh`](#mikao-completion-zsh): Generate the autocompletion script for zsh
+  - [`mikao crosspost`](#mikao-crosspost): Post the same note with several accounts, now or later
+    - [`mikao crosspost cancel`](#mikao-crosspost-cancel): Cancel posts that were scheduled together
+    - [`mikao crosspost edit`](#mikao-crosspost-edit): Change posts that were scheduled together
+    - [`mikao crosspost post`](#mikao-crosspost-post): Post a note with several accounts, or schedule it with --at
+    - [`mikao crosspost sets`](#mikao-crosspost-sets): Save choices of accounts to post with
+      - [`mikao crosspost sets change`](#mikao-crosspost-sets-change): Give a saved choice another name or other accounts
+      - [`mikao crosspost sets delete`](#mikao-crosspost-sets-delete): Delete a saved choice; the accounts stay
+      - [`mikao crosspost sets list`](#mikao-crosspost-sets-list): List the saved choices of a user
+      - [`mikao crosspost sets save`](#mikao-crosspost-sets-save): Save a choice of accounts under a name
   - [`mikao follow`](#mikao-follow): Follow a user, or ask to if they approve their followers
   - [`mikao follow-requests`](#mikao-follow-requests): Answer those who ask to follow an account
     - [`mikao follow-requests accept`](#mikao-follow-requests-accept): Let a user follow the account
@@ -97,6 +106,7 @@ Exit codes:
   4    refused, such as a name that is taken; nothing was changed
   5    a server gave no clear answer: it may have been done or not
   6    done, but the result could not be printed
+  7    done with some of several accounts, and surely not with the others
   130  interrupted; a change may have been made
 
 Usage:
@@ -107,6 +117,7 @@ Available Commands:
   audit           Read the audit log
   bootstrap       Create the first superadmin
   completion      Generate the autocompletion script for the specified shell
+  crosspost       Post the same note with several accounts, now or later
   follow          Follow a user, or ask to if they approve their followers
   follow-requests Answer those who ask to follow an account
   healthcheck     Ask the web server at MIKAO_LISTEN whether it answers
@@ -514,6 +525,222 @@ Usage:
 Flags:
   -h, --help              help for zsh
       --no-descriptions   disable completion descriptions
+```
+
+### mikao crosspost
+
+```text
+Post the same note with several accounts, now or later
+
+Usage:
+  mikao crosspost [flags]
+  mikao crosspost [command]
+
+Available Commands:
+  cancel      Cancel posts that were scheduled together
+  edit        Change posts that were scheduled together
+  post        Post a note with several accounts, or schedule it with --at
+  sets        Save choices of accounts to post with
+
+Flags:
+  -h, --help   help for crosspost
+      --json   print JSON for programs
+
+Use "mikao crosspost [command] --help" for more information about a command.
+```
+
+#### mikao crosspost cancel
+
+```text
+Cancel posts that were scheduled together, and delete their texts. Name one of
+them with its account. Those that still wait or have failed are cancelled, also
+if it is too late for others; the output says which. The exit code is 7 then. It
+asks first; without a terminal it needs --yes.
+
+Usage:
+  mikao crosspost cancel <id> --account <account> [flags]
+
+Flags:
+      --account string   the account to use, as <user>@<host> or by the id of the connection
+  -h, --help             help for cancel
+      --owner string     the user whose connection it is, by name or id, if several have connected the account
+      --yes              do not ask
+
+Global Flags:
+      --json   print JSON for programs
+```
+
+#### mikao crosspost edit
+
+```text
+Change posts that were scheduled together, all of them or none. Name one of them
+with its account. What is not named stays as it is, and so do the files and the
+texts that accounts have of their own.
+
+If one of them was posted already, or is being sent, nothing is changed. With
+--rest, those are left out and the others are changed.
+
+A time is written as 2026-12-31T18:00+09:00, with the offset from UTC at its end,
+or Z for UTC. Without an offset, the time zone of the system counts, which in a
+container is mostly UTC; the command says how it took the time.
+
+Usage:
+  mikao crosspost edit <id> [text] --account <account> [flags]
+
+Flags:
+      --account string       the account to use, as <user>@<host> or by the id of the connection
+      --at string            when to post it, such as 2026-12-31T18:00+09:00
+      --choice stringArray   a choice of a poll; repeat it for each
+      --cw string            a content warning, behind which the rest is hidden
+  -h, --help                 help for edit
+      --multiple             let everybody vote for several choices
+      --no-poll              remove the poll
+      --open-for duration    end the poll after this time, such as 24h (default no end)
+      --owner string         the user whose connection it is, by name or id, if several have connected the account
+      --rest                 leave out those that cannot be changed any more
+      --text stringArray     a text for one account in place of the common one, as <user>@<host>=<text>; can be repeated
+      --visibility string    who can see it: public, home or followers (default as it is)
+
+Global Flags:
+      --json   print JSON for programs
+```
+
+#### mikao crosspost post
+
+```text
+Post a note with several accounts of one user, at once or with --at at a time.
+
+The text is an argument, or "-" to read it from standard input. Names of users
+need their server, as in @bob@misskey.example, if the accounts are on several
+servers. Files are uploaded once for each account. With --at, all posts are
+scheduled or none is.
+
+Nothing is sent before each account has been checked. After that, one server can
+still refuse what others have posted already. The output names every account with
+what became of it, and the exit code sums it up:
+  0  all accounts have posted
+  5  of one, it is not known: look before you try that one again
+  7  some have posted, and the others surely have not: run the command again
+     for those only
+With 2, 3 and 4, none has posted. Standard error says why, for each account.
+
+A time is written as 2026-12-31T18:00+09:00, with the offset from UTC at its end,
+or Z for UTC. Without an offset, the time zone of the system counts, which in a
+container is mostly UTC; the command says how it took the time.
+
+Usage:
+  mikao crosspost post [text] --account <account> --account <account> [flags]
+
+Flags:
+      --account stringArray       an account to use, as <user>@<host> or by the id of the connection; repeat it for each
+      --at string                 when to post it, such as 2026-12-31T18:00+09:00
+      --choice stringArray        a choice of a poll; repeat it for each
+      --cw string                 a content warning, behind which the rest is hidden
+      --description stringArray   describes a file; the first is for the first --file, and so on
+      --file stringArray          a file to attach; can be repeated
+  -h, --help                      help for post
+      --multiple                  let everybody vote for several choices
+      --open-for duration         end the poll after this time, such as 24h (default no end)
+      --owner string              the user whose connections they are, by name or id, if several have connected the accounts
+      --sensitive                 mark the files as sensitive
+      --set string                the accounts of a choice that "mikao crosspost sets save" has saved
+      --text stringArray          a text for one account in place of the common one, as <user>@<host>=<text>; can be repeated
+      --visibility string         who can see it: public, home or followers (default public)
+
+Global Flags:
+      --json   print JSON for programs
+```
+
+#### mikao crosspost sets
+
+```text
+Save choices of accounts to post with
+
+Usage:
+  mikao crosspost sets [flags]
+  mikao crosspost sets [command]
+
+Available Commands:
+  change      Give a saved choice another name or other accounts
+  delete      Delete a saved choice; the accounts stay
+  list        List the saved choices of a user
+  save        Save a choice of accounts under a name
+
+Flags:
+  -h, --help   help for sets
+
+Global Flags:
+      --json   print JSON for programs
+
+Use "mikao crosspost sets [command] --help" for more information about a command.
+```
+
+#### mikao crosspost sets change
+
+```text
+Give a saved choice another name with --name, or other accounts with --account,
+which replace all that it has.
+
+Usage:
+  mikao crosspost sets change <name> [flags]
+
+Flags:
+      --account stringArray   an account to use, as <user>@<host> or by the id of the connection; repeat it for each
+  -h, --help                  help for change
+      --name string           the new name
+      --owner string          the user whose connections they are, by name or id, if several have connected the accounts
+
+Global Flags:
+      --json   print JSON for programs
+```
+
+#### mikao crosspost sets delete
+
+```text
+Delete a saved choice; the accounts stay
+
+Usage:
+  mikao crosspost sets delete <name> [flags]
+
+Flags:
+  -h, --help           help for delete
+      --owner string   the user whose choice it is, by name or id, if several have one with this name
+
+Global Flags:
+      --json   print JSON for programs
+```
+
+#### mikao crosspost sets list
+
+```text
+List the saved choices of a user
+
+Usage:
+  mikao crosspost sets list --owner <user> [flags]
+
+Flags:
+  -h, --help           help for list
+      --owner string   the user, by name or id
+
+Global Flags:
+      --json   print JSON for programs
+```
+
+#### mikao crosspost sets save
+
+```text
+Save a choice of accounts under a name
+
+Usage:
+  mikao crosspost sets save <name> --account <account> [flags]
+
+Flags:
+      --account stringArray   an account to use, as <user>@<host> or by the id of the connection; repeat it for each
+  -h, --help                  help for save
+      --owner string          the user whose connections they are, by name or id, if several have connected the accounts
+
+Global Flags:
+      --json   print JSON for programs
 ```
 
 ### mikao follow

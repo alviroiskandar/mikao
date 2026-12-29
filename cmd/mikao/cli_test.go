@@ -75,7 +75,9 @@ func runCommand(t *testing.T, code int, stdin string, args ...string) (out, errO
 	if (code == exitOK) == strings.HasPrefix(e.String(), "mikao: ") {
 		t.Errorf("%q: exit code %d with the messages %q", args, code, e.String())
 	}
-	if code != exitOK && o.Len() > 0 {
+	// What several accounts did is a result, also if some of them did not.
+	partly := code == exitPartly || code == exitUnknown && args[0] == "crosspost"
+	if code != exitOK && !partly && o.Len() > 0 {
 		t.Errorf("%q: failed but printed %q", args, o.String())
 	}
 	return o.String(), e.String()

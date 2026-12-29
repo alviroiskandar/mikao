@@ -72,7 +72,8 @@ func checkArguments(args []string) error {
 	if !cmd.HasParent() {
 		return errors.New("there is no command")
 	}
-	if account := cmd.Flag("account"); account != nil && !account.Changed {
+	set := cmd.Flag("set") // It names accounts too.
+	if account := cmd.Flag("account"); account != nil && !account.Changed && (set == nil || !set.Changed) {
 		return errors.New("--account is missing")
 	}
 	return errors.Join(cmd.ValidateArgs(cmd.Flags().Args()), cmd.ValidateFlagGroups())
