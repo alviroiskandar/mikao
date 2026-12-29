@@ -52,6 +52,21 @@ func (c *accountCLI) follow(args ...string) *following {
 	return f
 }
 
+// ready waits until so many commands know what was there before them, which
+// they do not tell. They look twice: at first, and once their stream is live.
+func (c *accountCLI) ready(endpoint string, commands int) {
+	c.t.Helper()
+	looked := 0
+	c.wait("the first looks", func() bool {
+		for _, call := range c.server.Calls() {
+			if call == endpoint {
+				looked++
+			}
+		}
+		return looked >= 2*commands
+	})
+}
+
 func (c *accountCLI) wait(what string, done func() bool) {
 	c.t.Helper()
 	for end := time.Now().Add(30 * time.Second); !done(); time.Sleep(10 * time.Millisecond) {
@@ -81,7 +96,7 @@ func TestFollowTimelineCommand(t *testing.T) {
 	account := connection.Account
 	people := c.follow("timeline", "home", "--account", account)
 	programs := c.follow("timeline", "home", "--account", account, "--json")
-	c.wait("both", func() bool { _, channels := c.server.Watched(); return len(channels) == 4 })
+	c.ready("notes/timeline", 2)
 
 	ids := c.server.AddNotes(misskeytest.FakeNote{By: "uma", Text: "one\n<\x1b>"}, misskeytest.FakeNote{By: "uma", Text: "two"})
 	c.wait("the notes", func() bool {
@@ -139,6 +154,7 @@ func TestFollowNotificationsCommand(t *testing.T) {
 	connection, _ := c.connect("alice", c.server, "ali")
 	c.server.SetStreaming(true)
 	f := c.follow("notifications", "--account", connection.Account, "--json")
+	c.ready("i/notifications", 1)
 	id := c.server.Notify(misskeytest.FakeNotification{For: "ali", Type: "follow", By: "uma"})[0]
 	c.wait("the notification", func() bool { return strings.HasSuffix(f.out.String(), "}\n") })
 	if n := decode[api.Notification](t, f.out.String()); n.ID != id || c.server.Unread("ali") != 1 {
