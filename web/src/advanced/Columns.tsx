@@ -39,6 +39,8 @@ interface Held {
   host: HTMLElement;
   scroller: { current: HTMLElement | null };
   part: object;
+  /** Keeps the page that the column shows for others. */
+  keep: () => void;
 }
 
 /** For columns that get nothing by themselves. */
@@ -79,7 +81,12 @@ export function Columns({ data }: { data: Data }) {
     if (known) return known;
     const host = document.createElement("div");
     host.className = "column-host";
-    const made: Held = { host, scroller: { current: null }, part: {} };
+    const made: Held = {
+      host,
+      scroller: { current: null },
+      part: {},
+      keep() {},
+    };
     held.current.set(id, made);
     return made;
   }
@@ -138,6 +145,53 @@ export function Columns({ data }: { data: Data }) {
   const isFull = shown.length >= limits.columns;
   return (
     <>
+      {/* In front of the rest, so that these end while they are still in the
+          document, and can tell their places. */}
+      {ready &&
+        shown.map(({ column, account }) => {
+          const { id } = column;
+          const { host, scroller, part } = holdOf(id);
+          const stream = streams.get(account.id);
+          return createPortal(
+            <section
+              className="column-scroller"
+              // It takes the focus, so that keys scroll it.
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: see above
+              tabIndex={0}
+              aria-label="Content"
+              // Never a function: a new one each time would leave it empty while
+              // the page in it settles.
+              ref={scroller}
+            >
+              <ColumnBody
+                account={account}
+                paths={trails.pathsOf(column, account)}
+                on={ever.has(id)}
+                stream={stream ?? still}
+                isLive={stream !== undefined}
+                scroller={scroller}
+                part={part}
+                keeper={(keep) => {
+                  holdOf(id).keep = keep;
+                }}
+                loaded={(view) => loaded(id, view)}
+                go={(path) => trails.go(id, path)}
+                moved={(path) => {
+                  const page = columnFor(
+                    path.slice(accountPath(account).length),
+                  );
+                  // What the column is for is no step that one could go back.
+                  const isFirst = trails.pathsOf(column, account).length === 1;
+                  if (isFirst && page?.kind === "user") {
+                    arrange(setUser(id, page.user));
+                  } else trails.moved(id, path);
+                }}
+              />
+            </section>,
+            host,
+            id,
+          );
+        })}
       <h1 className="visually-hidden">Your columns</h1>
       <p role="status" className="visually-hidden">
         {said}
@@ -184,6 +238,7 @@ export function Columns({ data }: { data: Data }) {
                               }
                             : null
                         }
+                        keep={() => holdOf(id).keep()}
                         write={() => {
                           const path = `/a/${account.address}/compose`;
                           // One draft is not to be open twice.
@@ -279,48 +334,6 @@ export function Columns({ data }: { data: Data }) {
           arrange(edit, "The column was added.");
         }}
       />
-      {ready &&
-        shown.map(({ column, account }) => {
-          const { id } = column;
-          const { host, scroller, part } = holdOf(id);
-          const stream = streams.get(account.id);
-          return createPortal(
-            <section
-              className="column-scroller"
-              // It takes the focus, so that keys scroll it.
-              // biome-ignore lint/a11y/noNoninteractiveTabindex: see above
-              tabIndex={0}
-              aria-label="Content"
-              ref={(element) => {
-                scroller.current = element;
-              }}
-            >
-              <ColumnBody
-                account={account}
-                paths={trails.pathsOf(column, account)}
-                on={ever.has(id)}
-                stream={stream ?? still}
-                isLive={stream !== undefined}
-                scroller={scroller}
-                part={part}
-                loaded={(view) => loaded(id, view)}
-                go={(path) => trails.go(id, path)}
-                moved={(path) => {
-                  const page = columnFor(
-                    path.slice(accountPath(account).length),
-                  );
-                  // What the column is for is no step that one could go back.
-                  const isFirst = trails.pathsOf(column, account).length === 1;
-                  if (isFirst && page?.kind === "user") {
-                    arrange(setUser(id, page.user));
-                  } else trails.moved(id, path);
-                }}
-              />
-            </section>,
-            host,
-            id,
-          );
-        })}
     </>
   );
 }

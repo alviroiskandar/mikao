@@ -87,7 +87,7 @@ export function Notifications({ data }: { data: Data }) {
   useEffect(() => {
     latest.current = list;
   });
-  const { above, addAbove } = useAbove(newest);
+  const { above, addAbove, clearAbove } = useAbove(newest);
   /** Adds what came by itself, unless there is no room. */
   function addNew(edit: (list: NotificationList) => NotificationList) {
     const last = latest.current;
@@ -172,7 +172,10 @@ export function Notifications({ data }: { data: Data }) {
       return;
     }
     lacksSome.current = false;
-    if (kept.data !== data) setKept(listOf(data));
+    if (kept.data !== data) {
+      setKept(listOf(data));
+      clearAbove();
+    }
   }, [data]);
 
   /** Marks them, unless there are newer ones, which are shown then. */

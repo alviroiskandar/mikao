@@ -32,14 +32,16 @@ export function useUnsent(is: boolean) {
   }, [is, part]);
 }
 
+/** Whether something is unsent on the page, or in one part of it. */
+export const hasUnsent = (part?: object) =>
+  part === undefined ? unsent.size > 0 : [...unsent.values()].includes(part);
+
 /**
  * Asks before another page is shown in place of one with unsent text, or in
  * one part of it.
  */
 export const mayLeave = (part?: object) =>
-  (part === undefined
-    ? unsent.size === 0
-    : ![...unsent.values()].includes(part)) ||
+  !hasUnsent(part) ||
   confirm(
     "You have not posted what you wrote on this page. It is kept as a draft, but uploads that are running will be cancelled. Leave the page?",
   );

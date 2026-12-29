@@ -274,6 +274,17 @@ columns show, once a column is on the screen, for four at a time and two of each
 account: ten columns would otherwise ask ten times at once. A server that does not
 answer thus holds up the columns of its own account only.
 
+**Pages in memory.** `useColumnPage` does for a column what `useNavigation`
+does for a document, with the same `PageCache`: what was shown before shows at once
+and is asked for again. So columns and simple mode go on with each other's pages.
+Each column has its own copy of what the components keep. What is asked for again
+waits for its turn like the rest.
+
+**Logout.** When the browser hears that nobody is logged in any more, or somebody
+else, in whatever tab, all columns become empty and say so. One with unsent text
+stays, so that its author can copy it, but shows no other page. Their button loads
+the document, as only that finds out who is logged in now.
+
 **Links.** Those to pages of the same account open in the column, all others as
 a page of mikao. The address stays `/columns`; where one has gone is in the
 state of the history ([decision](decisions/2026-12-29-links-in-columns.md)).
@@ -283,8 +294,7 @@ several timelines. At most 8 accounts are live in a tab, those on the screen
 first, as a user may have 20 streams. The menu of a column keeps an account
 from being live, for its server shows it as online meanwhile, and several
 accounts that come and go together can be linked by that. Columns that are not
-live say so and have a button to look again; so do those of accounts on
-Mastodon servers.
+live look for new notes once a minute, like any page without a stream.
 
 **Notifications.** A column is on the screen while the reader looks at another
 one. So its notifications are marked as read only after they have clicked,

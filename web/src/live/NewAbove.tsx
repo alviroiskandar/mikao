@@ -1,15 +1,17 @@
 import { ArrowUp } from "lucide-react";
-import { type RefObject, useEffect, useState } from "react";
+import { type RefObject, useEffect } from "react";
 
+import { useKept } from "../kept";
 import { count } from "../notes/Poll";
 import { useScroller } from "../position";
 
 /**
  * Counts what was added above what the reader looks at. top is an element
  * at the beginning of the list: once it is on the screen, they have seen it.
+ * Until then it counts, also if they go to another page and come back.
  */
 export function useAbove(top: RefObject<Element | null>) {
-  const [above, setAbove] = useState(0);
+  const [above, setAbove] = useKept("above", 0);
   useEffect(() => {
     if (above === 0 || top.current === null) return;
     const observer = new IntersectionObserver((entries) => {
@@ -17,10 +19,12 @@ export function useAbove(top: RefObject<Element | null>) {
     });
     observer.observe(top.current);
     return () => observer.disconnect();
-  }, [above, top]);
+  }, [above, top, setAbove]);
   return {
     above,
     addAbove: (added: number) => setAbove((last) => last + added),
+    /** Another list has taken the place of the one that they were added to. */
+    clearAbove: () => setAbove(0),
   };
 }
 

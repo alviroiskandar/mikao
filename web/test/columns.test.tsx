@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { noteWith } from "../samples/notes";
 import { App } from "../src/App";
+import { limits } from "../src/cache";
 import { times } from "../src/live/stream";
 import type {
   Account,
@@ -14,7 +15,7 @@ import type {
   StreamMessage,
   View,
 } from "../src/pagedata.gen";
-import { accounts, noWriting, reader } from "./pages";
+import { accounts, limits as composerLimits, noWriting, reader } from "./pages";
 
 const alice = accounts[0] as Account;
 const bob: Account = { ...alice, id: "7", address: "bob@misskey.example" };
@@ -224,9 +225,7 @@ test("each column has the page, the address and the stream of its account", asyn
   expect(open()).toEqual(["1", "7"]);
   await act(async () => sockets[0]?.onopen?.());
   expect(sockets[0]?.sent[0]?.timelines.sort()).toEqual(["home", "local"]);
-  expect(at("d").textContent).toContain("No live updates");
-  expect(at("a").textContent).not.toContain("No live updates");
-  await click(button("d", "Look again"));
+  await click(button("d", "Look for posts"));
   expect(pagesAsked().at(-1)).toBe(`${pages}${carol.address}/home`);
 });
 
@@ -264,13 +263,35 @@ test("links of the account open in the column, others as pages", async () => {
     id: "7",
     state: "active",
   });
-  const before = pagesAsked().length;
   await click(button("c", "Back in this column"));
   expect(notesIn("c")).toEqual(["n2"]);
   expect(at("a").textContent).toContain("Page not found");
-  // It was kept.
-  expect(pagesAsked()).toHaveLength(before);
   expect(history.state.columns).toEqual({ a: [other], c: [] });
+});
+
+test("a column scrolls itself, also while all columns are rendered", async () => {
+  const scrollDocument = vi.fn();
+  vi.stubGlobal("scrollTo", scrollDocument);
+  vi.stubGlobal("scrollBy", scrollDocument);
+  await show(layoutOf(column("a", alice)));
+  const thread = `/a/${alice.address}/notes/n1`;
+  answers[`GET /api/v1/pages${thread}`] = () =>
+    viewOf({ name: "not-found", data: {} }, alice);
+  answers[`GET /api/v1/accounts/${alice.address}`] = () => ({
+    id: "1",
+    state: "active",
+  });
+  await click(at("a").querySelector(`a[href="${thread}"]`) as HTMLElement);
+  await act(async () => sockets[0]?.onopen?.());
+  // The number is in the heads, so both happen at once.
+  await act(async () => {
+    button("a", "Back in this column").click();
+    await vi.advanceTimersByTimeAsync(0);
+    sockets[0]?.tell({ type: "unread", unread: 3, followRequests: false });
+    await vi.advanceTimersByTimeAsync(times.request);
+  });
+  expect(notesIn("a")).toEqual(["n2", "n1"]);
+  expect(scrollDocument).not.toHaveBeenCalled();
 });
 
 test("going back in the browser undoes the last step in any column", async () => {
@@ -384,7 +405,6 @@ test("a quiet timeline does not wait for a stream", async () => {
   await show({ ...layoutOf(column("a", alice)), quiet: ["1"] });
   expect(open()).toEqual([]);
   const before = at("a").textContent;
-  expect(before).toContain("No live updates");
   expect(before).not.toContain("Show newer notes");
   await act(async () => {
     await vi.advanceTimersByTimeAsync(20_000);
@@ -404,7 +424,171 @@ test("an account can be kept from being live", async () => {
   await click(at("c").querySelector("input[type=checkbox]") as HTMLElement);
   expect(open()).toEqual(["1"]);
   expect(asked.at(-1)?.body).toMatchObject({ version: 1, quiet: ["7"] });
-  expect(at("c").textContent).toContain("No live updates");
+});
+
+/** Something that mikao answers only when it is told to. */
+function later(value: unknown) {
+  let give = () => {};
+  const answer = new Promise((done) => {
+    give = () => done(value);
+  });
+  return {
+    answer: () => answer,
+    async give() {
+      give();
+      await settle();
+    },
+  };
+}
+const thread = `/a/${alice.address}/notes/n1`;
+async function openThread(id: string) {
+  answers[`GET /api/v1/pages${thread}`] = () =>
+    viewOf({ name: "not-found", data: {} }, alice);
+  await click(at(id).querySelector(`a[href="${thread}"]`) as HTMLElement);
+  expect(notesIn(id)).toEqual([]);
+}
+const usable = `GET /api/v1/accounts/${alice.address}`;
+const home = `${pages}${alice.address}/home`;
+
+test("a page that a column has shown shows at once, and catches up", async () => {
+  await show(layoutOf(column("a", alice), column("b", alice, "local")));
+  await openThread("a");
+  answers[usable] = () => ({ id: "1", state: "active" });
+  const now = later(viewOf(timeline("home", "n3", "n2", "n1"), alice));
+  answers[home] = now.answer;
+  await click(button("a", "Back in this column"));
+  expect(notesIn("a")).toEqual(["n2", "n1"]);
+
+  // Another column of the account finds it, too, and goes on by itself.
+  await openThread("a");
+  await click(
+    at("b").querySelector(`a[href="/a/${alice.address}/home"]`) as HTMLElement,
+  );
+  expect(notesIn("b")).toEqual(["n2", "n1"]);
+  await now.give();
+  expect(notesIn("b")).toEqual(["n3", "n2", "n1"]);
+});
+
+test("a page that opens from a column goes on with what that has", async () => {
+  await show(layoutOf(column("a", alice)));
+  answers[usable] = () => ({ id: "1", state: "active" });
+  answers[home] = later(null).answer;
+  await click(button("a", "Open as a page"));
+  expect(location.pathname).toBe(`/a/${alice.address}/home`);
+  expect(document.querySelector("[data-column]")).toBeNull();
+  expect(document.querySelectorAll("main [data-anchor]")).toHaveLength(2);
+});
+
+test("without a proof of the session, a column asks mikao first", async () => {
+  await show({ ...layoutOf(column("a", alice)), quiet: ["1"] });
+  await openThread("a");
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(limits.proof);
+  });
+  const allowed = later({ id: "1", state: "active" });
+  answers[usable] = allowed.answer;
+  answers[home] = later(null).answer;
+  await click(button("a", "Back in this column"));
+  expect(notesIn("a")).toEqual([]);
+  await allowed.give();
+  expect(notesIn("a")).toEqual(["n2", "n1"]);
+});
+
+test("a kept page goes at once if the session has ended", async () => {
+  await show(layoutOf(column("a", alice), column("c", bob)));
+  await openThread("a");
+  answers[usable] = () => Response.json({ error: {} }, { status: 401 });
+  answers[home] = later(null).answer;
+  await click(button("a", "Back in this column"));
+  expect(notesIn("a")).toEqual([]);
+  // What others show belongs to the same reader.
+  expect(notesIn("c")).toEqual([]);
+  expect(leave).toHaveBeenCalledWith(location.href);
+});
+
+test("after a logout in another tab, no column shows anything", async () => {
+  await show(layoutOf(column("a", alice), column("c", bob)));
+  await openThread("a");
+  const back = later(viewOf(timeline("home", "n2", "n1"), alice));
+  answers[home] = back.answer;
+  answers[usable] = later(null).answer;
+  await click(button("a", "Back in this column"));
+  expect(notesIn("a")).toEqual(["n2", "n1"]);
+  await act(async () => {
+    localStorage.removeItem("mikao:reader");
+    dispatchEvent(new StorageEvent("storage", { key: "mikao:reader" }));
+  });
+  await back.give();
+  for (const id of ["a", "c"]) {
+    expect(notesIn(id)).toEqual([]);
+    expect(at(id).textContent).toContain("You have been logged out");
+  }
+  expect(leave).not.toHaveBeenCalled();
+  await click(button("a", "Load again"));
+  expect(notesIn("a")).toEqual([]);
+  expect(leave).toHaveBeenCalledWith(location.href);
+});
+
+/** Begins a reply in a column. */
+async function writeIn(id: string, account: Account, text: string) {
+  const composer = {
+    ...composerLimits,
+    textLimit: 3000,
+    fileLimit: 1 << 20,
+    target: {
+      quote: false,
+      note: note("n2"),
+      visibilities: ["public"],
+      recipients: [],
+    },
+  };
+  answers[`GET /api/v1/accounts/${account.address}/composer?reply=n2`] = () =>
+    composer;
+  await click(button(id, "Reply"));
+  const field = at(id).querySelector("textarea") as HTMLTextAreaElement;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      "value",
+    )?.set?.call(field, text);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle();
+  return () => at(id).querySelector("textarea")?.value;
+}
+
+test("a column with unsent text keeps it after a logout", async () => {
+  await show(layoutOf(column("a", alice), column("c", bob)));
+  const text = await writeIn("c", bob, "Half a sentence");
+  await act(async () => {
+    localStorage.removeItem("mikao:reader");
+    dispatchEvent(new StorageEvent("storage", { key: "mikao:reader" }));
+  });
+  expect(notesIn("a")).toEqual([]);
+  expect(text()).toBe("Half a sentence");
+  // Also if mikao then says so to the column itself.
+  answers[`${pages}${bob.address}/home`] = () =>
+    Response.json({ error: {} }, { status: 401 });
+  await click(button("c", "Look for notes"));
+  expect(text()).toBe("Half a sentence");
+  expect(leave).toHaveBeenCalledWith(location.href);
+});
+
+test("a click on what still shows while another page loads leads there", async () => {
+  await show(layoutOf(column("a", alice)));
+  answers[`GET /api/v1/pages${thread}`] = later(null).answer;
+  await click(at("a").querySelector(`a[href="${thread}"]`) as HTMLElement);
+  // The column is on its way to the thread, so this is a further step.
+  const before = pagesAsked().length;
+  answers[home] = later(null).answer;
+  await click(
+    at("a").querySelector(
+      `.tabs a[href="/a/${alice.address}/home"]`,
+    ) as HTMLElement,
+  );
+  expect(history.state.columns.a).toHaveLength(2);
+  expect(pagesAsked().length).toBeGreaterThan(before);
+  expect(notesIn("a")).toEqual(["n2", "n1"]);
 });
 
 test("moving a column keeps what it shows", async () => {

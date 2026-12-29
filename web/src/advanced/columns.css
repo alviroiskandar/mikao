@@ -161,22 +161,6 @@
   margin: 0;
 }
 
-/* It has a button of its own to look again. */
-.column-content.is-still .page-head {
-  display: none;
-}
-
-.column-still {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.4rem;
-  padding-bottom: 0.4rem;
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
 .column-page .new-above {
   position: sticky;
   top: 4px;

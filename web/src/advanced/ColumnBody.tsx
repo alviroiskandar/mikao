@@ -1,7 +1,6 @@
 import { RefreshCw } from "lucide-react";
 import {
   type RefObject,
-  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -11,9 +10,10 @@ import {
 import { AccountsContext, accountPath, useAccounts } from "../accounts";
 import { Problem } from "../Form";
 import { KeptContext } from "../kept";
-import { NavigationProvider, ReaderContext, useNavigate } from "../Link";
+import { NavigationProvider, useNavigate } from "../Link";
 import { StreamContext } from "../live/context";
 import type { Stream } from "../live/stream";
+import { LoadedContext } from "../loaded";
 import { AccountPath } from "../notes/account";
 import { NoteChanges } from "../notes/changes";
 import type { Account, View } from "../pagedata.gen";
@@ -40,6 +40,8 @@ interface Props {
   moved: (path: string) => void;
   /** What unsent text in the column belongs to. */
   part: object;
+  /** Is given what keeps the page for others, as before it opens elsewhere. */
+  keeper: (keep: () => void) => void;
 }
 
 /** The path and query of an address of mikao. */
@@ -55,48 +57,52 @@ const pathIn = (href: string) => {
 export function ColumnBody(props: Props) {
   const { account, paths, on, stream, isLive, scroller, part } = props;
   const { all } = useAccounts();
-  const reader = useContext(ReaderContext);
   const page = useNavigate();
   const base = accountPath(account);
-  const { shown, problem, loading, reload, settle } = useColumnPage({
+  const { shown, problem, loading, isGone, ...actions } = useColumnPage({
     account,
-    user: reader?.name ?? "",
     paths,
     on,
     scroller,
+    part,
     moved(path) {
       if (path.startsWith(`${base}/`)) props.moved(path);
       else page.leave(path);
     },
     expired: () => page.leave(location.href),
   });
-
+  const { reload, refresh, keep, isHere, stay, forgetNext } = actions;
   const latest = useRef({ ...props, page });
   useEffect(() => {
     latest.current = { ...props, page };
   });
   const navigation = useMemo(
     () => ({
-      navigate(href: string) {
-        const { go, part, page } = latest.current;
+      navigate(href: string, options?: { anew?: boolean }) {
+        const { go, part, page, scroller } = latest.current;
         const path = pathIn(href);
         // The account of a column never changes. All else is a page.
-        if (!path.startsWith(`${base}/`)) page.navigate(href);
-        else if (mayLeave(part)) go(path);
+        if (!path.startsWith(`${base}/`)) page.navigate(href, options);
+        else if (isHere(path) && !options?.anew) {
+          stay();
+          scroller.current?.scrollTo(0, 0);
+        } else if (mayLeave(part)) {
+          if (options?.anew) forgetNext(path);
+          go(path);
+        }
       },
       reload,
+      refresh,
       leave: (href: string) => latest.current.page.leave(href),
     }),
-    [base, reload],
+    [base, reload, refresh, isHere, stay, forgetNext],
   );
 
   const view = shown?.view;
   useLayoutEffect(() => {
     if (view) latest.current.loaded(view);
   }, [view]);
-  const visit = shown?.visit;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once a visit
-  useLayoutEffect(settle, [visit, settle]);
+  useEffect(() => latest.current.keeper(keep), [keep]);
 
   const accounts = useMemo(() => {
     const current = view?.account ?? account;
@@ -110,20 +116,17 @@ export function ColumnBody(props: Props) {
     () =>
       shown && (
         <KeptContext value={shown.kept}>
-          <NoteChanges key={shown.visit}>
-            <div className={`column-page of-${shown.view.page.name}`}>
-              <PageContent page={shown.view.page} />
-            </div>
-          </NoteChanges>
+          <LoadedContext value={shown.loaded}>
+            <NoteChanges key={shown.visit}>
+              <div className={`column-page of-${shown.view.page.name}`}>
+                <PageContent page={shown.view.page} />
+              </div>
+            </NoteChanges>
+          </LoadedContext>
         </KeptContext>
       ),
     [shown],
   );
-  const isFirst =
-    view?.page.name === "timeline" || view?.page.name === "notifications"
-      ? view.page.data.first
-      : false;
-  const isStill = shown !== null && isFirst && !isLive;
   return (
     <AccountsContext value={accounts}>
       <AccountPath value={base}>
@@ -131,10 +134,7 @@ export function ColumnBody(props: Props) {
           <ScrollerContext value={scroller}>
             <PartContext value={part}>
               <NavigationProvider value={navigation}>
-                <div
-                  className={`column-content ${isStill ? "is-still" : ""}`}
-                  aria-busy={loading}
-                >
+                <div className="column-content" aria-busy={loading}>
                   {problem && (
                     <div className="nothing">
                       <Problem text={problem} />
@@ -144,17 +144,21 @@ export function ColumnBody(props: Props) {
                       </button>
                     </div>
                   )}
-                  {!shown && !problem && <p role="status">Loading...</p>}
-                  {isStill && (
-                    <div className="column-still">
-                      <span>
-                        No live updates. It looks for new ones once a minute.
-                      </span>
-                      <button type="button" onClick={reload}>
+                  {isGone && (
+                    <div className="nothing">
+                      <p>You have been logged out, so nothing shows here.</p>
+                      {/* Only a document finds out who is logged in now. */}
+                      <button
+                        type="button"
+                        onClick={() => page.leave(location.href)}
+                      >
                         <RefreshCw />
-                        Look again
+                        Load again
                       </button>
                     </div>
+                  )}
+                  {!shown && !problem && !isGone && (
+                    <p role="status">Loading...</p>
                   )}
                   {content}
                 </div>

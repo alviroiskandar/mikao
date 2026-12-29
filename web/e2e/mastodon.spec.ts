@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { type Browser, expect, type Page } from "@playwright/test";
 
+import { arrange, column } from "./arrange";
 import { addUser } from "./servers";
 import { test } from "./test";
 
@@ -156,12 +157,7 @@ for (const instance of instances) {
     const { url } = instance;
     const address = `carol@${new URL(url).host}`;
     await logIn(page);
-    await page.getByLabel(/^Server/).fill(url);
-    await page.getByRole("button", { name: "Continue on the server" }).click();
-    await logInThere(page, "carol");
-    await page.getByRole("button", { name: "Authorize" }).click();
-    await page.getByRole("button", { name: "Connect the account" }).click();
-    await expect(page.locator("h1")).toHaveText(`${address} is connected`);
+    await connectThere(page, instance, "carol");
 
     const mark = `mark${Date.now()}`;
     const { id: theirs } = await act<{ id: string }>(
@@ -186,6 +182,83 @@ for (const instance of instances) {
       await later(page, address, mark);
     } finally {
       await act(page, instance, "dave", "DELETE", `/api/v1/statuses/${theirs}`);
+    }
+  });
+}
+
+/** Connects an account, from the page of the connections. */
+async function connectThere(page: Page, { url }: Instance, username: string) {
+  await page.getByLabel(/^Server/).fill(url);
+  await page.getByRole("button", { name: "Continue on the server" }).click();
+  await logInThere(page, username);
+  await page.getByRole("button", { name: "Authorize" }).click();
+  await page.getByRole("button", { name: "Connect the account" }).click();
+  await expect(page.locator("h1")).toHaveText(
+    `${username}@${new URL(url).host} is connected`,
+  );
+}
+
+for (const instance of instances) {
+  test(`columns of two accounts on a real Mastodon server: ${instance.name}`, async ({
+    page,
+    context,
+    problems,
+  }) => {
+    const { hostname } = new URL(instance.url);
+    await logIn(page);
+    await connectThere(page, instance, "carol");
+    // The server would approve carol again otherwise.
+    await context.clearCookies({ domain: hostname });
+    await page.goto("/settings/connections");
+    await connectThere(page, instance, "dave");
+
+    const text = `For two columns ${Date.now()}`;
+    const { id } = await act<{ id: string }>(
+      page,
+      instance,
+      "bob",
+      "POST",
+      "/api/v1/statuses",
+      { status: text, visibility: "public" },
+    );
+    try {
+      await arrange(page, "a:0:local", "b:1:local");
+      await page.setViewportSize({ width: 1000, height: 800 });
+      await page.goto("/columns");
+      const postIn = (id: string) =>
+        column(page, id).locator("[data-anchor]").filter({ hasText: text });
+      await expect(postIn("a")).toBeVisible();
+      await postIn("b")
+        .getByRole("button", { name: "Favourite", exact: true })
+        .click();
+      await expect(
+        postIn("b").getByRole("button", { name: "Remove Favourite" }),
+      ).toBeVisible();
+      const by = async () => {
+        const path = `/api/v1/statuses/${id}/favourited_by`;
+        const users = await act<{ username: string }[]>(
+          page,
+          instance,
+          "bob",
+          "GET",
+          path,
+        );
+        return users.map(({ username }) => username);
+      };
+      await expect.poll(by).toEqual(["dave"]);
+
+      // The account of the other column has not done it, also once that column
+      // has asked again.
+      await column(page, "a")
+        .getByRole("link", { name: "Look for posts" })
+        .click();
+      await expect(postIn("a").locator(".note-actions")).toContainText("1");
+      await expect(
+        postIn("a").getByRole("button", { name: "Favourite", exact: true }),
+      ).toBeVisible();
+      expect(problems.filter((text) => !text.includes("mastodon"))).toEqual([]);
+    } finally {
+      await act(page, instance, "bob", "DELETE", `/api/v1/statuses/${id}`);
     }
   });
 }
