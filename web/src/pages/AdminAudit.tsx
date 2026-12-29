@@ -1,11 +1,11 @@
-import { Administration, Pager } from "../Administration";
+import { Pager } from "../Pager";
 import type { Actor, AdminAudit as Data } from "../pagedata.gen";
 import { Time } from "../Time";
 
 export function AdminAudit({ data }: { data: Data }) {
   const { items, next } = data.entries;
   return (
-    <Administration section="/admin/audit">
+    <>
       <h1>Audit log</h1>
       {items.length === 0 ? (
         <p>There are no entries here.</p>
@@ -42,7 +42,7 @@ export function AdminAudit({ data }: { data: Data }) {
         </div>
       )}
       <Pager path="/admin/audit" first={data.first} next={next} />
-    </Administration>
+    </>
   );
 }
 

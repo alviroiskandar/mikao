@@ -33,7 +33,9 @@ test.each(pages)("renders $name", async (page) => {
   expect(response.status).toBe(200);
   const { html, head } = (await response.json()) as Rendered;
   expect(html).toContain("<h1>");
-  expect(html).toContain('<option value="dark" selected="">');
+  expect(/<input[^>]*value="dark"[^>]*>/.exec(html)?.[0]).toContain(
+    'checked=""',
+  );
   expect(head.title).toContain("mikao");
   expect(log).not.toHaveBeenCalled();
 });

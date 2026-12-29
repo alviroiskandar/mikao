@@ -1,0 +1,717 @@
+/* What surrounds the pages. There is one of everything, which this arranges:
+
+   - Small screens have the account in a bar at the top, which opens the list
+     of accounts, and the navigation in a bar at the bottom.
+   - From 700 pixels on, the navigation stands at the left side.
+   - From 1080 pixels on, the list of accounts does so, too, as pictures.
+
+   The document scrolls and nothing inside it, which going back relies on. */
+.frame {
+  --bottom: 60px;
+}
+
+.bar {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 6px 8px;
+  background: var(--solid);
+  color: #fff;
+}
+
+.bar > .plain {
+  color: inherit;
+}
+
+.bar > .plain:hover,
+.who:hover {
+  background: rgb(255 255 255 / 16%);
+}
+
+.bar > :focus-visible {
+  outline-color: currentColor;
+  outline-offset: -3px;
+}
+
+/* Only where the accounts stand at the side. */
+@media (max-width: 1079px) {
+  .open-menu .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-right: auto;
+  color: inherit;
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+/* Nobody is logged in. */
+.outside {
+  --bottom: 0px;
+}
+
+.outside .bar {
+  gap: 0.6rem;
+  padding: 0.7rem var(--space);
+  background: var(--background);
+  color: var(--text);
+}
+
+.outside .bar > .plain:hover {
+  background: var(--tint-strong);
+}
+
+/* The account of the page. Its address always shows. */
+.who {
+  flex: 1;
+  justify-content: flex-start;
+  min-width: 0;
+  min-height: 48px;
+  padding: 2px 10px 2px 4px;
+  border: 0;
+  border-radius: 26px;
+  background: none;
+  color: inherit;
+  font-weight: 400;
+  text-align: left;
+}
+
+.who .account {
+  flex: 1;
+}
+
+.who .account-avatar {
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.who small {
+  color: inherit;
+  font-size: 0.8125rem;
+}
+
+.who .names > *,
+.who .host {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What waits for the other accounts. */
+.elsewhere {
+  flex: none;
+}
+
+.elsewhere .unread:not(.problems) {
+  background: #fff;
+  color: #1d1c21;
+}
+
+/* Both parts of the address matter more than the name, which the list has. */
+@media (max-width: 699px) {
+  .who .address + .display-name {
+    display: none;
+  }
+
+  .who .host {
+    display: block;
+    overflow: hidden;
+    font-size: 0.875rem;
+    font-weight: 400;
+  }
+}
+
+.navigation {
+  position: fixed;
+  z-index: 5;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  justify-content: space-around;
+  height: var(--bottom);
+  padding: 0 4px;
+  border-top: 1px solid var(--border);
+  background: var(--background);
+}
+
+.navigation a {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+  max-width: 110px;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.navigation .pill {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 30px;
+  border-radius: 15px;
+  font-size: 1.1rem;
+}
+
+.navigation a:hover .pill {
+  background: var(--tint);
+}
+
+.navigation [aria-current] {
+  color: var(--accent);
+}
+
+.navigation [aria-current] .pill {
+  background: var(--tint-strong);
+}
+
+.navigation a.write .pill {
+  background: var(--solid);
+  color: #fff;
+}
+
+.navigation .unread {
+  position: absolute;
+  top: 3px;
+  left: calc(50% + 6px);
+  box-shadow: 0 0 0 2px var(--background);
+}
+
+@media (max-width: 699px) {
+  /* "Write" is the middle one of five. */
+  .navigation a:nth-child(n + 3):not(.write) {
+    order: 1;
+  }
+
+  .navigation .wide-only {
+    display: none;
+  }
+}
+
+@media (max-width: 359px) {
+  .navigation .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+.frame > main {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--space) var(--space) calc(var(--bottom) + 2.5rem);
+}
+
+.outside > main {
+  max-width: 1080px;
+}
+
+.frame.wide > main {
+  max-width: 980px;
+}
+
+/* Stays on the screen while one reads further down. */
+.new-above {
+  position: fixed;
+  z-index: 4;
+  top: 72px;
+  left: 50%;
+  translate: -50%;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 28%);
+}
+
+/* What lies over the page. */
+.sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: auto;
+  max-width: none;
+  max-height: 82dvh;
+  margin: 0;
+  padding: var(--space);
+  overflow-y: auto;
+  border: 0;
+  border-radius: 22px 22px 0 0;
+  background: var(--background);
+  color: var(--text);
+}
+
+.sheet-title {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-size: 1.15rem;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.8rem;
+  width: 100%;
+  min-height: 46px;
+  padding: 0.3rem 0.8rem;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--text);
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+}
+
+.menu-item:hover {
+  background: var(--tint-strong);
+}
+
+.menu-item > .lucide {
+  color: var(--accent);
+}
+
+.menu-item.bad-button,
+.menu-item.bad-button > .lucide {
+  color: var(--problem);
+}
+
+.theme {
+  padding: 0.6rem 0.8rem;
+}
+
+.theme legend {
+  margin-bottom: 0.4rem;
+  font-size: 0.925rem;
+  font-weight: 600;
+}
+
+/* Choices, one of which is always taken. */
+.segments {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 24px;
+  background: var(--tint-strong);
+}
+
+.segments label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 40px;
+  border-radius: 20px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.segments input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.segments label:has(:checked) {
+  background: var(--background);
+  box-shadow: 0 0 0 1px var(--control);
+}
+
+.segments label:has(:focus-visible) {
+  outline: 3px solid var(--accent);
+}
+
+.account-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.account-list li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: 0;
+}
+
+.account-list a:first-child {
+  flex: 1;
+  min-width: 0;
+  padding: 0.6rem;
+  border-radius: var(--radius);
+  color: inherit;
+  text-decoration: none;
+}
+
+.account-list a:first-child:hover {
+  background: var(--tint);
+}
+
+.account-list a[aria-current] {
+  background: var(--tint-strong);
+}
+
+/* A ring in the colour of the account. */
+.account-list .account-avatar {
+  margin: 5px;
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 0 0 5px var(--solid);
+}
+
+.account-list .mark {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  text-decoration: none;
+}
+
+@media (min-width: 700px) {
+  .frame {
+    --bottom: 0px;
+  }
+
+  .bar {
+    padding-inline: 14px;
+  }
+
+  .who {
+    flex: 0 1 auto;
+  }
+
+  .open-menu {
+    margin-left: auto;
+  }
+
+  .navigation {
+    top: 60px;
+    right: auto;
+    bottom: 0;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 6px;
+    width: 96px;
+    height: auto;
+    padding: 14px 6px;
+    overflow-y: auto;
+    border-top: 0;
+    border-right: 1px solid var(--border);
+  }
+
+  .navigation a {
+    flex: none;
+    max-width: none;
+    padding: 6px 0;
+    font-size: 0.75rem;
+    text-align: center;
+    white-space: normal;
+  }
+
+  .frame > main {
+    padding: 1.4rem 24px 3rem;
+  }
+
+  .inside > main {
+    margin-left: max(96px, calc((100vw - 680px) / 2));
+  }
+
+  .inside.wide > main {
+    margin-left: 96px;
+  }
+
+  .sheet {
+    inset: 64px auto auto 14px;
+    width: 400px;
+    max-height: calc(100dvh - 90px);
+    border-radius: 20px;
+    box-shadow: 0 12px 40px rgb(0 0 0 / 35%);
+  }
+
+  .sheet.menu {
+    inset: 64px 14px auto auto;
+    width: 320px;
+  }
+}
+
+@media (min-width: 1080px) {
+  .inside {
+    --left: max(0px, calc((100vw - 1052px) / 2));
+    display: grid;
+    grid-template-columns: var(--left) 332px minmax(0, 720px) 1fr;
+    align-items: start;
+  }
+
+  .inside.wide {
+    --left: max(0px, calc((100vw - 1312px) / 2));
+    grid-template-columns: var(--left) 332px minmax(0, 980px) 1fr;
+  }
+
+  .inside .bar {
+    grid-column: 2;
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: var(--space) 0;
+    height: 100dvh;
+    padding: 14px 0;
+    background: none;
+    color: var(--text);
+  }
+
+  .inside .bar > :not(.accounts) {
+    grid-column: 2;
+    margin-inline: 14px;
+  }
+
+  .inside .bar > .who {
+    flex-wrap: wrap;
+    align-self: start;
+    gap: 10px;
+    padding: 14px;
+    border-radius: 20px;
+    background: var(--solid);
+    color: #fff;
+  }
+
+  .inside .bar > .who:hover {
+    background: var(--solid-hover);
+  }
+
+  .who .account {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
+  .who .account-avatar {
+    width: 52px;
+    height: 52px;
+  }
+
+  .who .names {
+    flex: 1 0 100%;
+  }
+
+  .who .names > *,
+  .who .host {
+    white-space: normal;
+  }
+
+  /* Beside the picture, whose line has nothing else. */
+  .who .elsewhere {
+    position: absolute;
+    top: 28px;
+    right: 46px;
+  }
+
+  .who > .lucide {
+    position: absolute;
+    top: 30px;
+    right: 14px;
+  }
+
+  .who {
+    position: relative;
+  }
+
+  .inside .navigation {
+    position: static;
+    gap: 4px;
+    width: auto;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: none;
+  }
+
+  .inside .navigation a {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 0.9rem;
+    min-height: 48px;
+    padding: 0 var(--space);
+    border-radius: 24px;
+    color: var(--text);
+    font-size: 1rem;
+  }
+
+  .inside .navigation a .pill {
+    width: auto;
+    height: auto;
+    background: none;
+    font-size: 1.05rem;
+  }
+
+  .inside .navigation a:hover {
+    background: var(--tint);
+  }
+
+  .inside .navigation a[aria-current] {
+    background: var(--tint-strong);
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .inside .navigation a.write {
+    justify-content: center;
+    margin-top: 0.6rem;
+    background: var(--solid);
+    color: #fff;
+    font-weight: 700;
+  }
+
+  .inside .navigation a.write:is(:hover, [aria-current]) {
+    background: var(--solid-hover);
+  }
+
+  .navigation .unread {
+    position: static;
+    margin-left: auto;
+    box-shadow: none;
+  }
+
+  .inside .bar > .open-menu {
+    grid-row: 3;
+    align-self: end;
+    justify-content: flex-start;
+    width: auto;
+    padding: 0 var(--space);
+  }
+
+  .inside .bar > .open-menu:hover {
+    background: var(--tint-strong);
+  }
+
+  .inside .bar > .brand {
+    align-self: center;
+  }
+
+  .inside > main,
+  .inside.wide > main {
+    grid-column: 3;
+    width: 100%;
+    max-width: none;
+    min-height: 100dvh;
+    margin: 0;
+    padding: 1.4rem 28px 4rem;
+    border-inline: 1px solid var(--border);
+  }
+
+  /* In the middle of the page, which is right of the rest. */
+  .inside .new-above {
+    top: 14px;
+    left: calc(var(--left) + 332px + min(100vw - 332px, 720px) / 2);
+  }
+
+  .sheet.menu {
+    inset: auto auto 70px calc(var(--left) + 90px);
+  }
+
+  .outside .sheet.menu {
+    inset: 64px 14px auto auto;
+  }
+
+  .accounts:popover-open {
+    inset: 14px auto auto calc(var(--left) + 14px);
+    max-height: calc(100dvh - 28px);
+  }
+
+  .accounts:not(:popover-open) {
+    position: static;
+    grid-row: 1 / 4;
+    grid-column: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    align-self: stretch;
+    width: 76px;
+    height: auto;
+    max-height: none;
+    margin: -14px 0;
+    padding: 14px 0;
+    border-radius: 0;
+    background: var(--tint);
+    box-shadow: none;
+    scrollbar-width: none;
+  }
+
+  .accounts:not(:popover-open) :is(.sheet-title, .names, .menu-item .label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .accounts:not(:popover-open) li {
+    margin-bottom: 8px;
+  }
+
+  .accounts:not(:popover-open) li a:first-child {
+    padding: 0;
+    border-radius: 50%;
+    background: none;
+  }
+
+  .accounts:not(:popover-open) .account-avatar {
+    width: 44px;
+    height: 44px;
+    box-shadow:
+      0 0 0 2px var(--tint),
+      0 0 0 4px var(--solid);
+  }
+
+  .accounts:not(:popover-open) [aria-current] .account-avatar {
+    box-shadow:
+      0 0 0 3px var(--tint),
+      0 0 0 7px var(--solid);
+  }
+
+  .accounts:not(:popover-open) .mark {
+    position: absolute;
+    top: -2px;
+    right: -6px;
+    min-width: 24px;
+    min-height: 24px;
+  }
+
+  .accounts:not(:popover-open) .mark .unread {
+    box-shadow: 0 0 0 2px var(--tint);
+  }
+
+  .accounts:not(:popover-open) .menu-item {
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin-top: 8px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--tint-strong);
+  }
+}

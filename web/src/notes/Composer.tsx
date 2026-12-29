@@ -1,9 +1,8 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
-
-import { Name } from "../AccountSwitcher";
 import { accountApi, useAccounts } from "../accounts";
 import { ApiError, send } from "../api";
 import { ActionButton, Problem, useReady } from "../Form";
+import { Name } from "../frame/AccountSwitcher";
 import type {
   Account,
   Composer as ComposerData,

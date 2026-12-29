@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-import { test } from "./test";
+import { openMenu, test } from "./test";
 import { type Account, postsBy, serious, start, text } from "./writing";
 
 const post = (page: Page, { address }: Account) =>
@@ -88,7 +88,7 @@ test("a formula, whose script loads only with the first one", async ({
   // In the page that is open, and in a document that comes with it.
   await page
     .getByRole("navigation", { name: "This account" })
-    .getByRole("link", { name: "Home", exact: true })
+    .getByRole("link", { name: "Timelines" })
     .click();
   const fraction = page
     .locator("[data-anchor]")
@@ -235,7 +235,7 @@ test("unsent text warns, and a logout deletes it", async ({
     asked.push(dialog.type());
     await (accept ? dialog.accept() : dialog.dismiss());
   });
-  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await page.getByRole("link", { name: "Timelines" }).click();
   expect(asked).toEqual(["confirm"]);
   await expect(text(page)).toHaveValue("a draft");
   // Going away for good.
@@ -246,6 +246,7 @@ test("unsent text warns, and a logout deletes it", async ({
   const other = await context.newPage();
   other.on("dialog", (dialog) => dialog.accept());
   await other.goto("/");
+  await openMenu(other);
   await other.getByRole("button", { name: "Log out" }).click();
   await expect(other.getByRole("link", { name: "Log in" })).toBeVisible();
   const kept = () => other.evaluate(() => Object.keys(localStorage));

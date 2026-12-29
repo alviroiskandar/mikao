@@ -30,7 +30,7 @@ export function UserNavigation({ profile, shown }: Props) {
     ],
   ];
   return (
-    <nav className="sections" aria-label="This user">
+    <nav className="tabs" aria-label="This user">
       {parts.map(([part, href, label]) => (
         <Link
           key={part}

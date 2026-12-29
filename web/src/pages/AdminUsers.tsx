@@ -1,12 +1,12 @@
-import { Administration, Pager } from "../Administration";
 import { Link } from "../Link";
+import { Pager } from "../Pager";
 import type { AdminUsers as Data } from "../pagedata.gen";
 import { Time } from "../Time";
 
 export function AdminUsers({ data }: { data: Data }) {
   const { items, next } = data.users;
   return (
-    <Administration section="/admin/users">
+    <>
       <h1>Users</h1>
       <p>
         <Link href="/admin/users/new">New user</Link>
@@ -44,6 +44,6 @@ export function AdminUsers({ data }: { data: Data }) {
         </div>
       )}
       <Pager path="/admin/users" first={data.first} next={next} />
-    </Administration>
+    </>
   );
 }

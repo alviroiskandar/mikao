@@ -74,21 +74,24 @@ test("only administrators find the administration in the header", async () => {
       a.getAttribute("href"),
     );
   await show(example("start"), reader("alice"));
-  expect(links()).toEqual(["/", "/settings/account"]);
+  expect(links()).toContain("/settings/account");
+  expect(links().filter((link) => link?.startsWith("/admin"))).toEqual([]);
   await act(async () => root.unmount());
   root = createRoot(document.getElementById("root") as Element);
   await show(example("start"), reader("ann", "users"));
-  expect(links()).toEqual(["/", "/admin/users", "/settings/account"]);
+  expect(links()).toContain("/admin/users");
 });
 
 test("the frame leads to the parts the reader may use", async () => {
   await show(example("admin-audit"));
-  const links = [...document.querySelectorAll(".sections a")];
+  const links = [
+    ...document.querySelectorAll("nav[aria-label=Administration] a"),
+  ];
   expect(
     links.map((a) => [a.getAttribute("href"), a.getAttribute("aria-current")]),
   ).toEqual([
     ["/admin/users", null],
-    ["/admin/audit", "true"],
+    ["/admin/audit", "page"],
   ]);
 });
 

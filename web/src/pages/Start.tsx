@@ -1,5 +1,5 @@
-import { Name } from "../AccountSwitcher";
 import { accountPath, useAccounts } from "../accounts";
+import { Name } from "../frame/AccountSwitcher";
 import { Link } from "../Link";
 import type { Start as Data } from "../pagedata.gen";
 

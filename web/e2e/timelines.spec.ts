@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 import { addUser, connect, type Misskey } from "./servers";
-import { test } from "./test";
+import { openMenu, test } from "./test";
 
 const password = "correct horse battery staple";
 
@@ -208,11 +208,12 @@ test("going back finds the timeline as it was", async ({
   expect(Math.abs((await top(page, "note 22.")) - before)).toBeLessThan(3);
 
   // A link begins anew.
-  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await page.getByRole("link", { name: "Timelines" }).click();
   await expect(notes(page).first()).toContainText("new 3.");
   expect(await page.evaluate(() => scrollY)).toBe(0);
 
   // Nothing is left after a logout.
+  await openMenu(page);
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
   await page.goBack();

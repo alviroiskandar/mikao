@@ -140,13 +140,12 @@ test("offers nothing that is not possible yet", async () => {
       }),
     ]),
   );
-  const links = [...document.querySelectorAll("nav.sections a")];
-  expect(links.map((link) => link.textContent)).toEqual([
-    "Home",
-    "Local",
-    "Federated",
-    "Profile",
-  ]);
+  const labels = (navigation: string) =>
+    [...document.querySelectorAll(`nav[aria-label="${navigation}"] a`)].map(
+      (link) => link.textContent,
+    );
+  expect(labels("This account")).toEqual(["Timelines", "Profile"]);
+  expect(labels("Timelines")).toEqual(["Home", "Local", "Federated"]);
   expect(buttons()).toEqual([]);
   expect(text()).not.toMatch(/Reply|Boost|Renote|Quote|Like|Vote|note/);
   expect(document.querySelector("[aria-label=Favourites]")).not.toBeNull();

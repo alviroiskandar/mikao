@@ -1,27 +1,16 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 
-import { AccountNavigation } from "./AccountNavigation";
-import { AccountSwitcher } from "./AccountSwitcher";
-import {
-  AccountsContext,
-  accountPath,
-  forgetAccounts,
-  isAnythingKept,
-  noticeReader,
-} from "./accounts";
-import { send } from "./api";
-import { ActionButton } from "./Form";
+import { AccountsContext, accountPath, noticeReader } from "./accounts";
+import { Frame } from "./frame/Frame";
 import { KeptContext } from "./kept";
-import { Link, NavigationProvider, ReaderContext } from "./Link";
+import { NavigationProvider, ReaderContext } from "./Link";
 import { StreamContext, useDocumentStream } from "./live/context";
 import { useNavigation } from "./navigation";
 import { AccountPath } from "./notes/account";
 import { NoteChanges } from "./notes/changes";
-import type { Reader, View } from "./pagedata.gen";
+import type { View } from "./pagedata.gen";
 import { type Head, headOf, PageContent } from "./pages";
-import { ThemePicker } from "./ThemePicker";
 import { UnreadContext, useUnreadCounts } from "./unread";
-import { forgetUnsent } from "./unsent";
 
 interface Props {
   view: View;
@@ -63,65 +52,23 @@ export function App({
       <AccountsContext value={{ current: view.account, all: view.accounts }}>
         <StreamContext value={stream}>
           <UnreadContext value={unread}>
-            <header>
-              <Link className="brand" href="/">
-                mikao
-              </Link>
-              <AccountSwitcher />
-              <Account user={view.user} leave={leave} />
-              <ThemePicker initial={initial.theme} />
-            </header>
             <AccountPath value={view.account ? accountPath(view.account) : ""}>
-              {view.account?.state === "active" && (
-                <AccountNavigation page={view.page} />
-              )}
-              <main ref={main} tabIndex={-1} aria-busy={loading}>
-                <ReaderContext value={view.user}>
-                  <KeptContext value={kept}>
-                    <NoteChanges key={visit} page={view.page}>
-                      <PageContent page={view.page} />
-                    </NoteChanges>
-                  </KeptContext>
-                </ReaderContext>
-              </main>
+              <Frame view={view} theme={initial.theme}>
+                <main ref={main} tabIndex={-1} aria-busy={loading}>
+                  <ReaderContext value={view.user}>
+                    <KeptContext value={kept}>
+                      <NoteChanges key={visit} page={view.page}>
+                        <PageContent page={view.page} />
+                      </NoteChanges>
+                    </KeptContext>
+                  </ReaderContext>
+                </main>
+              </Frame>
             </AccountPath>
           </UnreadContext>
         </StreamContext>
       </AccountsContext>
     </NavigationProvider>
-  );
-}
-
-function Account({
-  user,
-  leave,
-}: { user: Reader | null } & Required<Pick<Props, "leave">>) {
-  if (user === null) return <Link href="/login">Log in</Link>;
-  const [section] = user.administration;
-  return (
-    <>
-      {section && <Link href={section.path}>Administration</Link>}
-      <Link href="/settings/account">{user.name}</Link>
-      <ActionButton
-        action={async () => {
-          if (
-            isAnythingKept() &&
-            !confirm(
-              "Log out? The drafts of all your accounts in this browser will be deleted.",
-            )
-          ) {
-            return;
-          }
-          await send("POST", "/logout");
-          forgetAccounts();
-          forgetUnsent();
-          // A document, so that nothing private is left in this one.
-          leave("/");
-        }}
-      >
-        Log out
-      </ActionButton>
-    </>
   );
 }
 

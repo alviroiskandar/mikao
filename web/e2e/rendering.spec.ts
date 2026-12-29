@@ -2,12 +2,17 @@ import { expect, type Page } from "@playwright/test";
 
 import { test } from "./test";
 
+const theme = (page: Page, name: string) => page.getByRole("radio", { name });
+
 async function expectInteractive(page: Page) {
   const html = page.locator("html");
   // Until the script has run, a choice has no effect.
   await expect(async () => {
-    await page.getByLabel("Theme").selectOption("system");
-    await page.getByLabel("Theme").selectOption("dark");
+    if (!(await theme(page, "Dark").isVisible())) {
+      await page.getByRole("button", { name: "Theme" }).click();
+    }
+    await theme(page, "System").check({ timeout: 1000 });
+    await theme(page, "Dark").check({ timeout: 1000 });
     await expect(html).toHaveAttribute("data-theme", "dark", { timeout: 200 });
   }).toPass();
 }
@@ -29,7 +34,8 @@ test("the front page", async ({ page, request, problems, rendered }) => {
 
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(page.getByLabel("Theme")).toHaveValue("dark");
+  await page.getByRole("button", { name: "Theme" }).click();
+  await expect(theme(page, "Dark")).toBeChecked();
   await expectInteractive(page);
   expect(problems).toEqual([]);
 });

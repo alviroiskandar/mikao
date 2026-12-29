@@ -144,7 +144,7 @@ async function readAccount(page: Page, address: string) {
   await expect(main).toContainText("Hello from alice!");
   await expect(
     page.getByRole("navigation", { name: "This account" }),
-  ).toHaveText("HomeLocalFederatedProfile");
+  ).toHaveText("TimelinesProfile");
   for (const name of ["Reply", "Boost", "Like", "Vote", "Follow"]) {
     await expect(main.getByRole("button", { name, exact: true })).toHaveCount(
       0,

@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
 
-import { Administration } from "../Administration";
 import { send } from "../api";
 import { ActionButton, ConfirmButton, Field, Form, RoleField } from "../Form";
 import { GeneratedPassword, type UserWithPassword } from "../GeneratedPassword";
@@ -14,7 +13,7 @@ export function AdminUser({ data }: { data: Data }) {
   const [unrevoked, setUnrevoked] = useState<string[]>();
   if (unrevoked) return <Unrevoked name={user.name} accounts={unrevoked} />;
   return (
-    <Administration section="/admin/users">
+    <>
       <h1>{user.name}</h1>
       <dl>
         <dt>Role</dt>
@@ -52,7 +51,7 @@ export function AdminUser({ data }: { data: Data }) {
       {resetPassword && <ResetPassword data={data} />}
       {disableTotp && <DisableTotp data={data} />}
       {manage && <Access data={data} left={setUnrevoked} />}
-    </Administration>
+    </>
   );
 }
 
@@ -201,7 +200,7 @@ const focus = (element: HTMLElement | null) => element?.focus();
 /** Takes the place of a deleted user whose access tokens may still work. */
 function Unrevoked({ name, accounts }: { name: string; accounts: string[] }) {
   return (
-    <Administration section="/admin/users">
+    <>
       <section ref={focus} tabIndex={-1} aria-labelledby="unrevoked">
         <h1 id="unrevoked">{name} is deleted</h1>
         <p>
@@ -218,7 +217,7 @@ function Unrevoked({ name, accounts }: { name: string; accounts: string[] }) {
           <Link href="/admin/users">Go to the list of users</Link>
         </p>
       </section>
-    </Administration>
+    </>
   );
 }
 

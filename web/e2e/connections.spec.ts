@@ -58,7 +58,7 @@ const pathOf = (page: Page) => {
 };
 const section = (page: Page, account: string) =>
   page.getByRole("region", { name: account, exact: true });
-const summary = (page: Page) => page.getByRole("banner").locator("summary");
+const summary = (page: Page) => page.locator("header .who .names");
 /** Chromium also reports every answer with an error status. */
 const serious = (problems: string[]) =>
   problems.filter((text) => !text.startsWith("Failed to load resource"));
@@ -92,7 +92,7 @@ test("connecting the first account by approval", async ({
   await page.getByRole("button", { name: "Connect the account" }).click();
   const account = `alice@${server.host}`;
   await expect(page.locator("h1")).toHaveText(`${account} is connected`);
-  await expect(summary(page)).toHaveText("Your accounts");
+  await expect(summary(page)).toContainText("Your accounts");
   const headers = await Promise.all(requests);
   expect(headers.length).toBeGreaterThan(3);
   expect(headers.filter(({ referer }) => referer?.includes(session))).toEqual(
@@ -102,7 +102,7 @@ test("connecting the first account by approval", async ({
   // Coming back to the page finds nothing to do.
   await page.getByRole("link", { name: "Open the account" }).click();
   await expect(page).toHaveTitle(`${account}: Home - mikao`);
-  await expect(summary(page)).toHaveText(account);
+  await expect(summary(page)).toContainText(account);
   await page.goBack();
   await expect(page.getByRole("main")).toContainText("nothing to connect");
   expect(serious(problems)).toEqual([]);
@@ -151,7 +151,7 @@ test("two accounts on two servers in two tabs", async ({
   await link.click({ modifiers: ["ControlOrMeta"] });
   const other = await opened;
   await expect(other).toHaveTitle(`${bob}: Home - mikao`);
-  await expect(summary(other)).toHaveText(bob);
+  await expect(summary(other)).toContainText(bob);
   await expect(page).toHaveTitle(`${alice}: Home - mikao`);
 
   // What happens to one leaves the other alone.
@@ -164,7 +164,7 @@ test("two accounts on two servers in two tabs", async ({
   await expect(other.locator("h1")).toHaveText(`${bob} cannot be used`);
   await page.reload();
   await expect(page.locator("h1")).toHaveText("Home");
-  await expect(summary(page)).toHaveText(alice);
+  await expect(summary(page)).toContainText(alice);
 
   // Switching in place, and back.
   await summary(page).click();
@@ -172,7 +172,7 @@ test("two accounts on two servers in two tabs", async ({
   await expect(page.locator("h1")).toHaveText(`${bob} cannot be used`);
   await page.goBack();
   await expect(page.locator("h1")).toHaveText("Home");
-  await expect(summary(page)).toHaveText(alice);
+  await expect(summary(page)).toContainText(alice);
 
   await other.getByRole("link", { name: "Go to your connections" }).click();
   await section(other, bob)

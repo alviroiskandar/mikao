@@ -1,6 +1,5 @@
 import { type ReactNode, useState } from "react";
 
-import { Administration } from "../Administration";
 import { send } from "../api";
 import { ActionButton, ConfirmButton } from "../Form";
 import { Link, useNavigate } from "../Link";
@@ -31,7 +30,7 @@ export function AdminConnections({ data }: { data: Data }) {
     after: next ?? "",
   });
   return (
-    <Administration section="/admin/connections">
+    <>
       <h1>{owner ? `Connections of ${owner.name}` : "Connections"}</h1>
       <p>
         These accounts are connected to mikao. You can neither read nor post
@@ -88,7 +87,7 @@ export function AdminConnections({ data }: { data: Data }) {
           <Link href={`/admin/connections?${following}`}>More connections</Link>
         </p>
       )}
-    </Administration>
+    </>
   );
 }
 

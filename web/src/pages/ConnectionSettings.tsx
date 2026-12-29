@@ -1,6 +1,4 @@
 import { type ReactNode, useState } from "react";
-
-import { Name } from "../AccountSwitcher";
 import { accountPath, explain, useAccounts } from "../accounts";
 import { send } from "../api";
 import {
@@ -10,6 +8,7 @@ import {
   Field,
   Form,
 } from "../Form";
+import { Name } from "../frame/AccountSwitcher";
 import { Link, useNavigate } from "../Link";
 import type { Connection, ConnectionSettings as Data } from "../pagedata.gen";
 import { PermissionProblems, permissions } from "../permissions";

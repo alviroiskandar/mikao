@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@fontsource/stix-two-math": "6.0.0",
+    "lucide-react": "1.96.0",
     "mfm-js": "0.29.0",
     "qr": "0.7.2",
     "react": "19.3.1",

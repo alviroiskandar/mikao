@@ -1,4 +1,3 @@
-import { Administration } from "../Administration";
 import { send } from "../api";
 import { Field, Form, RoleField } from "../Form";
 import { GeneratedPassword, type UserWithPassword } from "../GeneratedPassword";
@@ -11,7 +10,7 @@ const focus = (element: HTMLElement | null) => element?.focus();
 export function AdminNewUser({ data }: { data: Data }) {
   const [created, setCreated] = useSecret<UserWithPassword>();
   return (
-    <Administration section="/admin/users">
+    <>
       <h1>New user</h1>
       {created && (
         // It takes the focus, which was in the form that is gone.
@@ -47,6 +46,6 @@ export function AdminNewUser({ data }: { data: Data }) {
           <p>mikao makes up a password and shows it afterwards.</p>
         </Form>
       )}
-    </Administration>
+    </>
   );
 }

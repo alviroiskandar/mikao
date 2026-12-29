@@ -1,4 +1,4 @@
-import { test as base } from "@playwright/test";
+import { test as base, type Page } from "@playwright/test";
 
 import {
   createDatabase,
@@ -69,3 +69,7 @@ export const test = base.extend<
     await use(problems);
   },
 });
+
+/** Opens what has the settings, the theme and the logout. */
+export const openMenu = (page: Page) =>
+  page.getByRole("button", { name: /^Menu of / }).click();

@@ -1,14 +1,20 @@
 :root {
   color-scheme: light dark;
-  --background: light-dark(#faf8f5, #191817);
-  --surface: light-dark(#ffffff, #242221);
-  --text: light-dark(#23201e, #ece8e4);
-  --muted: light-dark(#6a625c, #a9a099);
-  --border: light-dark(#ddd6cf, #3b3734);
-  --accent: light-dark(#a33d25, #f0907a);
-  --problem: light-dark(#b3261e, #f2b8b5);
+  --background: light-dark(#ffffff, #17171a);
+  --surface: var(--background);
+  --text: light-dark(#1d1c21, #edecef);
+  --muted: light-dark(#605e68, #a8a6b0);
+  --problem: light-dark(#b8231a, #ffb1a8);
+  --problem-ground: light-dark(#fdecea, #3d1c19);
+  --problem-solid: light-dark(#b8231a, #c43a30);
+  --warning: light-dark(#7a5200, #ffd27a);
+  --warning-ground: light-dark(#fff4d6, #3a2f12);
+  --good: light-dark(#2d6927, #92d487);
   --space: 1rem;
-  --radius: 0.4rem;
+  --radius: 14px;
+  /* What belongs to no account has no colour. */
+  --solid: light-dark(#34333a, #4a4953);
+  --accent: light-dark(#34333a, #dcdae2);
 }
 
 :root[data-theme="light"] {
@@ -19,42 +25,85 @@
   color-scheme: dark;
 }
 
+/* The colours of accounts; hueOf in accounts.ts. The solid one has white text
+   on it in both themes, the accent is for text and signs on the page. */
+.hue-0 {
+  --solid: #4b48cf;
+  --accent: light-dark(#4340c4, #b3b2ff);
+}
+
+.hue-1 {
+  --solid: #08736b;
+  --accent: light-dark(#08695f, #66d3c7);
+}
+
+.hue-2 {
+  --solid: #b32479;
+  --accent: light-dark(#a71f70, #ff9fd1);
+}
+
+.hue-3 {
+  --solid: #8a5a06;
+  --accent: light-dark(#7d5105, #efc067);
+}
+
+.hue-4 {
+  --solid: #1667b7;
+  --accent: light-dark(#115da8, #8cc2ff);
+}
+
+.hue-5 {
+  --solid: #33752c;
+  --accent: light-dark(#2d6927, #92d487);
+}
+
+.hue-6 {
+  --solid: #7f3bbd;
+  --accent: light-dark(#7633b2, #d6abff);
+}
+
+.hue-7 {
+  --solid: #7c4c38;
+  --accent: light-dark(#734431, #e5b8a4);
+}
+
+/* They follow from those above, so each colour needs them again. */
+:root,
+[class*="hue-"] {
+  --solid-hover: color-mix(in oklab, var(--solid) 86%, black);
+  --tint: color-mix(in oklab, var(--solid) 8%, var(--background));
+  --tint-strong: color-mix(in oklab, var(--solid) 17%, var(--background));
+  --border: color-mix(in oklab, var(--solid) 14%, light-dark(#e4e3e8, #313036));
+  --control: color-mix(
+    in oklab,
+    var(--solid) 20%,
+    light-dark(#8b8993, #7d7b86)
+  );
+}
+
 *,
 *::before,
 *::after {
   box-sizing: border-box;
 }
 
+html {
+  /* What one jumps to is not to be under the bars; frame.css. */
+  scroll-padding: 5rem 0 6rem;
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   background: var(--background);
   color: var(--text);
-  font-family: system-ui, sans-serif;
-  line-height: 1.6;
-}
-
-#root {
-  max-width: 44rem;
-  margin: 0 auto;
-  padding: 0 var(--space);
-}
-
-header {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.4rem var(--space);
-  padding: var(--space) 0;
-  border-bottom: 1px solid var(--border);
-}
-
-header label {
-  color: var(--muted);
-  font-size: 0.9rem;
+  font-family:
+    system-ui, "Hiragino Sans", "Yu Gothic UI", "Noto Sans CJK JP",
+    "Noto Sans JP", sans-serif;
+  line-height: 1.55;
 }
 
 main {
-  padding: calc(2 * var(--space)) 0;
   overflow-wrap: anywhere;
 }
 
@@ -67,15 +116,25 @@ main[aria-busy="true"] {
   opacity: 0.6;
 }
 
-h2 {
-  margin: calc(2 * var(--space)) 0 0.5rem;
-  font-size: 1.25rem;
-}
-
 h1 {
   margin: 0 0 var(--space);
-  font-size: 1.8rem;
-  line-height: 1.25;
+  font-size: 1.6rem;
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 2rem 0 0.6rem;
+  font-size: 1.15rem;
+  line-height: 1.3;
+}
+
+h2 > .lucide {
+  color: var(--accent);
 }
 
 li + li {
@@ -86,63 +145,179 @@ a {
   color: var(--accent);
 }
 
-.brand {
-  margin-right: auto;
-  color: var(--text);
-  font-size: 1.2rem;
-  font-weight: 700;
-  text-decoration: none;
+/* Icons are as large as the text beside them, and say nothing it does not. */
+.lucide {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
 }
 
-select,
-input,
-textarea,
-button {
-  padding: 0.25rem 0.4rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+small,
+.muted {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Large enough for a finger. */
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0.3rem 1rem;
+  border: 1px solid var(--control);
+  border-radius: 22px;
   background: var(--surface);
   color: var(--text);
   font: inherit;
-}
-
-button {
-  padding: 0.25rem 0.8rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-small {
-  color: var(--muted);
-}
-
-form {
-  display: grid;
-  gap: var(--space);
-  max-width: 24rem;
-}
-
-form button {
-  justify-self: start;
+button:hover,
+.button:hover {
+  background: var(--tint-strong);
 }
 
 button:disabled {
   cursor: default;
 }
 
-.field {
-  display: grid;
-  gap: 0.2rem;
+/* What a page or a form is for. */
+.main-button {
+  border-color: transparent;
+  background: var(--solid);
+  color: #fff;
 }
 
-.field input,
-.field textarea {
-  padding: 0.4rem 0.6rem;
+.main-button:hover {
+  background: var(--solid-hover);
+}
+
+/* What takes something away for good. */
+.bad-button {
+  border-color: var(--problem);
+  color: var(--problem);
+}
+
+.bad-button:hover {
+  background: var(--problem-ground);
+}
+
+/* Shows only an icon. */
+.plain {
+  width: 44px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+}
+
+.main-button:disabled,
+fieldset:disabled .main-button {
+  opacity: 0.6;
+}
+
+input,
+select,
+textarea {
+  border: 1px solid var(--control);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+:is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.8rem;
+}
+
+input:is([type="checkbox"], [type="radio"]) {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+textarea {
+  resize: vertical;
+}
+
+form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space);
+  max-width: 26rem;
+}
+
+form button {
+  justify-self: start;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.3rem;
+}
+
+.field > :is(span, label):first-child {
+  font-size: 0.925rem;
+  font-weight: 600;
+}
+
+/* An icon at the start of an input. */
+.with-icon {
+  position: relative;
+  display: block;
+}
+
+.with-icon > .lucide {
+  position: absolute;
+  top: 50%;
+  left: 0.8rem;
+  color: var(--muted);
+  translate: 0 -50%;
+  pointer-events: none;
+}
+
+.with-icon > :is(input, select):not([type="checkbox"], [type="radio"]) {
+  padding-left: 2.7rem;
 }
 
 .switch {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 0.6rem;
+  min-height: 44px;
 }
 
 .problem {
@@ -154,37 +329,72 @@ button:disabled {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: 0.4rem var(--space);
+  gap: 0.6rem;
 }
 
-.sections {
+/* Parts of what the page shows. They scroll if there is no room for all. */
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: var(--space);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabs a {
+  flex: 1 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 48px;
+  padding: 0 0.7rem;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tabs a:hover {
+  background: var(--tint);
+  color: var(--text);
+}
+
+.tabs [aria-current] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* The heading of a page with what can be done there. */
+.page-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem var(--space);
-  margin-bottom: var(--space);
+  align-items: center;
+  gap: 0.3rem 0.8rem;
+  min-height: 44px;
+  margin-bottom: 0.6rem;
 }
 
-.sections [aria-current] {
-  color: var(--text);
-  font-weight: 700;
-  text-decoration: none;
-}
-
-header + .sections {
-  margin: var(--space) 0 0;
+.page-head h1 {
+  flex: 1 1 auto;
+  margin: 0;
 }
 
 .pager {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space);
-  margin-top: var(--space);
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  margin: var(--space) 0;
 }
 
 /* Scrolls by itself where the screen is too narrow. */
 .table {
   overflow-x: auto;
-  overflow-wrap: normal;
 }
 
 table {
@@ -194,16 +404,67 @@ table {
 
 th,
 td {
-  padding: 0.4rem var(--space) 0.4rem 0;
+  padding: 0.6rem 0.8rem 0.6rem 0;
   border-bottom: 1px solid var(--border);
   text-align: left;
-  vertical-align: top;
+}
+
+th {
+  border-bottom-width: 2px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* Small screens show each row as a list. The labels are for the eye; the
+   roles of the table are given in Table.tsx, as this would remove them. */
+@media (max-width: 699px) {
+  table,
+  tbody {
+    display: block;
+  }
+
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.3rem 1rem;
+    padding: 0.8rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  td {
+    padding: 0;
+    border: 0;
+  }
+
+  td::before {
+    display: block;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    content: attr(data-label);
+  }
+
+  td:first-child,
+  td.whole-line {
+    grid-column: 1 / -1;
+  }
+
+  td:first-child::before {
+    content: none;
+  }
 }
 
 dl {
   display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 0.2rem var(--space);
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.3rem var(--space);
   margin: 0;
 }
 
@@ -216,27 +477,145 @@ dd {
 }
 
 dialog {
-  max-width: min(28rem, calc(100vw - 2 * var(--space)));
-  padding: var(--space);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  width: min(27rem, calc(100vw - 32px));
+  padding: 1.1rem;
+  border: 0;
+  border-radius: 20px;
   background: var(--surface);
   color: var(--text);
 }
 
-dialog::backdrop {
-  background: rgb(0 0 0 / 50%);
+dialog::backdrop,
+.sheet::backdrop {
+  background: rgb(12 12 16 / 55%);
 }
 
 dialog h2 {
   margin-top: 0;
 }
 
+dialog .actions {
+  justify-content: flex-end;
+  margin-top: var(--space);
+}
+
+/* Which account does something. It fills the top of the box around it. */
+.acting {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.55rem 0.9rem;
+  background: var(--solid);
+  color: #fff;
+  line-height: 1.3;
+}
+
+.acting small {
+  display: block;
+  color: inherit;
+  font-size: 0.8125rem;
+}
+
+.acting .account-avatar {
+  box-shadow: 0 0 0 2px #fff;
+}
+
+dialog .acting {
+  margin: -1.1rem -1.1rem 1.1rem;
+  padding: 0.7rem 1.1rem;
+}
+
 .notice {
   margin: var(--space) 0;
-  padding: 0 var(--space);
-  border: 1px solid var(--accent);
+  padding: 0.8rem 0.9rem;
   border-radius: var(--radius);
+  background: var(--tint);
+}
+
+.notice > :first-child {
+  margin-top: 0;
+}
+
+.notice > :last-child {
+  margin-bottom: 0;
+}
+
+.notice.warning {
+  background: var(--warning-ground);
+}
+
+/* An icon before some lines of text. */
+.with-sign {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+}
+
+.with-sign > .lucide {
+  margin-top: 0.15em;
+  color: var(--accent);
+}
+
+.with-sign.warning > .lucide {
+  color: var(--warning);
+}
+
+.with-sign.problem > .lucide {
+  color: inherit;
+}
+
+.with-sign > :not(.lucide) {
+  flex: 1;
+  min-width: 0;
+}
+
+.with-sign p:first-child {
+  margin-top: 0;
+}
+
+.with-sign p:last-child {
+  margin-bottom: 0;
+}
+
+/* Small things that are known of something, in a row. */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0.4rem 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.facts > * {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.good {
+  color: var(--good);
+}
+
+/* What there is instead of a list or a page. */
+.nothing {
+  display: grid;
+  justify-items: center;
+  gap: 0.8rem;
+  padding: 3rem var(--space);
+  text-align: center;
+}
+
+.nothing > .lucide {
+  width: 56px;
+  height: 56px;
+  color: var(--accent);
+  stroke-width: 1.5;
+}
+
+.nothing > * {
+  margin: 0;
 }
 
 /* One click selects all of it. */
@@ -261,107 +640,92 @@ dialog h2 {
 .account {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  vertical-align: middle;
+  gap: 0.7rem;
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1.3;
 }
 
 .account-avatar {
+  display: block;
   flex: none;
-  width: 2rem;
-  height: 2rem;
+  width: 2.5rem;
+  height: 2.5rem;
   border-radius: 50%;
   background: var(--border);
   object-fit: cover;
 }
 
-.accounts {
-  padding: 0;
-  list-style: none;
+.account-avatar.icon {
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 15%);
+}
+
+.names {
+  min-width: 0;
+}
+
+.names > * {
+  display: block;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 /* How many notifications are unread. */
 .unread {
   display: inline-block;
-  min-width: 1.5em;
-  padding: 0 0.4em;
+  min-width: 1.6em;
+  padding: 0 0.45em;
   border-radius: 1em;
-  background: var(--accent);
-  color: var(--background);
-  font-size: 0.85rem;
+  background: var(--solid);
+  color: #fff;
+  font-size: 0.78rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6em;
   text-align: center;
 }
 
 /* How many scheduled posts were not posted as planned. */
 .unread.problems {
-  background: var(--problem);
+  background: var(--problem-solid);
 }
 
-/* So that it does not look like that of the account beside it. */
-.elsewhere {
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-.accounts [aria-current] {
-  color: var(--text);
-  text-decoration: none;
-}
-
-.connection {
-  padding-bottom: var(--space);
-  border-bottom: 1px solid var(--border);
-}
-
-form + details,
-section > details,
-.connection details {
-  margin-top: var(--space);
-}
-
-.switcher {
-  overflow-wrap: anywhere;
-}
-
-.switcher[open] {
-  /* The list gets a line of its own. */
-  flex-basis: 100%;
-  order: 1;
-}
-
-.switcher summary {
+details > summary {
+  min-height: 44px;
   cursor: pointer;
 }
 
-.switcher .accounts {
-  max-height: 60vh;
-  margin: 0.4rem 0 0;
-  overflow-y: auto;
-}
-
-.sessions {
-  padding: 0;
+/* Something that is seldom needed, folded away. */
+.fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
   list-style: none;
 }
 
-.sessions li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.4rem var(--space);
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary > :last-child {
+  margin-left: auto;
+  transition: rotate 0.15s;
+}
+
+.fold[open] > summary > :last-child {
+  rotate: 180deg;
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 
-/* Stays on the screen while one reads further down. */
-.new-above {
-  position: fixed;
-  top: var(--space);
-  left: 50%;
-  z-index: 1;
-  translate: -50%;
+@media (prefers-reduced-motion: reduce) {
+  .fold > summary > :last-child {
+    transition: none;
+  }
 }

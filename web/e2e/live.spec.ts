@@ -1,7 +1,7 @@
 import { type BrowserContext, expect, type Page } from "@playwright/test";
 
 import { addUser, connect, type Misskey, mikao } from "./servers";
-import { test } from "./test";
+import { openMenu, test } from "./test";
 
 const password = "correct horse battery staple";
 
@@ -106,7 +106,7 @@ test("two accounts in two tabs, and two tabs with one stream", async ({
   await expect(sections(other)).not.toContainText("unread");
 
   // The next page of the same account goes on with it.
-  await sections(page).getByRole("link", { name: "Local" }).click();
+  await page.getByRole("link", { name: "Local", exact: true }).click();
   await isLive(page);
   await expect(page.locator("h1")).toHaveText("Local");
   expect((await alice.server.streams()).opened - before.opened).toBe(1);
@@ -209,6 +209,7 @@ test("a stream ends with the connection and with the session", async ({
   await isLive(page);
   const other = await context.newPage();
   await other.goto("/");
+  await openMenu(other);
   await other.getByRole("button", { name: "Log out" }).click();
   await expect(other.getByRole("link", { name: "Log in" })).toBeVisible();
   // mikao keeps it a little longer than its readers.

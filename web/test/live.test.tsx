@@ -541,7 +541,7 @@ const unread = (mine: number, theirs: number) => ({
   ],
 });
 const mark = () =>
-  document.querySelector("nav.sections .unread")?.textContent ?? "";
+  document.querySelector("nav.navigation .unread")?.textContent ?? "";
 
 test("the stream tells how much is unread, and others are asked for", async () => {
   answers[counts] = [unread(3, 1), unread(3, 2)];
@@ -553,7 +553,7 @@ test("the stream tells how much is unread, and others are asked for", async () =
   );
   expect(mark()).toBe("4 unread");
   expect(text()).not.toContain("Follow requests");
-  expect(document.querySelector("nav.sections")?.textContent).toContain(
+  expect(document.querySelector("nav.navigation")?.textContent).toContain(
     "Follow requests",
   );
   // What mikao has cached is older, and does not count.

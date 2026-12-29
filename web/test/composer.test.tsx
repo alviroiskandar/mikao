@@ -84,7 +84,7 @@ afterEach(tearDown);
 
 test("a note is posted from the account that the composer names", async () => {
   await open(compose());
-  expect(text()).toContain("New note as Alice <b> alice@misskey.example");
+  expect(text()).toContain("New note as alice@misskey.example");
   expect(find(button)).toHaveProperty("disabled", true);
   expect(leaving()).toBe(false);
   await type("Text", "hello");
@@ -474,7 +474,7 @@ test("leaving the page with a text asks first", async () => {
   await open(compose());
   await type("Text", "hello");
   vi.mocked(confirm).mockReturnValueOnce(false);
-  await click("Home");
+  await click("Timelines");
   expect(asked).toEqual([]);
   expect(location.pathname).toBe("/a/alice@misskey.example/compose");
   answers.set(
@@ -487,7 +487,7 @@ test("leaving the page with a text asks first", async () => {
       accounts: [],
     }),
   );
-  await click("Home");
+  await click("Timelines");
   expect(location.pathname).toBe("/a/alice@misskey.example/home");
   expect(draft()).toContain("hello");
 });
