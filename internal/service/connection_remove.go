@@ -91,6 +91,9 @@ func (s *Service) RemoveConnection(ctx context.Context, actor Actor, id uuid.UUI
 		// The key was replaced since, and the new one is still valid.
 		result.Err = errors.Join(result.Err, s.revoke(ctx, c.Connection))
 	}
+	if Software(before.Software) == SoftwareMastodon {
+		s.forgetUnusedApps(ctx, before.OwnerID, before.Origin)
+	}
 	result.Connection = c.present()
 	return result, nil
 }

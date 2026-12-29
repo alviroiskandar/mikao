@@ -177,6 +177,26 @@ func (q *Queries) DeleteOldestOAuthApprovals(ctx context.Context, arg DeleteOlde
 	return err
 }
 
+const deleteUnusedOAuthApps = `-- name: DeleteUnusedOAuthApps :exec
+DELETE FROM oauth_apps AS a
+WHERE a.owner_id = $1 AND a.origin = $2 AND a.scopes <> $3
+    AND NOT EXISTS (SELECT FROM connections AS c WHERE c.app_id = a.id)
+    AND NOT EXISTS (SELECT FROM oauth_approvals AS p WHERE p.app_id = a.id AND p.expires_at > now())
+`
+
+type DeleteUnusedOAuthAppsParams struct {
+	OwnerID uuid.UUID
+	Origin  string
+	Scopes  string
+}
+
+// Those for other scopes than mikao asks for now, unless they got a token that
+// a connection still has, or can still get one.
+func (q *Queries) DeleteUnusedOAuthApps(ctx context.Context, arg DeleteUnusedOAuthAppsParams) error {
+	_, err := q.db.Exec(ctx, deleteUnusedOAuthApps, arg.OwnerID, arg.Origin, arg.Scopes)
+	return err
+}
+
 const encryptOAuthApp = `-- name: EncryptOAuthApp :exec
 UPDATE oauth_apps
 SET encrypted_secret = $1, encryption_key_id = $2

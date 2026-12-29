@@ -295,7 +295,21 @@ func (s *Service) redeem(ctx context.Context, actor Actor, app db.OauthApp, veri
 		}
 		return Revocation{}, err
 	}
+	s.forgetUnusedApps(ctx, app.OwnerID, app.Origin)
 	return result, nil
+}
+
+// forgetUnusedApps removes the applications of an owner at a server from which
+// nobody has a token any more, and for which mikao would not ask again as it
+// needs other scopes now. The server itself keeps them. The caller must hold
+// the reservation, and be done with revoking.
+func (s *Service) forgetUnusedApps(ctx context.Context, ownerID uuid.UUID, origin string) {
+	ctx, cancel := detached(ctx)
+	defer cancel()
+	// If this fails, the next time is good enough.
+	_ = db.New(s.pool).DeleteUnusedOAuthApps(ctx, db.DeleteUnusedOAuthAppsParams{
+		OwnerID: ownerID, Origin: origin, Scopes: strings.Join(mastodonScopes, " "),
+	})
 }
 
 func (s *Service) useToken(ctx context.Context, actor Actor, ownerID uuid.UUID, origin netguard.Origin, client keyClient, key newKey, connection *uuid.UUID) (Revocation, error) {
