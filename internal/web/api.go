@@ -143,6 +143,7 @@ var apiErrors = []struct {
 	{service.ErrNameTaken, http.StatusConflict, "name_taken", "This name is taken."},
 	{service.ErrLastSuperadmin, http.StatusConflict, "last_superadmin", "This is the last enabled superadmin."},
 	{service.ErrSettingChanged, http.StatusConflict, "setting_changed", "The setting has been changed in the meantime."},
+	{service.ErrColumnsChanged, http.StatusConflict, "columns_changed", "The columns have been changed in the meantime, perhaps from another tab."},
 	{service.ErrConnectionsClosed, http.StatusForbidden, "connections_closed", "No further accounts may be connected at the moment."},
 	{service.ErrServerNotAllowed, http.StatusForbidden, "server_not_allowed", "Accounts on this server may not be connected here."},
 	{service.ErrTooManyConnections, http.StatusConflict, "too_many_connections", "You have connected as many accounts as you may. Remove one to connect another."},

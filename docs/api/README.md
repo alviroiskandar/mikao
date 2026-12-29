@@ -16,6 +16,7 @@ out what a page does.
 | File                                 | What is in it                       |
 |--------------------------------------|-------------------------------------|
 | [me.md](me.md)                       | logging in, one's password, second login step and sessions |
+| [columns.md](columns.md)             | the columns of advanced mode        |
 | [connections.md](connections.md)     | connecting accounts and managing them |
 | [reading.md](reading.md)             | timelines, replies, notes of a user |
 | [writing.md](writing.md)             | posting, renoting, reacting, voting, deleting |
@@ -308,6 +309,7 @@ it longer.
 | `name_taken`      | 409    | another user has this name, perhaps with other capitals |
 | `last_superadmin` | 409    | nobody could administer mikao afterwards      |
 | `setting_changed` | 409    | the setting does not have the value any more that was `seen` |
+| `columns_changed` | 409    | the columns have another `version` by now     |
 
 ### Connecting accounts
 
