@@ -51,7 +51,15 @@ const copies = (page: Account, id: string) =>
 const deletions = "POST /api/v1/me/crossposts/deletions";
 const found = (account: Account, id: string, note: Note | null) =>
   json({
-    items: [{ connection: account.id, account: account.address, id, note }],
+    items: [
+      {
+        connection: account.id,
+        account: account.address,
+        id,
+        note,
+        problem: null,
+      },
+    ],
   });
 const result = (account: Account, id: string, outcome: DeletionOutcome) =>
   json({
@@ -126,6 +134,117 @@ test("a copy is deleted where it comes from, and by the account that wrote it", 
   });
   expect(text()).not.toContain("a copy");
   expect(text()).toContain("hello");
+});
+
+/** Answers with the note of alice and what bob has posted with it. */
+const together = (problem: string | null = null) =>
+  json({
+    items: [
+      {
+        connection: alice.id,
+        account: alice.address,
+        id: "n1",
+        note: own,
+        problem: null,
+      },
+      {
+        connection: bob.id,
+        account: bob.address,
+        id: "77",
+        note: problem ? null : noteWith({ id: "77", text: "in other words" }),
+        problem: problem && { code: "unreachable", message: problem },
+      },
+    ],
+  });
+/** Answers with what became of one note of each account. */
+const both = (first: DeletionOutcome, second: DeletionOutcome) =>
+  json({
+    results: (
+      [
+        [alice, "n1", first],
+        [bob, "77", second],
+      ] as const
+    ).map(([account, id, outcome]) => ({
+      connection: account.id,
+      account: account.address,
+      id,
+      outcome,
+      problem: ["deleted", "gone"].includes(outcome)
+        ? null
+        : { code: "rate_limited", message: "Because of a limit." },
+    })),
+  });
+const boxes = () => [
+  ...document.querySelectorAll<HTMLInputElement>("dialog input"),
+];
+const press = (name: string) =>
+  act(async () => find(name, dialog() as Element).click());
+
+test("what was posted together is deleted together, and what fails again", async () => {
+  await open(thread(own, copy));
+  answers.set(copies(alice, "n1"), together());
+  await act(async () =>
+    document.querySelector<HTMLButtonElement>("button.bad-button")?.click(),
+  );
+  expect(dialog()?.textContent).toContain(bob.address);
+  expect(dialog()?.textContent).toContain("in other words");
+  expect(boxes().map((box) => [box.checked, box.disabled])).toEqual([
+    [true, true],
+    [true, false],
+  ]);
+  answers.set(deletions, both("deleted", "stays"));
+  await press("Delete 2 notes");
+  expect(asked.at(-1)?.body).toEqual({
+    notes: [
+      { connection: alice.id, id: "n1" },
+      { connection: bob.id, id: "77" },
+    ],
+  });
+  expect(dialog()?.textContent).toContain("Because of a limit.");
+  expect(boxes().map((box) => box.disabled)).toEqual([true, false]);
+  // The one that is left, alone.
+  answers.set(deletions, result(bob, "77", "unknown"));
+  await press("Delete");
+  expect(asked.at(-1)?.body).toEqual({
+    notes: [{ connection: bob.id, id: "77" }],
+  });
+  expect(dialog()?.textContent).toContain("You can safely try again.");
+  expect(dialog()?.textContent).not.toContain("was not deleted");
+  await press("Close");
+  expect(text()).toContain("It was deleted.");
+  expect(text()).toContain("a copy");
+});
+
+test("the reader chooses which of the others go", async () => {
+  await open(thread(own, copy));
+  answers.set(copies(alice, "n1"), together());
+  await act(async () =>
+    document.querySelector<HTMLButtonElement>("button.bad-button")?.click(),
+  );
+  await act(async () => boxes()[1]?.click());
+  answers.set(deletions, result(alice, "n1", "deleted"));
+  await press("Delete");
+  expect(asked.at(-1)?.body).toEqual({
+    notes: [{ connection: alice.id, id: "n1" }],
+  });
+  expect(dialog()).toBeNull();
+  expect(text()).toContain("a copy");
+});
+
+test("what its server does not show is not deleted", async () => {
+  await open(thread(own));
+  answers.set(copies(alice, "n1"), together("The server is down."));
+  await click("Delete");
+  expect(dialog()?.textContent).toContain("The server is down.");
+  expect(boxes().map((box) => [box.checked, box.disabled])).toEqual([
+    [true, true],
+    [false, true],
+  ]);
+  answers.set(deletions, result(alice, "n1", "deleted"));
+  await press("Delete");
+  expect(asked.at(-1)?.body).toEqual({
+    notes: [{ connection: alice.id, id: "n1" }],
+  });
 });
 
 test("nothing can be deleted before the original is known", async () => {

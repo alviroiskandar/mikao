@@ -208,6 +208,35 @@ func TestCopiesByTheAPI(t *testing.T) {
 	}
 }
 
+// What was posted together is found from each of the notes, also if a part of it
+// was posted by another request about the same draft.
+func TestCopiesOfACrossPostByTheAPI(t *testing.T) {
+	s := newConnectedSite(t)
+	ali, _ := s.connect(s.alice, s.server, "ali")
+	cat, _ := s.connect(s.alice, s.other, "cat")
+	b := s.browser().login()
+	draft, ids := service.NewSubmissionKey(), []string{}
+	for _, c := range []service.Connection{ali, cat} {
+		w := b.send("POST", crosspostsPath, fmt.Sprintf(`{"draft":%q,%s}`, draft, crossBody(helloPost, newKeys(1), c)))
+		if w.Code != http.StatusOK {
+			t.Fatalf("got %d %s", w.Code, w.Body)
+		}
+		ids = append(ids, readAs[apitypes.CrossPostResults](t, w.Body.Bytes()).Results[0].NoteID)
+	}
+	copies := func() []apitypes.NoteCopy {
+		t.Helper()
+		w := b.send("GET", crosspostsPath+"/copies?connection="+ali.ID.String()+"&note="+ids[0], "")
+		return readAs[apitypes.NoteCopies](t, w.Body.Bytes()).Items
+	}
+	if got := copies(); len(got) != 2 || got[0].ID != ids[0] || got[1].ID != ids[1] || got[1].Connection != cat.ID.String() || got[1].Note == nil || got[1].Problem != nil {
+		t.Errorf("got %+v", got)
+	}
+	s.other.Fail("notes/show", misskeytest.FakeFailure{Status: http.StatusBadGateway})
+	if got := copies(); len(got) != 2 || got[1].Note != nil || got[1].Problem == nil || got[1].Problem.Message == "" {
+		t.Errorf("got %+v", got)
+	}
+}
+
 func TestLimitOfDeletions(t *testing.T) {
 	status, detail, known := describe(&service.RefusalError{Reason: service.ErrDeletionLimit, Err: &misskey.Error{Kind: misskey.ErrRateLimited, RetryAfter: 20 * time.Minute}})
 	if status != http.StatusTooManyRequests || detail.Code != "rate_limited" || !known || !strings.Contains(detail.Message, "30 deletions in half an hour") || !strings.Contains(detail.Message, "20 minutes") {

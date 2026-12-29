@@ -361,6 +361,9 @@ list of accounts, so a page costs no further call. It can be deceived, so the
 question asks mikao for the original first and shows the start of that, with the
 account that deletes it. What was deleted has one name for all accounts, made of
 the server and the id there, and disappears from the pages and columns of all.
+The question also lists what other accounts have posted together with the note,
+to be deleted with it
+([decision](decisions/2026-12-30-deleting-everywhere.md)).
 
 `PagedNotes` shows any list of notes that goes on in both directions. It
 takes the first part from the page's data, and more from an operation

@@ -64,13 +64,20 @@ Posts with several accounts at once.
 |-----------|-------------------------------|----------------------------|
 | `post`    | [Post](writing.md#post)       | what they have in common   |
 | `targets` | list of [targets](#what-is-posted) | the accounts          |
+| `draft`   | string                        | optional: 20 to 64 letters, digits or hyphens |
 
 Answers `200` with [CrossPostResults](#crosspostresults).
+
+mikao remembers which notes were posted together, and
+[finds them](#get-apiv1mecrosspostscopies) when one is to be deleted. Those
+of several requests belong together if the user gave each the same `draft`:
+send it if you may have to try again with some of the accounts.
 
 ```http
 POST /api/v1/me/crossposts
 
 {
+  "draft": "0c0e5f43-7cf4-4bb5-93b8-9a5d4f1c7a01",
   "post": {
     "text": "The new release is out.", "cw": "", "visibility": "public",
     "recipientIds": [], "localOnly": false, "replyId": "",
@@ -390,6 +397,13 @@ accounts of the user have written. It is as its own server has it, which
 is asked: what other servers say about a note need not be true. Show it
 before you delete it.
 
+After it come the notes of other accounts that were posted together with
+it, now or at a time that was chosen. Each is read by the account that
+wrote it. Those that are gone are left out. One with a `problem` could not
+be read, for example because its server is down: do not delete it, as nobody
+can see what that would be. mikao does not know which notes belong together
+that were posted at once by a version before this operation.
+
 | Parameter    | Meaning                                                |
 |--------------|--------------------------------------------------------|
 | `connection` | the id of the connection whose page shows the note     |
@@ -411,7 +425,7 @@ GET /api/v1/me/crossposts/copies?connection=01a2bfa9-ad18-7c19-a46f-a513978cf6ed
     {
       "connection": "01a2bfa9-ad5b-7d0e-8b38-0d5f2f8c1b77",
       "account": "news@another.example", "id": "116754321098765432",
-      "note": null
+      "note": null, "problem": null
     }
   ]
 }
@@ -614,7 +628,7 @@ DELETE /api/v1/me/account-sets/01a2bfa9-d014-7081-9ad8-6ae28270d366
 
 | Field   | Type                          | Meaning                    |
 |---------|-------------------------------|----------------------------|
-| `items` | list of [NoteCopy](#notecopy) | first the original of the note that was asked about |
+| `items` | list of [NoteCopy](#notecopy) | first the original of the note that was asked about, then those that were posted together with it |
 
 ### NoteCopy
 
@@ -624,6 +638,7 @@ DELETE /api/v1/me/account-sets/01a2bfa9-d014-7081-9ad8-6ae28270d366
 | `account`    | string                     |                            |
 | `id`         | string                     | of the note on the server of that account |
 | `note`       | [Note](reading.md#note) or null | null if the server does not describe it in a way that can be shown |
+| `problem`    | [CrossPostProblem](#crosspostproblem) or null | why it could not be read |
 
 ### Deletions
 

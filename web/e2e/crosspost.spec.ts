@@ -88,6 +88,52 @@ test("one server refuses, and is tried again after a reload", async ({
   expect(await postsBy(bo)).toHaveLength(1);
 });
 
+test("what two accounts posted is deleted together", async ({
+  page,
+  misskeys,
+}) => {
+  const [ali, bo] = (await start(page, ...misskeys)) as [Account, Account];
+  await write(page, ali, bo, "a mistake");
+  // One posts later than the other, which must not tear them apart.
+  await bo.server.fail("notes/create", { status: 400, code: "NO_SUCH_THING" });
+  try {
+    await both(page).click();
+    await expect(about(page, bo)).toContainText("Not posted.");
+  } finally {
+    await bo.server.fail("notes/create");
+  }
+  await page.getByRole("button", { name: "Post as the account left" }).click();
+  await expect(done(page)).toContainText(bo.address);
+  await done(page).getByRole("link", { name: "Show it" }).last().click();
+  const note = page.locator(".thread-note");
+  await expect(note).toContainText("a mistake");
+  await note.locator(".more-menu > summary").click();
+  await note.getByRole("button", { name: "Delete" }).click();
+  const question = page.getByRole("alertdialog");
+  await expect(
+    question.getByRole("checkbox", { name: bo.address }),
+  ).toBeDisabled();
+  await expect(
+    question.getByRole("checkbox", { name: ali.address }),
+  ).toBeChecked();
+  await ali.server.fail("notes/delete", { status: 400, code: "NOT_NOW" });
+  try {
+    await question.getByRole("button", { name: "Delete 2 notes" }).click();
+    await expect(question).toContainText("It was not deleted.");
+  } finally {
+    await ali.server.fail("notes/delete");
+  }
+  await expect(question).toContainText("Deleted.");
+  await question.getByRole("button", { name: "Delete" }).click();
+  await expect(question).toHaveCount(0);
+  await expect(page.getByRole("main")).toContainText("It was deleted.");
+  for (const account of [ali, bo]) {
+    await page.goto(`${account.base}/`);
+    await expect(page.getByRole("main")).toBeVisible();
+    await expect(page.getByText("a mistake")).toHaveCount(0);
+  }
+});
+
 test("the tab goes while mikao posts", async ({ page, context, misskeys }) => {
   const [ali, bo] = (await start(page, ...misskeys)) as [Account, Account];
   await write(page, ali, bo, "gone");

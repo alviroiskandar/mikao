@@ -84,18 +84,19 @@ func (c *crossposts) explain(r *http.Request) func(service.Connection, error) ap
 	}
 }
 
-// copies finds the note that is deleted where the reader sees a copy of it.
+// copies finds the note that is deleted where the reader sees a copy of it, and
+// those that were posted together with it.
 // The connection in the query says whose page shows that.
 func (c *crossposts) copies(w http.ResponseWriter, r *http.Request, login service.Login) error {
 	id, err := uuid.Parse(r.URL.Query().Get("connection"))
 	if err != nil {
 		return &service.InputError{Field: "connection", Problem: "is not the id of a connection"}
 	}
-	original, err := c.service.FindOriginal(r.Context(), login.Actor(), id, r.URL.Query().Get("note"))
+	copies, err := c.service.FindCopies(r.Context(), login.Actor(), id, r.URL.Query().Get("note"))
 	if err != nil {
 		return err
 	}
-	return writeJSON(w, http.StatusOK, apitypes.NewNoteCopies([]service.NoteCopy{original}))
+	return writeJSON(w, http.StatusOK, apitypes.NewNoteCopies(copies, c.explain(r)))
 }
 
 func (c *crossposts) deleteCopies(w http.ResponseWriter, r *http.Request, login service.Login) error {
@@ -120,11 +121,18 @@ func (c *crossposts) deleteCopies(w http.ResponseWriter, r *http.Request, login 
 }
 
 func (c *crossposts) post(w http.ResponseWriter, r *http.Request, login service.Login) error {
-	var input crossPost
+	var input struct {
+		crossPost
+		// Draft is the same for all requests about one draft; see
+		// service.CrossPost.
+		Draft string `json:"draft"`
+	}
 	if err := decode(w, r, &input); err != nil {
 		return err
 	}
-	results, err := c.service.CrossPost(r.Context(), login.Actor(), input.asked())
+	asked := input.asked()
+	asked.Draft = input.Draft
+	results, err := c.service.CrossPost(r.Context(), login.Actor(), asked)
 	return c.answer(w, r, results, err)
 }
 

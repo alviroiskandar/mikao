@@ -759,6 +759,7 @@ export interface NoteCopy {
   account: string;
   id: string;
   note: Note | null;
+  problem: CrossPostProblem | null;
 }
 
 export interface NoteCopies {

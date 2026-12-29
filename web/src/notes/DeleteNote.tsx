@@ -5,6 +5,7 @@ import { Acting } from "../Acting";
 import { useAccounts } from "../accounts";
 import { ApiError, send } from "../api";
 import { ActionButton, Problem, useReady } from "../Form";
+import { Address } from "../frame/AccountSwitcher";
 import type {
   Account,
   Deletion,
@@ -64,6 +65,14 @@ function startOf(note: Note | null): string {
 const isGone = (result: Deletion | undefined) =>
   result?.outcome === "deleted" || result?.outcome === "gone";
 
+/** What became of a note, or nothing if it was deleted. */
+function whyNotDeleted({ outcome, problem }: Deletion): string {
+  if (outcome === "unknown") {
+    return "It may be deleted or not. You can safely try again.";
+  }
+  return outcome === "stays" ? `It was not deleted. ${problem?.message}` : "";
+}
+
 function Question({ note, writer, closed }: Props & { closed: () => void }) {
   const { current, all } = useAccounts();
   const memory = useContext(NoteMemoryContext);
@@ -72,6 +81,8 @@ function Question({ note, writer, closed }: Props & { closed: () => void }) {
   const [copies, setCopies] = useState<NoteCopy[] | null>(null);
   const [error, setError] = useState("");
   const [results, setResults] = useState<Deletion[]>([]);
+  /** The accounts whose copies stay because the reader wants that. */
+  const [spared, setSpared] = useState<string[]>([]);
   /** What is gone, and shows as such once the dialog is. */
   const removed = useRef<string[]>([]);
   const { note: word } = wordsOf(writer);
@@ -114,7 +125,16 @@ function Question({ note, writer, closed }: Props & { closed: () => void }) {
         notes: chosen.map(({ connection, id }) => ({ connection, id })),
       },
     );
-    setResults(now);
+    setResults((last) => [
+      ...now,
+      ...last.filter(
+        (old) =>
+          !now.some(
+            ({ connection, id }) =>
+              connection === old.connection && id === old.id,
+          ),
+      ),
+    ]);
     for (const result of now.filter(isGone)) {
       const account = all.find((one) => one.id === result.connection);
       if (account) removed.current.push(nameIn(account, result.id));
@@ -122,8 +142,15 @@ function Question({ note, writer, closed }: Props & { closed: () => void }) {
     if (now.every(isGone)) dialog.current?.close();
   }
 
-  const [original] = copies ?? [];
+  const [original, ...others] = copies ?? [];
+  const chosen = (copies ?? []).filter(
+    (copy) =>
+      !isGone(resultOf(copy)) &&
+      !copy.problem &&
+      !spared.includes(copy.connection),
+  );
   const result = original && resultOf(original);
+  const some = results.some(isGone);
   return (
     <dialog
       ref={dialog}
@@ -144,41 +171,111 @@ function Question({ note, writer, closed }: Props & { closed: () => void }) {
         )}
         {copies === null && !error && <p role="status">Loading...</p>}
         <p>
-          It is deleted for good, with its reactions. Depending on the server,
-          replies to it and quotes of it by others may be deleted with it.
-          Copies on other servers may stay.
+          {others.length > 0 ? "What you choose is" : "It is"} deleted for good,
+          with its reactions. Depending on the server, replies to it and quotes
+          of it by others may be deleted with it. Copies on other servers may
+          stay.
         </p>
       </div>
       {error && <Problem text={error} />}
-      {result?.problem && (
+      {others.length === 0 && result && !isGone(result) && (
         <p className="with-sign problem" role="alert">
           <CircleAlert />
-          <span>
-            {result.outcome === "unknown"
-              ? "It may be deleted or not. You can safely try again."
-              : `It was not deleted. ${result.problem.message}`}
-          </span>
+          <span>{whyNotDeleted(result)}</span>
         </p>
+      )}
+      {original && others.length > 0 && (
+        <fieldset className="deleted-copies">
+          <legend>Posted together, by</legend>
+          {[original, ...others].map((copy) => (
+            <Copy
+              key={copy.connection + copy.id}
+              copy={copy}
+              result={resultOf(copy)}
+              // Each account can have a text of its own.
+              text={
+                startOf(copy.note) === startOf(original.note)
+                  ? ""
+                  : startOf(copy.note)
+              }
+              on={chosen.includes(copy)}
+              fixed={copy === original}
+              choose={(on) =>
+                setSpared((last) =>
+                  on
+                    ? last.filter((one) => one !== copy.connection)
+                    : [...last, copy.connection],
+                )
+              }
+            />
+          ))}
+        </fieldset>
       )}
       <div className="actions">
         <button type="button" onClick={() => dialog.current?.close()}>
           <X />
-          Cancel
+          {some ? "Close" : "Cancel"}
         </button>
         {error ? (
           <ActionButton action={look}>Try again</ActionButton>
         ) : (
-          original && (
-            <ActionButton
-              className="bad-button"
-              action={() => remove([original])}
-            >
+          chosen.length > 0 && (
+            <ActionButton className="bad-button" action={() => remove(chosen)}>
               <Trash2 />
-              Delete
+              {chosen.length > 1
+                ? `Delete ${chosen.length} ${word}s`
+                : "Delete"}
             </ActionButton>
           )
         )}
       </div>
     </dialog>
+  );
+}
+
+interface CopyProps {
+  copy: NoteCopy;
+  result: Deletion | undefined;
+  /** Its beginning, if it is another one than that of the first. */
+  text: string;
+  on: boolean;
+  /** Whether it is the note that the reader wants to delete in any case. */
+  fixed: boolean;
+  choose: (on: boolean) => void;
+}
+
+/** One of the notes that were posted together, and what became of it. */
+function Copy({ copy, result, text, on, fixed, choose }: CopyProps) {
+  const gone = isGone(result);
+  const problem = copy.problem
+    ? `It stays, as it cannot be shown. ${copy.problem.message}`
+    : result && whyNotDeleted(result);
+  return (
+    <div>
+      <label className="switch">
+        <input
+          type="checkbox"
+          checked={on || gone}
+          disabled={fixed || gone || copy.problem !== null}
+          onChange={(event) => choose(event.target.checked)}
+        />
+        <Address address={copy.account} />
+      </label>
+      {text && (
+        <blockquote className="deleted-note">
+          <bdi>{text}</bdi>
+        </blockquote>
+      )}
+      {gone && <p role="status">Deleted.</p>}
+      {problem && (
+        <p
+          className="with-sign problem"
+          role={copy.problem ? undefined : "alert"}
+        >
+          <CircleAlert />
+          <span>{problem}</span>
+        </p>
+      )}
+    </div>
   );
 }

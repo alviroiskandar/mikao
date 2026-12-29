@@ -4,7 +4,8 @@ import "mikao/internal/service"
 
 // NoteCopies are notes that accounts of the user have written.
 type NoteCopies struct {
-	// Items begins with the original of the note that was asked about.
+	// Items begins with the original of the note that was asked about. The
+	// others were posted together with it.
 	Items []NoteCopy `json:"items"`
 }
 
@@ -17,15 +18,21 @@ type NoteCopy struct {
 	// Note is null if the server does not describe it in a way that can be
 	// shown.
 	Note *Note `json:"note"`
+	// Problem is why it cannot be read, or null.
+	Problem *CrossPostProblem `json:"problem"`
 }
 
-// NewNoteCopies presents notes that accounts of the user have written.
-func NewNoteCopies(copies []service.NoteCopy) NoteCopies {
+// NewNoteCopies presents notes that accounts of the user have written. explain
+// describes the error of one.
+func NewNoteCopies(copies []service.NoteCopy, explain func(service.Connection, error) CrossPostProblem) NoteCopies {
 	list := NoteCopies{Items: []NoteCopy{}}
 	for _, c := range copies {
-		list.Items = append(list.Items, NoteCopy{
-			Connection: c.Connection.ID.String(), Account: c.Connection.Address(), ID: c.ID, Note: optionalNote(c.Note),
-		})
+		one := NoteCopy{Connection: c.Connection.ID.String(), Account: c.Connection.Address(), ID: c.ID, Note: optionalNote(c.Note)}
+		if c.Err != nil {
+			problem := explain(c.Connection, c.Err)
+			one.Problem = &problem
+		}
+		list.Items = append(list.Items, one)
 	}
 	return list
 }
