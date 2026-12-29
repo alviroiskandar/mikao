@@ -781,6 +781,10 @@ export interface RecentEmojis {
   items: Array<string>;
 }
 
+export interface Suggestions {
+  items: Array<MisskeyUser>;
+}
+
 export type StreamMessageType = "live" | "down" | "note" | "changed" | "notification" | "unread" | "alive";
 
 export interface StreamMessage {

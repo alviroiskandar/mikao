@@ -59,6 +59,7 @@ import { lengthOf, withNames } from "./length";
 import { newPoll, PollFields } from "./PollFields";
 import { reportUsed } from "./recent";
 import { useUploads } from "./uploads";
+import { useSuggestions } from "./useSuggestions";
 import { isOwn } from "./writes";
 
 const visibilities: Visibility[] = ["public", "home", "followers", "specified"];
@@ -232,6 +233,19 @@ function Fields({
     // file, some servers refuse that, and no lost answer could be asked for.
     return { ...now, name, ...said };
   }
+
+  const suggestions = useSuggestions({
+    account,
+    field: textarea,
+    known: target
+      ? [target.note.author, ...target.recipients].filter(
+          (_, index) => index > 0 || !isOwn(target.note, account),
+        )
+      : [],
+    // The same name is somebody else on another server.
+    withHost: cross.active || editing.active,
+    change: (text) => change({ text }),
+  });
 
   /** The server has to know what was written about the files since. */
   async function describeFiles() {
@@ -417,6 +431,7 @@ function Fields({
             value={draft.text}
             aria-invalid={tooLong}
             aria-describedby={`length-${id}`}
+            {...suggestions.field}
             onChange={(event) => change({ text: event.target.value })}
             onPaste={(event) => {
               const files = [...event.clipboardData.files];
@@ -425,6 +440,7 @@ function Fields({
               attach(files);
             }}
           />
+          {suggestions.list}
         </div>
         {poll && (
           <PollFields

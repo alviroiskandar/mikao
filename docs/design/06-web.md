@@ -562,6 +562,25 @@ sent are always the accounts that are shown.
 The page of the scheduled posts shows which others belong to one, and changes or
 cancels them together. For changing all, the page of one has `?all`.
 
+### Suggestions of users
+
+While somebody types a name after "@", `useSuggestions` offers users: first those
+whom the page knows, as the author of the other note, and then those whom the
+account's server finds ([reference](../api/writing.md#get-apiv1accountsaccountsuggestions)).
+
+- It asks after a pause of 0.2 seconds, and keeps the answers for a minute. Only
+  the last question counts, and a failure shows nothing. No other server is
+  asked. Misskey does not find users who have never done anything.
+- An address of e-mail or a path of a URL is no name (`nameAt`). While
+  characters are composed, as in Japanese, the keys belong to that.
+- The enter and tab keys write the marked name, unless it stands there already.
+  Then the line ends, as it would without the list.
+- The list is a popover beside the line (`caretOf`). So it is above a dialog that
+  the field is in, and inside what a keyboard leaves of the screen. The escape
+  key closes the list and not the dialog. The focus stays in the field.
+- If a post goes to several servers, names are written with their host, those of
+  the account's own server too.
+
 ### Drafts
 
 A draft is in `accountStorage`, one for each account and occasion: a new

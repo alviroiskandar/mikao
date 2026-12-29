@@ -1,0 +1,52 @@
+/* Users to choose while one types a name; useSuggestions.tsx puts them beside
+   the line. */
+.suggestions[popover] {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: min(22rem, calc(100vw - 16px));
+  margin: 0;
+  padding: 0.3rem;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 22%);
+  list-style: none;
+}
+
+.suggestions[popover]:popover-open {
+  display: block;
+}
+
+.suggestions > li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  padding: 0.2rem 0.5rem;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.suggestions > li:is(:hover, [aria-selected="true"]) {
+  background: var(--tint-strong);
+}
+
+.suggestions .account-avatar {
+  width: 2rem;
+  height: 2rem;
+}
+
+.suggestions .names {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.suggestions .names > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

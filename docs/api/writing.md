@@ -161,6 +161,36 @@ GET /api/v1/accounts/alice@misskey.example/recipients?name=@bob
 }
 ```
 
+### `GET /api/v1/accounts/{account}/suggestions`
+
+Up to 8 users whose names begin with what somebody has typed, in the order
+of the account's server. Only users that it knows are found: it asks no
+other server.
+
+| Parameter | Meaning                                                   |
+|-----------|-----------------------------------------------------------|
+| `name`    | the beginning of a name, such as `@bo` or `@bob@miss`     |
+
+Answers `200` with [Suggestions](#suggestions).
+
+```http
+GET /api/v1/accounts/alice@misskey.example/suggestions?name=@bo
+```
+
+```http
+200 OK
+
+{
+  "items": [
+    {
+      "id": "idbob", "username": "bob", "host": "", "name": "The bob",
+      "avatarUrl": "https://misskey.example/media/avatar.svg",
+      "isBot": false, "emojis": {}
+    }
+  ]
+}
+```
+
 ### `GET /api/v1/accounts/{account}/emojis`
 
 The custom emoji of the account's server. There can be thousands, in an
@@ -726,6 +756,12 @@ there, and `visibility` always.
 | `localOnly`    | boolean        | the new note stays on the server in any case |
 | `recipients`   | list of [MisskeyUser](reading.md#misskeyuser) | who gets a reply that is a direct note. With `namesRecipients` in [`can`](pages.md#abilities), whom to name in any reply, and the author of the note for a direct quote |
 | `omitted`      | number         | how many others take part, but are left out |
+
+### Suggestions
+
+| Field   | Type                                          | Meaning |
+|---------|-----------------------------------------------|---------|
+| `items` | list of [MisskeyUser](reading.md#misskeyuser) |         |
 
 ### EmojiList
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -321,6 +322,31 @@ func (m mastodonServer) UserByID(ctx context.Context, id string) (misskey.UserDe
 		return misskey.UserDetail{}, fromMastodon(err)
 	}
 	return m.profile(ctx, a)
+}
+
+// SearchUsers leaves out those whose host does not fit. The server takes the
+// words also for a part of what users call themselves.
+func (m mastodonServer) SearchUsers(ctx context.Context, username, host string, limit int) ([]misskey.User, error) {
+	text := "@" + username
+	if host != "" && host != "." {
+		text += "@" + host
+	}
+	accounts, err := m.client.SearchAccounts(ctx, text, limit)
+	if err != nil {
+		return nil, fromMastodon(err)
+	}
+	users := make([]misskey.User, 0, len(accounts))
+	for _, account := range accounts {
+		user, ok := m.reader("").user(account)
+		if !ok {
+			continue
+		}
+		if host == "." && user.Host != "" || host != "." && !strings.HasPrefix(strings.ToLower(user.Host), host) {
+			continue
+		}
+		users = append(users, user)
+	}
+	return users, nil
 }
 
 // Photos leaves out users who do not exist any more.

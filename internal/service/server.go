@@ -58,6 +58,10 @@ type remoteServer interface {
 
 	UserByID(ctx context.Context, id string) (misskey.UserDetail, error)
 	UserByName(ctx context.Context, username, host string) (misskey.UserDetail, error)
+	// SearchUsers finds users whose names begin with username, and whose host
+	// begins with host, "." for the account's server or empty for all. It never
+	// asks other servers.
+	SearchUsers(ctx context.Context, username, host string, limit int) ([]misskey.User, error)
 	// Photos returns the URLs of the photos of users by their ids, for one call.
 	// It is not for servers with Abilities.PhotosByName.
 	Photos(ctx context.Context, ids []string) (map[string]string, error)
