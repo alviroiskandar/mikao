@@ -240,7 +240,16 @@ func TestFollowNotifications(t *testing.T) {
 			return nil
 		})
 	})
-	soon(t, "it is live", func() bool { open, _ := f.server.Streams(); return open == 1 })
+	// It looks at first and once it is live. What it finds there is grouped.
+	looked := 0
+	soon(t, "it has looked twice", func() bool {
+		for _, call := range f.server.Calls() {
+			if call == "i/notifications" {
+				looked++
+			}
+		}
+		return looked >= 2
+	})
 	time.Sleep(50 * time.Millisecond)
 	f.server.Notify(reaction, reaction)
 	following.want("one by one", "m00002 of 1", "m00003 of 1")

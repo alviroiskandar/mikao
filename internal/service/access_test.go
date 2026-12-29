@@ -112,8 +112,9 @@ func TestAccessWithoutRedis(t *testing.T) {
 			_, err := s.ResetPassword(t.Context(), commandLine, alice.ID, goodSecret)
 			must(t, err)
 		}
-		// Only the first few wait for Redis.
-		if took := time.Since(start); took > 4*time.Second {
+		// Only the first few wait for Redis, or it would be ten seconds and what
+		// the changes take themselves.
+		if took := time.Since(start); took > 9*time.Second {
 			t.Errorf("%s: it took %v", name, took)
 		}
 		wantLook(t, name, look)

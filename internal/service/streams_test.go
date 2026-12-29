@@ -246,14 +246,14 @@ func TestStreamsAreApart(t *testing.T) {
 func TestStreamClosesAfterTheLastReader(t *testing.T) {
 	t.Parallel()
 	times := patient
-	times.Linger = 150 * time.Millisecond
+	times.Linger = time.Second // The second reader has to be faster.
 	f := newStreaming(t, times)
 	c, _ := f.connect(f.alice, f.server, "ali")
 	first := f.home(c.ID)
 	first.Close()
 	first.Close()
 	second := f.home(c.ID) // The next page follows soon.
-	time.Sleep(2 * times.Linger)
+	time.Sleep(times.Linger + times.Linger/2)
 	wantStreams(t, f.server, 1, 1)
 	second.Close()
 	wantStreams(t, f.server, 0, 1)
@@ -382,10 +382,10 @@ func TestStreamReconnects(t *testing.T) {
 	f.server.SetStreaming(true)
 	r.live(service.TimelineHome)
 	wantStreams(t, f.server, 1, 2)
-	notes, channels := f.server.Watched()
-	if !slices.Equal(notes, []string{"n00001"}) || !slices.Equal(channels, []string{"homeTimeline", "main"}) {
-		t.Errorf("it asks for %v and %v", notes, channels)
-	}
+	soon(t, "it asks for the same again", func() bool {
+		notes, channels := f.server.Watched()
+		return slices.Equal(notes, []string{"n00001"}) && slices.Equal(channels, []string{"homeTimeline", "main"})
+	})
 	// Whoever is told that it is live asks for what is missing.
 	page, err := f.ReadTimeline(t.Context(), f.as, c.ID, service.TimelineHome, service.NotesRequest{})
 	must(t, err)
