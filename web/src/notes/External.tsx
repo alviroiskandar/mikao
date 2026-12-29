@@ -1,9 +1,11 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
-interface Props {
+interface Props
+  extends Pick<
+    ComponentProps<"a">,
+    "className" | "title" | "onClick" | "aria-haspopup"
+  > {
   url: URL;
-  className?: string;
-  title?: string;
   children: ReactNode;
 }
 
