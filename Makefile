@@ -40,7 +40,7 @@ RUN := docker run --rm --init \
 
 RUN_WEB := $(RUN) --workdir /src/web --env npm_config_cache=/cache/npm
 
-.PHONY: build test vet lint fmt fmt-check tidy tidy-check generate check-generated check-todo test-production image ci up down
+.PHONY: build test vet lint fmt fmt-check tidy tidy-check generate check-generated cli-reference check-todo test-production image ci up down
 .PHONY: web-types web-build web-check web-lint web-fmt web-test web-samples web-e2e
 
 # The tag webassets embeds the browser's files; web/embed.go.
@@ -88,6 +88,11 @@ check-generated: | $(CACHE)
 # texts that internal/richtext has read.
 web-types: | $(CACHE)
 	$(RUN) $(GO_IMAGE) go test ./internal/web/pagedata ./internal/richtext -run 'TypeScriptIsCurrent|SamplesAreCurrent' -update
+
+# Writes docs/cli/reference.md, the help of every command. "make test" fails
+# if it is out of date.
+cli-reference: | $(CACHE)
+	$(RUN) $(GO_IMAGE) go test ./cmd/mikao -run ReferenceIsCurrent -update
 
 # Packages may not run scripts while they are installed. npm rewrites
 # the target; touch makes it newer than the lock file in any case.
