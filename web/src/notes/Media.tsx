@@ -3,6 +3,7 @@ import { type ReactNode, useState } from "react";
 
 import type { NoteFile } from "../pagedata.gen";
 import { External } from "./External";
+import { fileName, type Kind, kindOf } from "./files";
 import { webUrl } from "./url";
 
 /** As many as Misskey allows; other servers may send more. */
@@ -13,30 +14,37 @@ const maxSigns = 4;
 /** The files of a note. */
 export function Media({ files: given }: { files: NoteFile[] }) {
   const [all, setAll] = useState(false);
+  // The ids of sensitive files that the reader wants to see.
+  const [uncovered, setUncovered] = useState<ReadonlySet<string>>(new Set());
   if (given.length === 0) return null;
   const files = all ? given : given.slice(0, maxFiles);
   const images = files.filter((file) => kindOf(file) === "image");
   const others = files.filter((file) => kindOf(file) !== "image");
+  function cover(id: string, covered: boolean) {
+    const now = new Set(uncovered);
+    if (covered) now.delete(id);
+    else now.add(id);
+    setUncovered(now);
+  }
+  const list = (some: NoteFile[], className: string) =>
+    some.length > 0 && (
+      <ul className={className}>
+        {some.map((file) => (
+          <li key={file.id}>
+            <Item
+              file={file}
+              sign={given.length <= maxSigns}
+              shown={!file.sensitive || uncovered.has(file.id)}
+              cover={(covered) => cover(file.id, covered)}
+            />
+          </li>
+        ))}
+      </ul>
+    );
   return (
     <>
-      {images.length > 0 && (
-        <ul className={images.length > 1 ? "media media-grid" : "media"}>
-          {images.map((file) => (
-            <li key={file.id}>
-              <Item file={file} sign={given.length <= maxSigns} />
-            </li>
-          ))}
-        </ul>
-      )}
-      {others.length > 0 && (
-        <ul className="media">
-          {others.map((file) => (
-            <li key={file.id}>
-              <Item file={file} sign={given.length <= maxSigns} />
-            </li>
-          ))}
-        </ul>
-      )}
+      {list(images, images.length > 1 ? "media media-grid" : "media")}
+      {list(others, "media")}
       {files.length < given.length && (
         <button type="button" onClick={() => setAll(true)}>
           {given.length - files.length} more files
@@ -46,29 +54,20 @@ export function Media({ files: given }: { files: NoteFile[] }) {
   );
 }
 
-type Kind = "image" | "video" | "audio" | "file";
-
-const images = /^image\/(png|apng|gif|jpeg|webp|avif|bmp|svg\+xml|x-icon)$/;
-
-function kindOf({ type, thumbnailUrl }: NoteFile): Kind {
-  if (type.startsWith("video/")) return "video";
-  if (type.startsWith("audio/")) return "audio";
-  // Browsers can show the thumbnail of images they cannot show.
-  const shown = images.test(type) || webUrl(thumbnailUrl) !== null;
-  return type.startsWith("image/") && shown ? "image" : "file";
+interface ItemProps {
+  file: NoteFile;
+  /** Whether its cover has an icon. */
+  sign: boolean;
+  shown: boolean;
+  cover: (covered: boolean) => void;
 }
 
-function Item({ file, sign }: { file: NoteFile; sign: boolean }) {
-  const [shown, setShown] = useState(!file.sensitive);
+function Item({ file, sign, shown, cover }: ItemProps) {
   const kind = kindOf(file);
   if (!shown) {
     // Nothing is loaded before the click.
     return (
-      <button
-        type="button"
-        className="sensitive"
-        onClick={() => setShown(true)}
-      >
+      <button type="button" className="sensitive" onClick={() => cover(false)}>
         {sign && <EyeOff />}
         <span>Sensitive {kind}, click to show</span>
       </button>
@@ -78,7 +77,7 @@ function Item({ file, sign }: { file: NoteFile; sign: boolean }) {
     <>
       <Content file={file} kind={kind} />
       {file.sensitive && (
-        <button type="button" onClick={() => setShown(false)}>
+        <button type="button" onClick={() => cover(true)}>
           <EyeOff />
           Hide
         </button>
@@ -176,11 +175,6 @@ function Download({ file, url }: { file: NoteFile; url: URL }) {
     </>
   );
 }
-
-// Characters that change the direction can make "gpj.exe" look like an
-// image.
-const fileName = ({ name }: NoteFile) =>
-  name.replace(/[\p{Cc}\p{Cf}]/gu, "") || "Unnamed file";
 
 function bytes(size: number): string {
   if (size < 1000) return `${size} B`;
