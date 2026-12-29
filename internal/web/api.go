@@ -110,6 +110,8 @@ type errorDetail struct {
 	Message string `json:"message"`
 	// Field is the input that is to blame, if it is one.
 	Field string `json:"field,omitempty"`
+	// To is the path of the page that is meant, if it is another one.
+	To string `json:"to,omitempty"`
 }
 
 // apiErrors maps errors to answers. It is the only place that does.
@@ -258,7 +260,7 @@ func describe(err error) (status int, detail errorDetail, known bool) {
 	var elsewhere *redirectError
 	if errors.As(err, &elsewhere) {
 		return http.StatusConflict, errorDetail{
-			Code: "load_document", Message: "This page has to be loaded as a document.",
+			Code: "load_document", Message: "This page has to be loaded as a document.", To: elsewhere.to,
 		}, true
 	}
 	for _, e := range apiErrors {
