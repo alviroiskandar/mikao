@@ -524,7 +524,7 @@ The operations decide again when they are called.
   to the navigation and, if it is somebody's first, to the header.
 - `adminPage` wraps the loader of each page. Somebody who administers
   nothing gets "not found".
-- `Administration` in `web/src` is the frame of the pages.
+- `AdministrationNavigation` in `web/src/frame/` leads to its parts.
 - Whatever ends sessions or cannot be undone uses `ConfirmButton`, which
   asks in a modal dialog.
 - Deleting a user answers with the accounts whose access token could not be
