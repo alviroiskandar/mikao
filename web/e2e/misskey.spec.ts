@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 
 import { type BrowserContext, expect, type Page } from "@playwright/test";
 
-import { addUser } from "./servers";
+import { arrange, column } from "./arrange";
+import { addUser, connect } from "./servers";
 import { test } from "./test";
 
 // "make test-misskey-web" runs this against the local Misskey instances.
@@ -127,6 +128,14 @@ async function addAccount(at: Instance, context: BrowserContext) {
     [new URL(at.url).origin, JSON.stringify(stored)] as const,
   );
   return account;
+}
+
+/** Servers have one or the other operation for this. */
+async function removeAccount(at: Instance, userId: string) {
+  const token = at.admin.nativeToken;
+  await call(at, token, "admin/delete-account", { userId }).catch(() =>
+    call(at, token, "admin/accounts/delete", { userId }),
+  );
 }
 
 test("approval on real servers, reading and writing with an account of each", async ({
@@ -330,12 +339,83 @@ test("approval on real servers, reading and writing with an account of each", as
     }
     expect(problems).toEqual([]);
   } finally {
-    for (const [at, { id }] of made) {
-      const token = at.admin.nativeToken;
-      // Servers have the one or the other.
-      await call(at, token, "admin/delete-account", { userId: id }).catch(() =>
-        call(at, token, "admin/accounts/delete", { userId: id }),
-      );
-    }
+    for (const [at, { id }] of made) await removeAccount(at, id);
   }
 });
+
+for (const at of instances) {
+  test(`columns of two accounts on a real server: ${at.name}`, async ({
+    page,
+    context,
+    problems,
+  }) => {
+    const user = addUser(password);
+    const made: Account[] = [];
+    try {
+      for (let i = 0; i < 2; i++) {
+        const account = await addAccount(at, context);
+        made.push(account);
+        const { token } = await call(at, account.token, "miauth/gen-token", {
+          session: null,
+          name: "mikao test",
+          permission: [
+            "read:account",
+            "read:notifications",
+            "write:notes",
+            "write:reactions",
+          ],
+        });
+        connect(user, at.url, token);
+      }
+      const [first, second] = made as [Account, Account];
+      await page.goto("/login");
+      await page.getByLabel("Name").fill(user);
+      await page.getByLabel("Password").fill(password);
+      await page
+        .getByRole("main")
+        .getByRole("button", { name: "Log in" })
+        .click();
+      await page.waitForURL("/");
+      await arrange(page, "a:0:local", "b:1:local");
+      await page.setViewportSize({ width: 1000, height: 800 });
+      await page.goto("/columns");
+      for (const id of ["a", "b"]) {
+        await expect(column(page, id)).toContainText("appear by themselves");
+      }
+
+      // It comes to both columns by itself, each through its own stream.
+      const text = `For two columns ${randomUUID()}.`;
+      const { createdNote } = await call(at, first.token, "notes/create", {
+        text,
+      });
+      const noteIn = (id: string) =>
+        column(page, id).locator("[data-anchor]").filter({ hasText: text });
+      await expect(noteIn("a")).toBeVisible();
+      const note = noteIn("b");
+      await expect(note).toBeVisible();
+      await note.getByRole("button", { name: "React", exact: true }).click();
+      await page.getByLabel("Search").fill("tada");
+      await page.getByRole("button", { name: /tada/ }).click();
+      await expect(
+        note.getByRole("button", { name: "🎉 1", pressed: true }),
+      ).toBeVisible();
+
+      const reactions = await call(at, first.token, "notes/reactions", {
+        noteId: createdNote.id,
+      });
+      expect(
+        reactions.map(({ user }: { user: { id: string } }) => user.id),
+      ).toEqual([second.id]);
+      // The other column hears of it, and that its account has not done it.
+      await expect(
+        noteIn("a").getByRole("button", { name: "🎉 1" }),
+      ).toBeVisible();
+      await expect(
+        noteIn("a").getByRole("button", { name: "🎉 1", pressed: true }),
+      ).toHaveCount(0);
+      expect(problems).toEqual([]);
+    } finally {
+      for (const { id } of made) await removeAccount(at, id);
+    }
+  });
+}
