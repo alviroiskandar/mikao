@@ -67,6 +67,11 @@ func (a *account) settingsPage(r *http.Request, login service.Login) (page, erro
 	return page{data: data}, nil
 }
 
+// recoveryCodesLeft is the answer to a login that took a recovery code.
+type recoveryCodesLeft struct {
+	RecoveryCodesLeft int64 `json:"recoveryCodesLeft"`
+}
+
 // logIn begins a session. If the user has a second login step, a request
 // without a code is refused with "code_required" once the password is right.
 // The next one has all three again: nothing is remembered in between, so
@@ -117,9 +122,7 @@ func (a *account) logIn(w http.ResponseWriter, r *http.Request, previous *servic
 	}
 	if started.RecoveryCodesLeft != nil {
 		// Nobody else tells that they are running out.
-		return writeJSON(w, http.StatusOK, struct {
-			RecoveryCodesLeft int64 `json:"recoveryCodesLeft"`
-		}{*started.RecoveryCodesLeft})
+		return writeJSON(w, http.StatusOK, recoveryCodesLeft{*started.RecoveryCodesLeft})
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil

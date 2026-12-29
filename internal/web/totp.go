@@ -22,6 +22,12 @@ func (a *account) proofLimits(r *http.Request, login service.Login) []limit {
 	return limits
 }
 
+// appSecret is what an app needs to make codes, as text and for a QR code.
+type appSecret struct {
+	Secret string `json:"secret"`
+	URI    string `json:"uri"`
+}
+
 // beginTOTP answers with a secret for the app. Nothing is stored yet.
 func (a *account) beginTOTP(w http.ResponseWriter, r *http.Request, login service.Login) error {
 	var input struct {
@@ -38,10 +44,7 @@ func (a *account) beginTOTP(w http.ResponseWriter, r *http.Request, login servic
 	if err != nil {
 		return err
 	}
-	return writeJSON(w, http.StatusOK, struct {
-		Secret string `json:"secret"`
-		URI    string `json:"uri"`
-	}{setup.Secret.Reveal(), setup.URI.Reveal()})
+	return writeJSON(w, http.StatusOK, appSecret{setup.Secret.Reveal(), setup.URI.Reveal()})
 }
 
 // host returns the name under which people know this mikao, for the list in
@@ -117,12 +120,14 @@ func (a *account) withProof(w http.ResponseWriter, r *http.Request, login servic
 	})
 }
 
+type recoveryCodes struct {
+	RecoveryCodes []string `json:"recoveryCodes"`
+}
+
 func writeRecoveryCodes(w http.ResponseWriter, codes []config.Secret) error {
 	texts := make([]string, len(codes))
 	for i, code := range codes {
 		texts[i] = code.Reveal()
 	}
-	return writeJSON(w, http.StatusOK, struct {
-		RecoveryCodes []string `json:"recoveryCodes"`
-	}{texts})
+	return writeJSON(w, http.StatusOK, recoveryCodes{texts})
 }

@@ -215,6 +215,10 @@ func (a *admin) changeRole(w http.ResponseWriter, r *http.Request, login service
 	})(w, r, login)
 }
 
+type unrevokedAccounts struct {
+	Unrevoked []string `json:"unrevokedAccounts"`
+}
+
 // deleteUser answers 204, or with the accounts whose access token could
 // not be revoked, so that their user can do it.
 func (a *admin) deleteUser(w http.ResponseWriter, r *http.Request, login service.Login) error {
@@ -227,9 +231,7 @@ func (a *admin) deleteUser(w http.ResponseWriter, r *http.Request, login service
 		return err
 	}
 	if accounts := unrevoked(results); len(accounts) > 0 {
-		return writeJSON(w, http.StatusOK, struct {
-			Unrevoked []string `json:"unrevokedAccounts"`
-		}{accounts})
+		return writeJSON(w, http.StatusOK, unrevokedAccounts{accounts})
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil
