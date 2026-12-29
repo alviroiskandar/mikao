@@ -1,4 +1,4 @@
-import { Administration } from "../Administration";
+import { UserRound, UserRoundPlus } from "lucide-react";
 import { send } from "../api";
 import { Field, Form, RoleField } from "../Form";
 import { GeneratedPassword, type UserWithPassword } from "../GeneratedPassword";
@@ -11,7 +11,7 @@ const focus = (element: HTMLElement | null) => element?.focus();
 export function AdminNewUser({ data }: { data: Data }) {
   const [created, setCreated] = useSecret<UserWithPassword>();
   return (
-    <Administration section="/admin/users">
+    <>
       <h1>New user</h1>
       {created && (
         // It takes the focus, which was in the form that is gone.
@@ -19,7 +19,8 @@ export function AdminNewUser({ data }: { data: Data }) {
           <p>{created.name} is created.</p>
           <GeneratedPassword {...created} />
           <p>
-            <Link href={`/admin/users/${created.id}`}>
+            <Link className="button" href={`/admin/users/${created.id}`}>
+              <UserRound />
               Go to {created.name}
             </Link>
           </p>
@@ -28,6 +29,7 @@ export function AdminNewUser({ data }: { data: Data }) {
       {!created && (
         <Form
           label="Create user"
+          icon={<UserRoundPlus />}
           submit={async (values) =>
             setCreated(
               await send<UserWithPassword>("POST", "/admin/users", {
@@ -47,6 +49,6 @@ export function AdminNewUser({ data }: { data: Data }) {
           <p>mikao makes up a password and shows it afterwards.</p>
         </Form>
       )}
-    </Administration>
+    </>
   );
 }

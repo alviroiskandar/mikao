@@ -1,6 +1,6 @@
+import { Save } from "lucide-react";
 import { useState } from "react";
 
-import { Administration } from "../Administration";
 import { ApiError, send } from "../api";
 import { Form } from "../Form";
 import { useNavigate } from "../Link";
@@ -12,13 +12,13 @@ import type {
 
 export function SystemSettings({ data }: { data: Data }) {
   return (
-    <Administration section="/admin/settings">
+    <>
       <h1>System settings</h1>
       <p>A change applies at once, for all users.</p>
       {data.settings.map((setting) => (
         <SettingForm key={setting.name} setting={setting} />
       ))}
-    </Administration>
+    </>
   );
 }
 
@@ -42,6 +42,7 @@ function SettingForm({ setting }: { setting: Setting }) {
       <h2>{setting.title}</h2>
       <Form
         label="Save"
+        icon={<Save />}
         submit={async (values) => {
           setState("editing");
           try {

@@ -1,7 +1,20 @@
+import {
+  ChevronDown,
+  ChevronRight,
+  CircleAlert,
+  Clock,
+  ExternalLink,
+  KeyRound,
+  Plug,
+  Power,
+  RefreshCw,
+  Save,
+  Server,
+  ShieldCheck,
+  Unplug,
+} from "lucide-react";
 import { type ReactNode, useState } from "react";
-
-import { Name } from "../AccountSwitcher";
-import { accountPath, explain, useAccounts } from "../accounts";
+import { accountPath, explain, hueOf, useAccounts } from "../accounts";
 import { send } from "../api";
 import {
   ActionButton,
@@ -10,6 +23,7 @@ import {
   Field,
   Form,
 } from "../Form";
+import { Name } from "../frame/AccountSwitcher";
 import { Link, useNavigate } from "../Link";
 import { aboutWritingPosts } from "../NeedsApproval";
 import type { Connection, ConnectionSettings as Data } from "../pagedata.gen";
@@ -33,7 +47,12 @@ export function ConnectionSettings({ data }: { data: Data }) {
     <>
       <h1>Your connections</h1>
       <div role="status">{notice}</div>
-      {data.connections.length === 0 && <p>You have no accounts here yet.</p>}
+      {data.connections.length === 0 && (
+        <div className="nothing">
+          <Plug />
+          <p>You have no accounts here yet.</p>
+        </div>
+      )}
       {data.connections.map((connection) => (
         <Item key={connection.id} connection={connection} tell={tell} />
       ))}
@@ -45,8 +64,12 @@ export function ConnectionSettings({ data }: { data: Data }) {
       )}
       {data.next !== null && (
         <p>
-          <Link href={`/settings/connections?after=${data.next}`}>
+          <Link
+            className="button"
+            href={`/settings/connections?after=${data.next}`}
+          >
             More connections
+            <ChevronRight />
           </Link>
         </p>
       )}
@@ -67,12 +90,16 @@ export function ConnectionSettings({ data }: { data: Data }) {
 
 function Item({ connection, tell }: { connection: Connection; tell: Tell }) {
   const { account, state, disabledBy } = connection;
+  const { all } = useAccounts();
   const address = { address: account };
   // Nothing but waiting helps then.
   const locked = disabledBy === "administrator";
   const path = `/accounts/${account}`;
   return (
-    <section className="connection" aria-label={account}>
+    <section
+      className={`connection ${hueOf(connection, all)}`}
+      aria-label={account}
+    >
       <h2>
         <Link href={`${accountPath(address)}/home`}>
           <Name
@@ -80,70 +107,81 @@ function Item({ connection, tell }: { connection: Connection; tell: Tell }) {
           />
         </Link>
       </h2>
-      {state !== "active" && (
-        <p className="problem">{explain(state, disabledBy)}</p>
-      )}
-      <PermissionProblems
-        {...connection.permissions}
-        software={connection.software}
-      />
-      {lacksApproval(connection) && state === "active" && (
-        <p className="notice">
-          mikao did not need this when you connected the account. Approve mikao
-          again on {connection.host} to allow it. The connection stays as it is,
-          and until then everything else works as before.
+      <div className="connection-body">
+        {state !== "active" && (
+          <p className="problem with-sign">
+            <CircleAlert />
+            <span>{explain(state, disabledBy)}</span>
+          </p>
+        )}
+        <PermissionProblems
+          {...connection.permissions}
+          software={connection.software}
+        />
+        {lacksApproval(connection) && state === "active" && (
+          <p className="notice">
+            mikao did not need this when you connected the account. Approve
+            mikao again on {connection.host} to allow it. The connection stays
+            as it is, and until then everything else works as before.
+          </p>
+        )}
+        <p className="facts">
+          <span>
+            <Clock />
+            <span>
+              Connected <Time value={connection.createdAt} />, checked{" "}
+              <Time value={connection.checkedAt} />
+            </span>
+          </span>
         </p>
-      )}
-      <p>
-        <small>
-          Connected <Time value={connection.createdAt} />, checked{" "}
-          <Time value={connection.checkedAt} />
-        </small>
-      </p>
-      {!locked && (
-        <>
-          <div className="actions">
-            {state !== "disabled" && (
-              <ActionButton
-                title={`Check ${account}`}
-                action={async () => {
-                  const now = await send<Connection>("POST", `${path}/check`);
-                  tell(
-                    now.state === "active"
-                      ? `The server accepts the access token of ${account}.`
-                      : `${account} cannot be used.`,
-                  );
-                }}
-              >
-                Check
-              </ActionButton>
-            )}
-            {state === "disabled" ? (
-              <ActionButton
-                title={`Enable ${account}`}
-                action={async () => {
-                  await send("POST", `${path}/enable`);
-                  tell(`${account} is enabled.`);
-                }}
-              >
-                Enable
-              </ActionButton>
-            ) : (
-              <ActionButton
-                title={`Disable ${account}`}
-                action={async () => {
-                  await send("POST", `${path}/disable`);
-                  tell(`${account} is disabled.`);
-                }}
-              >
-                Disable
-              </ActionButton>
-            )}
-            <Remove connection={connection} tell={tell} />
-          </div>
-          <ReplaceKey connection={connection} tell={tell} />
-        </>
-      )}
+        {!locked && (
+          <>
+            <div className="actions">
+              {state !== "disabled" && (
+                <ActionButton
+                  title={`Check ${account}`}
+                  action={async () => {
+                    const now = await send<Connection>("POST", `${path}/check`);
+                    tell(
+                      now.state === "active"
+                        ? `The server accepts the access token of ${account}.`
+                        : `${account} cannot be used.`,
+                    );
+                  }}
+                >
+                  <RefreshCw />
+                  Check
+                </ActionButton>
+              )}
+              {state === "disabled" ? (
+                <ActionButton
+                  title={`Enable ${account}`}
+                  action={async () => {
+                    await send("POST", `${path}/enable`);
+                    tell(`${account} is enabled.`);
+                  }}
+                >
+                  <Power />
+                  Enable
+                </ActionButton>
+              ) : (
+                <ActionButton
+                  title={`Disable ${account}`}
+                  action={async () => {
+                    await send("POST", `${path}/disable`);
+                    tell(`${account} is disabled.`);
+                  }}
+                >
+                  <Power />
+                  Disable
+                </ActionButton>
+              )}
+              <Remove connection={connection} tell={tell} />
+            </div>
+            <ReplaceKey connection={connection} tell={tell} />
+          </>
+        )}
+      </div>
     </section>
   );
 }
@@ -157,6 +195,8 @@ function Remove({ connection, tell }: { connection: Connection; tell: Tell }) {
   return (
     <ConfirmButton
       label="Remove"
+      icon={<Unplug />}
+      destroys
       question={`Remove ${account}?`}
       action={async () => {
         const gone = await send<Connection & { keyRevoked: boolean }>(
@@ -202,8 +242,15 @@ function ReplaceKey({
   const { account, host } = connection;
   return (
     // Open where it is what helps.
-    <details open={connection.state === "invalid" || lacksApproval(connection)}>
-      <summary>Replace the access token</summary>
+    <details
+      className="fold"
+      open={connection.state === "invalid" || lacksApproval(connection)}
+    >
+      <summary>
+        <KeyRound />
+        Replace the access token
+        <ChevronDown />
+      </summary>
       <p>
         mikao asks the server to revoke the old one. Some servers do not allow
         that: then it stays valid until you delete it there.
@@ -213,6 +260,7 @@ function ReplaceKey({
           title={`Approve mikao again for ${account}`}
           action={() => beginMiAuth(leave, `/accounts/${account}/miauth`)}
         >
+          <ShieldCheck />
           Approve mikao again on {host}
         </ActionButton>
       </p>
@@ -223,6 +271,7 @@ function ReplaceKey({
       {connection.software !== "mastodon" && (
         <Form
           label="Use this token"
+          icon={<Save />}
           submit={async (values, form) => {
             const now = await send<Connection & { oldKeyRevoked: boolean }>(
               "PUT",
@@ -281,13 +330,17 @@ function Connect({ tell }: { tell: Tell }) {
           <TokenStays end={pending.end} />
         </Confirmation>
       )}
-      <h2>Connect an account</h2>
+      <h2>
+        <Plug />
+        Connect an account
+      </h2>
       <p>
         Your server asks you whether mikao may use the account, and then sends
         you back here.
       </p>
       <Form
         label="Continue on the server"
+        icon={<ExternalLink />}
         submit={(values) => {
           const server = values.get("server");
           return connect(server, "Continue on the server", () =>
@@ -297,6 +350,7 @@ function Connect({ tell }: { tell: Tell }) {
       >
         <Field
           label="Server"
+          icon={<Server />}
           name="server"
           autoComplete="off"
           hint="The address of its web pages, such as misskey.example or mastodon.example. The names of its users can end in another one."
@@ -306,8 +360,12 @@ function Connect({ tell }: { tell: Tell }) {
         With accounts on Mastodon servers, mikao can read, follow and show
         notifications, but not post so far. {aboutWritingPosts}
       </p>
-      <details>
-        <summary>Enter an access token instead</summary>
+      <details className="fold">
+        <summary>
+          <KeyRound />
+          Enter an access token instead
+          <ChevronDown />
+        </summary>
         <p>
           Make one in the settings of Misskey, under Service integration, with
           these permissions:
@@ -317,6 +375,7 @@ function Connect({ tell }: { tell: Tell }) {
         </p>
         <Form
           label="Connect"
+          icon={<Plug />}
           submit={(values, form) => {
             const server = values.get("server");
             return connect(server, "Connect", async () => {
@@ -341,6 +400,7 @@ function Connect({ tell }: { tell: Tell }) {
 const ServerField = () => (
   <Field
     label="Misskey server"
+    icon={<Server />}
     name="server"
     autoComplete="off"
     hint="Such as misskey.example"
@@ -348,5 +408,11 @@ const ServerField = () => (
 );
 
 const TokenField = ({ label }: { label: string }) => (
-  <Field label={label} name="key" type="password" autoComplete="off" />
+  <Field
+    label={label}
+    icon={<KeyRound />}
+    name="key"
+    type="password"
+    autoComplete="off"
+  />
 );

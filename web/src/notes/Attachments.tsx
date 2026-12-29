@@ -1,3 +1,4 @@
+import { Trash2, X } from "lucide-react";
 import { Problem } from "../Form";
 import type { DraftFile } from "./draft";
 import type { Upload } from "./uploads";
@@ -56,6 +57,7 @@ export function AttachmentList({
               title="It stays in the drive of the account."
               onClick={() => change(files.toSpliced(index, 1))}
             >
+              <Trash2 />
               Remove
             </button>
           </div>
@@ -86,6 +88,7 @@ export function AttachmentList({
             aria-label={`${error ? "Remove" : "Cancel"} ${name}`}
             onClick={() => remove(id)}
           >
+            {error ? <Trash2 /> : <X />}
             {error ? "Remove" : "Cancel"}
           </button>
         </li>

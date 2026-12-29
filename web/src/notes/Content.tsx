@@ -5,7 +5,8 @@ import type { ContentNode } from "../pagedata.gen";
 import { type AccountPages, acct, useAccountPages } from "./account";
 import { Collapsible, type Extent, Foldable, isLong } from "./Collapsible";
 import { External } from "./External";
-import { emoji, join } from "./Mfm";
+import { Formula } from "./Formula";
+import { emoji, join, maxFormulas } from "./Mfm";
 import { describeUrl, webUrl } from "./url";
 import "./content.css";
 
@@ -34,8 +35,12 @@ export const Content = memo(function Content({ nodes, emojis }: Props) {
 // A custom emoji does not touch letters, digits or other colons.
 const emojiCode = /(?<![\p{L}\p{N}:]):([A-Za-z0-9_]{2,}):(?![\p{L}\p{N}:])/gu;
 
+/** Formulas between \( and \) or \[ and \], which can have line breaks. */
+const formula = /(\\\(.+?\\\)|\\\[.+?\\\])/gs;
+
 class Renderer {
   private images = maxImages;
+  private formulas = maxFormulas;
 
   constructor(
     private emojis: Record<string, string>,
@@ -43,7 +48,7 @@ class Renderer {
   ) {}
 
   render(nodes: ContentNode[]): ReactNode {
-    return join(nodes.map((node) => this.node(node)));
+    return join(withWholeTexts(nodes).map((node) => this.node(node)));
   }
 
   private node(node: ContentNode): ReactNode {
@@ -51,7 +56,7 @@ class Renderer {
     const children = () => this.render(node.in ?? []);
     switch (node.kind) {
       case "text":
-        return this.text(text);
+        return this.formulasIn(text);
       case "break":
         return "\n";
       case "paragraph":
@@ -112,6 +117,25 @@ class Renderer {
     }
   }
 
+  private formulasIn(text: string): ReactNode {
+    if (!text.includes("\\")) return this.text(text);
+    // Every other part is a formula.
+    const parts = text.split(formula).map((part, index) => {
+      if (index % 2 === 0) return this.text(part);
+      if (--this.formulas < 0) return part;
+      return this.formula(part);
+    });
+    return join(parts);
+  }
+
+  private formula(part: string) {
+    return (
+      <Formula source={part.slice(2, -2)} block={part[1] === "["}>
+        {part}
+      </Formula>
+    );
+  }
+
   private text(text: string): ReactNode {
     if (!text.includes(":")) return text;
     // Every other part is a name.
@@ -152,6 +176,21 @@ class Renderer {
       </External>
     );
   }
+}
+
+/** Joins texts with the line breaks between them. */
+function withWholeTexts(nodes: ContentNode[]): ContentNode[] {
+  const whole: ContentNode[] = [];
+  for (const node of nodes) {
+    const text = node.kind === "break" ? "\n" : node.text;
+    const last = whole.at(-1);
+    if (last?.kind === "text" && ["text", "break"].includes(node.kind)) {
+      whole[whole.length - 1] = { ...last, text: `${last.text}${text}` };
+    } else {
+      whole.push(node);
+    }
+  }
+  return whole;
 }
 
 interface TextProps {

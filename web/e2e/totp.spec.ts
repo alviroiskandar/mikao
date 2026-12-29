@@ -4,7 +4,7 @@ import { expect, type Page } from "@playwright/test";
 import { decodeQR } from "qr/decode.js";
 
 import { addUser, mikao } from "./servers";
-import { test } from "./test";
+import { openMenu, test } from "./test";
 
 const password = "correct horse battery staple";
 
@@ -51,6 +51,7 @@ async function enter(page: Page, name: string) {
 }
 
 async function logOut(page: Page) {
+  await openMenu(page);
   await page.getByRole("button", { name: "Log out" }).click();
   // It loads the front page, which must not get in the way of another.
   await expect(page.locator("h1")).toContainText("side by side");

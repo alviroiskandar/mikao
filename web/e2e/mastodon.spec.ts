@@ -152,7 +152,7 @@ async function readAccount(page: Page, address: string) {
   await expect(main).toContainText("Hello from alice!");
   await expect(
     page.getByRole("navigation", { name: "This account" }),
-  ).toHaveText(/^HomeLocalFederatedNotifications.*Profile$/);
+  ).toHaveText(/^TimelinesNotifications.*Profile$/);
   for (const name of ["Reply", "Boost", "Like", "Vote", "Follow"]) {
     await expect(main.getByRole("button", { name, exact: true })).toHaveCount(
       0,
@@ -161,7 +161,9 @@ async function readAccount(page: Page, address: string) {
   // Of a filter that covers, and one that hides.
   const covered = "This matches the sample filter that covers.";
   await expect(main).not.toContainText("sample filter that");
-  const notice = main.getByText("This post matches your filter Sample cover");
+  const notice = main
+    .locator(".filtered")
+    .filter({ hasText: "This post matches your filter Sample cover" });
   await notice.first().getByRole("button", { name: "Show it" }).click();
   await expect(main).toContainText(covered);
   await expect(main).not.toContainText("Sample hiding");

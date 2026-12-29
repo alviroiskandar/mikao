@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-import { test } from "./test";
+import { openMenu, test } from "./test";
 import { type Account, postsBy, serious, start, text } from "./writing";
 
 const post = (page: Page, { address }: Account) =>
@@ -62,6 +62,51 @@ test("a reply with an attachment", async ({
   await expect(page.locator(".thread-note")).toContainText("sensitive", {
     ignoreCase: true,
   });
+  expect(serious(problems)).toEqual([]);
+});
+
+test("a formula, whose script loads only with the first one", async ({
+  page,
+  misskeys: [server],
+  problems,
+  rendered,
+}) => {
+  const [account] = (await start(page, server)) as [Account];
+  await server.addNotes({
+    by: "uma",
+    onlyFor: account.username,
+    text: String.raw`So \(\frac{a}{b}\) is it.`,
+  });
+  const scripts: string[] = [];
+  page.on("request", (request) => {
+    if (/latex-.*\.js/.test(request.url())) scripts.push(request.url());
+  });
+  await page.goto(`${account.base}/scheduled`);
+  await page.waitForLoadState("networkidle");
+  expect(scripts).toEqual([]);
+
+  // In the page that is open, and in a document that comes with it.
+  await page
+    .getByRole("navigation", { name: "This account" })
+    .getByRole("link", { name: "Timelines" })
+    .click();
+  const fraction = page
+    .locator("[data-anchor]")
+    .filter({ hasText: "is it." })
+    .locator("math mfrac");
+  await expect(fraction).toBeVisible();
+  expect(scripts).toHaveLength(1);
+  await page.reload();
+  await expect(fraction).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.fonts.check('16px "STIX Two Math"')),
+    )
+    .toBe(true);
+  if (rendered) {
+    const html = await (await page.request.get(page.url())).text();
+    expect(html).toContain("<mfrac>");
+  }
   expect(serious(problems)).toEqual([]);
 });
 
@@ -190,7 +235,7 @@ test("unsent text warns, and a logout deletes it", async ({
     asked.push(dialog.type());
     await (accept ? dialog.accept() : dialog.dismiss());
   });
-  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await page.getByRole("link", { name: "Timelines" }).click();
   expect(asked).toEqual(["confirm"]);
   await expect(text(page)).toHaveValue("a draft");
   // Going away for good.
@@ -201,8 +246,11 @@ test("unsent text warns, and a logout deletes it", async ({
   const other = await context.newPage();
   other.on("dialog", (dialog) => dialog.accept());
   await other.goto("/");
+  await openMenu(other);
   await other.getByRole("button", { name: "Log out" }).click();
-  await expect(other.getByRole("link", { name: "Log in" })).toBeVisible();
+  await expect(
+    other.getByRole("banner").getByRole("link", { name: "Log in" }),
+  ).toBeVisible();
   const kept = () => other.evaluate(() => Object.keys(localStorage));
   expect(await kept()).toEqual([]);
   // The tab that still has the text does not write it down again.
@@ -338,7 +386,7 @@ test("renoting, taking it back, and deleting", async ({
   await post(page, account).click();
   await page.getByRole("link", { name: "Show it" }).click();
   await expect(page.locator(".thread-note")).toContainText("A quote");
-  await page.locator(".thread-note").getByText("More", { exact: true }).click();
+  await page.locator(".thread-note .more-menu summary").click();
   await page.getByRole("button", { name: "Delete" }).click();
   await dialog.getByRole("button", { name: "Delete" }).click();
   await expect(page.locator(".thread-note")).toHaveText("It was deleted.");

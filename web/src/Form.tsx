@@ -1,3 +1,4 @@
+import { KeyRound, Smartphone, X } from "lucide-react";
 import {
   type ChangeEvent,
   type ReactNode,
@@ -7,6 +8,8 @@ import {
   useState,
 } from "react";
 
+import { Acting } from "./Acting";
+import { useAccounts } from "./accounts";
 import { ApiError } from "./api";
 import { Link, useNavigate } from "./Link";
 import type { Role } from "./pagedata.gen";
@@ -58,6 +61,7 @@ export function Problem({ text }: { text: string }) {
 interface FormProps {
   /** What the button says. */
   label: string;
+  icon?: ReactNode;
   /** Throws an ApiError to show its message. */
   submit: (values: FormData, form: HTMLFormElement) => Promise<void>;
   children: ReactNode;
@@ -69,7 +73,7 @@ interface FormProps {
  * a button that waits for the script. The fields are left to the
  * browser, so that nothing is lost that was typed before.
  */
-export function Form({ label, submit, children }: FormProps) {
+export function Form({ label, icon, submit, children }: FormProps) {
   const ready = useReady();
   const form = useRef<HTMLFormElement>(null);
   const { run, busy, error } = useAction(async () => {
@@ -87,7 +91,8 @@ export function Form({ label, submit, children }: FormProps) {
     >
       {children}
       {error && <Problem text={error} />}
-      <button type="submit" disabled={!ready}>
+      <button type="submit" className="main-button" disabled={!ready}>
+        {icon}
         {label}
       </button>
     </form>
@@ -99,16 +104,23 @@ interface ActionButtonProps {
   children: ReactNode;
   /** Says more than the text, where several buttons have the same. */
   title?: string;
+  className?: string | undefined;
 }
 
 /** A button that changes something at once. */
-export function ActionButton({ action, children, title }: ActionButtonProps) {
+export function ActionButton({
+  action,
+  children,
+  title,
+  className,
+}: ActionButtonProps) {
   const ready = useReady();
   const { run, busy, error } = useAction(action);
   return (
     <>
       <button
         type="button"
+        className={className}
         disabled={!ready}
         aria-busy={busy}
         aria-label={title}
@@ -134,7 +146,12 @@ export function LoadLink({ href, load, children }: LoadLinkProps) {
   const { run, busy, error } = useAction(load);
   return (
     <>
-      <Link href={href} follow={() => void run()} aria-busy={busy}>
+      <Link
+        className="button"
+        href={href}
+        follow={() => void run()}
+        aria-busy={busy}
+      >
         {children}
       </Link>
       {error && <Problem text={error} />}
@@ -145,6 +162,10 @@ export function LoadLink({ href, load, children }: LoadLinkProps) {
 interface ConfirmProps {
   /** What the button says, and again the one that confirms. */
   label: string;
+  /** Of both buttons. */
+  icon?: ReactNode;
+  /** Whether it takes something away that does not come back. */
+  destroys?: boolean;
   /** Says more than the label, where several buttons have the same. */
   title?: string;
   question: string;
@@ -164,11 +185,13 @@ export function ConfirmButton(props: ConfirmProps) {
       <button
         type="button"
         disabled={!ready}
+        className={props.destroys ? "bad-button" : undefined}
         aria-haspopup="dialog"
         aria-label={props.title}
         onClick={() => setOpen(true)}
       >
-        {props.label}
+        {props.icon}
+        <span className="word">{props.label}</span>
       </button>
       {open && <Confirmation {...props} closed={() => setOpen(false)} />}
     </>
@@ -182,6 +205,8 @@ export function ConfirmButton(props: ConfirmProps) {
  */
 export function Confirmation({
   label,
+  icon,
+  destroys = false,
   question,
   children,
   action,
@@ -190,6 +215,7 @@ export function Confirmation({
 }: ConfirmProps & { closed: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
+  const { current } = useAccounts();
   useEffect(() => dialog.current?.showModal(), []);
   return (
     <dialog
@@ -199,19 +225,23 @@ export function Confirmation({
       aria-describedby={`${id}text`}
       onClose={closed}
     >
+      {current && <Acting account={current}>With your account</Acting>}
       <h2 id={`${id}question`}>{question}</h2>
       <div id={`${id}text`}>{children}</div>
       <div className="actions">
         <button type="button" onClick={() => dialog.current?.close()}>
+          <X />
           Cancel
         </button>
         <ActionButton
+          className={destroys ? "bad-button" : "main-button"}
           action={async () => {
             await action();
             dialog.current?.close();
             done?.();
           }}
         >
+          {icon}
           {label}
         </ActionButton>
       </div>
@@ -221,6 +251,7 @@ export function Confirmation({
 
 interface FieldProps {
   label: string;
+  icon?: ReactNode;
   name: string;
   type?: "text" | "password";
   autoComplete: string;
@@ -235,17 +266,20 @@ interface FieldProps {
 
 const focus = (element: HTMLElement | null) => element?.focus();
 
-export function Field({ label, hint, focused, ...input }: FieldProps) {
+export function Field({ label, icon, hint, focused, ...input }: FieldProps) {
   return (
     <label className="field">
       <span>{label}</span>
-      <input
-        {...input}
-        ref={focused ? focus : null}
-        required
-        autoCapitalize="none"
-        spellCheck={false}
-      />
+      <span className={icon ? "with-icon" : undefined}>
+        {icon}
+        <input
+          {...input}
+          ref={focused ? focus : null}
+          required
+          autoCapitalize="none"
+          spellCheck={false}
+        />
+      </span>
       {hint && <small>{hint}</small>}
     </label>
   );
@@ -281,6 +315,7 @@ export function CodeField({ focused = false }: { focused?: boolean }) {
           key="recovery"
           label="Recovery code"
           name="code"
+          icon={<KeyRound />}
           autoComplete="off"
           hint="One of those you got when you turned the second login step on. Each works once."
           focused
@@ -290,6 +325,7 @@ export function CodeField({ focused = false }: { focused?: boolean }) {
           key="app"
           label="Code from your authenticator app"
           name="code"
+          icon={<Smartphone />}
           autoComplete="one-time-code"
           inputMode="numeric"
           focused={focused || switched}
@@ -303,6 +339,7 @@ export function CodeField({ focused = false }: { focused?: boolean }) {
           setSwitched(true);
         }}
       >
+        {recovery ? <Smartphone /> : <KeyRound />}
         {recovery ? "Use a code from the app" : "Use a recovery code"}
       </button>
     </div>

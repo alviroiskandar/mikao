@@ -357,7 +357,7 @@ test("unread ones show for each account, and are asked for once a minute", async
   answers[`/api/v1/pages${page}`] = json(view(pageOf(["m2"], { unread: 1 })));
   await act(async () =>
     document
-      .querySelector<HTMLElement>(`nav.sections a[href="${page}"]`)
+      .querySelector<HTMLElement>(`nav.navigation a[href="${page}"]`)
       ?.click(),
   );
   expect(asked).toEqual([counts, `/api/v1/pages${page}`]);
@@ -450,7 +450,8 @@ test("a failure to count is no matter of the page", async () => {
 });
 
 test("the mark for follow requests goes with the last answer", async () => {
-  const link = () => document.querySelector('#root > nav [href$="requests"]');
+  const link = () =>
+    document.querySelector('nav.navigation [href$="requests"]');
   const [first, second] = [bobOf("", "u1"), bobOf("", "u2")];
   answers[counts] = json({
     accounts: [

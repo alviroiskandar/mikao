@@ -52,9 +52,9 @@ const unread = ({ server, username }: Account) => server.unread(username);
 
 const items = (page: Page) => page.locator(".notification");
 /** The mark in the navigation of the account that is shown. */
-const mine = (page: Page) => page.locator("nav.sections .unread");
+const mine = (page: Page) => page.locator("nav.navigation .unread");
 /** The mark on the closed switcher, for all other accounts. */
-const others = (page: Page) => page.locator(".switcher summary .unread");
+const others = (page: Page) => page.locator(".who .unread");
 
 /** Longer than it takes to count as seen. */
 const aMoment = 2_500;
@@ -83,14 +83,14 @@ test("the unread marks of two accounts", async ({
   await page.goto(`${alice.base}/home`);
   await expect(mine(page)).toHaveText("2 unread");
   await expect(others(page)).toHaveText("1 unread");
-  await page.locator(".switcher summary").click();
+  await page.locator(".who").click();
   await expect(
     page.getByRole("link", { name: /^1 unread notifications of/ }),
   ).toHaveAttribute("href", `${bob.base}/notifications`);
-  await page.locator(".switcher summary").click();
+  await page.keyboard.press("Escape");
 
   // What one account has seen is read there and nowhere else.
-  await page.getByRole("link", { name: "Notifications" }).click();
+  await page.getByRole("link", { name: /^Notifications/ }).click();
   await expect(items(page)).toHaveCount(2);
   await expect(items(page).first()).toContainText("The vic followed you");
   await expect(mine(page)).toHaveCount(0);
@@ -98,7 +98,7 @@ test("the unread marks of two accounts", async ({
   expect(await unread(alice)).toBe(0);
   expect(await unread(bob)).toBe(1);
 
-  await page.locator(".switcher summary").click();
+  await page.locator(".who").click();
   await page.getByRole("link", { name: /^1 unread notifications of/ }).click();
   await expect(page).toHaveTitle(/^n\d+@.*: Notifications - mikao$/);
   await expect(items(page)).toHaveCount(1);

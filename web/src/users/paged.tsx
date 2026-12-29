@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { useContext } from "react";
 
 import { accountApi, useAccounts } from "../accounts";
@@ -70,10 +71,14 @@ export function More({ list, load, path }: MoreProps) {
     <div className="pager">
       {list.items.length < maxItems ? (
         <LoadLink href={href} load={load}>
+          <ChevronDown />
           Show more
         </LoadLink>
       ) : (
-        <Link href={href}>Continue on another page</Link>
+        <Link className="button" href={href}>
+          Continue on another page
+          <ChevronRight />
+        </Link>
       )}
     </div>
   );

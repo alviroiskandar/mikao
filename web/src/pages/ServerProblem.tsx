@@ -1,3 +1,4 @@
+import { Plug, RefreshCw, Server } from "lucide-react";
 import { useAccounts } from "../accounts";
 import { Link, useNavigate } from "../Link";
 import type { ServerProblem as Data } from "../pagedata.gen";
@@ -27,7 +28,8 @@ export function ServerProblem({ data }: { data: Data }) {
   const { reload } = useNavigate();
   const { code, message, retryAt } = data;
   return (
-    <>
+    <div className="nothing">
+      <Server />
       <h1>{titleOf(data)}</h1>
       <p>{message}</p>
       {code === "not_found_on_server" && (
@@ -37,7 +39,10 @@ export function ServerProblem({ data }: { data: Data }) {
       )}
       {["permission_missing", "approval_needed"].includes(code) && (
         <p>
-          <Link href="/settings/connections">Go to your connections</Link>
+          <Link className="button" href="/settings/connections">
+            <Plug />
+            Go to your connections
+          </Link>
         </p>
       )}
       {retryAt !== null && (
@@ -53,10 +58,11 @@ export function ServerProblem({ data }: { data: Data }) {
       )}
       <p>
         {/* Without the script, it loads the document again. */}
-        <Link href="" follow={reload}>
+        <Link className="button main-button" href="" follow={reload}>
+          <RefreshCw />
           Try again
         </Link>
       </p>
-    </>
+    </div>
   );
 }

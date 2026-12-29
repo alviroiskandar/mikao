@@ -1,6 +1,7 @@
 import { createRoot, hydrateRoot } from "react-dom/client";
 
 import { App } from "./App";
+import { loadLatex } from "./notes/Formula";
 import type { View } from "./pagedata.gen";
 import "./style.css";
 
@@ -14,6 +15,8 @@ const view: View = JSON.parse(element("view").textContent);
 const root = element("root");
 // Go leaves the root empty if the renderer gave no answer.
 if (root.hasChildNodes()) {
+  // The first rendering has to be the same as the renderer's.
+  if (root.querySelector(".formula")) await loadLatex();
   hydrateRoot(root, <App view={view} counts live />);
 } else {
   createRoot(root).render(<App view={view} counts live />);

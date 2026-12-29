@@ -279,7 +279,7 @@ test("approval on real servers, reading and writing with an account of each", as
       const dialog = tab.getByRole("alertdialog");
       await dialog.getByRole("button", { name: "Vote" }).click();
       await expect(written).toContainText("That (your vote)");
-      await written.getByText("More", { exact: true }).click();
+      await written.locator(".more-menu summary").click();
       await written.getByRole("button", { name: "Delete" }).click();
       await dialog.getByRole("button", { name: "Delete" }).click();
       await expect(tab.getByRole("main")).toContainText("deleted");

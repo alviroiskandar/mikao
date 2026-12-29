@@ -1,3 +1,22 @@
+import {
+  CalendarClock,
+  ChartColumn,
+  Check,
+  CircleAlert,
+  CircleCheck,
+  Clock,
+  EyeOff,
+  MapPinHouse,
+  Paperclip,
+  Pencil,
+  Plug,
+  Quote,
+  Reply,
+  Send,
+  SquarePen,
+  Trash2,
+  TriangleAlert,
+} from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
 import {
@@ -11,6 +30,7 @@ import { ApiError, send } from "../api";
 import { ActionButton, ConfirmButton, Problem } from "../Form";
 import { Link, useNavigate } from "../Link";
 import { useAccountPages } from "../notes/account";
+import { audienceIcons } from "../notes/audience";
 import type {
   Account,
   Scheduled as Data,
@@ -49,7 +69,15 @@ export function Scheduled({ data: { posts } }: { data: Data }) {
   const waiting = posts.waiting.filter((post) => !needsDecision(post));
   return (
     <>
-      <h1>Scheduled posts</h1>
+      <div className="page-head">
+        <h1>Scheduled posts</h1>
+        {usable && (
+          <Link className="button main-button" href={pages.write}>
+            <SquarePen />
+            Write a note
+          </Link>
+        )}
+      </div>
       {problem && <Problem text={problem} />}
       {!usable && (
         <div className="notice">
@@ -60,29 +88,36 @@ export function Scheduled({ data: { posts } }: { data: Data }) {
             themselves any more.
           </p>
           <p>
-            <Link href="/settings/connections">Go to your connections</Link>
+            <Link className="button" href="/settings/connections">
+              <Plug />
+              Go to your connections
+            </Link>
           </p>
         </div>
       )}
       {open.length > 0 && (
         <section aria-labelledby="open">
-          <h2 id="open">Not posted as planned</h2>
+          <h2 id="open">
+            <TriangleAlert />
+            Not posted as planned
+          </h2>
           {list(open)}
         </section>
       )}
       <section aria-labelledby="waiting">
-        <h2 id="waiting">Waiting for their time</h2>
+        <h2 id="waiting">
+          <CalendarClock />
+          Waiting for their time
+        </h2>
         {waiting.length === 0 && <p>None.</p>}
         {list(waiting)}
-        {usable && (
-          <p>
-            <Link href={pages.write}>Write a note</Link>
-          </p>
-        )}
       </section>
       {posts.posted.length > 0 && (
         <section aria-labelledby="posted">
-          <h2 id="posted">Posted in the last days</h2>
+          <h2 id="posted">
+            <CircleCheck />
+            Posted in the last days
+          </h2>
           {list(posts.posted)}
         </section>
       )}
@@ -178,7 +213,8 @@ function Item({ post, account, usable, tell }: ItemProps) {
 
   return (
     <li>
-      <p>
+      <p className="scheduled-when">
+        <Clock />
         <strong>
           <Time value={at} exact />
         </strong>
@@ -191,38 +227,48 @@ function Item({ post, account, usable, tell }: ItemProps) {
         )}
       </p>
       {problem && (
-        <p className={retryAt ? "" : "problem"}>
-          {problem.message}
-          {retryAt && (
-            <>
-              {" "}
-              The next try: <Time value={retryAt} />.
-            </>
-          )}
+        <p className={`with-sign ${retryAt ? "" : "problem"}`}>
+          <CircleAlert />
+          <span>
+            {problem.message}
+            {retryAt && (
+              <>
+                {" "}
+                The next try: <Time value={retryAt} />.
+              </>
+            )}
+          </span>
         </p>
       )}
       {post.post && <Content post={post} />}
       {state === "unknown" && (
-        <p>
-          <strong>It may have been posted or not.</strong> mikao does not send
-          it again by itself. Please look first:{" "}
-          <Look href={pages.home}>your home timeline</Look> has your newest
-          notes
-          {post.post?.replyId && (
-            <>
-              , and <Look href={pages.note(post.post.replyId)}>the note</Look>{" "}
-              its replies
-            </>
-          )}
-          .
+        <p className="notice warning with-sign">
+          <TriangleAlert />
+          <span>
+            <strong>It may have been posted or not.</strong> mikao does not send
+            it again by itself. Please look first:{" "}
+            <Look href={pages.home}>your home timeline</Look> has your newest
+            notes
+            {post.post?.replyId && (
+              <>
+                , and <Look href={pages.note(post.post.replyId)}>the note</Look>{" "}
+                its replies
+              </>
+            )}
+            .
+          </span>
         </p>
       )}
       <div className="actions">
         {(state === "pending" || state === "failed") && usable && (
-          <Link href={`${pages.scheduled}/${id}`}>Change</Link>
+          <Link className="button" href={`${pages.scheduled}/${id}`}>
+            <Pencil />
+            Change
+          </Link>
         )}
         {state === "failed" && usable && (
           <ActionButton action={() => act("POST", "/retry", { version })}>
+            <Send />
             Send it now
           </ActionButton>
         )}
@@ -230,6 +276,7 @@ function Item({ post, account, usable, tell }: ItemProps) {
           <ActionButton
             action={() => act("POST", "/resolve", { version, posted: true })}
           >
+            <CircleCheck />
             It was posted
           </ActionButton>
         )}
@@ -237,13 +284,14 @@ function Item({ post, account, usable, tell }: ItemProps) {
           <ActionButton
             action={() => act("POST", "/resolve", { version, posted: true })}
           >
-            I know about this
+            <Check />I know about this
           </ActionButton>
         )}
         {state === "unknown" && usable && (
           <ActionButton
             action={() => act("POST", "/resolve", { version, posted: false })}
           >
+            <Send />
             {now !== null && when > now
               ? "It was not posted: send it at its time"
               : "It was not posted: send it now"}
@@ -252,6 +300,8 @@ function Item({ post, account, usable, tell }: ItemProps) {
         {(state === "pending" || state === "failed" || state === "unknown") && (
           <ConfirmButton
             label={state === "pending" ? "Cancel the post" : "Discard"}
+            icon={<Trash2 />}
+            destroys
             question={
               state === "pending" ? "Cancel this post?" : "Discard this post?"
             }
@@ -288,32 +338,56 @@ function Content({
   if (post === null) return null;
   const { replyId, quoteId, poll, cw, text } = post;
   const about = replyId || quoteId;
+  const Audience = audienceIcons[post.visibility];
   const names = recipients.map(
     ({ username, host }) => `@${username}${host && `@${host}`}`,
   );
   return (
     <>
       {cw && (
-        <p>
-          Content warning: <bdi>{cw}</bdi>
+        <p className="with-sign">
+          <EyeOff />
+          <span>
+            Content warning: <bdi>{cw}</bdi>
+          </span>
         </p>
       )}
       {text && <p className="scheduled-text">{text}</p>}
-      <p>
-        <small>
-          {audiences[post.visibility]}
-          {names.length > 0 && ` to ${names.join(", ")}`}
-          {post.localOnly && ", only on this server"}
-          {files.length > 0 &&
-            `, ${files.length === 1 ? "1 file" : `${files.length} files`}`}
-          {poll && ", with a poll"}
-          {about && (
-            <>
-              , {replyId ? "replies to " : "quotes "}
+      <p className="facts">
+        <span>
+          <Audience />
+          <span>
+            {audiences[post.visibility]}
+            {names.length > 0 && ` to ${names.join(", ")}`}
+          </span>
+        </span>
+        {post.localOnly && (
+          <span>
+            <MapPinHouse />
+            only on this server
+          </span>
+        )}
+        {files.length > 0 && (
+          <span>
+            <Paperclip />
+            {files.length === 1 ? "1 file" : `${files.length} files`}
+          </span>
+        )}
+        {poll && (
+          <span>
+            <ChartColumn />
+            with a poll
+          </span>
+        )}
+        {about && (
+          <span>
+            {replyId ? <Reply /> : <Quote />}
+            <span>
+              {replyId ? "replies to " : "quotes "}
               <Link href={pages.note(about)}>a note</Link>
-            </>
-          )}
-        </small>
+            </span>
+          </span>
+        )}
       </p>
     </>
   );

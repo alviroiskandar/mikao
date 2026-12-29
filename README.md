@@ -8,7 +8,8 @@ does everything the web interface does.
 ## What it does
 
 - **Read** timelines, threads, profiles and notifications. New notes
-  and notifications appear on open pages by themselves.
+  and notifications appear on open pages by themselves, and formulas in
+  LaTeX show as formulas.
 - **Write:** post, reply, renote, react and vote, at once or at a
   later time.
 - **Follow** users, and answer those who ask to follow you.

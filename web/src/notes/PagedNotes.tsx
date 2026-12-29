@@ -1,4 +1,10 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import {
+  ArrowUp,
+  ChevronDown,
+  ChevronUp,
+  MessageSquareDashed,
+} from "lucide-react";
+import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 
 import { accountApi, useAccounts } from "../accounts";
 import { send } from "../api";
@@ -6,6 +12,7 @@ import { LoadLink } from "../Form";
 import { useKept } from "../kept";
 import { Link, useNavigate } from "../Link";
 import { isNeeded, NewAbove, useAbove } from "../live/NewAbove";
+import { LookLink, PageHead } from "../live/PageHead";
 import { useNewest } from "../live/useNewest";
 import type { Note, NotePage, TimelineName } from "../pagedata.gen";
 import { useStill } from "../useStill";
@@ -22,6 +29,10 @@ import { NoteItem } from "./NoteItem";
 import { count } from "./Poll";
 
 interface Props {
+  /** The heading of the page, if it is not further up. */
+  heading?: ReactNode;
+  /** Comes after it. */
+  navigation?: ReactNode;
   page: NotePage;
   /** Whether the list begins with this part. */
   first: boolean;
@@ -42,6 +53,8 @@ interface Props {
  * notes in place; without it, the links lead to the other parts.
  */
 export function PagedNotes({
+  heading,
+  navigation,
   page,
   first,
   path,
@@ -146,31 +159,35 @@ export function PagedNotes({
   const { newer, older } = list;
   return (
     <>
+      <PageHead heading={heading} live={newest.state === "live"} what="notes">
+        {newer === null && (
+          <LookLink href={href} follow={reload}>{`Look for ${note}s`}</LookLink>
+        )}
+      </PageHead>
+      {navigation}
       <div className="pager">
-        {newer !== null ? (
+        {newer !== null && (
           <LoadLink
             href={`${href}?since=${encodeURIComponent(newer)}`}
             load={() => load("since", newer)}
           >
+            <ChevronUp />
             {`Show newer ${note}s`}
           </LoadLink>
-        ) : (
-          <Link href={href} follow={reload}>
-            {`Look for ${note}s`}
-          </Link>
         )}
-        {!first && <Link href={href}>Go to the newest</Link>}
-        {newest.state === "behind" && (
-          <Link href={href} follow={reload}>
+        {(!first || newest.state === "behind") && (
+          <Link
+            className="button"
+            href={href}
+            {...(first && { follow: reload })}
+          >
+            <ArrowUp />
             Go to the newest
           </Link>
         )}
         <span role="status" className="muted">
           {news}
         </span>
-        {newest.state === "live" && (
-          <span className="muted">New notes appear by themselves.</span>
-        )}
       </div>
       {newest.state === "behind" && (
         <p className="notice">
@@ -188,11 +205,14 @@ export function PagedNotes({
       <div ref={top} />
       {list.notes.length === 0 ? (
         !page.preparing && (
-          <p>
-            {first && older === null
-              ? empty
-              : `There are no ${note}s in this part.`}
-          </p>
+          <div className="nothing">
+            <MessageSquareDashed />
+            <p>
+              {first && older === null
+                ? empty
+                : `There are no ${note}s in this part.`}
+            </p>
+          </div>
         )
       ) : (
         <ol className="notes">
@@ -209,6 +229,7 @@ export function PagedNotes({
             href={`${href}?until=${encodeURIComponent(older)}`}
             load={() => load("until", older)}
           >
+            <ChevronDown />
             {`Show older ${note}s`}
           </LoadLink>
         ) : (

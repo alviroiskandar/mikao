@@ -1,9 +1,23 @@
+import {
+  CalendarClock,
+  ChartColumn,
+  EyeOff,
+  type LucideIcon,
+  Paperclip,
+  Quote,
+  Reply,
+  Save,
+  Send,
+  SmilePlus,
+  UserRoundPlus,
+  X,
+} from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-
-import { Name } from "../AccountSwitcher";
+import { Acting } from "../Acting";
 import { accountApi, useAccounts } from "../accounts";
 import { ApiError, send } from "../api";
 import { ActionButton, Problem, useReady } from "../Form";
+import { Address } from "../frame/AccountSwitcher";
 import type {
   Account,
   Composer as ComposerData,
@@ -20,6 +34,7 @@ import { chosen, nextHour, scheduleOf } from "../scheduled/time";
 import { useUnsent } from "../unsent";
 import { AttachmentList } from "./Attachments";
 import { acct, useAccountPages } from "./account";
+import { audienceIcons } from "./audience";
 import "./composer.css";
 import {
   asAnother,
@@ -269,6 +284,7 @@ function Fields({
   const tooLong = textLimit > 0 && length > textLimit;
   const id = target?.note.id ?? "new";
   const label = edited ? "Scheduled post" : labelOf(target);
+  const Audience = audienceIcons[visibility];
   const discard = () => {
     storage.remove(draft);
     setDraft(newDraft(target));
@@ -289,9 +305,7 @@ function Fields({
         if (!unknown && !draft.scheduled) void submit();
       }}
     >
-      <p>
-        {label} as <Name account={account} />
-      </p>
+      <Acting account={account}>{label} as</Acting>
       <fieldset disabled={!ready || busy}>
         {target && <About target={target} />}
         {cw !== null && (
@@ -308,11 +322,14 @@ function Fields({
           </label>
         )}
         <div className="field">
-          <label htmlFor={`text-${id}`}>Text</label>
+          <label className="visually-hidden" htmlFor={`text-${id}`}>
+            Text
+          </label>
           <textarea
             id={`text-${id}`}
             ref={textarea}
             className="composer-text"
+            placeholder={target ? "What do you want to say?" : "What is new?"}
             value={draft.text}
             aria-invalid={tooLong}
             aria-describedby={`length-${id}`}
@@ -324,10 +341,6 @@ function Fields({
               attach(files);
             }}
           />
-          <small id={`length-${id}`} className={tooLong ? "too-long" : ""}>
-            {length}
-            {textLimit > 0 && ` of ${textLimit}`} characters
-          </small>
         </div>
         {poll && (
           <PollFields
@@ -343,8 +356,9 @@ function Fields({
           change={(files) => change({ files })}
           remove={remove}
         />
-        <div className="actions">
-          <label className="field">
+        <div className="tools">
+          <label className="tool">
+            <Paperclip />
             <span>Attach files</span>
             <input
               type="file"
@@ -358,18 +372,22 @@ function Fields({
           </label>
           <button
             type="button"
+            className="tool"
             aria-expanded={picking}
             onClick={() => setPicking(!picking)}
           >
+            <SmilePlus />
             Emoji
           </button>
-          <Switch
+          <Tool
             label="Content warning"
+            icon={EyeOff}
             checked={cw !== null}
             change={(on) => change({ cw: on ? "" : null })}
           />
-          <Switch
+          <Tool
             label="Poll"
+            icon={ChartColumn}
             checked={poll !== null}
             change={(on) =>
               change({
@@ -379,22 +397,38 @@ function Fields({
               })
             }
           />
+          {!edited && (
+            <Tool
+              label="Post it later"
+              icon={CalendarClock}
+              checked={schedule !== null}
+              change={(on) => change({ schedule: on ? nextHour() : null })}
+            />
+          )}
+          <small id={`length-${id}`} className={tooLong ? "too-long" : ""}>
+            {length}
+            {textLimit > 0 && ` of ${textLimit}`}
+            <span className="visually-hidden"> characters</span>
+          </small>
         </div>
         {picking && <EmojiPicker account={account} pick={insert} />}
         <label className="field">
           <span>Who can see it</span>
-          <select
-            value={visibility}
-            onChange={(event) =>
-              change({ visibility: event.target.value as Visibility })
-            }
-          >
-            {(target?.visibilities ?? visibilities).map((name) => (
-              <option key={name} value={name}>
-                {audiences[name]}
-              </option>
-            ))}
-          </select>
+          <span className="with-icon">
+            <Audience />
+            <select
+              value={visibility}
+              onChange={(event) =>
+                change({ visibility: event.target.value as Visibility })
+              }
+            >
+              {(target?.visibilities ?? visibilities).map((name) => (
+                <option key={name} value={name}>
+                  {audiences[name]}
+                </option>
+              ))}
+            </select>
+          </span>
         </label>
         {visibility === "specified" && (
           <Recipients
@@ -410,13 +444,6 @@ function Fields({
           forced={target?.localOnly === true}
           change={(localOnly) => change({ localOnly })}
         />
-        {!edited && (
-          <Switch
-            label="Post it later"
-            checked={schedule !== null}
-            change={(on) => change({ schedule: on ? nextHour() : null })}
-          />
-        )}
         {schedule && (
           <TimeField
             schedule={schedule}
@@ -437,16 +464,21 @@ function Fields({
                 this draft only once.
               </p>
             )}
-            <div className="actions">
+            <div className="actions send">
               <button
                 type="submit"
+                className="main-button"
                 disabled={uploading || tooLong || isEmpty(draft)}
               >
-                {edited ? "Save" : schedule ? "Schedule" : "Post"} as{" "}
-                {account.address}
+                {edited ? <Save /> : schedule ? <CalendarClock /> : <Send />}
+                <span>
+                  {edited ? "Save" : schedule ? "Schedule" : "Post"} as{" "}
+                  <Address address={account.address} />
+                </span>
               </button>
               {close && (
                 <button type="button" onClick={close}>
+                  <X />
                   Close
                 </button>
               )}
@@ -474,18 +506,21 @@ export const labelOf = (target: Target | null) =>
 function About({ target: { note, quote, localOnly } }: { target: Target }) {
   const name = `@${acct(note.author.username, note.author.host)}`;
   return (
-    <p>
-      {quote ? "Quotes a note by " : "Goes to "}
-      <strong>{name}</strong>
-      {!quote && note.channel && (
-        <>
-          , in the channel <bdi>{note.channel}</bdi>
-          {localOnly
-            ? ", where everybody can read it"
-            : ", but this reply will not be in the channel"}
-        </>
-      )}
-      .
+    <p className="with-sign">
+      {quote ? <Quote /> : <Reply />}
+      <span>
+        {quote ? "Quotes a note by " : "Goes to "}
+        <strong>{name}</strong>
+        {!quote && note.channel && (
+          <>
+            , in the channel <bdi>{note.channel}</bdi>
+            {localOnly
+              ? ", where everybody can read it"
+              : ", but this reply will not be in the channel"}
+          </>
+        )}
+        .
+      </span>
     </p>
   );
 }
@@ -506,6 +541,25 @@ function Switch({ label, checked, disabled = false, change }: SwitchProps) {
         disabled={disabled}
         onChange={(event) => change(event.target.checked)}
       />
+      {label}
+    </label>
+  );
+}
+
+interface ToolProps extends Omit<SwitchProps, "disabled"> {
+  icon: LucideIcon;
+}
+
+/** Adds a part to the draft, or removes it. */
+function Tool({ label, icon: Icon, checked, change }: ToolProps) {
+  return (
+    <label className="tool">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => change(event.target.checked)}
+      />
+      <Icon />
       {label}
     </label>
   );
@@ -602,6 +656,7 @@ function Recipients({ account, target, chosen, change }: RecipientsProps) {
                     change(chosen.filter((other) => other.id !== id))
                   }
                 >
+                  <X />
                   Remove
                 </button>
               )}
@@ -631,7 +686,10 @@ function Recipients({ account, target, chosen, change }: RecipientsProps) {
             }}
           />
         </label>
-        <ActionButton action={add}>Add</ActionButton>
+        <ActionButton action={add}>
+          <UserRoundPlus />
+          Add
+        </ActionButton>
       </div>
     </div>
   );

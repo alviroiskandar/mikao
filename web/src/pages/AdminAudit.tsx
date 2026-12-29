@@ -1,48 +1,34 @@
-import { Administration, Pager } from "../Administration";
+import { Pager } from "../Pager";
 import type { Actor, AdminAudit as Data } from "../pagedata.gen";
+import { Table } from "../Table";
 import { Time } from "../Time";
 
 export function AdminAudit({ data }: { data: Data }) {
   const { items, next } = data.entries;
   return (
-    <Administration section="/admin/audit">
+    <>
       <h1>Audit log</h1>
       {items.length === 0 ? (
         <p>There are no entries here.</p>
       ) : (
-        <div className="table">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Time</th>
-                <th scope="col">Who</th>
-                <th scope="col">Action</th>
-                <th scope="col">To what</th>
-                <th scope="col">Details</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((entry) => (
-                <tr key={entry.id}>
-                  <td>
-                    <Time value={entry.at} exact />
-                  </td>
-                  <td>{describe(entry.actor)}</td>
-                  <td>{words(entry.action)}</td>
-                  <td>{entry.subject.name}</td>
-                  <td>
-                    {Object.entries(entry.details)
-                      .map(([name, value]) => `${words(name)}: ${value}`)
-                      .join(", ")}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table
+          columns={["Action", "Time", "Who", "To what", "Details"]}
+          rows={items.map((entry) => ({
+            key: entry.id,
+            cells: [
+              <strong key="action">{words(entry.action)}</strong>,
+              <Time key="time" value={entry.at} exact />,
+              describe(entry.actor),
+              entry.subject.name,
+              Object.entries(entry.details)
+                .map(([name, value]) => `${words(name)}: ${value}`)
+                .join(", "),
+            ],
+          }))}
+        />
       )}
       <Pager path="/admin/audit" first={data.first} next={next} />
-    </Administration>
+    </>
   );
 }
 

@@ -1,3 +1,4 @@
+import { ArrowUp } from "lucide-react";
 import { type RefObject, useEffect, useState } from "react";
 
 import { count } from "../notes/Poll";
@@ -26,7 +27,12 @@ export function useAbove(top: RefObject<Element | null>) {
 export function NewAbove({ above, what }: { above: number; what: string }) {
   if (above === 0) return null;
   return (
-    <button type="button" className="new-above" onClick={() => scrollTo(0, 0)}>
+    <button
+      type="button"
+      className="main-button new-above"
+      onClick={() => scrollTo(0, 0)}
+    >
+      <ArrowUp />
       {count(above, what)} above
     </button>
   );

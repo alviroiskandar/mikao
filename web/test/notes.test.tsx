@@ -47,7 +47,7 @@ async function show(element: ReactElement): Promise<Element> {
   const consoleError = vi.spyOn(console, "error");
   const recovered = vi.fn();
   const html = renderToString(element);
-  expect(html).not.toContain("style=");
+  expect(html).not.toContain(" style=");
   document.body.innerHTML = `<div>${html}</div>`;
   const container = document.body.firstElementChild as Element;
   await act(async () => {

@@ -1,3 +1,10 @@
+import {
+  ChevronRight,
+  KeyRound,
+  LogIn,
+  Settings,
+  UserRound,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { ApiError, send } from "../api";
@@ -26,6 +33,7 @@ export function Login({ data }: { data: Data }) {
       )}
       <Form
         label="Log in"
+        icon={<LogIn />}
         submit={async (values) => {
           let answer: { recoveryCodesLeft: number } | undefined;
           try {
@@ -51,6 +59,7 @@ export function Login({ data }: { data: Data }) {
         <Field
           label="Name"
           name="name"
+          icon={<UserRound />}
           autoComplete="username"
           onChange={({ target }) => {
             // Somebody else may need none.
@@ -60,6 +69,7 @@ export function Login({ data }: { data: Data }) {
         <Field
           label="Password"
           name="password"
+          icon={<KeyRound />}
           type="password"
           autoComplete="current-password"
         />
@@ -84,9 +94,13 @@ function FewCodes({ left, next }: { left: number; next: string }) {
       </p>
       <div className="actions">
         <ActionButton action={async () => leave("/settings/account")}>
+          <Settings />
           Go to the settings
         </ActionButton>
-        <ActionButton action={async () => leave(next)}>Continue</ActionButton>
+        <ActionButton action={async () => leave(next)}>
+          Continue
+          <ChevronRight />
+        </ActionButton>
       </div>
     </section>
   );

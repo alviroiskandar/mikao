@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 import { addUser } from "./servers";
-import { test } from "./test";
+import { openMenu, test } from "./test";
 
 const password = "correct horse battery staple";
 const other = "another long enough password";
@@ -29,7 +29,7 @@ test("login, the start page and logout", async ({
 }) => {
   const name = addUser(password);
   await page.goto("/");
-  await page.getByRole("link", { name: "Log in" }).click();
+  await page.getByRole("banner").getByRole("link", { name: "Log in" }).click();
   await expect(page).toHaveTitle("Log in - mikao");
 
   await logIn(page, name, "a wrong password");
@@ -49,6 +49,7 @@ test("login, the start page and logout", async ({
     sameSite: "Lax",
   });
 
+  await openMenu(page);
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page.locator("h1")).toContainText("side by side");
   await expect(page.getByRole("banner")).not.toContainText(name);

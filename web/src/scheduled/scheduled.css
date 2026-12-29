@@ -5,12 +5,23 @@
 }
 
 .scheduled > li {
-  padding: 0.8rem 0;
+  padding: 0.9rem 0;
   border-bottom: 1px solid var(--border);
 }
 
 .scheduled p {
-  margin: 0 0 0.4rem;
+  margin: 0 0 0.5rem;
+}
+
+.scheduled-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.scheduled-when > .lucide {
+  color: var(--accent);
 }
 
 /* Only the start; the page for changing it has all of it. */
@@ -18,17 +29,4 @@
   max-height: 9.6rem;
   overflow: hidden;
   white-space: pre-wrap;
-}
-
-.composer .twice {
-  min-width: 0;
-  margin: 0;
-  padding: 0.4rem 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-
-.composer input[type="datetime-local"] {
-  justify-self: start;
-  max-width: 100%;
 }

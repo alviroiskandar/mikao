@@ -1,3 +1,4 @@
+import { ArrowUp, Lock, UsersRound } from "lucide-react";
 import { Link } from "../Link";
 import { useAccountPages } from "../notes/account";
 import { PlainMfm } from "../notes/Mfm";
@@ -31,13 +32,22 @@ export function UserList({ data }: { data: Data }) {
       <UserNavigation profile={profile} shown={name} />
       {!first && (
         <p>
-          <Link href={`${page}/${name}`}>Go to the latest</Link>
+          <Link className="button" href={`${page}/${name}`}>
+            <ArrowUp />
+            Go to the latest
+          </Link>
         </p>
       )}
       {hidden ? (
-        <p>This user does not let the account see this list.</p>
+        <div className="nothing">
+          <Lock />
+          <p>This user does not let the account see this list.</p>
+        </div>
       ) : list.items.length === 0 ? (
-        <p>There is nobody{first ? " yet" : " in this part"}.</p>
+        <div className="nothing">
+          <UsersRound />
+          <p>There is nobody{first ? " yet" : " in this part"}.</p>
+        </div>
       ) : (
         <ul className="notes">
           {list.items.map(({ user, relation }) => (

@@ -1,3 +1,13 @@
+import {
+  ChevronDown,
+  ChevronRight,
+  Lock,
+  Power,
+  RotateCcw,
+  ShieldCheck,
+  Smartphone,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 
 import { send } from "./api";
@@ -41,6 +51,7 @@ export function SecondStep({ name, state }: Props) {
       <OwnName name={name} />
       <Field
         label="Your password"
+        icon={<Lock />}
         name="current"
         type="password"
         autoComplete="current-password"
@@ -56,17 +67,24 @@ export function SecondStep({ name, state }: Props) {
 
   return (
     <section>
-      <h2>Second login step</h2>
+      <h2>
+        <ShieldCheck />
+        Second login step
+      </h2>
       <p role="status">{said}</p>
       {codes && <Codes codes={codes} />}
       {state.on ? (
         <>
           <State state={state} />
-          <details>
-            <summary>Make new recovery codes</summary>
+          <details className="fold">
+            <summary>
+              Make new recovery codes
+              <ChevronDown />
+            </summary>
             <p>The ones you have now stop working.</p>
             <Form
               label="Make new codes"
+              icon={<RotateCcw />}
               submit={async (values, form) => {
                 setCodes(undefined);
                 setSaid("");
@@ -83,13 +101,17 @@ export function SecondStep({ name, state }: Props) {
               <CodeField />
             </Form>
           </details>
-          <details>
-            <summary>Turn the second login step off</summary>
+          <details className="fold">
+            <summary>
+              Turn the second login step off
+              <ChevronDown />
+            </summary>
             <p>
               Your password alone is enough then. All your other sessions end.
             </p>
             <Form
               label="Turn off"
+              icon={<Power />}
               submit={async (values) => {
                 await send("POST", "/me/totp/disable", {
                   current: values.get("current"),
@@ -110,6 +132,7 @@ export function SecondStep({ name, state }: Props) {
           <SetupSteps name={name} setup={setup} />
           <Form
             label="Turn on"
+            icon={<Power />}
             submit={async (values) => {
               const answer = await send<RecoveryCodes>("PUT", "/me/totp", {
                 current: setup.current,
@@ -125,6 +148,7 @@ export function SecondStep({ name, state }: Props) {
           >
             <Field
               label="Code from the app"
+              icon={<Smartphone />}
               name="code"
               autoComplete="one-time-code"
               inputMode="numeric"
@@ -133,6 +157,7 @@ export function SecondStep({ name, state }: Props) {
           </Form>
           <p>
             <button type="button" onClick={() => setSetup(undefined)}>
+              <X />
               Cancel
             </button>
           </p>
@@ -145,10 +170,14 @@ export function SecondStep({ name, state }: Props) {
               authenticator app on your phone, so that nobody gets in with your
               password alone.
             </p>
-            <details>
-              <summary>Set it up</summary>
+            <details className="fold">
+              <summary>
+                Set it up
+                <ChevronDown />
+              </summary>
               <Form
                 label="Continue"
+                icon={<ChevronRight />}
                 submit={async (values) => {
                   setSaid("");
                   const current = values.get("current");

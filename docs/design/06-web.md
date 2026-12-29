@@ -141,9 +141,10 @@ else's account.
   title begins with it, and `AccountPath` and `useAccounts` give it to
   components.
 
-The navigation of an account is in `web/src/AccountNavigation.tsx`; a
-line there adds a part. It has all timelines that servers of this kind
-have. If one is turned off, its page says so, since knowing that before
+The navigation of an account is in `web/src/frame/AccountNavigation.tsx`; an
+entry there adds a part. Small screens have room for five. The timelines are
+tabs on their pages, `web/src/pages/Timeline.tsx`: all that servers of this
+kind have. If one is turned off, its page says so, since knowing that before
 would cost a call for every page.
 
 `Account.can` in the view says what mikao can do with the account
@@ -168,11 +169,44 @@ a limit allows it, and can be loaded again.
 - The log gets an entry about the server and not an error of mikao.
 - Loading such a page ends after 30 seconds.
 
-### Accounts in the header
+### The frame
 
-The view of every page also has the reader's `accounts`, up to 200, for
-the switcher in the header. The switcher consists of plain links to the
-home page of each account, which can be opened in tabs.
+`Frame` in `web/src/frame/` surrounds every page. Nobody shall act with the
+wrong account, so it has the colour of the account whose page it is, and
+always shows the address, for colours repeat
+([decision](decisions/2026-12-29-colours-of-accounts.md)). So do the composer
+and the questions before an action, with `Acting`. Pages of no account have no
+colour.
+
+There is one of everything in it, since the server does not know the size of
+the screen, and `frame.css` arranges it:
+
+| Width         | Account         | Navigation     | Other accounts   |
+|---------------|-----------------|----------------|------------------|
+| up to 699 px  | bar at the top  | at the bottom  | in a sheet       |
+| 700 to 1079   | bar at the top  | at the side    | in a sheet       |
+| from 1080 on  | at the side     | at the side    | always beside it |
+
+The view of every page also has the reader's `accounts`, up to 200, for the
+switcher. It consists of plain links to the home page of each account, which
+can be opened in tabs. The switcher and the menu are `Popover`s, which open
+without the script.
+
+The document scrolls, and no element inside it does instead: going back, new
+notes above and marking notifications as read go by what is on the screen.
+
+### Looks
+
+- `web/src/style.css` has the colours as variables, those of accounts as the
+  classes `hue-0` to `hue-7`, and what all pages share, such as buttons, tabs,
+  notices and tables. Style sheets use the variables and no colours.
+- Icons are those of Lucide, as components. They are for the eye only: every
+  button has its words, which may be hidden where there is no room for them.
+  An icon takes up to 500 bytes of a page, so nothing that a page can have
+  hundreds of gets one.
+- Buttons are at least 44 pixels high. `main-button` is for what a page or a
+  form is for, `bad-button` for what takes something away for good.
+- `Table` shows its rows as lists on small screens.
 
 ### Notes
 
@@ -208,6 +242,14 @@ with the same, so timelines and threads can be read without the script.
 
 Mentions lead to profiles in mikao. Hashtags lead to their page on the
 account's server, since mikao has no search.
+
+Formulas in LaTeX, between `\(` and `\)` or `\[` and `\]`, become MathML
+([decision](decisions/2026-12-29-formulas.md)). `web/src/notes/latex.ts` makes
+the elements out of what the library has read, and lets through only the
+elements, attributes and styles that it names. What is no formula, or takes too
+much, shows as its source. The library is half as large as the rest of the
+script, so browsers load it with the first formula they show. The script waits
+for it before React takes over a page that comes with one.
 
 `make web-samples` shows samples of notes in a browser. They are the
 ones the tests use, and not part of the build. Those of posts of Mastodon

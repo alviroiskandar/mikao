@@ -1,3 +1,13 @@
+import {
+  KeyRound,
+  Laptop,
+  Lock,
+  LogOut,
+  MonitorSmartphone,
+  Plug,
+  Save,
+  Smartphone,
+} from "lucide-react";
 import { useState } from "react";
 
 import { ApiError, send } from "../api";
@@ -12,7 +22,10 @@ export function AccountSettings({ data }: { data: Data }) {
     <>
       <h1>Settings of {data.name}</h1>
       <p>
-        <Link href="/settings/connections">Your connected accounts</Link>
+        <Link className="button" href="/settings/connections">
+          <Plug />
+          Your connected accounts
+        </Link>
       </p>
       <Password name={data.name} withCode={data.totp.on} />
       <SecondStep name={data.name} state={data.totp} />
@@ -26,9 +39,13 @@ function Password({ name, withCode }: { name: string; withCode: boolean }) {
   const [changed, setChanged] = useState(false);
   return (
     <section>
-      <h2>Password</h2>
+      <h2>
+        <KeyRound />
+        Password
+      </h2>
       <Form
         label="Change password"
+        icon={<Save />}
         submit={async (values, form) => {
           setChanged(false);
           if (values.get("password") !== values.get("repeated")) {
@@ -47,12 +64,14 @@ function Password({ name, withCode }: { name: string; withCode: boolean }) {
         <OwnName name={name} />
         <Field
           label="Current password"
+          icon={<Lock />}
           name="current"
           type="password"
           autoComplete="current-password"
         />
         <Field
           label="New password"
+          icon={<KeyRound />}
           name="password"
           type="password"
           autoComplete="new-password"
@@ -60,6 +79,7 @@ function Password({ name, withCode }: { name: string; withCode: boolean }) {
         />
         <Field
           label="New password again"
+          icon={<KeyRound />}
           name="repeated"
           type="password"
           autoComplete="new-password"
@@ -78,13 +98,20 @@ function Sessions({ sessions }: { sessions: Session[] }) {
   const { reload } = useNavigate();
   return (
     <section>
-      <h2>Sessions</h2>
+      <h2>
+        <MonitorSmartphone />
+        Sessions
+      </h2>
       <p>These browsers are logged in as you.</p>
       <ul className="sessions">
         {sessions.map((session) => {
           const browser = describe(session.userAgent);
+          const Device = /Mobile|Android|iPhone/.test(session.userAgent)
+            ? Smartphone
+            : Laptop;
           return (
             <li key={session.id}>
+              <Device />
               <div>
                 <strong title={session.userAgent}>{browser}</strong>
                 {session.current && " (this one)"}
@@ -102,6 +129,7 @@ function Sessions({ sessions }: { sessions: Session[] }) {
                     reload();
                   }}
                 >
+                  <LogOut />
                   End
                 </ActionButton>
               )}
@@ -116,6 +144,7 @@ function Sessions({ sessions }: { sessions: Session[] }) {
             reload();
           }}
         >
+          <LogOut />
           End all other sessions
         </ActionButton>
       )}

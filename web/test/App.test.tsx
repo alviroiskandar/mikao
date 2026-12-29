@@ -152,12 +152,11 @@ test("clicks that open a tab are left to the browser", async () => {
 });
 
 test("the theme applies at once and is kept in a cookie", async () => {
-  const select = document.querySelector("select") as HTMLSelectElement;
-  await act(async () => {
-    select.value = "dark";
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-  expect(select.value).toBe("dark");
+  const dark = document.querySelector(
+    "[name=theme][value=dark]",
+  ) as HTMLInputElement;
+  await act(async () => dark.click());
+  expect(dark.checked).toBe(true);
   expect(document.documentElement.dataset.theme).toBe("dark");
   expect(document.cookie).toContain("theme=dark");
 });
@@ -180,26 +179,33 @@ test("the header shows the account of the page, and so does the tab", async () =
   });
   fetched.mockResolvedValueOnce(Response.json(viewFor(alice)));
   await click();
-  const summary = () => document.querySelector("header summary")?.textContent;
+  const summary = () => document.querySelector("header .who")?.textContent;
   expect(summary()).toContain("alice@misskey.example");
   expect(document.title).toBe("alice@misskey.example: Home - mikao");
+  // Each account has a colour of its own.
+  const hue = () =>
+    /hue-\d/.exec(document.querySelector(".frame")?.className ?? "")?.[0];
+  expect(hue()).toBe("hue-0");
 
-  const parts = [...document.querySelectorAll("#root > nav a")];
-  expect(parts.map((link) => link.getAttribute("href"))).toEqual(
-    [
-      "home",
-      "local",
-      "social",
-      "global",
-      "notifications",
-      "compose",
-      "scheduled",
-      "users/alice",
-    ].map((name) => `/a/alice@misskey.example/${name}`),
+  const linksIn = (navigation: string) => [
+    ...document.querySelectorAll(`nav[aria-label="${navigation}"] a`),
+  ];
+  const paths = (navigation: string) =>
+    linksIn(navigation).map((link) => link.getAttribute("href"));
+  const base = "/a/alice@misskey.example";
+  expect(paths("This account")).toEqual(
+    ["home", "notifications", "scheduled", "users/alice", "compose"].map(
+      (name) => `${base}/${name}`,
+    ),
   );
-  expect(parts[0]?.getAttribute("aria-current")).toBe("page");
+  expect(paths("Timelines")).toEqual(
+    ["home", "local", "social", "global"].map((name) => `${base}/${name}`),
+  );
+  for (const navigation of ["This account", "Timelines"]) {
+    expect(linksIn(navigation)[0]?.getAttribute("aria-current")).toBe("page");
+  }
 
-  const links = [...document.querySelectorAll("header nav a")];
+  const links = linksIn("Accounts");
   expect(links.map((link) => link.getAttribute("href"))).toEqual([
     "/a/alice@misskey.example/home",
     "/a/bob@localhost:3000/home",
@@ -215,14 +221,13 @@ test("the header shows the account of the page, and so does the tab", async () =
   expect(links[1]?.textContent).toContain("needs a new key");
 
   // Nothing of one account stays for the next.
-  document.querySelector("details")?.setAttribute("open", "");
   const heading = document.querySelector("h1");
   fetched.mockResolvedValueOnce(Response.json(viewFor(bob)));
   await act(async () => (links[1] as HTMLElement).click());
   expect(location.pathname).toBe("/a/bob@localhost:3000/home");
   expect(summary()).toContain("bob@localhost:3000");
-  expect(document.querySelector("details")?.open).toBe(false);
+  expect(hue()).toBe("hue-1");
   expect(document.querySelector("h1")).not.toBe(heading);
   // Nothing of an account works that cannot be used.
-  expect(document.querySelector("#root > nav")).toBeNull();
+  expect(linksIn("This account")).toEqual([]);
 });

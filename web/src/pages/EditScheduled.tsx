@@ -1,3 +1,4 @@
+import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Link, useNavigate } from "../Link";
@@ -52,7 +53,10 @@ export function EditScheduled({ data }: { data: Data }) {
         <p>{reasons[post.state]}</p>
       )}
       <p>
-        <Link href={pages.scheduled}>Back to the scheduled posts</Link>
+        <Link className="button" href={pages.scheduled}>
+          <ArrowLeft />
+          Back to the scheduled posts
+        </Link>
       </p>
     </>
   );

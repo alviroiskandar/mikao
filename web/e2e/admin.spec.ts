@@ -1,7 +1,7 @@
 import { type Browser, expect, type Page } from "@playwright/test";
 
 import { addUser, type Role } from "./servers";
-import { test } from "./test";
+import { openMenu, test } from "./test";
 
 const password = "correct horse battery staple";
 
@@ -57,6 +57,7 @@ test("an admin creates, resets, disables and deletes a user", async ({
   problems,
 }) => {
   await logInAs(page, "admin");
+  await openMenu(page);
   await page.getByRole("link", { name: "Administration" }).click();
   await expect(page).toHaveTitle("Users - mikao");
   const sections = page.getByRole("navigation", { name: "Administration" });

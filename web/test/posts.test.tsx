@@ -124,6 +124,24 @@ afterEach(async () => {
   asked.mockReset();
 });
 
+test("formulas in posts can have line breaks and be wrong", () => {
+  const html = (...nodes: ContentNode[]) =>
+    renderToString(<Content nodes={nodes} emojis={{}} />);
+  const words = (text: string): ContentNode => ({ kind: "text", text });
+  expect(html(words("a \\[x +"), { kind: "break" }, words("y\\] b"))).toMatch(
+    /a <span class="formula formula-block".*<mi>y<\/mi>.* b<\/div>$/,
+  );
+  // It is no paragraph of its own, which a paragraph could not contain.
+  expect(html({ kind: "paragraph", in: [words("\\[x\\]")] })).not.toMatch(
+    /<p[^>]*>.*<(div|pre|p)/,
+  );
+  for (const text of ["\\(\\oops\\)", "\\(^o^)/", "\\[x", "costs $1 or $2"]) {
+    expect(html(words(text))).toBe(html(words(text)).replace(/<math/, ""));
+    expect(html(words(text))).toContain(text);
+  }
+  expect(html({ kind: "code", text: "\\(x\\)" })).not.toContain("<math");
+});
+
 test("offers nothing that is not possible yet", async () => {
   await open(
     timeline([
@@ -141,14 +159,16 @@ test("offers nothing that is not possible yet", async () => {
       }),
     ]),
   );
-  const links = [...document.querySelectorAll("nav.sections a")];
-  expect(links.map((link) => link.textContent?.trim())).toEqual([
-    "Home",
-    "Local",
-    "Federated",
+  const labels = (navigation: string) =>
+    [...document.querySelectorAll(`nav[aria-label="${navigation}"] a`)].map(
+      (link) => link.textContent?.trim(),
+    );
+  expect(labels("This account")).toEqual([
+    "Timelines",
     "Notifications",
     "Profile",
   ]);
+  expect(labels("Timelines")).toEqual(["Home", "Local", "Federated"]);
   expect(buttons()).toEqual([]);
   expect(text()).not.toMatch(/Reply|Boost|Renote|Quote|Like|Vote|note/);
   expect(document.querySelector("[aria-label=Favourites]")).not.toBeNull();

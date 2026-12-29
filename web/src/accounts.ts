@@ -16,6 +16,22 @@ export const AccountsContext = createContext<Accounts>({
 });
 export const useAccounts = () => useContext(AccountsContext);
 
+/** How many colours frame.css has for accounts. */
+const hues = 8;
+
+/**
+ * The class for the colour of an account. It goes by the place in the list,
+ * so that the first eight all differ. A new account comes last and changes
+ * none of the others.
+ */
+export const hueOf = ({ id }: Pick<Account, "id">, all: Account[]) =>
+  `hue-${
+    Math.max(
+      all.findIndex((account) => account.id === id),
+      0,
+    ) % hues
+  }`;
+
 /** Under which all pages of an account are. An address needs no escapes. */
 export const accountPath = ({ address }: Pick<Account, "address">) =>
   `/a/${address}`;

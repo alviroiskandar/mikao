@@ -298,7 +298,7 @@ func TestPlainMediaIsForDevelopment(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequest("GET", "/healthz", nil))
 	const hosts = " http://localhost:80 http://misskey.localhost:4101;"
-	want = "script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https:" + hosts + " media-src https:" + hosts
+	want = "script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' https:" + hosts + " media-src https:" + hosts
 	if got := w.Header().Get("Content-Security-Policy"); !strings.Contains(got, want) {
 		t.Errorf("got %s", got)
 	}

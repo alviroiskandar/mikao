@@ -140,6 +140,17 @@ export function samples(media: string): Sample[] {
         "a long line ".repeat(12) +
         "\n```\n<center>centered\ntext</center>\n\\[a^2 + b^2\\]\nmisskey client [search]",
     }),
+    sample("Formulas", {
+      text: String.raw`Inline, \(e^{i\pi} + 1 = 0\) and \(\frac{a}{b}\), on the line of the text.
+\[\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}\]
+\[\begin{pmatrix} a & b \\ c & d \end{pmatrix} \quad f(x) = \begin{cases} x^2 & x \ge 0 \\ 0 & \text{otherwise} \end{cases}\]
+\[\begin{aligned} \nabla \cdot \mathbf{E} &= \frac{\rho}{\varepsilon_0} \\ \nabla \cdot \mathbf{B} &= 0 \end{aligned}\]
+\[\begin{array}{|c|c|} \hline p & \lnot p \\ \hline 1 & 0 \\ \hline \end{array} \quad \cancel{x} \quad \boxed{42} \quad \color{red}{red}\]
+A long one: \(${"a_1 + ".repeat(40)}b\) that scrolls.`,
+    }),
+    sample("Formulas that are none, or try to leave the note", {
+      text: String.raw`\(\frac{a\) \(\href{https://evil.example}{x}\) \(\rule{999em}{999em}\) \(\raisebox{-99em}{down}\) \(\hspace{-50em}left\) [https://bank.example \(x\)](https://evil.example)`,
+    }),
     sample("Links", {
       text:
         "https://example.com/a?b=c#d and [a label](https://example.com/) and ?[https://bank.example](https://evil.example/login) and <https://日本語.example/パス> and https://example.com/" +
@@ -330,6 +341,22 @@ export function samples(media: string): Sample[] {
       renotesCount: 2,
       renoted: true,
     }),
+    post("Post with formulas", [
+      {
+        kind: "paragraph",
+        in: [
+          {
+            kind: "text",
+            text: String.raw`Let \(x_1 < y\), then \[\sum_{i=1}^n`,
+          },
+          { kind: "break" },
+          {
+            kind: "text",
+            text: String.raw`i = \frac{n(n+1)}{2}\] and \(\oops\) or \(^o^)/ :cat:`,
+          },
+        ],
+      },
+    ]),
     post("Post with hostile links", content.links),
     post("Post with code", content.code),
     post("Post with bad nesting", content.nesting),

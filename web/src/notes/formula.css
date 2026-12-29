@@ -1,0 +1,134 @@
+math {
+  font-family: "STIX Two Math", math;
+  font-size: 1.1em;
+  line-height: normal;
+  /* Firefox would take the dot from i and j. */
+  font-feature-settings: "dtls" off;
+}
+
+/* Nothing of a formula shows outside its box: some commands move things, and
+   what is beside it may be the host of a link. A flexible box keeps the
+   baseline of the formula although it scrolls. */
+.formula {
+  display: inline-flex;
+  max-width: 100%;
+  max-height: 26rem;
+  /* Lines have room for less than some browsers take a formula to need. */
+  overflow: auto hidden;
+  contain: paint;
+  padding: 0.1em 0.05em;
+  vertical-align: baseline;
+  white-space: normal;
+  scrollbar-width: thin;
+}
+
+.formula-block {
+  display: flex;
+  margin: 0.4rem 0;
+  padding: 0.5rem 0;
+  overflow: auto;
+}
+
+/* It is centered only while there is room, or its start would be cut off. */
+.formula-block > math {
+  margin: auto;
+}
+
+math * {
+  border-color: currentColor;
+}
+
+/* The classes are those of temml. */
+.tml-left {
+  text-align: left;
+}
+
+.tml-right {
+  text-align: right;
+}
+
+.tml-jot > mtr > mtd {
+  padding-block: 0.7ex;
+}
+
+.tml-small > mtr > mtd {
+  padding-block: 0.35ex;
+}
+
+.mathscr {
+  font-feature-settings: "ss01";
+}
+
+.tml-prime {
+  font-feature-settings: "ss04";
+}
+
+/* Lines through and around parts, which Chromium does not draw itself. */
+@supports (not (-moz-appearance: none)) and
+  (not (-webkit-backdrop-filter: blur(1px))) {
+  menclose {
+    position: relative;
+    padding: 0.5ex 0;
+  }
+
+  .tml-cancel {
+    position: absolute;
+    inset: 0;
+    display: inline-block;
+    background: currentColor;
+  }
+
+  .upstrike {
+    clip-path: polygon(
+      0.05em 100%,
+      0 calc(100% - 0.05em),
+      calc(100% - 0.05em) 0,
+      100% 0.05em
+    );
+  }
+
+  .downstrike {
+    clip-path: polygon(
+      0 0.05em,
+      0.05em 0,
+      100% calc(100% - 0.05em),
+      calc(100% - 0.05em) 100%
+    );
+  }
+
+  .sout {
+    clip-path: polygon(0 52%, 0 58%, 100% 58%, 100% 52%);
+  }
+
+  .tml-xcancel {
+    clip-path: polygon(
+      0.05em 0,
+      0 0.05em,
+      calc(50% - 0.05em) 50%,
+      0 calc(100% - 0.05em),
+      0.05em 100%,
+      50% calc(50% + 0.05em),
+      calc(100% - 0.05em) 100%,
+      100% calc(100% - 0.05em),
+      calc(50% + 0.05em) 50%,
+      100% 0.05em,
+      calc(100% - 0.05em) 0,
+      50% calc(50% - 0.05em)
+    );
+  }
+
+  .tml-overline {
+    padding-top: 0.1em;
+    border-top: 0.065em solid;
+  }
+
+  .tml-underline {
+    padding-bottom: 0.1em;
+    border-bottom: 0.065em solid;
+  }
+
+  .tml-fbox {
+    padding: 3pt;
+    border: 1px solid;
+  }
+}

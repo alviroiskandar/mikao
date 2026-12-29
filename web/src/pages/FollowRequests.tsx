@@ -1,3 +1,4 @@
+import { ArrowUp, UserRoundPlus } from "lucide-react";
 import { useContext } from "react";
 
 import { useAccounts } from "../accounts";
@@ -37,11 +38,17 @@ export function FollowRequests({ data: { requests, first } }: { data: Data }) {
       <h1>Follow requests</h1>
       {!first && (
         <p>
-          <Link href={`${base}/follow-requests`}>Go to the latest</Link>
+          <Link className="button" href={`${base}/follow-requests`}>
+            <ArrowUp />
+            Go to the latest
+          </Link>
         </p>
       )}
       {list.items.length === 0 ? (
-        <p>Nobody asks to follow this account.</p>
+        <div className="nothing">
+          <UserRoundPlus />
+          <p>Nobody asks to follow this account.</p>
+        </div>
       ) : (
         <ul className="notes">
           {list.items.map(({ user }) => (

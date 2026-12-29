@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { accountApi, useAccounts } from "../accounts";
@@ -68,6 +69,7 @@ export function ComposeHere({
         <>
           <Problem text={error} />
           <button type="button" onClick={close}>
+            <X />
             Close
           </button>
         </>

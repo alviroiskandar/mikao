@@ -1,3 +1,16 @@
+import {
+  Ban,
+  Bot,
+  Cake,
+  CalendarDays,
+  ExternalLink,
+  Lock,
+  MapPin,
+  Pencil,
+  Truck,
+  UserRoundPlus,
+  UsersRound,
+} from "lucide-react";
 import { useContext, useState } from "react";
 
 import { useAccounts } from "../accounts";
@@ -11,6 +24,7 @@ import { count } from "../notes/Poll";
 import { webUrl } from "../notes/url";
 import type { Profile } from "../pagedata.gen";
 import { Time } from "../Time";
+import { Acct } from "./Acct";
 import { type Answer, AnswerButtons, FollowButton } from "./follow";
 import { UserAvatar } from "./UserItem";
 import "../notes/notes.css";
@@ -72,9 +86,19 @@ export function ProfileHeader({ profile, changed }: Props) {
           <h1>
             <PlainMfm text={user.name || user.username} emojis={user.emojis} />
           </h1>
-          <bdi className="muted">@{acct(user.username, user.host)}</bdi>
-          {user.isBot && <span className="marker">Bot</span>}
-          {profile.locked && <span className="marker">Approves followers</span>}
+          <Acct user={user} />
+          {user.isBot && (
+            <span className="marker">
+              <Bot />
+              Bot
+            </span>
+          )}
+          {profile.locked && (
+            <span className="marker">
+              <Lock />
+              Approves followers
+            </span>
+          )}
           {profile.address && (
             <p className="muted">
               On other servers: <bdi>@{profile.address}</bdi>
@@ -83,7 +107,10 @@ export function ProfileHeader({ profile, changed }: Props) {
         </div>
       </div>
       {profile.suspended && (
-        <p className="notice">The server has suspended this user.</p>
+        <p className="notice with-sign">
+          <Ban />
+          <span>The server has suspended this user.</span>
+        </p>
       )}
       {profile.moved && <Moved profile={profile} />}
       {relation && <Standing profile={profile} />}
@@ -97,7 +124,12 @@ export function ProfileHeader({ profile, changed }: Props) {
       <div className="actions">
         <FollowButton profile={profile} changed={changed} />
         {profile.self && <Own profile={profile} />}
-        {page && <External url={page}>Open on {page.host}</External>}
+        {page && (
+          <External className="button" url={page}>
+            <ExternalLink />
+            Open on {page.host}
+          </External>
+        )}
       </div>
       {description !== "" && (
         <Text
@@ -111,7 +143,10 @@ export function ProfileHeader({ profile, changed }: Props) {
       <dl className="profile-facts">
         {profile.createdAt !== null && (
           <>
-            <dt>{user.host === "" ? "Registered" : "Known here since"}</dt>
+            <dt>
+              <CalendarDays />
+              {user.host === "" ? "Registered" : "Known here since"}
+            </dt>
             <dd>
               <Time value={profile.createdAt} exact />
             </dd>
@@ -119,7 +154,10 @@ export function ProfileHeader({ profile, changed }: Props) {
         )}
         {profile.birthday !== "" && (
           <>
-            <dt>Birthday</dt>
+            <dt>
+              <Cake />
+              Birthday
+            </dt>
             <dd>
               <bdi>{profile.birthday}</bdi>
             </dd>
@@ -127,7 +165,10 @@ export function ProfileHeader({ profile, changed }: Props) {
         )}
         {profile.location !== "" && (
           <>
-            <dt>Location</dt>
+            <dt>
+              <MapPin />
+              Location
+            </dt>
             <dd>
               <bdi lang="">{profile.location}</bdi>
             </dd>
@@ -141,15 +182,18 @@ export function ProfileHeader({ profile, changed }: Props) {
 function Moved({ profile: { movedTo } }: { profile: Profile }) {
   const pages = useAccountPages();
   return (
-    <p className="notice">
-      This user has moved to{" "}
-      {movedTo === null ? (
-        "another account."
-      ) : (
-        <Link href={pages.user(movedTo.username, movedTo.host)}>
-          @{acct(movedTo.username, movedTo.host)}
-        </Link>
-      )}
+    <p className="notice with-sign">
+      <Truck />
+      <span>
+        This user has moved to{" "}
+        {movedTo === null ? (
+          "another account."
+        ) : (
+          <Link href={pages.user(movedTo.username, movedTo.host)}>
+            @{acct(movedTo.username, movedTo.host)}
+          </Link>
+        )}
+      </span>
     </p>
   );
 }
@@ -171,7 +215,12 @@ function Standing({ profile: { relation, user } }: { profile: Profile }) {
     relation.serverBlocked && `This account blocks all of ${user.host}.`,
   ].filter(Boolean);
   if (sentences.length === 0) return null;
-  return <p role="status">{sentences.join(" ")}</p>;
+  return (
+    <p role="status" className="with-sign">
+      <UsersRound />
+      <span>{sentences.join(" ")}</span>
+    </p>
+  );
 }
 
 function Own({ profile }: { profile: Profile }) {
@@ -181,10 +230,14 @@ function Own({ profile }: { profile: Profile }) {
   return (
     <>
       {settings && (
-        <External url={settings}>Edit it on {settings.host}</External>
+        <External className="button" url={settings}>
+          <Pencil />
+          Edit it on {settings.host}
+        </External>
       )}
       {current?.can.follow !== false && (
-        <Link href={`${base}/follow-requests`}>
+        <Link className="button" href={`${base}/follow-requests`}>
+          <UserRoundPlus />
           {profile.followRequests
             ? "Somebody asks to follow this account"
             : "Requests to follow this account"}
