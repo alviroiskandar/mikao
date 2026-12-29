@@ -423,3 +423,9 @@ explanation; the general ones can always come.
 
 The examples were run with a server that imitates Misskey. `"..."`
 stands in place of a secret in a request.
+
+Tests in `internal/web/docs_test.go` compare all of this with the code:
+paths, error codes, the fields of requests and answers, and the
+examples. They do not know the parameters of a query and the headers.
+The tables are written by hand, not generated. The comments in the code
+are for those who change it, and leave out what a client has to know.
