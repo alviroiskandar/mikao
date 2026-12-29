@@ -37,6 +37,7 @@ test.use({
   launchOptions: { args: [`--host-resolver-rules=${addresses.join()}`] },
   // The certificates are of the instances' own authority.
   ignoreHTTPSErrors: true,
+  actionTimeout: 15_000,
 });
 test.setTimeout(120_000);
 
@@ -49,11 +50,7 @@ test("accounts on real Mastodon servers are connected, read and removed", async 
   problems,
 }) => {
   expect(instances.length).toBeGreaterThan(0);
-  await page.goto("/login?next=/settings/connections");
-  await page.getByLabel("Name").fill(addUser(password));
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("main").getByRole("button", { name: "Log in" }).click();
-  await expect(page).toHaveTitle("Connections - mikao");
+  await logIn(page);
   const mikao = new URL(page.url()).origin;
 
   /** The codes that came back, and all else that the browser has told. */
@@ -73,7 +70,7 @@ test("accounts on real Mastodon servers are connected, read and removed", async 
     const address = `alice@${new URL(url).host}`;
     // Before mikao asks for the first time, as it keeps the number for a while.
     await act(page, instance, "alice", "POST", "/api/v1/markers", {
-      "notifications[last_read_id]": "1",
+      notifications: { last_read_id: "1" },
     });
     const begin = async () => {
       await page.getByLabel(/^Server/).fill(url);
@@ -82,9 +79,7 @@ test("accounts on real Mastodon servers are connected, read and removed", async 
         .click();
     };
     await begin();
-    await page.locator("[name='user[email]']").fill("alice@example.com");
-    await page.locator("[name='user[password]']").fill(read("password").trim());
-    await page.getByRole("button", { name: "Log in" }).click();
+    await logInThere(page, "alice");
 
     // Not this time.
     await page.getByRole("button", { name: "Deny" }).click();
@@ -135,13 +130,178 @@ test("accounts on real Mastodon servers are connected, read and removed", async 
   for (const code of codes) {
     expect(told.filter((text) => text.includes(code))).toEqual([]);
   }
-  // One page of each account is refused, which the browser tells, too.
-  const refused =
-    "Failed to load resource: the server responded with a status of 403 (Forbidden)";
-  expect(problems.filter((text) => !text.includes("mastodon"))).toEqual(
-    instances.map(() => refused),
-  );
+  expect(problems.filter((text) => !text.includes("mastodon"))).toEqual([]);
 });
+
+/** Logs a new user in to mikao, on the page of the connections. */
+async function logIn(page: Page) {
+  await page.goto("/login?next=/settings/connections");
+  await page.getByLabel("Name").fill(addUser(password));
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("main").getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveTitle("Connections - mikao");
+}
+
+/** Logs in to the page of an instance. */
+async function logInThere(page: Page, username: string) {
+  await page.locator("[name='user[email]']").fill(`${username}@example.com`);
+  await page.locator("[name='user[password]']").fill(read("password").trim());
+  await page.getByRole("button", { name: "Log in" }).click();
+}
+
+for (const instance of instances) {
+  test(`an account on a real Mastodon server writes: ${instance.name}`, async ({
+    page,
+  }) => {
+    const { url } = instance;
+    const address = `carol@${new URL(url).host}`;
+    await logIn(page);
+    await page.getByLabel(/^Server/).fill(url);
+    await page.getByRole("button", { name: "Continue on the server" }).click();
+    await logInThere(page, "carol");
+    await page.getByRole("button", { name: "Authorize" }).click();
+    await page.getByRole("button", { name: "Connect the account" }).click();
+    await expect(page.locator("h1")).toHaveText(`${address} is connected`);
+
+    const mark = `mark${Date.now()}`;
+    const { id: theirs } = await act<{ id: string }>(
+      page,
+      instance,
+      "dave",
+      "POST",
+      "/api/v1/statuses",
+      {
+        status: `Which ones? ${mark}`,
+        visibility: "public",
+        poll: {
+          options: ["Tea", "Coffee", "Water"],
+          multiple: true,
+          expires_in: 3600,
+        },
+      },
+    );
+    try {
+      await writeNew(page, address, mark);
+      await answer(page, address, theirs, mark);
+      await later(page, address, mark);
+    } finally {
+      await act(page, instance, "dave", "DELETE", `/api/v1/statuses/${theirs}`);
+    }
+  });
+}
+
+const textOf = (page: Page) => page.getByLabel("Text", { exact: true });
+
+/** Answers the question that a button asks. */
+const confirm = (page: Page, name: string) =>
+  page.getByRole("alertdialog").getByRole("button", { name }).click();
+
+async function attach(page: Page) {
+  await page.getByLabel("Attach files").setInputFiles({
+    name: "dot.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  await expect(page.getByLabel("Description")).toBeVisible();
+}
+
+async function writeNew(page: Page, address: string, mark: string) {
+  const main = page.getByRole("main");
+  await page.goto(`/a/${address}/compose`);
+  await expect(page.locator("h1")).toHaveText("New post");
+  await expect(main).toContainText("Its language is given as English");
+  await textOf(page).fill(`A dot ${mark}`);
+  await attach(page);
+  await page.getByLabel("Description").fill("One dot");
+  await page.getByLabel("The files are sensitive").check();
+  await page.getByLabel("Who can see it").selectOption("home");
+  await page.getByRole("button", { name: `Post as ${address}` }).click();
+  await expect(main).toContainText(`Posted as ${address}.`);
+  await main.getByRole("link", { name: "Show it" }).click();
+  const made = page.locator(".thread-note");
+  await expect(made).toContainText(`A dot ${mark}`);
+  await expect(made).toContainText("Quiet public");
+  await made.getByRole("button", { name: "Sensitive image" }).click();
+  await expect(page.getByRole("img", { name: "One dot" })).toBeVisible();
+  await made.locator(".note-actions summary").click();
+  await made.getByRole("button", { name: "Delete" }).click();
+  await confirm(page, "Delete");
+  await expect(made).not.toContainText("A dot");
+
+  // A private mention goes to nobody but those who are chosen.
+  await page.goto(`/a/${address}/compose`);
+  await textOf(page).fill(`Not you, @bob ${mark}`);
+  await page.getByLabel("Who can see it").selectOption("specified");
+  await page.getByLabel("Add a user").fill("@dave");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(main).toContainText(
+    "It goes to these users and to nobody else.",
+  );
+  await expect(main.locator(".recipients")).toContainText("@dave");
+  await page.getByRole("button", { name: `Post as ${address}` }).click();
+  await expect(page.getByRole("alert")).toContainText("names @bob, who would");
+}
+
+async function answer(page: Page, address: string, id: string, mark: string) {
+  const main = page.getByRole("main");
+  await page.goto(`/a/${address}/notes/${id}`);
+  const question = page.locator(".thread-note");
+  await question.getByLabel("Choose Tea").check();
+  await question.getByLabel("Choose Water").check();
+  await question.getByRole("button", { name: "Vote" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("only once");
+  await confirm(page, "Vote");
+  await expect(question.getByRole("button", { name: "Vote" })).toHaveCount(0);
+
+  await question
+    .getByRole("button", { name: "Favourite", exact: true })
+    .click();
+  await question
+    .getByRole("button", { name: "Take back your favourite" })
+    .click();
+  await question.getByRole("button", { name: "Boost" }).click();
+  await confirm(page, "Boost");
+  await expect(main).toContainText(`Boosted as ${address}.`);
+  // Now only the server knows of the boost.
+  await page.reload();
+  await question.getByRole("button", { name: "Take back the boost" }).click();
+  await expect(main).toContainText("The boost is taken back.");
+  await expect(question.getByRole("button", { name: "Boost" })).toBeVisible();
+
+  await question.getByRole("button", { name: "Reply", exact: true }).click();
+  await expect(main).toContainText("These users are told of it.");
+  await expect(main.locator(".recipients")).toContainText("@dave");
+  await textOf(page).fill(`All of them ${mark}`);
+  await page.getByRole("button", { name: `Post as ${address}` }).click();
+  await expect(main).toContainText(`Posted as ${address}.`);
+  await page.reload();
+  await expect(main).toContainText(`@dave All of them ${mark}`);
+}
+
+async function later(page: Page, address: string, mark: string) {
+  const main = page.getByRole("main");
+  await page.goto(`/a/${address}/compose`);
+  // The private mention that was refused is still a draft.
+  await textOf(page).fill(`Tomorrow ${mark}`);
+  await attach(page);
+  await page.getByText("Post it later").click();
+  await expect(main).toContainText("The latest possible time is");
+  await page.getByRole("button", { name: `Schedule as ${address}` }).click();
+  await expect(main).toContainText(/scheduled/i);
+  await page.goto(`/a/${address}/scheduled`);
+  await expect(main).toContainText(`Tomorrow ${mark}`);
+  await expect(main).toContainText("Private mention to @dave");
+  await main.getByRole("button", { name: "Cancel" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Cancel" })
+    .last()
+    .click();
+  await expect(main).not.toContainText(`Tomorrow ${mark}`);
+}
 
 const post = (page: Page, text: string) =>
   page.locator("article").filter({ hasText: text }).first();
@@ -152,8 +312,8 @@ async function readAccount(page: Page, address: string) {
   await expect(main).toContainText("Hello from alice!");
   await expect(
     page.getByRole("navigation", { name: "This account" }),
-  ).toHaveText(/^TimelinesNotifications.*Profile$/);
-  for (const name of ["Reply", "Boost", "Like", "Vote", "Follow"]) {
+  ).toHaveText(/^TimelinesNotifications.*Scheduled *Profile *Write$/);
+  for (const name of ["Renote", "Like", "React", "Follow"]) {
     await expect(main.getByRole("button", { name, exact: true })).toHaveCount(
       0,
     );
@@ -195,28 +355,26 @@ async function readAccount(page: Page, address: string) {
   await expect(main).toContainText("This account follows them.");
   await page.getByRole("link", { name: /^Followers/ }).click();
   await expect(main).toContainText("@alice");
-
-  await page.goto(`/a/${address}/compose`);
-  await expect(page.locator("h1")).toHaveText("Not possible yet");
 }
 
 /** Has a user of the instance do something without mikao. */
-async function act(
+async function act<Answer = unknown>(
   page: Page,
   { url, users }: Instance,
   who: string,
   method: string,
   path: string,
-  form: Record<string, string> = {},
-) {
+  data: Record<string, unknown> = {},
+): Promise<Answer> {
   const token = users.find(({ username }) => username === who)?.token;
   const headers = { Authorization: `Bearer ${token}` };
   const answer = await page.request.fetch(url + path, {
     method,
     headers,
-    form,
+    data,
   });
   expect(answer.status(), `${method} ${path}`).toBe(200);
+  return answer.json();
 }
 
 /** The samples have some notifications, which are unread at first. */
