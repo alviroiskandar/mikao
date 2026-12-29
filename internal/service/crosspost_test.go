@@ -203,6 +203,10 @@ func TestCrossPostNeedsOnesOwnAccounts(t *testing.T) {
 			_, err := c.LookUpCrossPost(t.Context(), c.actor, []service.CrossKey{{ConnectionID: p.Targets[1].ConnectionID, Key: p.Targets[1].Key}})
 			return err
 		},
+		"save": func(p service.CrossPost) error {
+			_, err := c.CreateAccountSet(t.Context(), c.actor, "x", []uuid.UUID{p.Targets[0].ConnectionID, p.Targets[1].ConnectionID})
+			return err
+		},
 	}
 	for what, run := range operations {
 		other, missing := run(cross(public("x"), c.c, theirs)), run(cross(public("x"), c.c, gone))

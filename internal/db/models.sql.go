@@ -12,6 +12,14 @@ import (
 	"uuid"
 )
 
+type AccountSet struct {
+	ID        uuid.UUID
+	OwnerID   uuid.UUID
+	Name      string
+	SavedWith int32
+	CreatedAt time.Time
+}
+
 type AuditLog struct {
 	ID          uuid.UUID
 	At          time.Time

@@ -30,6 +30,11 @@ const (
 	ActionUserEnableTOTP         Action = "user.enable_totp"
 	ActionUserDisableTOTP        Action = "user.disable_totp"
 	ActionUserRenewRecoveryCodes Action = "user.renew_recovery_codes"
+
+	// Recorded only for the command line, like what changes a connection's
+	// posts.
+	ActionUserSaveAccountSet   Action = "user.save_account_set"
+	ActionUserDeleteAccountSet Action = "user.delete_account_set"
 )
 
 // The actions on connections. ActionConnectionCheck and those that read or

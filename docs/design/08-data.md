@@ -12,6 +12,11 @@ secret does not turn the step off ([section 3](03-identity.md)).
 The keys of posted notes are there for a week
 ([section 5](05-misskey-access.md)), with hashes of what was posted.
 
+Choices of accounts that a user has saved are in `account_sets` and
+`account_set_members`. They go with the user, and accounts leave them when
+they are removed. A set says with how many it was saved, so that its owner
+learns of that. It has no text or other settings.
+
 MiAuth requests that are not completed are there too, for half an hour:
 Redis may lose them, and the user would have to begin again.
 
