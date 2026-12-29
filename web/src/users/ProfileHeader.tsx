@@ -11,9 +11,11 @@ import {
   UserRoundPlus,
   UsersRound,
 } from "lucide-react";
-import { useContext, useState } from "react";
+import { useContext, useId, useState } from "react";
 
-import { useAccounts } from "../accounts";
+import { accountPath, hueOf, useAccounts } from "../accounts";
+import { Name } from "../frame/AccountSwitcher";
+import { Popover } from "../frame/Popover";
 import { useKept } from "../kept";
 import { Link } from "../Link";
 import { AccountPath, acct, useAccountPages } from "../notes/account";
@@ -235,14 +237,58 @@ function Own({ profile }: { profile: Profile }) {
           Edit it on {settings.host}
         </External>
       )}
-      {current?.can.follow !== false && (
+      {profile.followRequests && current?.can.follow && (
         <Link className="button" href={`${base}/follow-requests`}>
           <UserRoundPlus />
-          {profile.followRequests
-            ? "Somebody asks to follow this account"
-            : "Requests to follow this account"}
+          Somebody asks to follow this account
         </Link>
       )}
+      <FollowFromAnother />
+    </>
+  );
+}
+
+/**
+ * Leads to the profile as another account of the reader sees it, which is where
+ * that one can follow. Which of them do already, only their servers know.
+ */
+function FollowFromAnother() {
+  const { current, all } = useAccounts();
+  const id = useId();
+  const others = all.filter(
+    (other) =>
+      other.id !== current?.id && other.state === "active" && other.can.follow,
+  );
+  if (current === null || others.length === 0) return null;
+  const [name, host] = current.address.split("@");
+  return (
+    <>
+      <button type="button" popoverTarget={id}>
+        <UsersRound />
+        Follow from another account
+      </button>
+      <Popover
+        id={id}
+        className="sheet middle"
+        aria-label="Follow from another account"
+      >
+        <strong className="sheet-title">
+          Open {current.address} with another account, to follow it from there
+        </strong>
+        <ul className="account-list">
+          {others.map((other) => (
+            <li key={other.id} className={hueOf(other, all)}>
+              <Link
+                href={`${accountPath(other)}/users/${
+                  other.address.endsWith(`@${host}`) ? name : current.address
+                }`}
+              >
+                <Name account={other} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Popover>
     </>
   );
 }

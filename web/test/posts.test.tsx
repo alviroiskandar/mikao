@@ -228,7 +228,7 @@ test("a profile shows its texts, and who asks to follow the account", async () =
     name: "user-profile",
     data: { ...data, profile: { ...profile, self: true, relation: null } },
   });
-  expect(text()).toContain("Requests to follow this account");
+  expect(text()).not.toContain("follow this account");
 });
 
 const profileOf = (changes: Partial<Profile>): Page => ({

@@ -59,11 +59,11 @@ something changes on the page. None is needed for notifications: these
 come from the beginning.
 
 ```json
-{"timeline": "home", "watch": ["n00001"], "unwatch": []}
+{"timelines": ["home"], "watch": ["n00001"], "unwatch": []}
 ```
 
-- `timeline` counts anew with every message. Without it, or with null,
-  no timeline is told any more.
+- `timelines` counts anew with every message. Without any, no timeline is
+  told any more. `live` comes for each that was not there before.
 - `watch` and `unwatch` add to what was said before and take away from
   it.
 - A stream watches 700 notes at most. Changes of further ones are not
@@ -79,7 +79,8 @@ them.
 
 | Field      | Type           | Meaning                                    |
 |------------|----------------|--------------------------------------------|
-| `timeline` | string or null | the one of which to tell new notes. One of `home`, `local`, `social` and `global` |
+| `timelines` | list of string | those of which to tell new notes. Each is one of `home`, `local`, `social` and `global` |
+| `timeline` | string or null, optional | one more, for pages that were loaded before there was `timelines`. One of `home`, `local`, `social` and `global` |
 | `watch`    | list of string | ids of notes of which to tell changes      |
 | `unwatch`  | list of string | ids of notes of which not to tell them any more |
 
