@@ -64,6 +64,7 @@ for everybody who is logged in.
 | Path                             | Page                  | Parameters |
 |----------------------------------|-----------------------|------------|
 | `/`                              | `front` for everybody, `start` for those who are logged in | |
+| `/columns`                       | `columns`             |            |
 | `/login`                         | `login`, for everybody | `next`, where to go afterwards |
 | `/settings/account`              | `account-settings`    |            |
 | `/settings/connections`          | `connection-settings` | `after`    |
@@ -101,6 +102,7 @@ The fields of `data`, by the name of the page:
 |-----------------------|------------------------------------------------|
 | `front`               | none                                           |
 | `start`               | `open` (boolean): new accounts can be connected |
+| `columns`             | `layout` ([ColumnLayout](columns.md#columnlayout)) |
 | `login`               | `next` (string): where to go after the login, always a path of mikao |
 | `account-settings`    | `name` (string) of the user, `totp` ([TOTP](#totp)), `sessions` (list of [Session](#session)), the last used first |
 | `system-settings`     | `settings` (list of [Setting](#setting))       |

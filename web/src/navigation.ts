@@ -11,14 +11,28 @@ import { mayLeave } from "./unsent";
 // Go alone decides which page a URL shows. The browser asks it for the
 // view of the next URL instead of keeping a second table of routes.
 
-async function fetchView(href: string, signal: AbortSignal): Promise<View> {
+/** Only a document can show the page, which is perhaps another one. */
+export class NeedsDocument extends Error {
+  constructor(
+    /** Where the page is, or null if nobody is logged in. */
+    readonly to: string | null,
+  ) {
+    super("page needs a document");
+  }
+}
+
+export async function fetchView(
+  href: string,
+  signal: AbortSignal,
+): Promise<View> {
   const url = new URL(href, location.href);
   const response = await fetch(`/api/v1/pages${url.pathname}${url.search}`, {
     signal,
   });
   // The document redirects to the login, or wherever the page is.
-  if (response.status === 401 || response.status === 409) {
-    throw new Error("page needs a document");
+  if (response.status === 401) throw new NeedsDocument(null);
+  if (response.status === 409) {
+    throw new NeedsDocument((await response.json()).error.to);
   }
   // Pages such as "not found" come with an error status.
   const view: View = await response.json();
@@ -33,9 +47,9 @@ async function fetchView(href: string, signal: AbortSignal): Promise<View> {
  * of an account. The session may have ended in another tab, or belong to
  * another user, whose connections have other ids.
  */
-async function isUsable(account: Account, signal: AbortSignal) {
+export async function isUsable(account: Account, signal: AbortSignal) {
   const response = await fetch(`/api/v1${accountApi(account)}`, { signal });
-  if (response.status === 401) throw new Error("page needs a document");
+  if (response.status === 401) throw new NeedsDocument(null);
   if (!response.ok) return false;
   const { id, state }: Connection = await response.json();
   return id === account.id && state === "active";

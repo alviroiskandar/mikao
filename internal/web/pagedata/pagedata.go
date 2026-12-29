@@ -24,6 +24,7 @@ import (
 var Pages = []Data{
 	Front{},
 	Start{},
+	Columns{},
 	Login{},
 	AccountSettings{},
 	SystemSettings{},
@@ -76,6 +77,13 @@ type Front struct{}
 type Start struct {
 	// Open is whether further accounts may be connected.
 	Open bool `json:"open"`
+}
+
+// Columns is advanced mode: pages of several accounts side by side. What the
+// columns show is no part of it. The browser asks for each by itself, so that
+// no server holds up the others.
+type Columns struct {
+	Layout service.ColumnLayout `json:"layout"`
 }
 
 // Login is the login page.
@@ -317,6 +325,9 @@ func (Front) PageName() string { return "front" }
 
 // PageName implements Data.
 func (Start) PageName() string { return "start" }
+
+// PageName implements Data.
+func (Columns) PageName() string { return "columns" }
 
 // PageName implements Data.
 func (Login) PageName() string { return "login" }

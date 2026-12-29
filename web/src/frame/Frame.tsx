@@ -3,6 +3,7 @@ import {
   LogIn,
   LogOut,
   Plug,
+  Plus,
   Settings,
   Shield,
   Sun,
@@ -67,14 +68,27 @@ export function Frame({ view, theme, children }: Props) {
     );
   }
   const administers = isAdministration(page);
+  const hasColumns = page.name === "columns";
   const hue = account === null ? "" : hueOf(account, accounts);
   return (
-    <div className={`frame inside ${hue} ${administers ? "wide" : ""}`}>
+    <div
+      className={`frame inside ${hue} ${administers ? "wide" : ""} ${hasColumns ? "advanced" : ""}`}
+    >
       <header className="bar">
         {accounts.length === 0 && <Brand />}
         <AccountSwitcher isAdministration={administers} />
         {administers ? (
           <AdministrationNavigation page={page} reader={user} />
+        ) : hasColumns ? (
+          <button
+            type="button"
+            className="plain open-add"
+            popoverTarget="add-column"
+            aria-label="Add a column"
+            title="Add a column"
+          >
+            <Plus />
+          </button>
         ) : account === null ? (
           <UserNavigation page={page} />
         ) : (

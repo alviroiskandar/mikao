@@ -229,6 +229,8 @@ func (p *pages) document(w http.ResponseWriter, r *http.Request, load publicLoad
 		"Head":      out.Head,
 		"Canonical": canonical,
 		"Assets":    p.assets,
+		"Styles":    p.assets.stylesOf(found.view.Page.Name),
+		"Preloads":  p.assets.preloadsOf(found.view.Page.Name),
 		"HTML":      template.HTML(out.HTML), //nolint:gosec // React escaped it.
 		"View":      template.JS(encoded),    //nolint:gosec // Marshal escaped it.
 	})
@@ -287,8 +289,11 @@ var documentTemplate = template.Must(template.New("document").Parse(`<!DOCTYPE h
 {{- end}}
 {{- if .Assets.Script}}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-{{- range .Assets.Styles}}
+{{- range .Styles}}
 <link rel="stylesheet" href="{{.}}">
+{{- end}}
+{{- range .Preloads}}
+<link rel="modulepreload" href="{{.}}">
 {{- end}}
 <script type="module" src="{{.Assets.Script}}"></script>
 {{- end}}

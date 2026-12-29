@@ -24,7 +24,8 @@ import (
 var testAssets = fstest.MapFS{
 	".vite/manifest.json": {Data: []byte(`{
 		"src/browser.tsx": {"file": "assets/browser-1.js", "css": ["assets/browser-2.css"], "imports": ["_shared.js"]},
-		"_shared.js": {"file": "assets/shared-3.js", "css": ["assets/shared-4.css"], "imports": ["src/browser.tsx"]}
+		"_shared.js": {"file": "assets/shared-3.js", "css": ["assets/shared-4.css"], "imports": ["src/browser.tsx"]},
+		"src/advanced/Columns.tsx": {"file": "assets/columns-5.js", "css": ["assets/columns-6.css"], "imports": ["_shared.js"], "isDynamicEntry": true}
 	}`)},
 	"assets/browser-1.js":  {Data: []byte("script")},
 	"assets/browser-2.css": {Data: []byte("style")},
