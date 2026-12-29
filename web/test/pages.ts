@@ -271,6 +271,8 @@ export const scheduledWith = (
   noteId: "",
   createdAt: "2026-12-28T08:00:00Z",
   changedAt: "2026-12-28T08:00:00Z",
+  ownText: false,
+  together: [],
   ...changes,
 });
 const fullPost: ScheduledPost = scheduledWith({

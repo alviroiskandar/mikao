@@ -56,6 +56,8 @@ var Parts = []any{
 	api.UnreadCounts{},
 	service.Post{},
 	api.Posted{},
+	api.CrossPostResults{},
+	api.AccountSets{},
 	api.ChangedNote{},
 	api.EmojiList{},
 	api.StreamMessage{},

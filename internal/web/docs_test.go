@@ -231,6 +231,7 @@ var documentedTypes = map[string]any{
 	"Composer": apitypes.Composer{}, "MisskeyUser": apitypes.MisskeyUser{}, "EmojiList": apitypes.EmojiList{},
 	"Post": service.Post{}, "Posted": apitypes.Posted{}, "ChangedNote": apitypes.ChangedNote{}, "NoteFile": apitypes.NoteFile{},
 	"ScheduledPost": apitypes.ScheduledPost{}, "ScheduledPosts": apitypes.ScheduledPosts{},
+	"CrossPostResults": apitypes.CrossPostResults{}, "AccountSet": apitypes.AccountSet{}, "AccountSets": apitypes.AccountSets{},
 	"page of ListedUser": apitypes.Page[apitypes.ListedUser]{}, "FollowChange": apitypes.FollowChange{},
 	"page of FollowRequest": apitypes.Page[apitypes.FollowRequest]{},
 	"NotificationPage":      apitypes.NotificationPage{}, "ReadMark": apitypes.ReadMark{}, "UnreadCounts": apitypes.UnreadCounts{},
