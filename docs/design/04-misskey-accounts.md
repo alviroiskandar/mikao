@@ -101,9 +101,9 @@ before it looks at the permission.
 
 ### Mastodon servers
 
-Accounts on Mastodon servers are connected with the same form. mikao does not
-post with them yet, which pages and `mikao account add` say beforehand
-([section 5](05-misskey-access.md)).
+Accounts on Mastodon servers are connected with the same form. Nothing new
+appears by itself with them yet, which pages and `mikao account add` say
+beforehand ([section 5](05-misskey-access.md#mastodon-servers)).
 
 A server that does not answer like Misskey is asked whether it is Mastodon.
 Both the name of its software and the number of its API must say so. One that
@@ -145,10 +145,15 @@ These are the scopes, and the permissions that they stand for:
 | `read:notifications`  | `read:notifications`                        | notifications, how many are unread, and how many are held back |
 | `write:notifications` | `write:statuses`                            | marking notifications as read |
 | `write:following`     | `write:follows`                             | following, unfollowing, answering follow requests |
+| `write:notes`         | `write:statuses`                            | posting, boosting, deleting |
+| `write:drive`         | `write:media`                               | uploading files and describing them |
+| `write:reactions`     | `write:favourites`                          | making posts favourites, and taking that back |
+| `write:votes`         | `write:statuses`                            | voting |
 
-`write:statuses` also allows posting, and there is nothing narrower
-([decision](decisions/2026-12-29-mastodon-marker.md)). Pages and commands say why
-the server asks for that.
+The marker of notifications belongs to `write:statuses` too, and there is
+nothing narrower ([decision](decisions/2026-12-29-mastodon-marker.md)). A stream
+needs `read:statuses` and `read:notifications`, so live updates will not take
+another approval.
 
 #### When mikao comes to need more
 

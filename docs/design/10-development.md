@@ -88,14 +88,14 @@ about a minute and a half.
 ## Local Mastodon
 
 Two Mastodon instances run locally for [support of Mastodon
-](../todo/mastodon.md): the current release and the [oldest one supported
-](decisions/2026-12-29-oldest-mastodon.md). They do not federate and send no
-mail.
+](05-misskey-access.md#mastodon-servers): the current release and the
+[oldest one supported](decisions/2026-12-29-oldest-mastodon.md). They do not
+federate and send no mail.
 
     make mastodon-up      start both; make missing accounts and posts
     make test-mastodon    run the tests that need them
-    make test-mastodon-web  connect accounts on their pages, read and
-                          follow with them, in a browser
+    make test-mastodon-web  connect accounts on their pages, read,
+                          follow and write with them, in a browser
     make mastodon-down    stop them, keep their data
     make mastodon-reset   remove them with their data
 
@@ -105,7 +105,7 @@ They are a compose project of their own, `mikao-mastodon` in
 - They take about 1.2 GB of memory, 1.6 GB after the tests have run, and at
   most 4 GB. The images have 1.3 GB each, the data 100 MB. The first start
   takes a minute once the images are there, a later one half a minute, and
-  the tests less than a quarter of one. `make ci` does not need them.
+  the tests about one. `make ci` does not need them.
 - They answer at `https://mastodon-current.localhost:4121` and
   `https://mastodon-oldest.localhost:4122`, on the host as well as in
   containers on the network `mikao-mastodon`.
@@ -126,7 +126,8 @@ They are a compose project of their own, `mikao-mastodon` in
   work trees.
 - Tests have the build tag `mastodon` and names beginning with
   `TestMastodon`. `internal/mastodontest` gives them the instances, and
-  approves applications on their pages as a person does.
+  approves applications on their pages as a person does. The packages run one
+  after the other, as they act with the same accounts.
 - Mastodon allows five registrations of applications in ten minutes for an
   address. Both have the instances forget them first, so
   all tests of one run together can register that many.
@@ -152,8 +153,8 @@ They are a compose project of their own, `mikao-mastodon` in
   approve MiAuth sessions. It opens streams only after `SetStreaming`, so
   that other tests show how mikao works without them.
 - `mastodontest.Fake` answers like Mastodon for connecting accounts, reading
-  with them, notifications and following, and sends whatever a test puts into a
-  post. It refuses what the scopes of a token do not allow.
+  and writing with them, notifications and following, and sends whatever a test
+  puts into a post. It refuses what the scopes of a token do not allow.
 - Browser tests cover rendering with and without the renderer, and two
   accounts in two tabs. They fail on anything the browser complains
   about, such as blocked content or differing renderings. Each worker has
