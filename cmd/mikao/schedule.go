@@ -55,7 +55,7 @@ func scheduledCommand(cmd *cobra.Command, account *accountFlags, run func(*cobra
 func scheduleListCommand(account *accountFlags) *cobra.Command {
 	return &cobra.Command{
 		Use:   "list --account <account>",
-		Short: "List the scheduled posts, and those posted in the last days",
+		Short: "List the scheduled posts, and those posted in the last seven days",
 		Args:  cobra.NoArgs,
 		RunE: withService(func(cmd *cobra.Command, s session, _ []string) error {
 			c, err := account.find(cmd.Context(), s)
@@ -277,7 +277,7 @@ func scheduleCancelCommand(account *accountFlags) *cobra.Command {
 func scheduleRetryCommand(account *accountFlags) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "retry <id> --account <account>",
-		Short: "Send a scheduled post now that has failed",
+		Short: "Send a failed scheduled post now",
 		Args:  cobra.ExactArgs(1),
 	}
 	return scheduledCommand(cmd, account, func(cmd *cobra.Command, s session, c service.Connection, id uuid.UUID, _ []string) (service.ScheduledPost, string, error) {
@@ -289,7 +289,7 @@ func scheduleRetryCommand(account *accountFlags) *cobra.Command {
 func scheduleResolveCommand(account *accountFlags) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "resolve <id> posted|not-posted --account <account>",
-		Short: "Say whether a scheduled post was posted that is unknown",
+		Short: "Say whether a scheduled post was posted, if mikao does not know",
 		Long: `Say whether a scheduled post was posted, if mikao does not know. Look for the note
 first. "posted" deletes the text here. With "not-posted" it is sent at its time,
 or now if that is over: if the note was there after all, it is there twice.

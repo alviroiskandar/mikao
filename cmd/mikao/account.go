@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"uuid"
 
@@ -33,12 +34,30 @@ id of the connection.`
 	return cmd
 }
 
-const accessTokenHelp = `The access token is asked for on the terminal, or read from standard input if
+var accessTokenHelp = `The access token is asked for on the terminal, or read from standard input if
 that is no terminal. Its user makes it in the settings of Misskey, under Service
-integration.
+integration, with these permissions:
+
+` + permissionList(misskey.Permissions) + `
+
+Without read:account, mikao refuses it. Without another one, what needs that
+does not work.
 
 A Mastodon server needs none. The command prints the address of a page of the
 server on which the user approves mikao, and asks for the code that it shows.`
+
+// permissionList returns the permissions in indented lines.
+func permissionList(permissions []misskey.Permission) string {
+	var lines []string
+	for few := range slices.Chunk(permissions, 3) {
+		line := " "
+		for _, p := range few {
+			line += " " + string(p)
+		}
+		lines = append(lines, line)
+	}
+	return strings.Join(lines, "\n")
+}
 
 // mastodonHelp explains what the server's page asks for.
 const mastodonHelp = `With accounts on Mastodon servers, mikao can read, follow and show notifications,

@@ -9,7 +9,7 @@ import (
 	"mikao/internal/service"
 )
 
-// The exit codes. Scripts rely on them; docs/design/09-cli.md lists them.
+// The exit codes. Scripts rely on them; docs/cli/scripts.md explains them.
 const (
 	exitOK          = 0
 	exitFailure     = 1
@@ -22,12 +22,12 @@ const (
 
 const exitCodesHelp = `Exit codes:
   0    done
-  1    failure, such as a database that cannot be reached
+  1    failure, such as a database or a server that cannot be reached
   2    the command line or a value in it or in the input is not valid
   3    what the command names does not exist
   4    refused, such as a name that is taken; nothing was changed
   5    a server gave no clear answer: it may have been done or not
-  130  interrupted`
+  130  interrupted; a change may have been made`
 
 // usageError is a mistake in how a command was called or answered.
 type usageError string

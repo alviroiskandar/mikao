@@ -47,8 +47,9 @@ func timelineCommand() *cobra.Command {
 		Use:   "timeline <name> --account <account>",
 		Short: "Show a timeline, the newest notes first",
 		Long: "Show a timeline of an account, the newest notes first: home, local, social or\n" +
-			"global. What is behind a content warning is left out, and so are notes that match\n" +
-			"filters of the account. Mastodon servers have no social timeline.\n\n" + followHelp("notes"),
+			"global. Of notes with a content warning, and of those that match a filter of the\n" +
+			"account, it shows all but the content; \"mikao note show\" shows that, too. Notes\n" +
+			"that a filter hides are left out. Mastodon servers have no social timeline.\n\n" + followHelp("notes"),
 		Args:      cobra.ExactArgs(1),
 		ValidArgs: service.TimelineName("").Values(),
 	}
@@ -83,7 +84,7 @@ func timelineCommand() *cobra.Command {
 // of notes.
 func addNotesFlags(cmd *cobra.Command, request *service.NotesRequest) {
 	cmd.Flags().StringVar(&request.Until, "after", "", "continue a list where the page before ended, with older notes")
-	cmd.Flags().StringVar(&request.Since, "since", "", "show the notes that follow the one with this id")
+	cmd.Flags().StringVar(&request.Since, "since", "", "show only notes that are newer than the one with this id")
 	cmd.MarkFlagsMutuallyExclusive("after", "since")
 	cmd.Flags().IntVar(&request.Limit, "limit", service.DefaultNotes,
 		fmt.Sprintf("how many to print, up to %d", service.MaxNotes))
