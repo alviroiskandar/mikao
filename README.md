@@ -58,6 +58,8 @@ approval for the rest, on the page of your connections.
 
 - [Setup](docs/setup.md): installing mikao, upgrades, backups and
   troubleshooting.
+- [JSON API](docs/api/README.md): what mikao's own pages use. It is
+  private; scripts use the command line.
 - [Design](docs/design.md): how mikao works, its decisions and their
   reasons.
 - [TODO](docs/TODO.md): the open work, one item per file under

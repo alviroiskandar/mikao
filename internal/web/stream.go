@@ -19,7 +19,7 @@ import (
 
 // The codes with which a stream is closed. A browser does not learn why a
 // WebSocket was refused, so mikao accepts it first and then says so.
-// web/src/live/socket.ts has the same.
+// web/src/live/stream.ts and docs/api/stream.md have the same.
 const (
 	// closeLoggedOut: the session has ended.
 	closeLoggedOut websocket.StatusCode = 4401

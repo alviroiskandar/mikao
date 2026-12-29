@@ -98,7 +98,7 @@ var (
 )
 
 // errorAnswer is the body of every answer of the API with an error
-// status; docs/design/06-web.md describes it.
+// status; docs/api/README.md describes it.
 type errorAnswer struct {
 	Error errorDetail `json:"error"`
 }
