@@ -57,6 +57,8 @@ approval for the rest, on the page of your connections.
 
 - [Setup](docs/setup.md): installing mikao, upgrades, backups and
   troubleshooting.
+- [Command line](docs/cli/README.md): using the tool `mikao` in a
+  terminal and in scripts, with a reference of all commands.
 - [Design](docs/design.md): how mikao works, its decisions and their
   reasons.
 - [TODO](docs/TODO.md): the open work, one item per file under

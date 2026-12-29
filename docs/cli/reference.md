@@ -2,7 +2,8 @@
 
 # Commands
 
-What each command prints with `--help`.
+What each command prints with `--help`. The [guide](README.md) says how to
+use them.
 
 - [`mikao`](#mikao): A web client for several Misskey and Mastodon accounts
   - [`mikao account`](#mikao-account): Manage the connected accounts
