@@ -73,6 +73,9 @@ type HeldBack struct {
 	// Users is how many caused them, and Notifications how many there are. Both
 	// are nil if the server did not say.
 	Users, Notifications *int
+	// Others means that there can be more, of which the server never says how
+	// many.
+	Others bool
 	// URL is the page of the server that shows them.
 	URL string
 }

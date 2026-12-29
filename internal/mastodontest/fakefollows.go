@@ -26,6 +26,7 @@ type fakeFollows struct {
 	notifications  []FakeNotification // the oldest first
 	markers        map[string]int     // by the name of the account
 	users, held    int                // what is held back
+	holdsOthers    bool               // and of other kinds, by strangers
 	requests       []string           // who asks to follow, the latest first
 	limit, limited bool               // no more follows, or none today
 }
@@ -67,6 +68,14 @@ func (f *Fake) HoldBack(users, notifications int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.follows.users, f.follows.held = users, notifications
+}
+
+// HoldBackOthers has the settings of the account hold back whatever strangers
+// cause.
+func (f *Fake) HoldBackOthers() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.follows.holdsOthers = true
 }
 
 // AskToFollow has users ask to follow the account.
@@ -153,7 +162,14 @@ func (f *Fake) follow(w http.ResponseWriter, r *http.Request, name string) (int,
 		}
 		return http.StatusOK, object{"count": min(unread, 100)}
 	case r.URL.Path == "/api/v2/notifications/policy":
-		return http.StatusOK, object{"summary": object{"pending_requests_count": s.users, "pending_notifications_count": s.held}}
+		strangers := "accept"
+		if s.holdsOthers {
+			strangers = "filter"
+		}
+		return http.StatusOK, object{
+			"for_not_following": strangers, "for_limited_accounts": "filter",
+			"summary": object{"pending_requests_count": s.users, "pending_notifications_count": s.held},
+		}
 	case r.URL.Path == "/api/v1/markers":
 		if r.Method == http.MethodPost {
 			s.markers[name], _ = strconv.Atoi(r.PostFormValue("notifications[last_read_id]"))

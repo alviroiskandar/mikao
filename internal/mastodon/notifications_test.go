@@ -95,6 +95,14 @@ func TestCounts(t *testing.T) {
 	if held, err := client.HeldBack(t.Context()); err != nil || held != (HeldBack{Users: 2, Notifications: 5}) {
 		t.Errorf("got %+v, %v", held, err)
 	}
+	body = `{"for_not_following":"filter","for_limited_accounts":"filter","summary":{}}`
+	if held, err := client.HeldBack(t.Context()); err != nil || held != (HeldBack{Others: true}) {
+		t.Errorf("got %+v, %v", held, err)
+	}
+	body = `{"for_not_following":"drop","for_private_mentions":"filter","for_limited_accounts":"filter","summary":{}}`
+	if held, err := client.HeldBack(t.Context()); err != nil || held != (HeldBack{}) {
+		t.Errorf("got %+v, %v", held, err)
+	}
 	// What says nothing must not pass for none.
 	body = `{}`
 	_, unread := client.UnreadNotifications(t.Context())

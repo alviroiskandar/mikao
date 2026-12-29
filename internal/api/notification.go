@@ -91,6 +91,9 @@ type HeldBack struct {
 	// Both are null if the server did not say.
 	Users         *int `json:"users"`
 	Notifications *int `json:"notifications"`
+	// Others means that the account has the server hold back other kinds as
+	// well, such as follows and favourites, of which it never says how many.
+	Others bool `json:"others"`
 	// URL is the page of the server that shows them.
 	URL string `json:"url"`
 }
@@ -170,7 +173,7 @@ func NewNotificationPage(page service.NotificationPage) NotificationPage {
 		FollowRequests: page.FollowRequests,
 	}
 	if held := page.HeldBack; held != nil {
-		result.HeldBack = &HeldBack{held.Users, held.Notifications, held.URL}
+		result.HeldBack = &HeldBack{held.Users, held.Notifications, held.Others, held.URL}
 	}
 	for _, g := range page.Groups {
 		result.Items = append(result.Items, NewNotification(g))

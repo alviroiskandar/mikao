@@ -677,6 +677,7 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
           heldBack: {
             users: 2,
             notifications: 5,
+            others: true,
             url: "https://social.example/notifications/requests",
           },
         },

@@ -300,8 +300,11 @@ could send anything under their names.
   account say so, by default private mentions by users whom it does not follow.
   They are in no list and not counted. The first page and the command line say
   how many there are, and link to the page of the server that shows them.
-  Mastodon tells that only of mentions and quotes, and nothing of others, such
-  as favourites. Once its user lets them through, they stand in the list where
+  Mastodon tells that only of mentions and quotes. If the settings hold back
+  users whom the account does not follow, who do not follow it, new ones or bots,
+  follows and favourites by them are missing too, and mikao says that there may be
+  some. It does not say so of users whom moderators have limited: that is the
+  default, and everybody would read it all the time. Once its user lets them through, they stand in the list where
   they belong by their time, below what was read before.
 - **Marking as read** moves the marker that all programs of the account share
   ([decision](decisions/2026-12-29-mastodon-marker.md)). Newer notifications stay

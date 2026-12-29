@@ -348,16 +348,27 @@ test("notifications have the words of the server", async () => {
 test.each([
   [2, 5, "holds back 5 notifications from 2 users"],
   [1, 1, "holds back 1 notification from 1 user,"],
+  [0, 0, "also holds back other kinds, such as follows and favourites"],
   [null, null, "did not say whether it holds notifications back"],
 ])(
   "says that the server holds back what %s users did",
   async (users, notifications, says) => {
     const url = "https://social.example/notifications/requests";
-    await open(notificationsWith([], { users, notifications, url }));
+    await open(
+      notificationsWith([], { users, notifications, others: users === 0, url }),
+    );
     expect(text()).toContain(says);
     expect(document.querySelector(`main a[href="${url}"]`)).not.toBeNull();
   },
 );
+
+test("nothing is said if the server holds nothing back", async () => {
+  const url = "https://social.example/notifications/requests";
+  const none = { users: 0, notifications: 0, others: false, url };
+  await open(notificationsWith([], none));
+  expect(text()).not.toMatch(/holds? /);
+  expect(document.querySelector("main .notice")).toBeNull();
+});
 
 test("a filtered post shows on request, and nothing of it before", async () => {
   const secret = post({

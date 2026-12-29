@@ -302,6 +302,9 @@ func TestFollowingOnMastodon(t *testing.T) {
 	if page := decode[api.NotificationPage](t, out); *page.Unread != 0 || *page.HeldBack.Users != 1 || page.Items[1].MisskeyType != "reblog" {
 		t.Errorf("got %s", out)
 	}
+	server.HoldBackOthers()
+	_, errOut = run(exitOK, "notifications")
+	want("other kinds", errOut, "from 1 users", "also holds back other kinds")
 	server.Fail("/api/v2/notifications/policy", 500)
 	_, errOut = run(exitOK, "notifications")
 	want("nobody knows what is held back", errOut, "did not say whether it holds some back")

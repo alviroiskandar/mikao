@@ -453,6 +453,7 @@ export interface Notification {
 export interface HeldBack {
   users: number | null;
   notifications: number | null;
+  others: boolean;
   url: string;
 }
 

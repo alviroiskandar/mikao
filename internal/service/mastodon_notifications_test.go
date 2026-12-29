@@ -199,6 +199,13 @@ func TestMastodonNotificationParts(t *testing.T) {
 func TestMastodonHeldBackUnknown(t *testing.T) {
 	t.Parallel()
 	f := newReading(t)
+	if h := f.notifications(service.NotificationsRequest{}).HeldBack; h == nil || *h.Users != 0 || h.Others {
+		t.Errorf("nothing: got %s", asText(h))
+	}
+	f.mastodon.HoldBackOthers()
+	if h := f.notifications(service.NotificationsRequest{}).HeldBack; *h.Users != 0 || !h.Others {
+		t.Errorf("others: got %s", asText(h))
+	}
 	f.mastodon.Fail(callHeld, 500)
 	f.mastodon.Fail(callUnread, 500)
 	page := f.notifications(service.NotificationsRequest{})

@@ -112,6 +112,7 @@ func (m mastodonServer) HeldBack(ctx context.Context) (*HeldBack, error) {
 		return held, fromMastodon(err)
 	}
 	held.Users, held.Notifications = new(max(found.Users, 0)), new(max(found.Notifications, 0))
+	held.Others = found.Others
 	return held, nil
 }
 

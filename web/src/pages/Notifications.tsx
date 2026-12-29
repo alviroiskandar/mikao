@@ -9,8 +9,8 @@ import { NewAbove, useAbove } from "../live/NewAbove";
 import { useNewest } from "../live/useNewest";
 import { AccountPath } from "../notes/account";
 import { External } from "../notes/External";
-import { count } from "../notes/Poll";
 import { webUrl } from "../notes/url";
+import { saysHeldBack } from "../notifications/held";
 import {
   listOf,
   type NotificationList,
@@ -213,7 +213,7 @@ export function Notifications({ data }: { data: Data }) {
           Marking these as read: {failure}
         </p>
       )}
-      {first && heldBack && <Held {...heldBack} />}
+      {first && heldBack && <Held held={heldBack} />}
       <div ref={newest} />
       {items.length === 0 ? (
         <p>
@@ -249,15 +249,14 @@ export function Notifications({ data }: { data: Data }) {
   );
 }
 
-/** Says what the server keeps out of the list, if anything. */
-function Held({ users, notifications, url }: HeldBack) {
-  if (users === 0) return null;
-  const page = webUrl(url);
+/** Leads to what the server keeps out of the list, if anything. */
+function Held({ held }: { held: HeldBack }) {
+  const says = saysHeldBack(held);
+  if (says === "") return null;
+  const page = webUrl(held.url);
   return (
     <p className="notice">
-      {users === null || notifications === null
-        ? "The server did not say whether it holds notifications back."
-        : `The server holds back ${count(notifications, "notification")} from ${count(users, "user")}, as the settings of the account say. They are not in this list.`}{" "}
+      {says}{" "}
       {page && <External url={page}>Look at them on {page.host}</External>}
     </p>
   );

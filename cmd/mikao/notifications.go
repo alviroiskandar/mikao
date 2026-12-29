@@ -68,12 +68,19 @@ func notificationsCommand() *cobra.Command {
 // heldBack tells of what the list lacks, or nothing.
 func heldBack(held *api.HeldBack) string {
 	switch {
-	case held == nil || held.Users != nil && *held.Users == 0:
+	case held == nil:
 		return ""
 	case held.Users == nil || held.Notifications == nil:
 		return "The server did not say whether it holds some back. It would show them here: " + held.URL + "\n"
 	}
-	return fmt.Sprintf("The server holds back some that are not listed: %d, from %d users. It shows them here: %s\n", *held.Notifications, *held.Users, held.URL)
+	var says string
+	if *held.Users > 0 {
+		says = fmt.Sprintf("The server holds back some that are not listed: %d, from %d users. It shows them here: %s\n", *held.Notifications, *held.Users, held.URL)
+	}
+	if held.Others {
+		says += "By the settings of the account, it also holds back other kinds, such as follows and favourites. It does not say how many.\n"
+	}
+	return says
 }
 
 func markReadCommand(flags *accountFlags) *cobra.Command {

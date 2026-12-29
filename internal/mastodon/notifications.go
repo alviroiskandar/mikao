@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"slices"
 	"time"
 )
 
@@ -135,15 +136,23 @@ func (c *Client) UnreadNotifications(ctx context.Context) (int, error) {
 }
 
 // HeldBack counts what the server keeps apart until the account decides about
-// those who caused it: mentions and quotes. Of others that the settings of the
-// account hold back, such as favourites, Mastodon tells nothing.
+// those who caused it: mentions and quotes.
 type HeldBack struct {
 	Users         int
 	Notifications int
+	// Others means that the settings of the account hold back other kinds too,
+	// such as follows and favourites, by users whom it does not follow, new
+	// ones or the like. Mastodon does not say how many. Limited users are not
+	// considered: they are held back by default.
+	Others bool
 }
 
 type notificationPolicy struct {
-	Summary *struct {
+	NotFollowing string `json:"for_not_following"`
+	NotFollowers string `json:"for_not_followers"`
+	NewAccounts  string `json:"for_new_accounts"`
+	Bots         string `json:"for_bots"`
+	Summary      *struct {
 		Requests      int `json:"pending_requests_count"`
 		Notifications int `json:"pending_notifications_count"`
 	} `json:"summary"`
@@ -157,7 +166,10 @@ func (c *Client) HeldBack(ctx context.Context) (HeldBack, error) {
 	if err != nil {
 		return HeldBack{}, err
 	}
-	return HeldBack{Users: found.Summary.Requests, Notifications: found.Summary.Notifications}, nil
+	return HeldBack{
+		Users: found.Summary.Requests, Notifications: found.Summary.Notifications,
+		Others: slices.Contains([]string{found.NotFollowing, found.NotFollowers, found.NewAccounts, found.Bots}, "filter"),
+	}, nil
 }
 
 type markers struct {
