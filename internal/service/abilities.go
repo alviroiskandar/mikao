@@ -29,7 +29,9 @@ type Abilities struct {
 	// files; see Post.Sensitive. Elsewhere, each file has a mark.
 	SensitiveNotes bool `json:"sensitiveNotes"`
 	// KeepsFiles means that a file stays on the server if no note has it.
-	KeepsFiles    bool `json:"keepsFiles"`
+	KeepsFiles bool `json:"keepsFiles"`
+	// Markup means that the server shows Misskey's markup as what it stands for.
+	Markup        bool `json:"markup"`
 	Notifications bool `json:"notifications"`
 	// FollowsMoved means that one can also follow a user who has moved to
 	// another account.
@@ -67,7 +69,7 @@ func (s Software) abilities() Abilities {
 	}
 	return Abilities{
 		Timelines: Timelines, Write: true, Follow: true, Notifications: true, FollowsMoved: true, Live: true,
-		Reactions: true, KeepsFiles: true, Words: WordsNotes,
+		Reactions: true, KeepsFiles: true, Markup: true, Words: WordsNotes,
 	}
 }
 

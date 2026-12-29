@@ -98,3 +98,55 @@ func TestKilledServer(t *testing.T) {
 		t.Errorf("posted were %q", texts)
 	}
 }
+
+// It was killed while one of several accounts posted. That one is unknown, and
+// the others are posted once.
+func TestKilledServerWithSeveralAccounts(t *testing.T) {
+	c := newAccountCLI(t)
+	ali, _ := c.connect("alice", c.server, "ali")
+	cat, _ := c.connect("alice", c.other, "cat")
+	out, _ := c.run(exitOK, "", "crosspost", "post", "once", "--at", time.Now().UTC().Format("2006-01-02T15:04Z"),
+		"--account", ali.Account, "--account", cat.Account, "--json")
+	made := decode[api.CrossPostResults](t, out).Results
+	state := func(i int) service.ScheduledState {
+		t.Helper()
+		out, _ := c.run(exitOK, "", "schedule", "show", made[i].Scheduled.ID, "--account", made[i].Account, "--json")
+		return decode[api.ScheduledPost](t, out).State
+	}
+	until := func(i int, want service.ScheduledState) {
+		t.Helper()
+		for end := time.Now().Add(20 * time.Second); state(i) != want; time.Sleep(50 * time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatalf("%s is %s, not %s", made[i].Account, state(i), want)
+			}
+		}
+	}
+
+	inside, release := make(chan struct{}), make(chan struct{})
+	c.server.Before("notes/create", func() { close(inside); <-release })
+	first := startServe(t)
+	select {
+	case <-inside:
+	case <-time.After(20 * time.Second):
+		t.Fatal("the post was not sent")
+	}
+	// The account whose server is slow holds up no other.
+	until(1, service.ScheduledPosted)
+	if err := first.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	_ = first.Wait()
+	close(release)
+	if _, err := c.pool.Exec(t.Context(), "UPDATE scheduled_posts SET claimed_at = now() - interval '121 seconds' WHERE state = 'sending'"); err != nil {
+		t.Fatal(err)
+	}
+	startServe(t)
+	startServe(t)
+	until(0, service.ScheduledUnknown)
+	marker, _ := c.run(exitOK, "", "crosspost", "post", "marker", "--at", time.Now().UTC().Format("2006-01-02T15:04Z"),
+		"--account", ali.Account, "--account", cat.Account, "--json")
+	made = decode[api.CrossPostResults](t, marker).Results
+	until(0, service.ScheduledPosted)
+	until(1, service.ScheduledPosted)
+	c.wantPosted("after two more servers", "ali: once", "ali: marker", "cat: once", "cat: marker")
+}

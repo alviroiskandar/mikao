@@ -49,6 +49,18 @@ func checkSubmissionKey(key string) error {
 	return nil
 }
 
+// submissionHashes returns what the database remembers of a key and of what is
+// posted with it.
+func submissionHashes(key string, content any) (keyHash, contentHash []byte, err error) {
+	encoded, err := json.Marshal(content)
+	if err != nil {
+		return nil, nil, err
+	}
+	mac := hmac.New(sha256.New, []byte(key))
+	mac.Write(encoded)
+	return hashToken(config.NewSecret(key)), mac.Sum(nil), nil
+}
+
 // Posted is a note that was posted.
 type Posted struct {
 	ID string
@@ -74,15 +86,11 @@ type Posted struct {
 func (a *activeAccount) submit(ctx context.Context, key string, content any, wish misskey.NewNote, prepare func(context.Context) (misskey.NewNote, error)) (Posted, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sendingLimit)
 	defer cancel()
-	encoded, err := json.Marshal(content)
+	keyHash, contentHash, err := submissionHashes(key, content)
 	if err != nil {
 		return Posted{}, err
 	}
-	queries := db.New(a.service.pool)
-	id, keyHash := a.connection.ID, hashToken(config.NewSecret(key))
-	mac := hmac.New(sha256.New, []byte(key))
-	mac.Write(encoded)
-	contentHash := mac.Sum(nil)
+	queries, id := db.New(a.service.pool), a.connection.ID
 
 	claimed, err := queries.ClaimSubmission(ctx, db.ClaimSubmissionParams{ConnectionID: id, KeyHash: keyHash, ContentHash: contentHash})
 	if err != nil {

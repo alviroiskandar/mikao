@@ -14,7 +14,7 @@
 | `/a/<user>@<host>/compose`       | writing a note; `?reply=<id>` and `?quote=<id>` for one about another |
 | `/a/<user>@<host>/users/<acct>`  | a profile with the user's notes; `.../with-replies`, `.../followers` and `.../following` |
 | `/a/<user>@<host>/follow-requests` | who asks to follow the account      |
-| `/a/<user>@<host>/scheduled`     | scheduled posts; `.../<id>` for changing one |
+| `/a/<user>@<host>/scheduled`     | scheduled posts; `.../<id>` for changing one, with `?all` all that were scheduled together |
 | `/settings/account`              | one's password, second login step and sessions |
 | `/settings/connections`          | one's connections; `.../miauth` is where servers send the browser back, also those of Mastodon |
 | `/settings/...`                  | one's own user and connections        |
@@ -26,7 +26,7 @@
 | `/api/v1/pages/<path>`           | the view of the page at `/<path>`, as [JSON](../api/pages.md) |
 | `/api/v1/accounts/<user>@<host>/...` | [JSON API](../api/README.md); `.../stream` is a [WebSocket](../api/stream.md) |
 | `/api/v1/login`, `/api/v1/logout` | begin and end a session              |
-| `/api/v1/me/...`                 | JSON API for one's own user           |
+| `/api/v1/me/...`                 | JSON API for one's own user, and for [several accounts](../api/crossposts.md) at once |
 | `/api/v1/admin/...`              | JSON API for the administration       |
 
 The account is always part of the URL. The session holds no "current
@@ -131,7 +131,9 @@ answer. `PageCache` in `web/src/cache.ts` keeps them, and `useNavigation` in
 - **Changes**: `send` and `sendAs` tell of everything that is changed
   (`web/src/happened.ts`), and a table in `cache.ts` says which pages that makes
   wrong. They are forgotten. An operation that is not in the table makes all pages
-  of the account wrong, so a new one needs an entry only if it changes less. An
+  of the account wrong, so a new one needs an entry only if it changes less. One
+  that is about several accounts has no account in its path, and stands in a table
+  of its own: what it makes wrong is so for all accounts. An
   answer that was asked for before a change does not count, and is asked for again.
 
 A list goes on with the answer (`goesOn` of `useLoaded`) instead of beginning
@@ -522,6 +524,37 @@ kept.
 Renoting, voting and deleting ask in a dialog that names the account.
 Reactions show at once and are undone if they fail; so should whatever
 else can be repeated without harm.
+
+### Posting with several accounts
+
+`web/src/crosspost/` lets a composer post a new note with other accounts too.
+The composer is still that of the account of its page, which always posts, and
+has a slot for each part. `useCrossPost` has the state:
+
+- The accounts that will post stand above the button, each with its colour and
+  address, and nobody has to open anything to see them. The button says how many
+  they are. The accounts come from `useAccounts`, so it works wherever a composer
+  does.
+- An account that cannot post, because it is disabled or needs another key or
+  approval, keeps all from posting until the reader leaves it out.
+- A moment after the last change, the service is asked what does not fit which
+  account (`crossposts/check`).
+- The files go to the other accounts when the draft is sent, one after the other
+  ([decision](decisions/2026-12-29-cross-post-files.md)).
+- The choice is in `accountStorage` beside the draft, with the outcome of each
+  account. It is written down before the request goes out. All accounts use the
+  key of the draft, as mikao tells the keys of accounts apart. So even if the
+  choice is lost, nobody posts twice.
+- After an answer got lost, or in a tab that is opened anew, the page looks up
+  what became of each (`crossposts/outcomes`). It never sends anything by
+  itself. The button sends only what surely was not posted. Of one that is
+  unknown the reader has to say what they have found; only then it gets a new key.
+
+A saved choice ticks its accounts, and says if some were removed since. What is
+sent are always the accounts that are shown.
+
+The page of the scheduled posts shows which others belong to one, and changes or
+cancels them together. For changing all, the page of one has `?all`.
 
 ### Drafts
 

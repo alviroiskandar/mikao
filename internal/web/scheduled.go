@@ -49,7 +49,8 @@ func (s *scheduled) edit(r *http.Request, login service.Login, c service.Connect
 	if err != nil {
 		return page{}, err
 	}
-	data := pagedata.EditScheduled{Post: apitypes.NewScheduledPost(c, p), Gone: gone}
+	all := r.URL.Query().Has("all") && len(p.Together) > 1
+	data := pagedata.EditScheduled{Post: apitypes.NewScheduledPost(c, p), Gone: gone, All: all}
 	if p.Editable() {
 		found := apitypes.NewComposer(composer)
 		data.Composer = &found

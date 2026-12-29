@@ -152,6 +152,7 @@ const edit = (post: ScheduledPost): Page => ({
     post,
     composer: { textLimit: 0, fileLimit: 1000, ...limits, target: null },
     gone: false,
+    all: false,
   },
 });
 const save = "Save as alice@misskey.example";

@@ -1,0 +1,95 @@
+.crosspost {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+}
+
+.crosspost ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crosspost-choice > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.crosspost-choice > summary > .lucide {
+  color: var(--accent);
+}
+
+.crosspost-choice > ul > li > small {
+  display: block;
+  margin-left: 2rem;
+}
+
+.crosspost-sets {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+}
+
+.crosspost-targets {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+}
+
+/* Each has the colour of its account, not that of the page. */
+.crosspost-targets > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 0.7rem 0.8rem;
+  border-left: 5px solid var(--solid);
+  border-radius: 8px;
+  background: var(--tint);
+}
+
+.crosspost-name {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.crosspost-name > .address {
+  min-width: 0;
+}
+
+.crosspost-dot {
+  flex: none;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: var(--solid);
+}
+
+.crosspost-targets .notice {
+  margin: 0;
+  background: var(--warning-ground);
+}
+
+.crosspost-text textarea {
+  min-height: 5rem;
+}
+
+.crosspost-sets > ul > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.crosspost + .actions {
+  margin-top: 0.6rem;
+}
+
+/* What is of no use for several accounts. */
+.composer .tool[hidden] {
+  display: none;
+}

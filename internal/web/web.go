@@ -131,6 +131,7 @@ func Handler(o Options) (http.Handler, error) {
 	(&notifications{o.Service}).register(r, api, accounts)
 	(&noteWrites{o.Service}).register(r, accounts)
 	(&scheduled{o.Service}).register(r, accounts)
+	(&crossposts{o.Service, o.Log}).register(r, api)
 	(&streams{auth, accounts, o.Log, cmp.Or(o.StreamPing, streamPing)}).register(r)
 	(&connections{o.Service, o.Origin, o.Log}).register(r, p, api, accounts)
 	(&adminConnections{o.Service, o.Log}).register(r, p, api)

@@ -28,6 +28,9 @@ server does.
   the operating system user, but has no text of a note.
 - Commands about notes and scheduled posts that change something name
   the account in their result and in the errors of its server.
+- `mikao crosspost` takes several accounts, by repeating `--account` or with
+  the `--set` that a user has saved. They must belong to one user. Nobody sees
+  a choice there before it is used, so a set that has lost accounts is refused.
 - Files are uploaded once nothing else is wrong, as they stay in the
   drive if the note is not posted. A Mastodon server deletes them after a
   day.
@@ -157,6 +160,11 @@ the service.
   be posted twice by somebody who tries again. So "no clear answer", 5,
   is apart from refusals, 4, after which nothing was changed. It also
   goes before an interruption, 130, that may have been its cause.
+- With several accounts, 5 goes first if of any it is not known whether it
+  has posted. 7 means that some have, and the others surely not: neither 4,
+  which promises that nothing was done, nor 0 would be true. The output names
+  each account with its outcome. If it cannot be printed, the message with 6
+  still names those that have not posted.
 - Ctrl-C during `--follow` ends with 0, as that is how it is meant to
   end.
 

@@ -48,7 +48,7 @@ GET /api/v1/pages/
         "write": true, "follow": true, "notifications": true,
         "reactions": true, "namesRecipients": false,
         "votesTogether": false, "sensitiveNotes": false,
-        "keepsFiles": true, "followsMoved": true, "live": true,
+        "keepsFiles": true, "markup": true, "followsMoved": true, "live": true,
         "homeEnds": false, "words": "notes"
       },
       "lacks": [], "state": "active"
@@ -124,7 +124,7 @@ The fields of `data`, by the name of the page:
 | `notifications`       | `notifications` ([NotificationPage](notifications.md#notificationpage)), `first` |
 | `compose`             | `composer` ([Composer](writing.md#composer))   |
 | `scheduled`           | `posts` ([ScheduledPosts](scheduled.md#scheduledposts)) |
-| `edit-scheduled`      | `post` ([ScheduledPost](scheduled.md#scheduledpost)), `composer` ([Composer](writing.md#composer) or null) if it can be changed, `gone` (boolean): the note that it replies to or quotes cannot be read any more |
+| `edit-scheduled`      | `post` ([ScheduledPost](scheduled.md#scheduledpost)), `composer` ([Composer](writing.md#composer) or null) if it can be changed, `gone` (boolean): the note that it replies to or quotes cannot be read any more, `all` (boolean): whether to change all that were scheduled together, as ?all in the path says |
 | `account-unusable`    | `account` ([Account](#account)), `disabledBy` (string or null): the owner or an administrator, or null if the access token is what is wrong |
 | `server-problem`      | `code`, `message` (string) as in an [error](README.md#errors), `retryAt` (time or null): when the server allows it again |
 | `not-found`           | none                                           |
@@ -194,6 +194,7 @@ A connection of the reader, in short.
 | `votesTogether` | boolean        | one votes once in a poll, for all choices, and not in one's own |
 | `sensitiveNotes` | boolean       | a note is marked as sensitive, and not each file |
 | `keepsFiles`    | boolean        | a file stays if no note has it        |
+| `markup`        | boolean        | Misskey's markup shows as what it stands for |
 | `notifications` | boolean        |                                       |
 | `followsMoved`  | boolean        | one can also follow a user who has moved |
 | `live`          | boolean        | there is a [stream](stream.md)        |

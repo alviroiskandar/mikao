@@ -22,6 +22,7 @@ out what a page does.
 | [writing.md](writing.md)             | posting, renoting, reacting, voting, deleting |
 | [uploads.md](uploads.md)             | files for notes                     |
 | [scheduled.md](scheduled.md)         | posts for later                     |
+| [crossposts.md](crossposts.md)       | one post with several accounts, saved choices of accounts |
 | [following.md](following.md)         | followers, following, follow requests |
 | [notifications.md](notifications.md) | notifications and the numbers of unread ones |
 | [admin.md](admin.md)                 | users, connections of others, audit log, system settings |
@@ -333,7 +334,7 @@ The operations do not repeat them.
 
 | Code                        | Status | Meaning                             |
 |-----------------------------|--------|-------------------------------------|
-| `other_connection`          | 409    | the header `Mikao-Connection` does not have the connection of the URL. Nothing was changed |
+| `other_connection`          | 409    | the header `Mikao-Connection` does not have the connection of the URL, or one of [several accounts](crossposts.md) is not the user's own. Nothing was changed |
 | `connection_disabled`       | 409    | the user has disabled the connection |
 | `disabled_by_administrator` | 403    | an administrator has, and only one can enable it |
 | `key_refused`               | 409    | the server does not accept the access token any more. The connection needs [a new one](connections.md#put-apiv1accountsaccountkey) |
@@ -397,6 +398,12 @@ asked for.
 | `file_too_large`  | 413    | the server does not allow files this large    |
 | `file_refused`    | 409    | the server does not allow this file           |
 | `drive_full`      | 409    | the drive of the account is full              |
+
+### Several accounts
+
+| Code            | Status | Meaning                                         |
+|-----------------|--------|-------------------------------------------------|
+| `too_many_sets` | 409    | the user has saved 20 choices of accounts       |
 
 ### Scheduled posts
 

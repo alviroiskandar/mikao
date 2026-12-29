@@ -32,6 +32,30 @@ type ScheduledPost struct {
 	CreatedAt time.Time `json:"createdAt"`
 	// ChangedAt is when a posted one was posted.
 	ChangedAt time.Time `json:"changedAt"`
+	// OwnText means that others were scheduled with it that have another text.
+	OwnText bool `json:"ownText"`
+	// Together has all that were scheduled with it, itself included, with
+	// other accounts. It is empty if there are none, and in the answer to a
+	// change.
+	Together []ScheduledTogether `json:"together"`
+}
+
+// ScheduledTogether is one of the posts that several accounts were scheduled
+// to post together.
+type ScheduledTogether struct {
+	ID string `json:"id"`
+	// Connection is the id of the account.
+	Connection string                 `json:"connection"`
+	Account    string                 `json:"account"`
+	State      service.ScheduledState `json:"state"`
+	At         time.Time              `json:"at"`
+	Version    int64                  `json:"version"`
+	OwnText    bool                   `json:"ownText"`
+	// Text is empty once it was posted or cancelled.
+	Text string `json:"text"`
+	// Problem is a sentence, or empty.
+	Problem string `json:"problem"`
+	NoteID  string `json:"noteId"`
 }
 
 // ScheduleProblem says why something was not posted as planned.
@@ -47,11 +71,18 @@ func NewScheduledPost(c service.Connection, p service.ScheduledPost) ScheduledPo
 		ID: p.ID.String(), Account: c.Address(), State: p.State, At: p.At.UTC(), Version: p.Version,
 		Files: []service.ScheduledFile{}, Recipients: []service.ScheduledRecipient{},
 		NoteID: p.NoteID, CreatedAt: p.CreatedAt.UTC(), ChangedAt: p.ChangedAt.UTC(),
+		Together: []ScheduledTogether{},
+	}
+	for _, one := range p.Together {
+		result.Together = append(result.Together, ScheduledTogether{
+			ID: one.ID.String(), Connection: one.ConnectionID.String(), Account: one.Address, State: one.State, At: one.At.UTC(),
+			Version: one.Version, OwnText: one.OwnText, Text: one.Text, Problem: one.Problem.Explain(), NoteID: one.NoteID,
+		})
 	}
 	if p.Content != nil {
 		post := p.Content.Post
 		post.FileIDs, post.RecipientIDs = notNull(post.FileIDs), notNull(post.RecipientIDs)
-		result.Post = &post
+		result.Post, result.OwnText = &post, p.Content.OwnText
 		result.Files, result.Recipients = notNull(p.Content.Files), notNull(p.Content.Recipients)
 	}
 	if p.Problem != "" {

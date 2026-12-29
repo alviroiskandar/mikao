@@ -23,7 +23,7 @@ const reasons: Record<ScheduledState, string> = {
 export function EditScheduled({ data }: { data: Data }) {
   const pages = useAccountPages();
   const { navigate } = useNavigate();
-  const { post, composer, gone } = data;
+  const { post, composer, gone, all } = data;
   const { note } = useWords();
   const [saved, setSaved] = useState(false);
   // Once the composer has nothing unsent any more, or it would ask.
@@ -33,7 +33,9 @@ export function EditScheduled({ data }: { data: Data }) {
   }, [saved]);
   return (
     <>
-      <h1>Change a scheduled post</h1>
+      <h1>
+        {all ? "Change posts of several accounts" : "Change a scheduled post"}
+      </h1>
       {composer?.target && <Note note={composer.target.note} />}
       {post.problem && <p className="problem">{post.problem.message}</p>}
       {gone && (
@@ -48,6 +50,7 @@ export function EditScheduled({ data }: { data: Data }) {
           key={post.version}
           composer={composer}
           edited={post}
+          editsAll={all}
           posted={() => {}}
           scheduled={() => setSaved(true)}
         />

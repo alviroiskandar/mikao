@@ -135,6 +135,8 @@ var apiErrors = []struct {
 	{errUploadBroken, http.StatusBadRequest, "upload_broken", "The upload broke off. Please try again."},
 	{errNoUpgrade, http.StatusUpgradeRequired, "upgrade_required", "This has to be opened as a WebSocket."},
 	{errNotFound, http.StatusNotFound, "not_found", "This does not exist."},
+	{service.ErrAccountNotFound, http.StatusConflict, "other_connection", "One of these accounts is not connected any more, or somebody else has logged in here. Nothing was done with any of them. Please load the page again."},
+	{service.ErrTooManySets, http.StatusConflict, "too_many_sets", "You have saved as many choices of accounts as you may. Delete one to save another."},
 	{service.ErrNotFound, http.StatusNotFound, "not_found", "This does not exist."},
 	{service.ErrNotAllowed, http.StatusForbidden, "not_allowed", "You are not allowed to do this."},
 	{service.ErrWrongPassword, http.StatusForbidden, "wrong_password", "The current password is wrong."},

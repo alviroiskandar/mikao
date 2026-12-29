@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -10,7 +11,10 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
+
 	"mikao/internal/authz"
+	"mikao/internal/db"
 	"mikao/internal/misskey"
 	"mikao/internal/misskeytest"
 	"mikao/internal/service"
@@ -483,5 +487,38 @@ func TestCleanUpKeepsTheKeysOfScheduledPosts(t *testing.T) {
 	p.scan(&left, "SELECT count(*) FROM submissions")
 	if left != 0 {
 		t.Errorf("%d keys are left", left)
+	}
+}
+
+// between calls something after the first question to the database.
+type between struct {
+	db.DBTX
+	call func()
+}
+
+func (b *between) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	row := b.DBTX.QueryRow(ctx, sql, args...)
+	if b.call == nil {
+		return row
+	}
+	// The question is asked before Scan already.
+	call := b.call
+	b.call = nil
+	call()
+	return row
+}
+
+// The same request is committed between two questions about it.
+func TestScheduleSeesTheSameRequest(t *testing.T) {
+	t.Parallel()
+	p := newPlanned(t)
+	at, key, content := inAnHour(), service.NewSubmissionKey(), contentOf(public("hello"))
+	queries := db.New(&between{p.pool, func() {
+		_, err := p.Schedule(t.Context(), p.actor, p.c.ID, key, at, content)
+		must(t, err)
+	}})
+	found, err := service.EarlierSchedule(t.Context(), queries, p.c.ID, key, at, content)
+	if !found || err != nil {
+		t.Errorf("got %t, %v", found, err)
 	}
 }

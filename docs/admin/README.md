@@ -286,6 +286,7 @@ What is recorded:
 These are recorded **only for the command line**, since it can use the
 accounts of others:
 
+- `user.save_account_set`, `user.delete_account_set`
 - `connection.check`, `connection.read_timeline`,
   `connection.read_note`, `connection.read_profile`,
   `connection.read_notifications`, `connection.read_follow_requests`,

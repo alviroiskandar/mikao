@@ -15,6 +15,11 @@ var (
 	// ErrNotFound means that there is no such thing, or that the
 	// actor may not know that there is.
 	ErrNotFound = errors.New("not found")
+	// ErrAccountNotFound means that one of several connections does not exist,
+	// or is not the actor's own. Nothing was done with any of them.
+	ErrAccountNotFound = fmt.Errorf("one of the accounts: %w", ErrNotFound)
+	// ErrTooManySets means that the owner has MaxAccountSets.
+	ErrTooManySets = errors.New("the user has saved as many choices of accounts as allowed")
 	// ErrNotAllowed means that the actor may not do this. It is also
 	// the answer to an actor who was disabled or deleted meanwhile.
 	ErrNotAllowed = errors.New("not allowed")
