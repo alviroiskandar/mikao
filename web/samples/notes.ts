@@ -282,10 +282,16 @@ A long one: \(${"a_1 + ".repeat(40)}b\) that scrolls.`,
         ],
       },
     }),
+    sample("Emoji", {
+      text: "I \u2764 it 😀 👩🏽‍💻 🏳️‍🌈 🇯🇵, 1 of 2 (c) ©",
+    }),
     sample("Reactions", {
       text: "Popular",
       reactions: [
         reaction("👍", 12, { mine: true }),
+        // As Misskey names it, without what makes a sign colourful.
+        reaction("\u2764", 9),
+        reaction("1️⃣", 7),
         reaction(":cat@.:", 5, { url: emojis.cat }),
         reaction(":wide@remote.example:", 2, { url: emojis.wide }),
         reaction(":gone@remote.example:", 1),

@@ -42,7 +42,11 @@ export function ReactionEmoji({
   const name = /^:([^:@]+)(@[^:]*)?:$/.exec(reaction)?.[1];
   return (
     <span className="reaction">
-      {name === undefined ? reaction : <CustomEmoji name={name} url={url} />}
+      {name === undefined ? (
+        <span className="emoji-sign">{reaction}</span>
+      ) : (
+        <CustomEmoji name={name} url={url} />
+      )}
     </span>
   );
 }

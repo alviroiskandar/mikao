@@ -212,6 +212,9 @@ notes above and marking notifications as read go by what is on the screen.
 - Buttons are at least 44 pixels high. `main-button` is for what a page or a
   form is for, `bad-button` for what takes something away for good.
 - `Table` shows its rows as lists on small screens.
+- Emoji are pictures of Twemoji, which come as a font for all texts
+  ([decision](decisions/2026-12-29-pictures-of-emoji.md)). What is known to be
+  a single emoji gets the class `emoji-sign`.
 
 ### Notes
 

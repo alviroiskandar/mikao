@@ -125,3 +125,10 @@ stack as the setup guide says, and uses it.
 
 [Development](docs/design/10-development.md) has the details, such as
 the addresses and logins of these servers.
+
+## Credits
+
+The pictures of emoji are those of [Twemoji](https://github.com/jdecked/twemoji),
+copyright Twitter, Inc and other contributors, licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). mikao delivers them
+as a font, made by `@sableclient/twemoji-font`.

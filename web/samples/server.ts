@@ -21,7 +21,8 @@ const policy =
 const types: Record<string, string> = {
   "/samples.js": "text/javascript",
   "/samples.css": "text/css",
-  "/samples.woff2": "font/woff2",
+  "/stix-two-math-math-400-normal.woff2": "font/woff2",
+  "/twemoji.woff2": "font/woff2",
 };
 
 function documentOf(origin: string, theme: string): string {
