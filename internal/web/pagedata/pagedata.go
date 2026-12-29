@@ -287,6 +287,8 @@ type EditScheduled struct {
 	// Gone means that the note that it replies to or quotes cannot be read
 	// any more, and the composer has none.
 	Gone bool `json:"gone"`
+	// All means that all that were scheduled together are changed.
+	All bool `json:"all"`
 }
 
 // AccountUnusable is shown in place of every page of an account whose

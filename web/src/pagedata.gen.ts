@@ -580,6 +580,7 @@ export interface EditScheduled {
   post: ScheduledPost;
   composer: Composer | null;
   gone: boolean;
+  all: boolean;
 }
 
 export type Words = "notes" | "posts";

@@ -21,6 +21,7 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { accountStorage, explain, problemOf, useAccounts } from "../accounts";
 import { ApiError, sendAs } from "../api";
+import { Together } from "../crosspost/Together";
 import { ActionButton, ConfirmButton, Problem } from "../Form";
 import { Link, useNavigate } from "../Link";
 import { useAccountPages } from "../notes/account";
@@ -253,11 +254,12 @@ function Item({ post, account, usable, tell }: ItemProps) {
           </span>
         </p>
       )}
+      <Together post={post} usable={usable} tell={tell} />
       <div className="actions">
         {(state === "pending" || state === "failed") && usable && (
           <Link className="button" href={`${pages.scheduled}/${id}`}>
             <Pencil />
-            Change
+            {post.together.length > 1 ? "Change only this one" : "Change"}
           </Link>
         )}
         {state === "failed" && usable && (
@@ -293,7 +295,13 @@ function Item({ post, account, usable, tell }: ItemProps) {
         )}
         {(state === "pending" || state === "failed" || state === "unknown") && (
           <ConfirmButton
-            label={state === "pending" ? "Cancel the post" : "Discard"}
+            label={
+              state !== "pending"
+                ? "Discard"
+                : post.together.length > 1
+                  ? "Cancel only this one"
+                  : "Cancel the post"
+            }
             icon={<Trash2 />}
             destroys
             question={

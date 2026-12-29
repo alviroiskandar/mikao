@@ -17,6 +17,7 @@ import { Acting } from "../Acting";
 import { useAccounts } from "../accounts";
 import { ApiError, sendAs } from "../api";
 import { CrossPost, CrossPosted, crossLabel } from "../crosspost/CrossPost";
+import { EditAll, useEditAll } from "../crosspost/EditAll";
 import { useCrossPost } from "../crosspost/useCrossPost";
 import { ActionButton, Problem, useReady } from "../Form";
 import { Address } from "../frame/AccountSwitcher";
@@ -70,6 +71,8 @@ interface Props {
   scheduled: (post: ScheduledPost) => void;
   /** The scheduled post to change, if it is no new note. */
   edited?: ScheduledPost;
+  /** Whether all that were scheduled with edited are changed too. */
+  editsAll?: boolean;
   /** Closes the composer. The draft is kept. */
   close?: () => void;
 }
@@ -88,6 +91,7 @@ function Fields({
   posted,
   scheduled,
   edited,
+  editsAll = false,
   close,
 }: Props & { account: Account }) {
   const { target, textLimit, cwLimit, fileLimit, maxFiles } = composer;
@@ -119,6 +123,7 @@ function Fields({
       setPicking(false);
     },
   );
+  const editing = useEditAll(edited, editsAll);
   const changed = edited
     ? before !== "" && JSON.stringify(draft) !== before
     : !isEmpty(draft);
@@ -205,6 +210,10 @@ function Fields({
 
   /** Asks mikao to do with the draft what its author wants. */
   async function ask(sending: Draft, at: Date | null) {
+    if (edited && at && editing.active) {
+      await editing.submit(sending, at);
+      return () => scheduled(edited);
+    }
     if (edited && at) {
       const { id, version } = edited;
       const plan = planOf(sending, target, at);
@@ -363,7 +372,7 @@ function Fields({
             onChange={(event) => change({ text: event.target.value })}
             onPaste={(event) => {
               const files = [...event.clipboardData.files];
-              if (files.length === 0) return;
+              if (files.length === 0 || editing.active) return;
               event.preventDefault();
               attach(files);
             }}
@@ -377,14 +386,14 @@ function Fields({
           />
         )}
         <AttachmentList
-          files={draft.files}
+          files={editing.active ? [] : draft.files}
           uploads={uploads}
           descriptionLimit={composer.descriptionLimit}
           change={(files) => change({ files })}
           remove={remove}
         />
         <div className="tools">
-          <label className="tool">
+          <label className="tool" hidden={editing.active}>
             <Paperclip />
             <span>Attach files</span>
             <input
@@ -451,7 +460,7 @@ function Fields({
             >
               {(
                 target?.visibilities ??
-                (cross.active
+                (cross.active || editing.active
                   ? visibilities.filter(
                       (name) => name !== "specified" || name === visibility,
                     )
@@ -472,7 +481,7 @@ function Fields({
             change={(recipients) => change({ recipients })}
           />
         )}
-        {(!cross.active || localOnly) && (
+        {((!cross.active && !editing.active) || localOnly) && (
           <LocalOnly
             server={composer.localNotes}
             chosen={localOnly}
@@ -487,6 +496,7 @@ function Fields({
           />
         )}
         <CrossPost cross={cross} draft={draft} discard={discard} />
+        {editing.active && <EditAll editing={editing} draft={draft} />}
         {error && <Problem text={error} />}
         {unknown ? (
           <Unknown target={target} discard={discard} again={again} />
@@ -519,6 +529,7 @@ function Fields({
                   <span>
                     {edited ? "Save" : schedule ? "Schedule" : "Post"} as{" "}
                     <Address address={account.address} />
+                    {editing.active && " and the others"}
                   </span>
                 )}
               </button>

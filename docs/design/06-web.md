@@ -12,7 +12,7 @@
 | `/a/<user>@<host>/compose`       | writing a note; `?reply=<id>` and `?quote=<id>` for one about another |
 | `/a/<user>@<host>/users/<acct>`  | a profile with the user's notes; `.../with-replies`, `.../followers` and `.../following` |
 | `/a/<user>@<host>/follow-requests` | who asks to follow the account      |
-| `/a/<user>@<host>/scheduled`     | scheduled posts; `.../<id>` for changing one |
+| `/a/<user>@<host>/scheduled`     | scheduled posts; `.../<id>` for changing one, with `?all` all that were scheduled together |
 | `/settings/account`              | one's password, second login step and sessions |
 | `/settings/connections`          | one's connections; `.../miauth` is where servers send the browser back, also those of Mastodon |
 | `/settings/...`                  | one's own user and connections        |
@@ -332,6 +332,9 @@ has a slot for each part. `useCrossPost` has the state:
 
 A saved choice ticks its accounts, and says if some were removed since. What is
 sent are always the accounts that are shown.
+
+The page of the scheduled posts shows which others belong to one, and changes or
+cancels them together. For changing all, the page of one has `?all`.
 
 ### Drafts
 

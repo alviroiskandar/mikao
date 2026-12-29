@@ -134,3 +134,41 @@ test("a saved choice is there for every account in it", async ({
     .click();
   await expect(page.getByRole("button", { name: "News (2)" })).toHaveCount(0);
 });
+
+test("posts for later are changed and cancelled together", async ({
+  page,
+  misskeys,
+  problems,
+}) => {
+  const [ali, bo] = (await start(page, ...misskeys)) as [Account, Account];
+  await write(page, ali, bo, "for later");
+  await page.getByLabel("Post it later").check();
+  await page
+    .getByLabel("Time", { exact: true })
+    .fill(new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 16));
+  await page.getByRole("button", { name: "Schedule as 2 accounts" }).click();
+  await expect(done(page)).toContainText("Scheduled.");
+  await done(page).getByRole("link", { name: "Show it" }).first().click();
+  const items = page.locator(".scheduled > li");
+  await expect(items).toContainText(bo.address);
+  await page.getByRole("link", { name: "Change all 2" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "Change posts of several accounts",
+  );
+  await text(page).fill("changed");
+  await page
+    .getByRole("button", { name: /^Save as .* and the others$/ })
+    .click();
+  await expect(items).toContainText("changed");
+  await page.goto(`${bo.base}/scheduled`);
+  await expect(items).toContainText("changed");
+  await page.getByRole("button", { name: "Cancel all 2" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Cancel all 2" })
+    .click();
+  await expect(items).toHaveCount(0);
+  await page.goto(`${ali.base}/scheduled`);
+  await expect(items).toHaveCount(0);
+  expect(serious(problems)).toEqual([]);
+});

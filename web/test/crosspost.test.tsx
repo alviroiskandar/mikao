@@ -8,8 +8,9 @@ import type {
   CrossOutcome,
   CrossPostResult,
   Page,
+  ScheduledPost,
 } from "../src/pagedata.gen";
-import { accounts, limits } from "./pages";
+import { accounts, limits, scheduledWith } from "./pages";
 import {
   alice,
   answers,
@@ -28,6 +29,7 @@ import {
 } from "./writing";
 
 const bob = accounts[1] as typeof alice;
+const scheduledPost = scheduledWith();
 const page: Page = {
   name: "compose",
   data: {
@@ -291,4 +293,75 @@ test("an account that cannot post keeps the others from posting", async () => {
   expect(find(both)).toHaveProperty("disabled", true);
   await click(`Leave out ${bob.address}`);
   expect(has("Post as alice@misskey.example")).toBe(true);
+});
+
+const together = (state: ScheduledPost["state"]): ScheduledPost => ({
+  ...scheduledPost,
+  state: "pending",
+  together: [alice, bob].map(({ id, address }, i) => ({
+    id: i === 0 ? scheduledPost.id : "other",
+    connection: id,
+    account: address,
+    state: i === 0 ? "pending" : state,
+    at: scheduledPost.at,
+    version: 1,
+    ownText: false,
+    text: scheduledPost.post?.text ?? "",
+    problem: "",
+    noteId: "",
+  })),
+});
+
+test("scheduled posts are cancelled together, and it says which are too late", async () => {
+  await open({
+    name: "scheduled",
+    data: { posts: { waiting: [together("pending")], posted: [] } },
+  });
+  expect(has("Cancel only this one")).toBe(true);
+  expect(has("Change only this one")).toBe(true);
+  await click("Cancel all 2");
+  answers.set(
+    `${send}/scheduled/cancel`,
+    results(
+      result(alice, "scheduled"),
+      result(bob, "refused", because("scheduled_sending")),
+    ),
+  );
+  await act(async () => {
+    const [, confirm] = [
+      ...document.querySelectorAll<HTMLButtonElement>("button"),
+    ].filter((button) => button.textContent === "Cancel all 2");
+    confirm?.click();
+  });
+  expect(text()).toContain(`${bob.address}: Because of scheduled_sending.`);
+});
+
+test("changing all names each with its version", async () => {
+  await open({
+    name: "edit-scheduled",
+    data: {
+      post: together("failed"),
+      composer: { textLimit: 3000, fileLimit: 1000, ...limits, target: null },
+      gone: false,
+      all: true,
+    },
+  });
+  await type("Text", "changed");
+  answers.set(
+    "PUT /api/v1/me/crossposts/scheduled",
+    results(
+      result(alice, "not_sent"),
+      result(bob, "refused", because("scheduled_posted")),
+    ),
+  );
+  await click("Save as alice@misskey.example and the others");
+  expect(asked.find(({ what }) => what.startsWith("PUT"))?.body).toMatchObject({
+    post: { text: "changed", fileIds: [] },
+    posts: [
+      { connection: alice.id, version: 1, text: null },
+      { connection: bob.id, id: "other", version: 1, text: null },
+    ],
+  });
+  expect(text()).toContain("Nothing was changed.");
+  expect(text()).toContain("Because of scheduled_posted.");
 });

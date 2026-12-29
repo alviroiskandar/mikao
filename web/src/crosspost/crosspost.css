@@ -84,3 +84,12 @@
   flex-wrap: wrap;
   gap: 0.4rem;
 }
+
+.crosspost + .actions {
+  margin-top: 0.6rem;
+}
+
+/* What is of no use for several accounts. */
+.composer .tool[hidden] {
+  display: none;
+}

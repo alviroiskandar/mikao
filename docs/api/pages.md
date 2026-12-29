@@ -119,7 +119,7 @@ The fields of `data`, by the name of the page:
 | `notifications`       | `notifications` ([NotificationPage](notifications.md#notificationpage)), `first` |
 | `compose`             | `composer` ([Composer](writing.md#composer))   |
 | `scheduled`           | `posts` ([ScheduledPosts](scheduled.md#scheduledposts)) |
-| `edit-scheduled`      | `post` ([ScheduledPost](scheduled.md#scheduledpost)), `composer` ([Composer](writing.md#composer) or null) if it can be changed, `gone` (boolean): the note that it replies to or quotes cannot be read any more |
+| `edit-scheduled`      | `post` ([ScheduledPost](scheduled.md#scheduledpost)), `composer` ([Composer](writing.md#composer) or null) if it can be changed, `gone` (boolean): the note that it replies to or quotes cannot be read any more, `all` (boolean): whether to change all that were scheduled together, as ?all in the path says |
 | `account-unusable`    | `account` ([Account](#account)), `disabledBy` (string or null): the owner or an administrator, or null if the access token is what is wrong |
 | `server-problem`      | `code`, `message` (string) as in an [error](README.md#errors), `retryAt` (time or null): when the server allows it again |
 | `not-found`           | none                                           |

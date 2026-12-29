@@ -779,11 +779,13 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
         post: fullPost,
         composer: null,
         gone: false,
+        all: false,
       },
       {
         post: { ...fullPost, state: "failed" },
         composer: { textLimit: 3000, fileLimit: 1000, ...limits, target: null },
         gone: true,
+        all: false,
       },
       {
         post: scheduledWith(),
@@ -801,6 +803,7 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
           },
         },
         gone: false,
+        all: false,
       },
     ],
     "account-unusable": [
