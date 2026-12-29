@@ -77,6 +77,15 @@ var (
 	ErrBlocked = errors.New("the user blocks the account")
 	// ErrBlocking means that the account has blocked a user.
 	ErrBlocking = errors.New("the account blocks the user")
+	// ErrServerBlocked means that the account has blocked the whole server of
+	// a user.
+	ErrServerBlocked = errors.New("the account blocks the server of the user")
+	// ErrUserMoved means that a user has moved to another account, so that
+	// nobody can follow this one any more.
+	ErrUserMoved = errors.New("the user has moved to another account, which can be followed instead")
+	// ErrFollowLimit means that the server has refused that an account
+	// follows a user, where it does so only for one that follows too many.
+	ErrFollowLimit = errors.New("the server refused this, most likely as the account follows as many users as it may")
 	// ErrNoFollowRequest means that a user does not ask to follow the
 	// account, or not any more.
 	ErrNoFollowRequest = errors.New("the user does not ask to follow the account")

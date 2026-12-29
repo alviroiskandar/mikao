@@ -268,6 +268,7 @@ func (r mastodonReader) detail(a mastodon.Account, relation *mastodon.Relationsh
 		d.IsFollowing = &relation.Following
 		d.HasPendingRequestFromMe, d.HasPendingRequestToMe = relation.Requested, relation.RequestedBy
 		d.IsFollowed, d.IsBlocking, d.IsBlocked, d.IsMuted = relation.FollowedBy, relation.Blocking, relation.BlockedBy, relation.Muting
+		d.Extra.ServerBlocked = relation.DomainBlocking
 	}
 	return d, true
 }

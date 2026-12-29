@@ -354,6 +354,7 @@ export interface Relation {
   blocking: boolean;
   blocked: boolean;
   muted: boolean;
+  serverBlocked?: boolean;
 }
 
 export interface ProfileField {
@@ -572,6 +573,7 @@ export interface Abilities {
   write: boolean;
   follow: boolean;
   notifications: boolean;
+  followsMoved: boolean;
   live: boolean;
   homeEnds: boolean;
   words: Words;

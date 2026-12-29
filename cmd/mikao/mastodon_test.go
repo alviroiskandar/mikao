@@ -241,8 +241,7 @@ Replies:
 	server.Calls()
 	for _, args := range [][]string{
 		{"note", "post", "x"}, {"note", "reply", first, "x"}, {"note", "quote", first, "x"}, {"note", "renote", first}, {"note", "delete", first, "--yes"},
-		{"note", "react", first, "\u2764"}, {"note", "unreact", first}, {"note", "vote", first, "1"}, {"follow", "bob"}, {"unfollow", "bob", "--yes"},
-		{"follow-requests", "list"}, {"follow-requests", "accept", "bob"}, {"follow-requests", "reject", "bob"},
+		{"note", "react", first, "\u2764"}, {"note", "unreact", first}, {"note", "vote", first, "1"},
 		{"notifications", "--follow"},
 		{"schedule", "list"}, {"schedule", "post", "x", "--at", time.Now().Add(time.Hour).Format(time.RFC3339)},
 	} {

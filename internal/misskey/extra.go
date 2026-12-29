@@ -98,6 +98,8 @@ type UserExtra struct {
 	// Address is the name by which other servers know a user of this one, as
 	// this one says, if it has another host than the server.
 	Address string
+	// ServerBlocked means that the account blocks the server of the user.
+	ServerBlocked bool
 }
 
 // FieldExtra is the value of a field as a tree.

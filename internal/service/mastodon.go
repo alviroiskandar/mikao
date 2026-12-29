@@ -42,6 +42,8 @@ var mastodonPermissions = []struct {
 	{"read:notifications", []string{"read:notifications"}},
 	// Mastodon has the marker of what is read among the posts.
 	{"write:notifications", []string{"write:statuses"}},
+	// Who asks to follow the account is among what mastodon.ReadScopes allow.
+	{"write:following", []string{"write:follows"}},
 }
 
 // mastodonScopes are all scopes that mikao asks for.

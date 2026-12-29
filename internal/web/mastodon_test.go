@@ -59,9 +59,11 @@ func TestRoutesOfAMastodonAccount(t *testing.T) {
 		"/home", "/local", "/global", "/notes/{id}", "/users/{acct}", "/users/{acct}/with-replies", "/users/{acct}/followers", "/users/{acct}/following",
 		"/timelines/home", "/timelines/local", "/timelines/global", "/notes/{id}/replies",
 		"/users/{id}/notes", "/users/{id}/notes/with-replies", "/users/{id}/followers", "/users/{id}/following",
-		"/notifications",
+		"/notifications", "/follow-requests",
 	}
-	changes := []string{"/notifications/read"}
+	changes := []string{
+		"/notifications/read", "/users/{id}/follow", "/users/{id}/follow-request", "/follow-requests/{id}/accept", "/follow-requests/{id}/reject",
+	}
 	manages := []string{"GET ", "DELETE ", "POST /check", "POST /enable", "POST /disable", "PUT /key", "POST /miauth"}
 	err := chi.Walk(s.Handler.(chi.Routes), func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
 		_, rest, belongs := strings.Cut(route, "{account}")
@@ -79,7 +81,8 @@ func TestRoutesOfAMastodonAccount(t *testing.T) {
 			return nil
 		}
 		if slices.Contains(changes, rest) {
-			if len(calls) == 0 || w.Code >= 400 {
+			// The id is that of the post, which is no user.
+			if len(calls) == 0 || w.Code >= 400 && !strings.Contains(route, "{id}") {
 				t.Errorf("%s %s: got %d %s, and the server was asked %v", method, route, w.Code, w.Body, calls)
 			}
 			return nil
@@ -106,7 +109,7 @@ func TestAbilitiesInViews(t *testing.T) {
 	s, _, c := newMastodonSite(t)
 	view := s.browser().login().view("/a/"+c.Address()+"/home", http.StatusOK)
 	can := view.Account.Can
-	if can.Write || can.Follow || !can.Notifications || can.Live || !can.HomeEnds || can.Words != service.WordsPosts || slices.Contains(can.Timelines, service.TimelineSocial) {
+	if can.Write || !can.Follow || can.FollowsMoved || !can.Notifications || can.Live || !can.HomeEnds || can.Words != service.WordsPosts || slices.Contains(can.Timelines, service.TimelineSocial) {
 		t.Errorf("got %+v", can)
 	}
 	if view.Accounts[0].Can.Live {

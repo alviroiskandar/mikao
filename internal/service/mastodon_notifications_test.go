@@ -384,10 +384,27 @@ func TestMastodonTokensOfBefore(t *testing.T) {
 	wantError(t, "notifications", err, service.ErrApprovalNeeded)
 	_, err = f.MarkNotificationsRead(t.Context(), f.owner, f.c.ID, nil)
 	wantError(t, "marking", err, misskey.ErrPermissionMissing)
+	bob := service.UserRef{ID: "1000"}
+	for what, do := range map[string]func() error{
+		"follow":   func() error { _, err := f.Follow(t.Context(), f.owner, f.c.ID, bob); return err },
+		"unfollow": func() error { _, err := f.Unfollow(t.Context(), f.owner, f.c.ID, bob); return err },
+		"cancel":   func() error { _, err := f.CancelFollowRequest(t.Context(), f.owner, f.c.ID, bob); return err },
+		"accept":   func() error { return f.AcceptFollowRequest(t.Context(), f.owner, f.c.ID, bob) },
+		"reject":   func() error { return f.RejectFollowRequest(t.Context(), f.owner, f.c.ID, bob) },
+	} {
+		wantError(t, what, do(), service.ErrApprovalNeeded)
+	}
 	if counts, err := f.CountUnread(t.Context(), f.owner); err != nil || len(counts) != 0 {
 		t.Errorf("got %+v, %v", counts, err)
 	}
 	f.wantCalls("what the token does not allow")
+
+	// The old token was enough to see who asks to follow the account.
+	f.mastodon.AskToFollow("bob")
+	requests, err := f.ReadFollowRequests(t.Context(), f.owner, f.c.ID, service.PageRequest{})
+	if err != nil || len(requests.Items) != 1 {
+		t.Errorf("got %+v, %v", requests, err)
+	}
 
 	// A check is no way to get more.
 	checked, err := f.CheckConnection(t.Context(), f.owner, f.c.ID)

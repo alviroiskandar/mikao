@@ -447,22 +447,12 @@ func withCode(err error, code string) error {
 	return err
 }
 
-// onlyReads answers what mikao cannot do yet with accounts on some servers.
+// onlyReads answers what mikao cannot do yet, which is to write, with accounts on some servers.
 // Abilities say so before anything gets here.
 type onlyReads struct{}
 
 func (onlyReads) SocialTimeline(context.Context, misskey.Paging) (misskey.Page[misskey.Note], error) {
 	return misskey.Page[misskey.Note]{}, ErrNoTimeline
-}
-
-func (onlyReads) Follow(context.Context, string) error              { return ErrNotSupported }
-func (onlyReads) Unfollow(context.Context, string) error            { return ErrNotSupported }
-func (onlyReads) AcceptFollowRequest(context.Context, string) error { return ErrNotSupported }
-func (onlyReads) RejectFollowRequest(context.Context, string) error { return ErrNotSupported }
-func (onlyReads) CancelFollowRequest(context.Context, string) error { return ErrNotSupported }
-
-func (onlyReads) FollowRequests(context.Context, misskey.Paging) (misskey.Page[misskey.FollowRequest], error) {
-	return misskey.Page[misskey.FollowRequest]{}, ErrNotSupported
 }
 
 func (onlyReads) Limits(context.Context) Limits { return Limits{} }
