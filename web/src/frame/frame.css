@@ -468,6 +468,12 @@
     inset: 64px 14px auto auto;
     width: 320px;
   }
+
+  .sheet.middle {
+    inset: 0;
+    height: fit-content;
+    margin: auto;
+  }
 }
 
 @media (min-width: 1080px) {

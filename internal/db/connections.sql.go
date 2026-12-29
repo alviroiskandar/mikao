@@ -444,6 +444,30 @@ func (q *Queries) GetConnectionForUpdate(ctx context.Context, id uuid.UUID) (Con
 	return i, err
 }
 
+const listConnectionIDs = `-- name: ListConnectionIDs :many
+SELECT id FROM connections WHERE owner_id = $1
+`
+
+func (q *Queries) ListConnectionIDs(ctx context.Context, ownerID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listConnectionIDs, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listConnections = `-- name: ListConnections :many
 SELECT connections.id, connections.owner_id, connections.origin, connections.host, connections.remote_id, connections.username, connections.display_name, connections.avatar_url, connections.encrypted_key, connections.encryption_key_id, connections.key_generation, connections.permissions_granted, connections.permissions_missing, connections.permissions_unknown, connections.disabled_by_owner, connections.disabled_by_administrator, connections.key_refused, connections.created_at, connections.checked_at, connections.software, connections.app_id, users.name AS owner_name
 FROM connections

@@ -110,6 +110,8 @@ type errorDetail struct {
 	Message string `json:"message"`
 	// Field is the input that is to blame, if it is one.
 	Field string `json:"field,omitempty"`
+	// To is the path of the page that is meant, if it is another one.
+	To string `json:"to,omitempty"`
 }
 
 // apiErrors maps errors to answers. It is the only place that does.
@@ -145,6 +147,7 @@ var apiErrors = []struct {
 	{service.ErrNameTaken, http.StatusConflict, "name_taken", "This name is taken."},
 	{service.ErrLastSuperadmin, http.StatusConflict, "last_superadmin", "This is the last enabled superadmin."},
 	{service.ErrSettingChanged, http.StatusConflict, "setting_changed", "The setting has been changed in the meantime."},
+	{service.ErrColumnsChanged, http.StatusConflict, "columns_changed", "The columns have been changed in the meantime, perhaps from another tab."},
 	{service.ErrConnectionsClosed, http.StatusForbidden, "connections_closed", "No further accounts may be connected at the moment."},
 	{service.ErrServerNotAllowed, http.StatusForbidden, "server_not_allowed", "Accounts on this server may not be connected here."},
 	{service.ErrTooManyConnections, http.StatusConflict, "too_many_connections", "You have connected as many accounts as you may. Remove one to connect another."},
@@ -259,7 +262,7 @@ func describe(err error) (status int, detail errorDetail, known bool) {
 	var elsewhere *redirectError
 	if errors.As(err, &elsewhere) {
 		return http.StatusConflict, errorDetail{
-			Code: "load_document", Message: "This page has to be loaded as a document.",
+			Code: "load_document", Message: "This page has to be loaded as a document.", To: elsewhere.to,
 		}, true
 	}
 	for _, e := range apiErrors {

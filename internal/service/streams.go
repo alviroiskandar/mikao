@@ -142,8 +142,8 @@ type Stream struct {
 	closed sync.Once
 
 	// Under the lock of the hub.
-	timeline TimelineName
-	watched  map[string]bool
+	timelines map[TimelineName]bool
+	watched   map[string]bool
 }
 
 // streams has the hubs of a Service.
@@ -307,13 +307,17 @@ func (st *Stream) Close() {
 	})
 }
 
-// Follow has the stream tell of new notes in a timeline, in place of the
-// one before. An empty name means none.
-func (st *Stream) Follow(name TimelineName) error {
-	if name != "" && !slices.Contains(Timelines, name) {
-		return errTimelineName
+// Follow has the stream tell of new notes in some timelines, in place of
+// those before.
+func (st *Stream) Follow(names ...TimelineName) error {
+	wanted := map[TimelineName]bool{}
+	for _, name := range names {
+		if !slices.Contains(Timelines, name) {
+			return errTimelineName
+		}
+		wanted[name] = true
 	}
-	st.hub.follow(st, name)
+	st.hub.follow(st, wanted)
 	return nil
 }
 

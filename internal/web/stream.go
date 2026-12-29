@@ -179,12 +179,12 @@ func (s *streams) listen(ctx context.Context, conn *websocket.Conn, stream *serv
 		if json.Unmarshal(data, &request) != nil {
 			return
 		}
-		var timeline service.TimelineName
+		timelines := request.Timelines
 		if request.Timeline != nil {
-			timeline = *request.Timeline
+			timelines = append(timelines, *request.Timeline)
 		}
 		stream.Unwatch(request.Unwatch...)
-		if stream.Follow(timeline) != nil || stream.Watch(request.Watch...) != nil {
+		if stream.Follow(timelines...) != nil || stream.Watch(request.Watch...) != nil {
 			return
 		}
 		select {

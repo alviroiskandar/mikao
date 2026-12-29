@@ -16,6 +16,7 @@ out what a page does.
 | File                                 | What is in it                       |
 |--------------------------------------|-------------------------------------|
 | [me.md](me.md)                       | logging in, one's password, second login step and sessions |
+| [columns.md](columns.md)             | the columns of advanced mode        |
 | [connections.md](connections.md)     | connecting accounts and managing them |
 | [reading.md](reading.md)             | timelines, replies, notes of a user |
 | [writing.md](writing.md)             | posting, renoting, reacting, voting, deleting |
@@ -259,6 +260,7 @@ An error has a status from 400 on and this body:
 - `field` names the input to blame. Only the code `invalid` has it. In
   the content of a note it is the part, such as `files`, and not the
   exact name of the field in JSON.
+- `to` is a path of mikao. Only the code `load_document` has it.
 
 An answer without such a body does not come from mikao, but from a proxy
 in front of it.
@@ -281,7 +283,7 @@ a server fails, the status is 503.
 | `too_large`        | 413    | the body is too large                        |
 | `busy`             | 503    | mikao has too much to do, or needed too long. Try again in a moment |
 | `internal`         | 500    | mikao failed. Its log says why               |
-| `load_document`    | 409    | only for the [data of a page](pages.md): load `/<path>` as a document, as it leads to another page |
+| `load_document`    | 409    | only for the [data of a page](pages.md): load `/<path>` as a document, as it leads to another page, which is at `to` |
 | `upgrade_required` | 426    | the [stream](stream.md) was not opened as a WebSocket |
 
 ### Passwords and codes
@@ -309,6 +311,7 @@ it longer.
 | `name_taken`      | 409    | another user has this name, perhaps with other capitals |
 | `last_superadmin` | 409    | nobody could administer mikao afterwards      |
 | `setting_changed` | 409    | the setting does not have the value any more that was `seen` |
+| `columns_changed` | 409    | the columns have another `version` by now     |
 
 ### Connecting accounts
 

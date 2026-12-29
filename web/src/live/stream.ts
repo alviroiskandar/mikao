@@ -54,11 +54,12 @@ export class Stream {
   private account: Account | null = null;
   private socket: WebSocket | null = null;
   private listeners = new Set<Listener>();
-  private timeline: TimelineName | null = null;
+  /** How many lists on the page show each timeline. */
+  private timelines = new Map<TimelineName, number>();
   /** How many places on the page show each note. */
   private notes = new Map<string, number>();
   /** What the socket was asked for; null while it is not open. */
-  private asked: { timeline: TimelineName | null; notes: Set<string> } | null =
+  private asked: { timelines: Set<TimelineName>; notes: Set<string> } | null =
     null;
   /** The timelines of which all is sent; null stands for notifications. */
   private live = new Set<TimelineName | null>();
@@ -109,24 +110,20 @@ export class Stream {
 
   /** Asks for the new notes of a timeline. Returns the end of that. */
   follow(timeline: TimelineName): () => void {
-    this.timeline = timeline;
+    change(this.timelines, timeline, 1);
     this.ask();
     return () => {
-      if (this.timeline === timeline) this.timeline = null;
+      change(this.timelines, timeline, -1);
       this.ask();
     };
   }
 
   /** Asks for changes of notes. Returns the end of that. */
   watch(ids: string[]): () => void {
-    for (const id of ids) this.notes.set(id, (this.notes.get(id) ?? 0) + 1);
+    for (const id of ids) change(this.notes, id, 1);
     this.ask();
     return () => {
-      for (const id of ids) {
-        const left = (this.notes.get(id) ?? 1) - 1;
-        if (left > 0) this.notes.set(id, left);
-        else this.notes.delete(id);
-      }
+      for (const id of ids) change(this.notes, id, -1);
       this.ask();
     };
   }
@@ -178,7 +175,7 @@ export class Stream {
     this.hear();
     socket.onopen = () => {
       this.openedAt = performance.now();
-      this.asked = { timeline: null, notes: new Set() };
+      this.asked = { timelines: new Set(), notes: new Set() };
       this.send();
     };
     socket.onmessage = ({ data }) => {
@@ -250,22 +247,32 @@ export class Stream {
   }
 
   private send() {
-    const { asked, socket, timeline, notes } = this;
+    const { asked, socket, notes } = this;
     if (asked === null || socket === null) return;
     // mikao may have begun to close it, of which onclose tells later.
     if (socket.readyState !== WebSocket.OPEN) return;
     const watch = [...notes.keys()].filter((id) => !asked.notes.has(id));
     const unwatch = [...asked.notes].filter((id) => !notes.has(id));
-    if (timeline === asked.timeline && watch.length + unwatch.length === 0) {
-      return;
-    }
-    if (timeline !== asked.timeline && asked.timeline !== null) {
-      this.live.delete(asked.timeline);
-    }
-    this.asked = { timeline, notes: new Set(notes.keys()) };
-    const request: StreamRequest = { timeline, watch, unwatch };
+    const timelines = new Set(this.timelines.keys());
+    const left = [...asked.timelines].filter((name) => !timelines.has(name));
+    const isSame = left.length === 0 && timelines.size === asked.timelines.size;
+    if (isSame && watch.length + unwatch.length === 0) return;
+    for (const name of left) this.live.delete(name);
+    this.asked = { timelines, notes: new Set(notes.keys()) };
+    const request: StreamRequest = {
+      timelines: [...timelines],
+      watch,
+      unwatch,
+    };
     socket.send(JSON.stringify(request));
   }
+}
+
+/** Counts one more or one less. */
+function change<T>(counts: Map<T, number>, key: T, by: 1 | -1) {
+  const now = (counts.get(key) ?? 0) + by;
+  if (now > 0) counts.set(key, now);
+  else counts.delete(key);
 }
 
 type Timer = ReturnType<typeof setTimeout>;

@@ -137,6 +137,9 @@ var (
 	// ErrSettingChanged means that a setting no longer has the value the
 	// actor has seen.
 	ErrSettingChanged = errors.New("the setting has been changed in the meantime")
+	// ErrColumnsChanged means that the columns of a user are not arranged any
+	// more as the actor has seen them.
+	ErrColumnsChanged = errors.New("the columns have been changed in the meantime")
 	// ErrSettingUnreadable means that the database holds a value which
 	// mikao does not understand.
 	ErrSettingUnreadable = errors.New("the stored value of a setting cannot be read")

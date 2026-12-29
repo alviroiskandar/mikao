@@ -732,7 +732,8 @@ export interface StreamMessage {
 }
 
 export interface StreamRequest {
-  timeline: TimelineName | null;
+  timelines: Array<TimelineName>;
+  timeline?: TimelineName | null;
   watch: Array<string>;
   unwatch: Array<string>;
 }

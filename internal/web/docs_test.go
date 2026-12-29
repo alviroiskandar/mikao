@@ -239,7 +239,8 @@ var documentedTypes = map[string]any{
 	"UnrevokedAccounts": unrevokedAccounts{}, "RemovedManagedConnection": removedConnection{},
 	"page of AuditEntry": apitypes.Page[apitypes.AuditEntry]{},
 	"StreamRequest":      apitypes.StreamRequest{}, "StreamMessage": apitypes.StreamMessage{},
-	"View": pagedata.View{}, "PageData": pagedata.Page{},
+	"ColumnLayout": service.ColumnLayout{},
+	"View":         pagedata.View{}, "PageData": pagedata.Page{},
 }
 
 // jsonField is a field of a struct as it is in JSON.

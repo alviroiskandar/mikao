@@ -119,7 +119,12 @@ func TestSpellingsOfAnAccount(t *testing.T) {
 		if w.Code != http.StatusSeeOther || w.Header().Get("Location") != location {
 			t.Errorf("%s: got %d to %q", path, w.Code, w.Header().Get("Location"))
 		}
-		checkError(t, path, b.send("GET", pagesAPI+path, ""), http.StatusConflict, "load_document")
+		w = b.send("GET", pagesAPI+path, "")
+		checkError(t, path, w, http.StatusConflict, "load_document")
+		var answer errorAnswer
+		if json.Unmarshal(w.Body.Bytes(), &answer) != nil || answer.Error.To != location {
+			t.Errorf("%s: the view is at %q", path, answer.Error.To)
+		}
 	}
 	if w := b.send("GET", want+"?x=1", ""); w.Code != http.StatusOK {
 		t.Errorf("the usual spelling: got %d to %q", w.Code, w.Header().Get("Location"))

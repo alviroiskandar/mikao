@@ -341,7 +341,7 @@ func TestStreamRefusesNonsense(t *testing.T) {
 	s := newStreamingSite(t, longTimes)
 	c, _ := s.connect(s.alice, s.server, "ali")
 	b := s.browser().login()
-	for _, text := range []string{"x", `{"timeline":"x"}`, `{"watch":["a b"]}`, `{"watch":[1]}`, strings.Repeat(" ", maxBody+1)} {
+	for _, text := range []string{"x", `{"timeline":"x"}`, `{"timelines":["home","x"]}`, `{"watch":["a b"]}`, `{"watch":[1]}`, strings.Repeat(" ", maxBody+1)} {
 		stream := s.open(b, c)
 		_ = stream.Write(t.Context(), websocket.MessageText, []byte(text))
 		for {

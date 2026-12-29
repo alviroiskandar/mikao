@@ -111,6 +111,8 @@ test("newer notes do not move what one reads", async ({
   await expect(notes(page)).toHaveCount(30);
 
   await addNotes(account, "new", 9);
+  // There is no stream here, so that one may ask after a while.
+  await expect(link(page, "Show newer notes")).toBeVisible();
   const before = await top(page, "old 40.");
   await link(page, "Show newer notes").click();
   await expect(page.getByRole("status")).toHaveText("9 newer notes above.");

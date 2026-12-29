@@ -188,13 +188,21 @@ func TestTwoReadersShareAStream(t *testing.T) {
 		}
 	}
 
-	// Each gets the timeline that it has asked for, once.
-	must(t, second.Follow(service.TimelineLocal))
+	// Each gets the timelines that it has asked for, and each note of them.
+	must(t, second.Follow(service.TimelineHome, service.TimelineLocal))
 	second.live(service.TimelineLocal)
+	f.server.AddNotes(misskeytest.FakeNote{By: "uma", Text: "for both"})
+	first.next(service.StreamNote)
+	in := []service.TimelineName{second.next(service.StreamNote).Timeline, second.next(service.StreamNote).Timeline}
+	slices.Sort(in)
+	if !slices.Equal(in, []service.TimelineName{service.TimelineHome, service.TimelineLocal}) {
+		t.Errorf("the note came in %v", in)
+	}
+	must(t, second.Follow(service.TimelineLocal))
 	f.server.AddNotes(misskeytest.FakeNote{By: "uma", Text: "for ali", OnlyFor: "ali"})
 	first.next(service.StreamNote)
 	second.nothing(service.StreamNote)
-	must(t, second.Follow(""))
+	must(t, second.Follow())
 	soon(t, "the local timeline is left", func() bool {
 		_, channels := f.server.Watched()
 		return slices.Equal(channels, []string{"homeTimeline", "main"})
