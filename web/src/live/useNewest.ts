@@ -11,6 +11,8 @@ export const pace = {
    * actual time is random, up to twice as much.
    */
   settle: 1_000,
+  /** After that time, a server surely has a note in its lists. */
+  lag: 5_000,
   /** The time before asking again after a failure. */
   retry: 15_000,
   /** How long the stream may take before the reader is offered to ask. */

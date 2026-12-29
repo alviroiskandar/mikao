@@ -1,4 +1,5 @@
 import { accountApi, forgetAccounts } from "../accounts";
+import { tell } from "../happened";
 import type {
   Account,
   StreamMessage,
@@ -181,6 +182,7 @@ export class Stream {
     socket.onmessage = ({ data }) => {
       this.hear();
       this.doubted = false;
+      tell({ what: "proved", at: performance.now() });
       this.tell(JSON.parse(data));
     };
     socket.onclose = ({ code }) => {
@@ -199,6 +201,7 @@ export class Stream {
   }
 
   private after(code: number) {
+    if (code === closed.loggedOut) tell({ what: "doubted" });
     if (code === closed.loggedOut && !this.doubted) {
       // After a change of the password in another tab, the browser gets a
       // new session a moment later. The drafts must survive that.

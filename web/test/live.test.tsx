@@ -335,7 +335,7 @@ test("other parts of a timeline get no new notes", async () => {
   expect(last().sent[0]?.timelines).toEqual([]);
 });
 
-test("a page that one comes back to stays until one asks for more", async () => {
+test("a page that one comes back to goes on getting new notes", async () => {
   answers[`${home}?since=n5`] = [pageOf([])];
   await show(timeline(["n5"]));
   await begin();
@@ -350,6 +350,9 @@ test("a page that one comes back to stays until one asks for more", async () => 
   expect(sockets).toHaveLength(1);
   expect(last().sent.at(-1)).toMatchObject({ timelines: ["local"] });
   answers[api] = [{ ...connection, id: alice.id, state: "active" }];
+  answers[`/api/v1/pages${base}/home`] = [timeline(["n6", "n5"])];
+  answers[`${home}?since=n6`] = [pageOf(["n7"])];
+  answers[`${home}?since=n7`] = [pageOf([])];
   await act(async () => {
     const popped = new Promise((done) =>
       addEventListener("popstate", done, { once: true }),
@@ -360,16 +363,12 @@ test("a page that one comes back to stays until one asks for more", async () => 
   });
   await wait(times.request);
   expect(document.querySelector("h1")?.textContent).toBe("Home");
-  expect(last().sent.at(-1)?.timelines).toEqual([]);
-  answers[`${home}?since=n5`] = [pageOf(["n6"])];
-  answers[`${home}?since=n6`] = [pageOf([])];
-  await click("Show newer notes");
-  await wait(times.request);
+  expect(shown()).toEqual(["n6", "n5"]);
   expect(last().sent.at(-1)?.timelines).toEqual(["home"]);
   await act(async () => last().tell({ type: "live", timeline: "home" }));
   await wait(2 * pace.settle);
-  await arrive("n7");
-  expect(shown()).toEqual(["n7", "n6", "n5"]);
+  await arrive("n8");
+  expect(shown()).toEqual(["n8", "n7", "n6", "n5"]);
 });
 
 test("changes of notes show, but not over one's own", async () => {

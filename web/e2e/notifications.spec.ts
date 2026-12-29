@@ -135,7 +135,7 @@ test("a tab in the background marks nothing", async ({
   expect(problems).toEqual([]);
 });
 
-test("going back marks nothing", async ({
+test("going back shows new ones, which have to be seen", async ({
   page,
   misskeys: [server],
   problems,
@@ -161,10 +161,6 @@ test("going back marks nothing", async ({
   await expect(page.locator(".thread-note")).toContainText("my note");
   await follow(account, "vic");
   await page.goBack();
-  await expect(items(page)).toHaveCount(1);
-  await page.waitForTimeout(aMoment);
-  expect(await unread(account)).toBe(1);
-  await page.getByRole("link", { name: "Look for new ones" }).click();
   await expect(items(page)).toHaveCount(2);
   await expect.poll(() => unread(account)).toBe(0);
   expect(problems).toEqual([]);

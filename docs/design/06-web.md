@@ -96,23 +96,59 @@ A component starts afresh on every page that is visited, also if the page
 before had the same one. It keeps its state while the page is only
 reloaded, as after a change.
 
-### Going back
+### Going back, and there again
 
-The place on the page is restored on every page. It goes by the first
-element with `data-anchor` on the screen, since the height of what comes
-before may have changed.
+Pages of accounts stay in the memory of the document
+([decision](decisions/2026-12-29-pages-in-memory.md)). One that was shown
+before shows at once, by a link as well as by going back, at the place where
+the reader left it. While it does, it is asked for again and goes on with the
+answer. `PageCache` in `web/src/cache.ts` keeps them, and `useNavigation` in
+`web/src/navigation.ts` shows them.
 
-A page of an account can also keep state, with `useKept` in place of
-`useState`. When the reader comes back to it, the component starts with
-that state and with the data it had then. The state belongs to the entry
-of the history, so following a link to the same page begins anew.
+- **Which**: timelines, threads, profiles and their lists, follow requests and
+  scheduled posts. Not the composer, and nothing without an account: settings and
+  the administration ask no server, and mostly have what the reader is about to
+  change. At most 20 pages, for 3 hours. The key is the id of the
+  connection with the path and query, so several places in the history that
+  lead to one page share it. Each entry of the history also has its place on
+  the page, for pages that are not kept.
+- **What**: the data of the page and what its components keep with `useKept` in
+  place of `useState`. Not what surrounds it, such as the list of accounts,
+  which is always as it was heard last.
+- **Who may see it**: it shows at once only if the browser still names the same
+  reader, which every logout and login in any tab changes, and mikao has proved
+  the session within 75 seconds. An answer with a page proves it, the numbers of
+  unread notifications do once a minute, and so does everything that a stream
+  sends. Otherwise `GET /api/v1/accounts/<user>@<host>` is asked first. In any
+  case it is asked while the page shows, which is quick, as it is only a query of
+  the database. If the answer is no, the page is taken away and everything is
+  forgotten. If there is none, it is asked for again every 10 seconds.
+- **Failures**: if the server is down or limits calls, or mikao cannot be reached,
+  the page stays. If the server says that there is nothing to show, for example as
+  a note was deleted, the page says that instead.
+- **Changes**: `send` and `sendAs` tell of everything that is changed
+  (`web/src/happened.ts`), and a table in `cache.ts` says which pages that makes
+  wrong. They are forgotten. An operation that is not in the table makes all pages
+  of the account wrong, so a new one needs an entry only if it changes less. An
+  answer that was asked for before a change does not count, and is asked for again.
 
-It is kept in the memory of the document, for ten pages
-([decision](decisions/2026-12-28-going-back.md)). Before such a page is
-shown, `GET /api/v1/accounts/<user>@<host>` has to confirm that the
-session and the connection are still good. Otherwise the page is loaded
-as usual. Nothing of this is stored in the browser, and a document that
-it had put aside is loaded again.
+A list goes on with the answer (`goesOn` of `useLoaded`) instead of beginning
+again: its beginning becomes what the server has now, and the parts that were
+loaded after it stay. New notes go above what one reads, or to the top of the
+screen if that is where one was. If the answer does not reach the list, as after
+hours, it takes its place at the top; further down, the list catches up like after
+any gap ("Live updates"). `useOldNotes` knows of which notes nothing new was
+heard, and asks for the part of the list with those that come onto the screen.
+
+A click on a link to the page that shows leads to its top. Links with `anew`, such
+as "Go to the newest", show a page as if it had never been there.
+
+The place on the page is restored on every page. It goes by the first element
+with `data-anchor` on the screen, or the next one that is still there, since the
+height of what comes before may have changed.
+
+Nothing of this is stored in the browser, and a document that it had put aside is
+loaded again.
 
 They use classes instead of `style`. The content security policy blocks
 style attributes in documents, and React does not repeat them when it
@@ -465,13 +501,11 @@ there is no gap, and nothing shows twice.
   or above, no more are added, as after too large a gap. So it is with more
   than 200 notifications.
 - Only where new notes do not come by themselves is there a button to ask for
-  them: on other parts than the newest, after going back, for accounts without
-  a stream, after a gap, and if the stream takes longer than five seconds.
+  them: on other parts than the newest, for accounts without a stream,
+  after a gap, and if the stream takes longer than five seconds.
   Another one, which is always on the newest part, loads the page again.
 - A late note from another server takes its place among the others.
 - Only the newest part of a timeline and of notifications gets new ones.
-  Pages that the document has kept for going back do not, until one asks
-  for newer notes there.
 - Threads and profiles get changes of their notes but no new ones.
 - The reader's own reactions and votes show at once. For two seconds after
   one, what the stream says of the note is ignored, as it may be older.

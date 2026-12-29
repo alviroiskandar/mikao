@@ -213,7 +213,7 @@ export function Notifications({ data }: { data: Data }) {
       </PageHead>
       <div className="pager">
         {!first && (
-          <Link className="button" href={href}>
+          <Link className="button" href={href} anew>
             <ArrowUp />
             Go to the newest
           </Link>

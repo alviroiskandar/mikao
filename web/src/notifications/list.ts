@@ -1,3 +1,4 @@
+import { isAfter } from "../ids";
 import type {
   Notification,
   NotificationPage,
@@ -28,17 +29,6 @@ export const listOf = (data: Notifications): NotificationList => ({
   // If the number is not known, there may be some.
   unread: data.first && data.notifications.unread !== 0,
 });
-
-/**
- * Whether a notification arrived after another one. The ids of Misskey are in
- * the order of the alphabet. Those of Mastodon are numbers, which get longer.
- */
-function isAfter(id: string, other: string): boolean {
-  const areNumbers = /^\d+$/.test(id) && /^\d+$/.test(other);
-  return areNumbers && id.length !== other.length
-    ? id.length > other.length
-    : id > other;
-}
 
 /**
  * Adds all that followed the one asked for, which list.newest was. Others

@@ -8,8 +8,11 @@ import {
 import type { Reader } from "./pagedata.gen";
 
 export interface Navigation {
-  /** Shows another page in place. */
-  navigate: (href: string) => void;
+  /**
+   * Shows another page in place. One that was shown before is as the reader
+   * left it, unless they want it anew.
+   */
+  navigate: (href: string, options?: { anew?: boolean }) => void;
   /** Gets the data of the page that is shown again. */
   reload: () => void;
   /** Loads a document, as opposed to changing the page in place. */
@@ -36,12 +39,20 @@ interface LinkProps extends ComponentProps<"a"> {
    * there without the script, or to open it in a tab.
    */
   follow?: (href: string) => void;
+  /** Whether the page begins anew, also if it was shown before. */
+  anew?: boolean;
 }
 
 /** A link to another page of mikao, followed without a document load. */
-export function Link({ href, onClick, follow, ...props }: LinkProps) {
+export function Link({
+  href,
+  onClick,
+  follow,
+  anew = false,
+  ...props
+}: LinkProps) {
   const { navigate } = useNavigate();
-  const go = follow ?? navigate;
+  const go = follow ?? ((to: string) => navigate(to, { anew }));
 
   function click(event: MouseEvent<HTMLAnchorElement>) {
     onClick?.(event);

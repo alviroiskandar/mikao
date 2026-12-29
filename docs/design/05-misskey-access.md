@@ -352,7 +352,7 @@ minutes, and none of the 300 that name a place in a list.
 | a thread                              | 2, or 3 if the note is a reply |
 | the replies to its replies            | 1 for each of up to 5 replies that have any |
 | more replies                          | 1                             |
-| going back to a page                  | 0                             |
+| going to a page that was shown before | the same as for that page; 1 more for each part of a list further down that one looks at |
 | a profile with notes                  | 2, or 1 if the profile is cached; 1 more if the user has moved |
 | more notes of a user                  | as for a timeline             |
 | followers, or followed users          | the same as for a profile     |

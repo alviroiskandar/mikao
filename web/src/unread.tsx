@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 import { ApiError, send } from "./api";
+import { tell } from "./happened";
 import type { Stream } from "./live/stream";
 import type { Account, UnreadCounts, View } from "./pagedata.gen";
 
@@ -62,7 +63,9 @@ export function useUnreadCounts(
   // What a stream tells replaces an old number at once. Without one, it would
   // stay for a minute.
   const withoutStream = useRef<string[]>([]);
+  const all = useRef<string[]>([]);
   useEffect(() => {
+    all.current = accounts.map(({ id }) => id);
     withoutStream.current = accounts
       .filter(({ can }) => !can.live)
       .map(({ id }) => id);
@@ -93,6 +96,10 @@ export function useUnreadCounts(
           "GET",
           "/me/unread-notifications",
         );
+        // Somebody else would have other accounts.
+        if (answer.accounts.some(({ id }) => all.current.includes(id))) {
+          tell({ what: "proved", at: now });
+        }
         if (ended) return;
         const wasReported = (id: string) => {
           const age = withoutStream.current.includes(id) ? keptByMikao : 0;

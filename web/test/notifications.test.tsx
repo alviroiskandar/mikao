@@ -14,7 +14,7 @@ import type {
   View,
 } from "../src/pagedata.gen";
 import { checkConnection } from "./connection";
-import { accounts, bobOf, connection, reader } from "./pages";
+import { accounts, bobOf, reader } from "./pages";
 
 const alice = accounts[0] as Account;
 const base = "/a/alice@misskey.example";
@@ -257,16 +257,18 @@ test("newer ones show, and have to be seen too", async () => {
   expect(asked).toHaveLength(3);
 });
 
-test("going back marks nothing, until the page is loaded again", async () => {
+test("going back loads them again, and they have to be seen", async () => {
   await open(view(pageOf(["m1"], { unread: 1 })));
   answers[`/api/v1/pages${base}/home`] = json(home);
-  answers[api] = json(connection);
   // It leaves before they count as seen.
   await act(async () =>
     document.querySelector<HTMLElement>(`nav a[href="${base}/home"]`)?.click(),
   );
   await wait(60_000);
   expect(document.querySelector("h1")?.textContent).toBe("Home");
+  answers[`/api/v1/pages${page}`] = json(
+    view(pageOf(["m2", "m1"], { unread: 2 })),
+  );
   await act(async () => {
     const popped = new Promise((done) =>
       addEventListener("popstate", done, { once: true }),
@@ -275,16 +277,8 @@ test("going back marks nothing, until the page is loaded again", async () => {
     await vi.advanceTimersByTimeAsync(100);
     await popped;
   });
-  await wait(60_000);
-  expect(shown()).toEqual(["m1"]);
-  expect(asked).not.toContain(seen("m1"));
-
-  // The reader can say so, and a new load counts.
-  expect(find("Mark as read")).toBeDefined();
-  answers[`/api/v1/pages${page}`] = json(
-    view(pageOf(["m2", "m1"], { unread: 2 })),
-  );
-  await click("Look for new ones");
+  expect(shown()).toEqual(["m2", "m1"]);
+  expect(asked).not.toContain(seen("m2"));
   await wait(seenAfter);
   expect(asked.at(-1)).toBe(seen("m2"));
 });
@@ -350,6 +344,7 @@ const unread = (
 
 test("unread ones show for each account, and are asked for once a minute", async () => {
   answers[counts] = unread(2, 120);
+  history.replaceState(null, "", `${base}/home`);
   await open(home, true);
   // The others in the header, the other in the list, this one below.
   expect(marks()).toEqual(["99+", "2", "99+", "2"]);

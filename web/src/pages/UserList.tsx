@@ -32,7 +32,7 @@ export function UserList({ data }: { data: Data }) {
       <UserNavigation profile={profile} shown={name} />
       {!first && (
         <p>
-          <Link className="button" href={`${page}/${name}`}>
+          <Link className="button" href={`${page}/${name}`} anew>
             <ArrowUp />
             Go to the latest
           </Link>

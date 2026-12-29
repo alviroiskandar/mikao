@@ -77,6 +77,13 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (url: string) => asked(url));
   vi.stubGlobal("scrollTo", vi.fn());
   vi.stubGlobal("scrollBy", vi.fn());
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
   history.replaceState(null, "", `${base}/home`);
   document.body.innerHTML = '<div id="root"></div>';
   answers = {};
@@ -173,7 +180,7 @@ test("a failure is told beside the link, and the notes stay", async () => {
   expect(leave).toHaveBeenCalledWith(location.href);
 });
 
-test("after going back, the timeline is as it was, without asking the server", async () => {
+test("after going back, the timeline has what was loaded, and what is new", async () => {
   await open(timeline(pageOf(["n5", "n4"], "n4")));
   answers[`${api}/timelines/home?until=n4`] = json(pageOf(["n3"], "n3"));
   await click("Show older notes");
@@ -182,44 +189,23 @@ test("after going back, the timeline is as it was, without asking the server", a
 
   asked.mockClear();
   answers[api] = json(connection);
+  answers[`/api/v1/pages${base}/home`] = json(
+    timeline(pageOf(["n6", "n5", "n4"], "n4")),
+  );
   await goBack();
-  expect(asked.mock.calls).toEqual([[api]]);
-  expect(shown()).toEqual(["n5", "n4", "n3"]);
+  expect(asked.mock.calls).toEqual([[api], [`/api/v1/pages${base}/home`]]);
+  expect(shown()).toEqual(["n6", "n5", "n4", "n3"]);
   expect(document.title).toContain("Home");
 
-  // It is gone when one goes there by a link.
+  // It begins anew if one asks for that.
   answers[`/api/v1/pages${base}/home`] = json(timeline(pageOf(["n9"])));
-  await click("Home");
-  expect(shown()).toEqual(["n9"]);
-  // But the earlier entry of the history still has it.
-  await goBack();
-  expect(shown()).toEqual(["n5", "n4", "n3"]);
-});
-
-test.each([
-  ["it was disabled", { ...connection, state: "disabled" }, 200],
-  ["another user has connected it", { ...connection, id: "7" }, 200],
-  ["it is gone", { error: { code: "not_found", message: "Gone." } }, 404],
-])("nothing kept shows for an account if %s", async (_, answer, status) => {
-  await open(timeline(pageOf(["n5"])));
-  await visitNote("n5");
-  answers[api] = json(answer, status);
-  answers[`/api/v1/pages${base}/home`] = json(timeline(pageOf(["n9"])));
-  await goBack();
+  await click("Look for notes");
   expect(shown()).toEqual(["n9"]);
 });
 
-test("nothing kept shows after the session has ended", async () => {
+test("nothing kept is written down", async () => {
   await open(timeline(pageOf(["n5"])));
   await visitNote("n5");
-  const error = { code: "not_logged_in", message: "You are not logged in." };
-  answers[api] = json({ error }, 401);
-  await goBack();
-  expect(leave).toHaveBeenCalledWith(
-    new URL(`${base}/home`, location.href).href,
-  );
-  expect(shown()).toEqual(["r1", "n5"]);
-  // Not even where the browser could keep it for longer.
   expect(
     JSON.stringify([{ ...localStorage }, { ...sessionStorage }]),
   ).not.toContain("n5");

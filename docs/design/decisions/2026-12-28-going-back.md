@@ -1,5 +1,8 @@
 # 2026-12-28: pages are kept in the memory of the document
 
+Replaced by [pages stay in memory, and catch up by
+themselves](2026-12-29-pages-in-memory.md).
+
 Going back to a timeline shows it as the reader left it. The script keeps
 the last ten pages of accounts in memory, each with its entry of the
 history, and shows one again once mikao has confirmed that the session

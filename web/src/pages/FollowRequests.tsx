@@ -15,9 +15,13 @@ import { UserItem } from "../users/UserItem";
 
 export function FollowRequests({ data: { requests, first } }: { data: Data }) {
   const base = useContext(AccountPath);
-  const { list, load } = usePaged(requests, "/follow-requests");
   // Those who were answered stay, so that nothing moves under the pointer.
   const [answers, setAnswers] = useKept<Record<string, Answer>>("answers", {});
+  const { list, load } = usePaged(
+    requests,
+    "/follow-requests",
+    Object.keys(answers).length > 0,
+  );
   const { current } = useAccounts();
   const { report } = useUnread();
   function answered(id: string, answer: Answer) {
@@ -38,7 +42,7 @@ export function FollowRequests({ data: { requests, first } }: { data: Data }) {
       <h1>Follow requests</h1>
       {!first && (
         <p>
-          <Link className="button" href={`${base}/follow-requests`}>
+          <Link className="button" href={`${base}/follow-requests`} anew>
             <ArrowUp />
             Go to the latest
           </Link>
