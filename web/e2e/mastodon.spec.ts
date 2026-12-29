@@ -34,13 +34,17 @@ const addresses = await Promise.all(
 
 test.use({
   origin: "",
-  misskeyHosts: instances.map(({ url }) => new URL(url).host),
+  // Streams can be on a host of their own; deploy/mastodon/compose.yaml.
+  misskeyHosts: instances.flatMap(({ name, url }) => {
+    const { host, port } = new URL(url);
+    return [host, `streaming-${name}.localhost:${port}`];
+  }),
   launchOptions: { args: [`--host-resolver-rules=${addresses.join()}`] },
   // The certificates are of the instances' own authority.
   ignoreHTTPSErrors: true,
   actionTimeout: 15_000,
 });
-test.setTimeout(120_000);
+test.setTimeout(240_000);
 
 const password = "correct horse battery staple";
 const back = "/settings/connections/miauth";
@@ -180,6 +184,7 @@ for (const instance of instances) {
       await writeNew(page, address, mark);
       await answer(page, address, theirs, mark);
       await later(page, address, mark);
+      await hear(page, address, instance, mark);
     } finally {
       await act(page, instance, "dave", "DELETE", `/api/v1/statuses/${theirs}`);
     }
@@ -211,7 +216,14 @@ for (const instance of instances) {
     await context.clearCookies({ domain: hostname });
     await page.goto("/settings/connections");
     await connectThere(page, instance, "dave");
+    await arrange(page, "a:0:local", "b:1:local");
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await page.goto("/columns");
+    for (const id of ["a", "b"]) {
+      await expect(column(page, id)).toContainText("appear by themselves");
+    }
 
+    // It comes to both columns by itself, each through its own stream.
     const text = `For two columns ${Date.now()}`;
     const { id } = await act<{ id: string }>(
       page,
@@ -222,9 +234,6 @@ for (const instance of instances) {
       { status: text, visibility: "public" },
     );
     try {
-      await arrange(page, "a:0:local", "b:1:local");
-      await page.setViewportSize({ width: 1000, height: 800 });
-      await page.goto("/columns");
       const postIn = (id: string) =>
         column(page, id).locator("[data-anchor]").filter({ hasText: text });
       await expect(postIn("a")).toBeVisible();
@@ -350,6 +359,49 @@ async function answer(page: Page, address: string, id: string, mark: string) {
   await expect(main).toContainText(`Posted as ${address}.`);
   await page.reload();
   await expect(main).toContainText(`@dave All of them ${mark}`);
+}
+
+/** What others do shows on pages that are open. */
+async function hear(
+  page: Page,
+  address: string,
+  instance: Instance,
+  mark: string,
+) {
+  const main = page.getByRole("main");
+  const say = (who: string, status: string) =>
+    act<{ id: string }>(page, instance, who, "POST", "/api/v1/statuses", {
+      status,
+      visibility: "public",
+    });
+  await page.goto(`/a/${address}/home`);
+  await expect(main.locator(".live")).toContainText("New posts appear");
+  const mine = await say("carol", `By another program ${mark}`);
+  await expect(main).toContainText(`By another program ${mark}`);
+  await act(page, instance, "carol", "PUT", `/api/v1/statuses/${mine.id}`, {
+    status: `Changed there ${mark}`,
+  });
+  // The server tells at once, but not of a post that is not in the timeline yet
+  // which it still puts together. mikao looks once a minute.
+  const looked = { timeout: 75_000 };
+  await expect(main).toContainText(`Changed there ${mark}`, looked);
+  await act(page, instance, "carol", "DELETE", `/api/v1/statuses/${mine.id}`);
+  await expect(main).not.toContainText(`Changed there ${mark}`, looked);
+
+  await page
+    .getByRole("navigation", { name: "This account" })
+    .getByRole("link", { name: /^Notifications/ })
+    .click();
+  await expect(main.locator(".live")).toBeVisible();
+  const theirs = await say("dave", `@carol are you there? ${mark}`);
+  await expect(main).toContainText(`are you there? ${mark}`);
+  await act(page, instance, "dave", "DELETE", `/api/v1/statuses/${theirs.id}`);
+
+  await page.goto(`/a/${address}/local`);
+  await expect(main.locator(".live")).toBeVisible();
+  const local = await say("dave", `Hello, everybody ${mark}`);
+  await expect(main).toContainText(`Hello, everybody ${mark}`);
+  await act(page, instance, "dave", "DELETE", `/api/v1/statuses/${local.id}`);
 }
 
 async function later(page: Page, address: string, mark: string) {
