@@ -85,13 +85,13 @@ $`
 func TestEveryNotificationHasWords(t *testing.T) {
 	seen := []string{}
 	for _, kind := range misskey.NotificationTypes {
-		text := happened(api.Notification{Type: api.NotificationType(kind), MisskeyType: string(kind)})
+		text := (&noteText{}).happened(api.Notification{Type: api.NotificationType(kind), MisskeyType: string(kind)})
 		if strings.Contains(text, "does not know") || slices.Contains(seen, text) {
 			t.Errorf("%s: %q", kind, text)
 		}
 		seen = append(seen, text)
 	}
-	if text := happened(api.Notification{Type: api.NotificationOther, MisskeyType: "x"}); !strings.HasSuffix(text, "about: x") {
+	if text := (&noteText{}).happened(api.Notification{Type: api.NotificationOther, MisskeyType: "x"}); !strings.HasSuffix(text, "about: x") {
 		t.Errorf("got %q", text)
 	}
 }

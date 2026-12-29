@@ -20,7 +20,7 @@ const NotificationOther NotificationType = "other"
 // Values returns the types as text, for the TypeScript of the pages.
 func (NotificationType) Values() []string {
 	var values []string
-	for _, t := range misskey.NotificationTypes {
+	for _, t := range slices.Concat(misskey.NotificationTypes, misskey.ExtraNotificationTypes) {
 		values = append(values, string(t))
 	}
 	return append(values, string(NotificationOther))
@@ -33,7 +33,7 @@ type Notification struct {
 	ID        string           `json:"id"`
 	CreatedAt time.Time        `json:"createdAt"`
 	Type      NotificationType `json:"type"`
-	// MisskeyType is what Misskey calls the type.
+	// MisskeyType is what the server calls the type.
 	MisskeyType string `json:"misskeyType"`
 	// By has who caused it, the newest first. It is empty if that is nobody
 	// or unknown.
@@ -48,6 +48,9 @@ type Notification struct {
 	Subject string `json:"subject"`
 	// Text is what an app says, or somebody who accepted a follow request.
 	Text string `json:"text"`
+	// URL is a page of the account's server with more about it. Misskey has
+	// none.
+	URL string `json:"url,omitzero"`
 }
 
 // NotificationUser is a user who caused a notification.
@@ -75,6 +78,24 @@ type NotificationPage struct {
 	// FollowRequests is whether somebody waits for an answer to a request to
 	// follow the account. It is null whenever Unread is.
 	FollowRequests *bool `json:"followRequests"`
+	// HeldBack is only on the first page, and only for servers that hold some
+	// back.
+	HeldBack *HeldBack `json:"heldBack,omitzero"`
+}
+
+// HeldBack are notifications that the server keeps apart, by the settings of
+// the account, until its user decides about those who caused them. They are
+// neither in lists nor counted as unread.
+type HeldBack struct {
+	// Users is how many caused them, and Notifications how many there are.
+	// Both are null if the server did not say.
+	Users         *int `json:"users"`
+	Notifications *int `json:"notifications"`
+	// Others means that the account has the server hold back other kinds as
+	// well, such as follows and favourites, of which it never says how many.
+	Others bool `json:"others"`
+	// URL is the page of the server that shows them.
+	URL string `json:"url"`
 }
 
 // ReadMark is the answer to the wish to mark notifications as read.
@@ -113,7 +134,13 @@ func NewNotification(g service.NotificationGroup) Notification {
 		By: []NotificationUser{}, Text: cmp.Or(n.Message, n.Body),
 		Subject: cmp.Or(n.Role.Name, n.Invitation.Room.Name, n.Achievement, n.ExportedEntity, n.Header),
 	}
-	if !slices.Contains(misskey.NotificationTypes, n.Type) {
+	known := slices.Contains(misskey.NotificationTypes, n.Type)
+	if n.Extra != nil {
+		known = known || slices.Contains(misskey.ExtraNotificationTypes, n.Type)
+		result.MisskeyType, result.URL = cmp.Or(n.Extra.Name, result.MisskeyType), n.Extra.URL
+		result.Subject, result.Text = cmp.Or(n.Extra.Subject, result.Subject), cmp.Or(n.Extra.Text, result.Text)
+	}
+	if !known {
 		result.Type = NotificationOther
 	}
 	var emojis map[string]string
@@ -144,6 +171,9 @@ func NewNotificationPage(page service.NotificationPage) NotificationPage {
 		Items: make([]Notification, 0, len(page.Groups)),
 		Next:  optional(page.Older), Newest: optional(page.Newest), Unread: page.Unread,
 		FollowRequests: page.FollowRequests,
+	}
+	if held := page.HeldBack; held != nil {
+		result.HeldBack = &HeldBack{held.Users, held.Notifications, held.Others, held.URL}
 	}
 	for _, g := range page.Groups {
 		result.Items = append(result.Items, NewNotification(g))

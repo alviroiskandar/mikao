@@ -38,16 +38,18 @@ export const everything: Abilities = {
   write: true,
   follow: true,
   notifications: true,
+  followsMoved: true,
   live: true,
   homeEnds: false,
   words: "notes",
 };
 /** And with one on a Mastodon server. */
-export const onlyReading: Abilities = {
+export const noWriting: Abilities = {
   timelines: ["home", "local", "global"],
   write: false,
-  follow: false,
-  notifications: false,
+  follow: true,
+  notifications: true,
+  followsMoved: false,
   live: false,
   homeEnds: true,
   words: "posts",
@@ -61,6 +63,7 @@ export const accounts: Account[] = [
     state: "active",
     scheduledProblems: 0,
     can: everything,
+    lacks: [],
   },
   {
     id: "2",
@@ -70,6 +73,7 @@ export const accounts: Account[] = [
     state: "invalid",
     scheduledProblems: 2,
     can: everything,
+    lacks: [],
   },
 ];
 /** What Misskey allows in a note, but for what each server says itself. */
@@ -222,6 +226,22 @@ const everyType: Record<NotificationType, Notification> = {
   createToken: notification("createToken"),
   app: notification("app", { subject: "Backup", text: "It is done." }),
   test: notification("test"),
+  edited: notification("edited", about),
+  quotedEdited: notification("quotedEdited", about),
+  followsLost: notification("followsLost", {
+    subject: "bad.example",
+    url: "https://social.example/severed_relationships",
+  }),
+  moderationWarning: notification("moderationWarning", {
+    subject: "silence",
+    text: "Stop <b>",
+    url: "https://social.example/disputes/strikes/1",
+  }),
+  yearInReview: notification("yearInReview"),
+  userSignedUp: notification("userSignedUp", { by }),
+  userReported: notification("userReported", { by, text: "Spam" }),
+  collected: notification("collected", { by, subject: "Friends" }),
+  collectionEdited: notification("collectionEdited", { by, subject: "" }),
   other: notification("other", { misskeyType: "inventedTomorrow" }),
 };
 
@@ -445,6 +465,18 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
             state: "disabled",
             disabledBy: "administrator",
           },
+          {
+            ...connection,
+            id: "5",
+            account: "alice@social.example",
+            host: "social.example",
+            software: "mastodon",
+            permissions: {
+              granted: ["read:account"],
+              missing: ["read:notifications", "write:following"],
+              unknown: [],
+            },
+          },
         ],
         next: "4",
         open: false,
@@ -642,6 +674,12 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
           newest: "m-note",
           unread: 3,
           followRequests: false,
+          heldBack: {
+            users: 2,
+            notifications: 5,
+            others: true,
+            url: "https://social.example/notifications/requests",
+          },
         },
         first: true,
       },
@@ -772,6 +810,7 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
       { code: "server_unavailable", message: "It is down.", retryAt: null },
       { code: "not_found_on_server", message: "It is gone.", retryAt: null },
       { code: "permission_missing", message: "It is not.", retryAt: null },
+      { code: "approval_needed", message: "Ask again.", retryAt: null },
       {
         code: "rate_limited",
         message: "Not so often.",

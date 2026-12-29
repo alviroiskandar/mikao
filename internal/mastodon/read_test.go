@@ -40,6 +40,10 @@ func TestReadRequests(t *testing.T) {
 		{"/api/v1/accounts/7/statuses?max_id=9&limit=3", list, func() error { return one(client.AccountStatuses(ctx, "7", true, p)) }},
 		{"/api/v1/accounts/7/statuses?exclude_replies=true", list, func() error { return one(client.AccountStatuses(ctx, "7", false, Paging{})) }},
 		{"/api/v1/accounts/7/followers?max_id=9&limit=3", list, func() error { return one(client.Followers(ctx, "7", "9", 3)) }},
+		{"/api/v1/follow_requests?max_id=9&limit=3", list, func() error { return one(client.FollowRequests(ctx, "9", 3)) }},
+		{"/api/v1/notifications/unread_count", `{"count":0}`, func() error { return one(client.UnreadNotifications(ctx)) }},
+		{"/api/v2/notifications/policy", `{"summary":{}}`, func() error { return one(client.HeldBack(ctx)) }},
+		{"/api/v1/markers?timeline[]=notifications", `{}`, func() error { return one(client.NotificationMarker(ctx)) }},
 		{"/api/v1/accounts/7/following", list, func() error { return one(client.Following(ctx, "7", "", 0)) }},
 	} {
 		body = c.body
@@ -75,7 +79,11 @@ func TestNothingIsSentForWhatIsNoID(t *testing.T) {
 		_, account := client.Account(ctx, id)
 		_, posts := client.AccountStatuses(ctx, id, true, Paging{})
 		_, followers := client.Followers(ctx, id, "", 0)
-		for _, err := range []error{status, thread, account, posts, followers} {
+		changes := []error{
+			client.Follow(ctx, id), client.Unfollow(ctx, id), client.AuthorizeFollowRequest(ctx, id), client.RejectFollowRequest(ctx, id),
+			client.SetNotificationMarker(ctx, id),
+		}
+		for _, err := range append(changes, status, thread, account, posts, followers) {
 			checkError(t, err, ErrNotFound)
 		}
 	}

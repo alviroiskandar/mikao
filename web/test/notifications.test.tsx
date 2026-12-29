@@ -380,6 +380,40 @@ test("unread ones show for each account, and are asked for once a minute", async
   expect(asked.filter((url) => url === counts)).toHaveLength(3);
 });
 
+test("without a stream, an old answer does not replace what the page knows", async () => {
+  const still = { ...alice, can: { ...alice.can, live: false } };
+  const newer = view(pageOf(["m1"], { unread: 3 }));
+  // mikao has kept this from before somebody asked to follow the account.
+  answers[counts] = unread(0, 0);
+  onScreen = false;
+  await open(
+    {
+      ...newer,
+      account: still,
+      accounts: [still],
+      page: {
+        name: "notifications",
+        data: {
+          notifications: {
+            ...pageOf(["m1"], { unread: 3 }),
+            followRequests: true,
+          },
+          first: true,
+        },
+      },
+    },
+    true,
+  );
+  expect(asked).toEqual([counts]);
+  expect(marks()).toEqual(["3", "3"]);
+  const link = `a[href="${base}/follow-requests"]`;
+  expect(document.querySelector(link)).not.toBeNull();
+  // The next one is newer.
+  await wait(65_000);
+  expect(marks()).toEqual([]);
+  expect(document.querySelector(link)).toBeNull();
+});
+
 test("a number that was asked for before the mark does not come back", async () => {
   let answer = (_: Response) => {};
   const late = new Promise<Response>((done) => {

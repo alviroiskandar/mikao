@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -88,7 +89,7 @@ func TestAccountOnMastodon(t *testing.T) {
 
 	out, errOut := approving(t, exitOK, approve, "account", "add", server.URL, "--owner", "alice", "--json")
 	seen.WriteString(out + errOut)
-	if !strings.Contains(errOut, "can only read so far.\n") {
+	if !strings.Contains(errOut, "not post so far.") {
 		t.Errorf("got %q", errOut)
 	}
 	made := decode[api.Connection](t, out)
@@ -241,17 +242,108 @@ Replies:
 	server.Calls()
 	for _, args := range [][]string{
 		{"note", "post", "x"}, {"note", "reply", first, "x"}, {"note", "quote", first, "x"}, {"note", "renote", first}, {"note", "delete", first, "--yes"},
-		{"note", "react", first, "\u2764"}, {"note", "unreact", first}, {"note", "vote", first, "1"}, {"follow", "bob"}, {"unfollow", "bob", "--yes"},
-		{"follow-requests", "list"}, {"follow-requests", "accept", "bob"}, {"follow-requests", "reject", "bob"},
-		{"notifications"}, {"notifications", "mark-read"}, {"notifications", "--follow"},
+		{"note", "react", first, "\u2764"}, {"note", "unreact", first}, {"note", "vote", first, "1"},
+		{"notifications", "--follow"},
 		{"schedule", "list"}, {"schedule", "post", "x", "--at", time.Now().Add(time.Hour).Format(time.RFC3339)},
 	} {
 		out, errOut := c.run(exitRefused, "x", append(args, "--account", account)...)
-		if out != "" || !strings.Contains(errOut, "mikao can only read with accounts on this server so far") {
+		if out != "" || !strings.Contains(errOut, "mikao cannot do this yet with accounts on this server") {
 			t.Errorf("%q: got %q and %q", args, out, errOut)
 		}
 	}
 	if calls := server.Calls(); len(calls) > 0 {
 		t.Errorf("the server was asked %v", calls)
 	}
+}
+
+// Notifications, following and requests to follow.
+func TestFollowingOnMastodon(t *testing.T) {
+	c := newCLI(t)
+	server := mastodontest.NewFake(t)
+	t.Setenv("MIKAO_DEV_MISSKEY_HOSTS", server.Host)
+	c.add("alice", authz.User)
+	server.SetAccount("ali", mastodontest.FakeAccount{ID: "1", Username: "ali"})
+	approve := func(page string) string { return server.Approve(t, "ali", page).Get("code") }
+	account := "ali@" + server.Host
+	approving(t, exitOK, approve, "account", "add", server.URL, "--owner", "alice")
+	run := func(code int, args ...string) (out, errOut string) {
+		t.Helper()
+		return c.run(code, "", append(args, "--account", account)...)
+	}
+	want := func(what, got string, parts ...string) {
+		t.Helper()
+		for _, part := range parts {
+			if !strings.Contains(got, part) {
+				t.Errorf("%s: %q is missing in\n%s", what, part, got)
+			}
+		}
+	}
+
+	server.AddUsers(
+		mastodontest.FakeUser{Acct: "bob", More: map[string]any{"locked": true}},
+		mastodontest.FakeUser{Acct: "eve@bad.example", Relation: map[string]any{"domain_blocking": true}},
+	)
+	post := server.AddStatuses(mastodontest.FakeStatus{By: "ali", HTML: "<p>mine</p>"})[0]
+	ids := server.Notify(
+		mastodontest.FakeNotification{Type: "moderation_warning", By: "ali", More: map[string]any{
+			"moderation_warning": map[string]any{"id": "3", "action": "mark_statuses_as_sensitive", "text": "Stop\x1b[2J"}}},
+		mastodontest.FakeNotification{Type: "status", By: "bob"},
+		mastodontest.FakeNotification{Type: "reblog", By: "bob", Status: post},
+		mastodontest.FakeNotification{Type: "favourite", By: "bob", Status: post},
+	)
+	server.HoldBack(1, 3)
+	out, errOut := run(exitOK, "notifications")
+	want("notifications", out, "@bob favourited a post\n", "@bob boosted a post\n", "@bob posted\n", "ID: "+ids[3]+"\n", "mine",
+		"warned the account: mark statuses as sensitive\n", "Stop\\u001b[2J", "/disputes/strikes/3\n")
+	want("beside them", errOut, "Unread: 4\n", "not listed: 3, from 1 users", server.URL+"/notifications/requests")
+	run(exitRefused, "notifications", "mark-read", "--seen", ids[2])
+	run(exitOK, "notifications", "mark-read", "--seen", ids[3])
+	out, _ = run(exitOK, "notifications", "--json")
+	if page := decode[api.NotificationPage](t, out); *page.Unread != 0 || *page.HeldBack.Users != 1 || page.Items[1].MisskeyType != "reblog" {
+		t.Errorf("got %s", out)
+	}
+	server.HoldBackOthers()
+	_, errOut = run(exitOK, "notifications")
+	want("other kinds", errOut, "from 1 users", "also holds back other kinds")
+	server.Fail("/api/v2/notifications/policy", 500)
+	_, errOut = run(exitOK, "notifications")
+	want("nobody knows what is held back", errOut, "did not say whether it holds some back")
+
+	out, _ = run(exitOK, "follow", "bob")
+	want("follow", out, "has asked to follow bob, who has not answered yet")
+	out, _ = run(exitOK, "unfollow", "bob", "--yes")
+	want("unfollow", out, "does not follow bob.")
+	_, errOut = run(exitRefused, "follow", "eve@bad.example")
+	want("a blocked server", errOut, "blocks the server of the user")
+	out, _ = run(exitOK, "profile", "show", "eve@bad.example")
+	want("the profile", out, "on a server that the account blocks")
+	server.AskToFollow("bob")
+	out, _ = run(exitOK, "follow-requests", "list")
+	want("requests", out, "@bob")
+	run(exitOK, "follow-requests", "accept", "bob")
+	run(exitNotFound, "follow-requests", "reject", "bob")
+
+	// A connection of before.
+	server.Narrow(server.Tokens()[0], strings.Fields("read:accounts read:follows read:search read:statuses")...)
+	for _, query := range []string{"UPDATE connections SET permissions_granted = '{read:account}'", "UPDATE oauth_apps SET scopes = 'old'"} {
+		if _, err := c.pool.Exec(t.Context(), query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	server.Calls()
+	for _, args := range [][]string{{"notifications"}, {"notifications", "mark-read"}, {"follow", "bob"}, {"follow-requests", "accept", "bob"}} {
+		_, errOut = run(exitRefused, args...)
+		want(args[0], errOut, "has to be approved again", "mikao account set-key")
+	}
+	if calls := server.Calls(); slices.ContainsFunc(calls, func(call string) bool { return !strings.HasPrefix(call, "/api/v1/accounts/") }) {
+		t.Errorf("the server was asked %v", calls)
+	}
+	out, _ = c.run(exitOK, "", "account", "show", account)
+	want("the connection", out, "read:notifications write:notifications write:following", "mikao account set-key")
+	approving(t, exitOK, approve, "account", "set-key", account)
+	out, _ = c.run(exitOK, "", "account", "show", account)
+	if strings.Contains(out, "Lacks") {
+		t.Errorf("got\n%s", out)
+	}
+	run(exitOK, "notifications")
 }

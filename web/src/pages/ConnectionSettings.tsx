@@ -11,6 +11,7 @@ import {
   Form,
 } from "../Form";
 import { Link, useNavigate } from "../Link";
+import { aboutWritingPosts } from "../NeedsApproval";
 import type { Connection, ConnectionSettings as Data } from "../pagedata.gen";
 import { PermissionProblems, permissions } from "../permissions";
 import { Time } from "../Time";
@@ -82,7 +83,17 @@ function Item({ connection, tell }: { connection: Connection; tell: Tell }) {
       {state !== "active" && (
         <p className="problem">{explain(state, disabledBy)}</p>
       )}
-      <PermissionProblems {...connection.permissions} />
+      <PermissionProblems
+        {...connection.permissions}
+        software={connection.software}
+      />
+      {lacksApproval(connection) && state === "active" && (
+        <p className="notice">
+          mikao did not need this when you connected the account. Approve mikao
+          again on {connection.host} to allow it. The connection stays as it is,
+          and until then everything else works as before.
+        </p>
+      )}
       <p>
         <small>
           Connected <Time value={connection.createdAt} />, checked{" "}
@@ -137,6 +148,10 @@ function Item({ connection, tell }: { connection: Connection; tell: Tell }) {
   );
 }
 
+/** On these servers mikao has what it asked for, and can ask for more. */
+const lacksApproval = ({ software, permissions }: Connection) =>
+  software === "mastodon" && permissions.missing.length > 0;
+
 function Remove({ connection, tell }: { connection: Connection; tell: Tell }) {
   const { account } = connection;
   return (
@@ -187,7 +202,7 @@ function ReplaceKey({
   const { account, host } = connection;
   return (
     // Open where it is what helps.
-    <details open={connection.state === "invalid"}>
+    <details open={connection.state === "invalid" || lacksApproval(connection)}>
       <summary>Replace the access token</summary>
       <p>
         mikao asks the server to revoke the old one. Some servers do not allow
@@ -201,6 +216,9 @@ function ReplaceKey({
           Approve mikao again on {host}
         </ActionButton>
       </p>
+      {connection.software === "mastodon" && (
+        <p className="muted">{aboutWritingPosts}</p>
+      )}
       {/* mikao could not revoke a token there that it has not got itself. */}
       {connection.software !== "mastodon" && (
         <Form
@@ -285,7 +303,8 @@ function Connect({ tell }: { tell: Tell }) {
         />
       </Form>
       <p className="muted">
-        With accounts on Mastodon servers, mikao can only read so far.
+        With accounts on Mastodon servers, mikao can read, follow and show
+        notifications, but not post so far. {aboutWritingPosts}
       </p>
       <details>
         <summary>Enter an access token instead</summary>

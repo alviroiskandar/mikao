@@ -1,4 +1,4 @@
-import type { Permission, Permissions } from "./pagedata.gen";
+import type { Permission, Permissions, Software } from "./pagedata.gen";
 
 /** What mikao needs each permission for; docs/design section 4. */
 const uses: Record<Permission, string> = {
@@ -13,17 +13,28 @@ const uses: Record<Permission, string> = {
   "write:votes": "vote in polls",
 };
 
+/** What is said in other words for some servers. */
+const usesOn: Partial<Record<Software, Partial<Record<Permission, string>>>> = {
+  mastodon: {
+    "write:following": "follow, unfollow and answer follow requests",
+  },
+};
+
 /** Every permission that an access token for mikao should have. */
 export const permissions = Object.keys(uses) as Permission[];
 
 /** Says what an access token does not allow, or nothing if all is well. */
-export function PermissionProblems({ missing, unknown }: Permissions) {
+export function PermissionProblems({
+  missing,
+  unknown,
+  software,
+}: Permissions & { software: Software }) {
   return (
     <>
       {missing.length > 0 && (
         <>
           <p>The access token does not allow mikao to:</p>
-          <List of={missing} />
+          <List of={missing} on={software} />
         </>
       )}
       {unknown.length > 0 && (
@@ -32,19 +43,20 @@ export function PermissionProblems({ missing, unknown }: Permissions) {
             The server did not tell whether mikao may do this. Check the account
             again later.
           </p>
-          <List of={unknown} />
+          <List of={unknown} on={software} />
         </>
       )}
     </>
   );
 }
 
-function List({ of }: { of: Permission[] }) {
+function List({ of, on }: { of: Permission[]; on: Software }) {
   return (
     <ul>
       {of.map((permission) => (
         <li key={permission}>
-          {uses[permission]} <small>({permission})</small>
+          {usesOn[on]?.[permission] ?? uses[permission]}{" "}
+          <small>({permission})</small>
         </li>
       ))}
     </ul>

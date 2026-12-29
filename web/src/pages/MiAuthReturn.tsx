@@ -151,7 +151,7 @@ function Connected({ result }: { result: Result }) {
   return (
     <>
       <h1>{result.account} is connected</h1>
-      <PermissionProblems {...result.permissions} />
+      <PermissionProblems {...result.permissions} software={result.software} />
       {!result.oldKeyRevoked && <Unrevoked connection={result} />}
       <ul>
         <li>

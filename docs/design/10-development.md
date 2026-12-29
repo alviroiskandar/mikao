@@ -94,8 +94,8 @@ mail.
 
     make mastodon-up      start both; make missing accounts and posts
     make test-mastodon    run the tests that need them
-    make test-mastodon-web  connect accounts on their pages and read with
-                          them, in a browser
+    make test-mastodon-web  connect accounts on their pages, read and
+                          follow with them, in a browser
     make mastodon-down    stop them, keep their data
     make mastodon-reset   remove them with their data
 
@@ -115,8 +115,11 @@ They are a compose project of their own, `mikao-mastodon` in
 - The accounts of the current one have the domain `accounts.localhost`, which
   is not that of its web pages. Many servers are set up like that.
 - Each has the users `alice` and `bob` with sample posts and access tokens, and
-  alice two filters that match some of them. `make mastodon-up` registers a new
-  application and makes new tokens if the samples come to need more scopes.
+  alice two filters that match some of them. Tests change `carol` and `dave`, who
+  have tokens too. `erin` has moved to bob, and `rita` is on a server that does not
+  exist: she can be followed, but never confirms it. `make mastodon-up` makes
+  accounts that are missing, and registers a new application and makes new tokens
+  if the tests come to need more scopes.
   The password of all, the tokens and the certificate are in
   `~/.local/state/mikao/mastodon/`, which only its owner can read.
   `MIKAO_MASTODON_STATE` sets another directory; it must be the same in all
@@ -148,8 +151,9 @@ They are a compose project of their own, `mikao-mastodon` in
   a page to
   approve MiAuth sessions. It opens streams only after `SetStreaming`, so
   that other tests show how mikao works without them.
-- `mastodontest.Fake` answers like Mastodon for connecting accounts and reading
-  with them, and sends whatever a test puts into a post.
+- `mastodontest.Fake` answers like Mastodon for connecting accounts, reading
+  with them, notifications and following, and sends whatever a test puts into a
+  post. It refuses what the scopes of a token do not allow.
 - Browser tests cover rendering with and without the renderer, and two
   accounts in two tabs. They fail on anything the browser complains
   about, such as blocked content or differing renderings. Each worker has

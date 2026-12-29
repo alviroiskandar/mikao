@@ -13,6 +13,14 @@ RETURNING *;
 -- name: DeleteOAuthApp :exec
 DELETE FROM oauth_apps WHERE id = $1;
 
+-- name: DeleteUnusedOAuthApps :exec
+-- Those for other scopes than mikao asks for now, unless they got a token that
+-- a connection still has, or can still get one.
+DELETE FROM oauth_apps AS a
+WHERE a.owner_id = @owner_id AND a.origin = @origin AND a.scopes <> @scopes
+    AND NOT EXISTS (SELECT FROM connections AS c WHERE c.app_id = a.id)
+    AND NOT EXISTS (SELECT FROM oauth_approvals AS p WHERE p.app_id = a.id AND p.expires_at > now());
+
 -- name: DeleteOAuthAppsOf :many
 DELETE FROM oauth_apps WHERE owner_id = $1
 RETURNING *;

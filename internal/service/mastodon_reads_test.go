@@ -591,12 +591,11 @@ func TestMastodonFailures(t *testing.T) {
 }
 
 // Whatever mikao cannot do yet is refused before the server hears of it.
-func TestMastodonOnlyReads(t *testing.T) {
+func TestWhatMastodonAccountsCannotDo(t *testing.T) {
 	t.Parallel()
 	f := newReading(t)
 	ctx, as, id := t.Context(), f.owner, f.c.ID
 	note := f.mastodon.AddStatuses(status{By: "bob", HTML: "x"})[0]
-	bob := service.UserRef{Name: service.UserName{Username: "bob"}}
 	post := service.Post{Text: "x", Visibility: misskey.VisibilityPublic}
 	scheduled := service.ScheduledContent{Post: post}
 	some := f.c.ID // of a scheduled post
@@ -618,14 +617,6 @@ func TestMastodonOnlyReads(t *testing.T) {
 		"composer reply": func() error { return one(f.ReadComposer(ctx, as, id, note, "")) },
 		"recipient":      func() error { return one(f.FindRecipient(ctx, as, id, "@bob")) },
 		"emoji":          func() error { return one(f.ListEmojis(ctx, as, id)) },
-		"follow":         func() error { return one(f.Follow(ctx, as, id, bob)) },
-		"unfollow":       func() error { return one(f.Unfollow(ctx, as, id, bob)) },
-		"cancel":         func() error { return one(f.CancelFollowRequest(ctx, as, id, bob)) },
-		"requests":       func() error { return one(f.ReadFollowRequests(ctx, as, id, service.PageRequest{})) },
-		"accept":         func() error { return f.AcceptFollowRequest(ctx, as, id, bob) },
-		"reject":         func() error { return f.RejectFollowRequest(ctx, as, id, bob) },
-		"notifications":  func() error { return one(f.ReadNotifications(ctx, as, id, service.NotificationsRequest{})) },
-		"mark":           func() error { return one(f.MarkNotificationsRead(ctx, as, id, nil)) },
 		"stream":         func() error { return one(f.OpenStream(ctx, as, id, service.ActionConnectionReadTimeline, nil)) },
 		"follow a timeline": func() error {
 			return f.FollowTimeline(ctx, as, id, service.TimelineHome, "", func(service.Followed[misskey.Note]) error { return nil })
@@ -643,10 +634,6 @@ func TestMastodonOnlyReads(t *testing.T) {
 		"scheduled composer": func() error { _, _, _, err := f.ReadScheduledComposer(ctx, as, id, some); return err },
 	} {
 		wantError(t, what, do(), service.ErrNotSupported)
-	}
-	counts, err := f.CountUnread(ctx, as)
-	if err != nil || len(counts) != 0 {
-		t.Errorf("unread: got %+v, %v", counts, err)
 	}
 	f.wantCalls("all that")
 	if n := f.count("submissions") + f.count("scheduled_posts"); n != 0 {

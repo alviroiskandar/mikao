@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"errors"
 	"uuid"
 
 	"mikao/internal/misskey"
@@ -114,21 +113,10 @@ func (s *Service) AcceptFollowRequest(ctx context.Context, actor Actor, id uuid.
 }
 
 // RejectFollowRequest turns down a user's request to follow an account.
-// The error is ErrNoFollowRequest as for AcceptFollowRequest. It makes two
-// calls to the server, as Misskey does not tell that there was no request.
+// The error is ErrNoFollowRequest as for AcceptFollowRequest. It makes one or
+// two calls to the server.
 func (s *Service) RejectFollowRequest(ctx context.Context, actor Actor, id uuid.UUID, user UserRef) error {
-	return s.answerFollowRequest(ctx, actor, id, ActionConnectionRejectFollowRequest, user, func(a *activeAccount, ctx context.Context, userID string) error {
-		found, err := a.UserByID(ctx, userID)
-		switch {
-		case errors.Is(err, misskey.ErrNotFound):
-			// A suspended user has no profile, but the request is there.
-		case err != nil:
-			return err
-		case !found.HasPendingRequestToMe:
-			return ErrNoFollowRequest
-		}
-		return a.RejectFollowRequest(ctx, userID)
-	})
+	return s.answerFollowRequest(ctx, actor, id, ActionConnectionRejectFollowRequest, user, (*activeAccount).RejectFollowRequest)
 }
 
 func (s *Service) answerFollowRequest(ctx context.Context, actor Actor, id uuid.UUID, action Action, user UserRef, answer func(*activeAccount, context.Context, string) error) error {

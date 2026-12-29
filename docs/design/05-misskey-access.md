@@ -64,6 +64,8 @@ the client of `internal/misskey` with some methods of its own, and
   server that allows less needs a check in `newNote`, where the length of
   the text is checked.
 - `LocalNotes` says whether the server can keep a note to itself.
+- `MarkNotificationsRead`, `Waiting` and `HeldBack` are about notifications,
+  which servers mark, count and hold back in different ways.
 - `Searchability` says who finds the next note by searching, for servers that
   want to know.
 - The timelines and `UserNotes` answer what follows a note with the same notes
@@ -77,7 +79,9 @@ What comes from a `remoteServer` still has to go through `complete` or a
 What mikao can do with an account is in `Abilities`
 (`internal/service/abilities.go`), which pages and commands go by. `beginUse`,
 which every use of a connection passes, refuses what is not possible with
-`ErrNotSupported`, before anything is recorded or asked. An action that is not
+`ErrNotSupported`, before anything is recorded or asked. It also refuses what
+the token of a connection is known not to allow
+([section 4](04-misskey-accounts.md#when-mikao-comes-to-need-more)). An action that is not
 listed there as one that reads, follows or is about notifications counts as
 writing. Operations that prepare writing but are recorded as reading, and
 those that open a stream, look at `Abilities` themselves.
@@ -93,6 +97,8 @@ them, or will:
 |---------------------------------|----------------------------------------|
 | `public`, `home`, `followers`, `specified` | `public`, `unlisted`, `private`, `direct`. Who gets a direct note is in its text there |
 | a reaction, and `likeOnly`      | a favourite is a heart, and all notes accept only that |
+| the notification of a renote, with the renote | is about the original. The client puts that into a renote of its own |
+| types of notifications          | the same where they mean the same. Others are in `ExtraNotificationTypes`, and `NotificationExtra` says what they are about |
 | a reply without the note it replies to | is not deleted; Mastodon never sends that note. `NoteExtra.LeftOut` says so |
 | `Paging.SinceID`                | `min_id`, but the order must be turned round, as Misskey begins with the oldest |
 | `misskey.Error` with its kind   | the same kinds, with the client's own error in the chain. `ErrTokenRefused` is `ErrKeyRefused`, or connections would not become invalid. `ErrNotMastodon` is `ErrNotMisskey` |
@@ -283,7 +289,35 @@ could send anything under their names.
 - **Names** of users are those in `acct`, with the host as mikao writes hosts. A
   post whose author has no proper name is left out. A host that is that of the
   account's server means one of its own users.
-- **Lists of followers** page by cursors that are no ids. A list that the user
+- **Notifications** come by the first version of the API, with one more call for
+  the posts to which replies belong, and mikao groups them as those of Misskey.
+  Each has a sentence, also if its post is gone, if its author has no proper name,
+  or if a filter hides the post: it counts as unread, so somebody has to be able
+  to see it. A hidden post keeps only the line that names the filter. Of a type
+  that mikao does not know, the server is asked for a title in its own words.
+  Their ids are numbers that get longer, unlike those of Misskey.
+- **Held back**: Mastodon keeps notifications apart if the settings of the
+  account say so, by default private mentions by users whom it does not follow.
+  They are in no list and not counted. The first page and the command line say
+  how many there are, and link to the page of the server that shows them.
+  Mastodon tells that only of mentions and quotes. If the settings hold back
+  users whom the account does not follow, who do not follow it, new ones or bots,
+  follows and favourites by them are missing too, and mikao says that there may be
+  some. It does not say so of users whom moderators have limited: that is the
+  default, and everybody would read it all the time. Once its user lets them through, they stand in the list where
+  they belong by their time, below what was read before.
+- **Marking as read** moves the marker that all programs of the account share
+  ([decision](decisions/2026-12-29-mastodon-marker.md)). Newer notifications stay
+  unread, so mikao need not look again afterwards.
+- **Following** is what the server says when it is asked afterwards. The answer to
+  a follow itself claims that users of other servers are followed, though
+  theirs have not confirmed it. Mastodon refuses in words only, so mikao then
+  asks how the two stand, and whether the user has moved. If neither says why,
+  and the status is 422, the account most likely follows as many as it may.
+- **Withdrawing a request** is the same operation as unfollowing. So mikao first
+  looks whether there still is a request, or it would end what was accepted
+  meanwhile. Between these two calls that can still happen.
+- **Lists of followers** by cursors that are no ids. A list that the user
   hides looks empty, so mikao looks at the user if it is.
 
 Normal, and explained where one meets it:
@@ -299,7 +333,15 @@ Normal, and explained where one meets it:
 A token has 300 calls in 5 minutes, and an account 300 in 15 minutes that name
 a place in a list, with all its programs together. A limit is waited for as with
 Misskey, if it is a matter of two seconds; otherwise the reader is told when to
-come back. No page asks by itself.
+come back. An account can begin to follow 400 users a day. With more, it is told
+to come back after midnight, UTC.
+
+No page is told by the server what happens, so nothing appears by itself. While a
+page is open, the numbers of unread notifications are asked for once a minute, as
+for accounts without a stream. That takes two calls for each account, for all
+tabs together: `unread_count`, which counts up to 100, and
+`verify_credentials` for the follow requests. These are 10 of the 300 calls in 5
+minutes, and none of the 300 that name a place in a list.
 
 ## What a look costs
 
@@ -337,6 +379,13 @@ For an account on a Mastodon server:
 | more replies                          | 1                             |
 | a profile                             | 2, or 0 if it is cached; 1 more for a user of another server whom the server does not know yet |
 | followers, or followed users          | 2, or 3 if there are none     |
+| the first page of notifications       | 4, and 1 if there are replies; 4 more to mark, if any are unread |
+| older notifications                   | 1, and 1 if there are replies |
+| an open page                          | 2 in a minute for each account |
+| the requests to follow the account    | 1                             |
+| following, unfollowing                | 3; up to 2 more if it is refused |
+| withdrawing a request                 | 4                             |
+| accepting or rejecting a request      | 1                             |
 
 The details of the server come on top, once in 15 minutes at most.
 

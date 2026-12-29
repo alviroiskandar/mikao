@@ -15,9 +15,10 @@ import (
 	"testing"
 )
 
-// Fake answers like Mastodon for connecting accounts and reading with them. As that does, it gives
-// an application the same token again for the same user and scopes, as long
-// as that is valid.
+// Fake answers like Mastodon for connecting accounts, reading with them,
+// notifications and following. As that does, it gives an application the same
+// token again for the same user and scopes, as long as that is valid, and
+// refuses what the scopes of a token do not allow.
 type Fake struct {
 	// URL is that of the server, and Host its part after the scheme.
 	URL, Host string
@@ -31,10 +32,12 @@ type Fake struct {
 	codes    map[string]*fakeGrant
 	tokens   map[string]*fakeGrant
 	failures map[string]int // the status, by path
+	unclear  map[string]int // the same for those that do what they are asked to
 	before   map[string]func()
 	calls    []string
 	secrets  map[string]bool
 	reads    fakeReads
+	follows  fakeFollows
 }
 
 // FakeAccount is an account of a Fake.
@@ -62,8 +65,9 @@ func NewFake(t testing.TB) *Fake {
 	t.Helper()
 	f := &Fake{
 		software: "mastodon", api: 12, accounts: map[string]FakeAccount{}, apps: map[string]*fakeApp{},
-		codes: map[string]*fakeGrant{}, tokens: map[string]*fakeGrant{}, failures: map[string]int{}, before: map[string]func(){}, secrets: map[string]bool{},
-		reads: fakeReads{users: map[string]*FakeUser{}, ids: map[string]string{}, feeds: object{"local": "public", "remote": "public"}},
+		codes: map[string]*fakeGrant{}, tokens: map[string]*fakeGrant{}, failures: map[string]int{}, unclear: map[string]int{}, before: map[string]func(){}, secrets: map[string]bool{},
+		reads:   fakeReads{users: map[string]*FakeUser{}, ids: map[string]string{}, feeds: object{"local": "public", "remote": "public"}},
+		follows: fakeFollows{markers: map[string]int{}},
 	}
 	server := httptest.NewServer(f)
 	t.Cleanup(server.Close)
@@ -96,6 +100,14 @@ func (f *Fake) Fail(path string, status int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.failures[path] = status
+}
+
+// FailAfter makes a path answer with a status after it has done what it was
+// asked to, or as usual if that is 0.
+func (f *Fake) FailAfter(path string, status int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.unclear[path] = status
 }
 
 // Before has call run once, before the next answer from a path.
@@ -133,7 +145,8 @@ func (f *Fake) Revoke(token string) {
 	delete(f.tokens, token)
 }
 
-// Calls returns the paths asked for since the last time.
+// Calls returns the paths asked for since the last time, with "POST " before
+// them if that changes something for an account.
 func (f *Fake) Calls() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -194,7 +207,11 @@ func (f *Fake) Approve(t testing.TB, username, authorizeURL string) url.Values {
 // ServeHTTP implements http.Handler.
 func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
-	f.calls = append(f.calls, r.URL.Path)
+	call := r.URL.Path
+	if r.Method == http.MethodPost && isRead(call) {
+		call = "POST " + call
+	}
+	f.calls = append(f.calls, call)
 	before := f.before[r.URL.Path]
 	delete(f.before, r.URL.Path)
 	f.mu.Unlock()
@@ -272,10 +289,18 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			answer(403, object{"error": "x"})
 			return
 		}
-		answer(200, object{"id": a.ID, "username": a.Username, "acct": a.Username, "display_name": a.DisplayName})
+		answer(200, object{
+			"id": a.ID, "username": a.Username, "acct": a.Username, "display_name": a.DisplayName,
+			"source": object{"follow_requests_count": len(f.follows.requests)},
+		})
 	default:
 		if isRead(r.URL.Path) {
-			if status, found := f.read(w, r); status != 0 {
+			status, found := f.read(w, r)
+			if unclear := f.unclear[r.URL.Path]; unclear != 0 {
+				answer(unclear, object{"error": "x"})
+				return
+			}
+			if status != 0 {
 				answer(status, found)
 				return
 			}

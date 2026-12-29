@@ -150,7 +150,9 @@ would cost a call for every page.
 (`Abilities`, section 5). Components go by it, and leave out what is not
 possible: parts of the navigation, buttons, the stream, the numbers of unread
 notifications. If somebody opens the address of such a page, the page says that
-it is not possible yet. `useWords` in `web/src/words.ts` has the words of the
+it is not possible yet. `Account.lacks` has the permissions that a connection to a
+Mastodon server needs another approval for: `NeedsApproval` then stands in place
+of the buttons that would fail. `useWords` in `web/src/words.ts` has the words of the
 account's server, such as post and boost for note and renote.
 
 ### Problems of a server
@@ -359,6 +361,11 @@ above, and they have to be seen in the same way before it asks again. If
 marking fails, the page says why and offers the button. It does not try
 again by itself.
 
+On the pages of a Mastodon account, a line above the list says how many the server
+holds back, and links to its page for them. The ids of notifications are compared
+with `isAfter` in `web/src/notifications/list.ts`, as those of Mastodon get
+longer.
+
 The numbers of unread ones are no part of a view, since it would have to
 wait for the servers of all accounts. `useUnreadCounts` in
 `web/src/unread.tsx` asks `GET /api/v1/me/unread-notifications` when a
@@ -370,8 +377,10 @@ shows; its longest time stays. The navigation shows the number of the account, t
 those of the others. While somebody waits for an answer
 to a follow request, which the same request tells, the navigation has a
 link "Follow requests". A page that knows better calls `report`, and so
-does the stream. As long as that tells the numbers of the account whose page
-is shown, they are not asked for.
+does the stream. The answer for all accounts can be 50 seconds old, so for an
+account without a stream it does not replace what a page has told since. As
+long as the stream tells the numbers of the account whose page is shown, they
+are not asked for.
 
 ### Live updates
 

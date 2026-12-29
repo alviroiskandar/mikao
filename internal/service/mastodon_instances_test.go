@@ -29,12 +29,16 @@ func TestMastodonAccounts(t *testing.T) {
 		f.Service = service.New(f.pool, password.New(cheap, 1), service.WithMisskey(guard, secret.NewKeyring(f.keyFile)))
 		alice, bob := f.add("alice", authz.User), f.add("bob", authz.User)
 
+		approveAs := func(username, page string) url.Values {
+			t.Helper()
+			to, err := in.Approve(t.Context(), username, page)
+			must(t, err)
+			return to.Query()
+		}
 		approve := func(page string, err error) url.Values {
 			t.Helper()
 			must(t, err)
-			to, err := in.Approve(t.Context(), "alice", page)
-			must(t, err)
-			return to.Query()
+			return approveAs("alice", page)
 		}
 		connect := func(user service.User) (service.Revocation, error) {
 			t.Helper()
@@ -78,8 +82,27 @@ func TestMastodonAccounts(t *testing.T) {
 			t.Errorf("got %+v, %v", replaced, err)
 		}
 		check("with another token", bob, bobs.Connection, service.StateActive)
+
+		carols := connectBefore(t, f, in, bob, "carol")
+		checkBefore(t, f, in, bob, carols)
+		byCode, err = f.BeginByCodeAgain(t.Context(), commandLine, carols.c.ID)
+		must(t, err)
+		code = approveAs("carol", byCode.URL).Get("code")
+		replaced, err = f.CompleteByCode(t.Context(), commandLine, byCode, config.NewSecret(code))
+		must(t, err)
+		if c := replaced.Connection; replaced.Err != nil || c.ID != carols.c.ID || len(c.Lacks()) > 0 {
+			t.Errorf("approved again: got %+v", replaced)
+		}
+		if err := in.Call(t.Context(), carols.token, "GET", "/api/v1/accounts/verify_credentials", nil, nil); err == nil {
+			t.Error("the old token is still valid")
+		}
+		people := &acting{t, f, in, service.AsUser(bob.ID), carols.c, in.Users[2], in.Users[3]}
+		people.checkFollowing()
+		people.checkRequests()
+		people.checkNotifications()
+
 		results, err := f.DeleteUser(t.Context(), commandLine, bob.ID)
-		if err != nil || len(results) != 1 || results[0].Err != nil {
+		if err != nil || len(results) != 2 || results[0].Err != nil || results[1].Err != nil {
 			t.Errorf("got %+v, %v", results, err)
 		}
 	})

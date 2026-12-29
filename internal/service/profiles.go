@@ -99,6 +99,10 @@ func explainUserError(err error) error {
 		"BLOCKED":                       ErrBlocked,
 		"BLOCKING":                      ErrBlocking,
 		"NO_FOLLOW_REQUEST":             ErrNoFollowRequest,
+		// Of servers other than Misskey, by mikao's own names.
+		codeServerBlocked: ErrServerBlocked,
+		codeUserMoved:     ErrUserMoved,
+		codeFollowLimit:   ErrFollowLimit,
 	}[codeOf(err)]
 	if !ok {
 		return err

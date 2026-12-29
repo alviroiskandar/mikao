@@ -3,27 +3,32 @@ import { type ReactNode, useContext } from "react";
 import { Avatar } from "../Avatar";
 import { Link } from "../Link";
 import { AccountPath } from "../notes/account";
+import { External } from "../notes/External";
 import { Name } from "../notes/Note";
 import { NoteItem } from "../notes/NoteItem";
 import { ReactionEmoji } from "../notes/Reactions";
+import { webUrl } from "../notes/url";
 import type {
   Notification,
   NotificationType,
   NotificationUser,
 } from "../pagedata.gen";
 import { Time } from "../Time";
+import { useWords, type Vocabulary } from "../words";
 import "./notifications.css";
 
 /** A notification, or several similar ones. */
 export function NotificationItem({ about }: { about: Notification }) {
   const base = useContext(AccountPath);
+  const words = useWords();
   const { type, by, note, text } = about;
+  const page = webUrl(about.url ?? "");
   return (
     <article className="notification">
       <p className="notification-what">
         {by[0] && <Avatar url={by[0].user.avatarUrl} />}
         <span>
-          {sentences[type](about)}{" "}
+          {sentences[type]({ ...about, words })}{" "}
           <span className="muted">
             <Time value={about.createdAt} />
           </span>
@@ -38,21 +43,45 @@ export function NotificationItem({ about }: { about: Notification }) {
           <Link href={`${base}/follow-requests`}>Answer follow requests</Link>
         </p>
       )}
+      {page && (
+        <p>
+          <External url={page}>Open on {page.host}</External>
+        </p>
+      )}
       {note && <NoteItem note={note} />}
     </article>
   );
 }
 
+/** A notification with the words of its server. */
+type WordedNotice = Notification & { words: Vocabulary };
+
 /** What happened, in words. The type check fails if a type has none. */
-const sentences: Record<NotificationType, (about: Notification) => ReactNode> =
+const sentences: Record<NotificationType, (about: WordedNotice) => ReactNode> =
   {
-    note: ({ by }) => <>{who(by)} posted a note</>,
+    note: ({ by, words }) => (
+      <>
+        {who(by)} {words.posted}
+      </>
+    ),
     follow: ({ by }) => <>{who(by)} followed you</>,
     mention: ({ by }) => <>{who(by)} mentioned you</>,
     reply: ({ by }) => <>{who(by)} replied to you</>,
-    renote: ({ by }) => <>{who(by)} renoted your note</>,
-    quote: ({ by }) => <>{who(by)} quoted your note</>,
-    reaction: ({ by }) => <>{who(by)} reacted to your note</>,
+    renote: ({ by, words }) => (
+      <>
+        {who(by)} {words.renoted} your {words.note}
+      </>
+    ),
+    quote: ({ by, words }) => (
+      <>
+        {who(by)} quoted your {words.note}
+      </>
+    ),
+    reaction: ({ by, words }) => (
+      <>
+        {who(by, words.reactionsDiffer)} {words.reactedTo} your {words.note}
+      </>
+    ),
     // It also comes for polls of others in which one has voted.
     pollEnded: () => "A poll has ended",
     scheduledNotePosted: () => "Your scheduled note was posted",
@@ -78,6 +107,45 @@ const sentences: Record<NotificationType, (about: Notification) => ReactNode> =
     app: ({ subject }) =>
       subject === "" ? "An app says" : <>An app says: {name(subject)}</>,
     test: () => "This is a test notification",
+    edited: ({ by, words }) => (
+      <>
+        {who(by)} edited a {words.note}
+      </>
+    ),
+    quotedEdited: ({ by, words }) => (
+      <>
+        {who(by)} edited a {words.note} that you have quoted
+      </>
+    ),
+    followsLost: ({ subject }) => (
+      <>
+        Follows between you and {name(subject)} have ended, as one side was
+        blocked or suspended
+      </>
+    ),
+    moderationWarning: ({ subject }) => (
+      <>
+        The moderators of the server have given you a warning.{" "}
+        {Object.hasOwn(warnings, subject) && warnings[subject]}
+      </>
+    ),
+    yearInReview: () => "Your server has put together your year in review",
+    userSignedUp: ({ by }) => <>{who(by)} signed up on the server</>,
+    userReported: ({ by, subject }) => (
+      <>
+        {who(by)} reported {subject === "" ? "somebody" : name(subject)}
+      </>
+    ),
+    collected: ({ by, subject }) => (
+      <>
+        {who(by)} added you to the collection {name(subject)}
+      </>
+    ),
+    collectionEdited: ({ by, subject }) => (
+      <>
+        {who(by)} edited the collection {name(subject)}, which you are in
+      </>
+    ),
     other: ({ misskeyType }) => (
       <>
         Something happened that mikao does not know about: {name(misskeyType)}
@@ -85,12 +153,23 @@ const sentences: Record<NotificationType, (about: Notification) => ReactNode> =
     ),
   };
 
+/** What moderators of a Mastodon server have done, as it calls that. */
+const warnings: Record<string, string> = {
+  delete_statuses: "Some of your posts have been removed.",
+  disable: "Your account has been disabled.",
+  mark_statuses_as_sensitive:
+    "Some of your posts have been marked as sensitive.",
+  sensitive: "Your files are marked as sensitive from now on.",
+  silence: "Your account has been limited.",
+  suspend: "Your account has been suspended.",
+};
+
 const name = (text: string) => <bdi lang="">{text}</bdi>;
 
 /** A page can have as many as it has notifications. */
 const maxNames = 10;
 
-function who(by: NotificationUser[]): ReactNode {
+function who(by: NotificationUser[], withReactions = true): ReactNode {
   if (by.length === 0) return "Somebody";
   const shown = by.slice(0, maxNames);
   const more = by.length - shown.length;
@@ -102,7 +181,7 @@ function who(by: NotificationUser[]): ReactNode {
         <span key={index}>
           {index > 0 &&
             (more === 0 && index === by.length - 1 ? " and " : ", ")}
-          {reaction !== "" && (
+          {withReactions && reaction !== "" && (
             <>
               <ReactionEmoji reaction={reaction} url={reactionUrl} />{" "}
             </>

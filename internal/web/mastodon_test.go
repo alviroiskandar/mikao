@@ -49,9 +49,9 @@ func newMastodonSite(t *testing.T) (*site, *mastodontest.Fake, service.Connectio
 	return s, server, made.Connection
 }
 
-// Every route of an account either only reads, or refuses before the server
-// hears of it, those too that are added later.
-func TestRoutesOfAnAccountThatOnlyReads(t *testing.T) {
+// Every route of an account does what mikao can do there, or refuses before the
+// server hears of it, those too that are added later.
+func TestRoutesOfAMastodonAccount(t *testing.T) {
 	s, server, c := newMastodonSite(t)
 	id := server.AddStatuses(mastodontest.FakeStatus{By: "bob", HTML: "<p>x</p>"})[0]
 	b := s.browser().login()
@@ -59,6 +59,10 @@ func TestRoutesOfAnAccountThatOnlyReads(t *testing.T) {
 		"/home", "/local", "/global", "/notes/{id}", "/users/{acct}", "/users/{acct}/with-replies", "/users/{acct}/followers", "/users/{acct}/following",
 		"/timelines/home", "/timelines/local", "/timelines/global", "/notes/{id}/replies",
 		"/users/{id}/notes", "/users/{id}/notes/with-replies", "/users/{id}/followers", "/users/{id}/following",
+		"/notifications", "/follow-requests",
+	}
+	changes := []string{
+		"/notifications/read", "/users/{id}/follow", "/users/{id}/follow-request", "/follow-requests/{id}/accept", "/follow-requests/{id}/reject",
 	}
 	manages := []string{"GET ", "DELETE ", "POST /check", "POST /enable", "POST /disable", "PUT /key", "POST /miauth"}
 	err := chi.Walk(s.Handler.(chi.Routes), func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
@@ -76,6 +80,13 @@ func TestRoutesOfAnAccountThatOnlyReads(t *testing.T) {
 			}
 			return nil
 		}
+		if slices.Contains(changes, rest) {
+			// The id is that of the post, which is no user.
+			if len(calls) == 0 || w.Code >= 400 && !strings.Contains(route, "{id}") {
+				t.Errorf("%s %s: got %d %s, and the server was asked %v", method, route, w.Code, w.Body, calls)
+			}
+			return nil
+		}
 		if len(calls) > 0 || w.Code < 400 || w.Code >= 500 {
 			t.Errorf("%s %s: got %d %s, and the server was asked %v", method, route, w.Code, w.Body, calls)
 		}
@@ -89,7 +100,7 @@ func TestRoutesOfAnAccountThatOnlyReads(t *testing.T) {
 	}
 	checkError(t, "social", b.send("GET", accountsAPI+c.Address()+"/timelines/social", ""), http.StatusNotFound, "no_timeline")
 	view := b.view("/a/"+c.Address()+"/compose", http.StatusForbidden)
-	if view.Page.Name != "server-problem" || !strings.Contains(string(view.Page.Data), "mikao can only read with accounts on this server so far.") {
+	if view.Page.Name != "server-problem" || !strings.Contains(string(view.Page.Data), "mikao cannot do this yet with accounts on this server.") {
 		t.Errorf("got %s", view.Page.Data)
 	}
 }
@@ -98,8 +109,11 @@ func TestAbilitiesInViews(t *testing.T) {
 	s, _, c := newMastodonSite(t)
 	view := s.browser().login().view("/a/"+c.Address()+"/home", http.StatusOK)
 	can := view.Account.Can
-	if can.Write || can.Follow || can.Notifications || can.Live || !can.HomeEnds || can.Words != service.WordsPosts || slices.Contains(can.Timelines, service.TimelineSocial) {
+	if can.Write || !can.Follow || can.FollowsMoved || !can.Notifications || can.Live || !can.HomeEnds || can.Words != service.WordsPosts || slices.Contains(can.Timelines, service.TimelineSocial) {
 		t.Errorf("got %+v", can)
+	}
+	if view.Account.Lacks == nil || len(view.Account.Lacks) != 0 {
+		t.Errorf("lacks %v", view.Account.Lacks)
 	}
 	if view.Accounts[0].Can.Live {
 		t.Error("the list of accounts says something else")

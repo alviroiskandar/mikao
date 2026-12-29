@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 
 	"mikao/internal/misskey"
@@ -62,7 +63,10 @@ var (
 	ErrNoTimeline = errors.New("the server has no such timeline")
 	// ErrNotSupported means that mikao cannot do something with the accounts
 	// on a server; see Abilities.
-	ErrNotSupported = errors.New("mikao can only read with accounts on this server so far")
+	ErrNotSupported = errors.New("mikao cannot do this yet with accounts on this server")
+	// ErrApprovalNeeded means that mikao did not ask for what this takes when
+	// the account was connected. Nothing was sent.
+	ErrApprovalNeeded = fmt.Errorf("mikao did not need this when the account was connected, and has to be approved again: %w", misskey.ErrPermissionMissing)
 	// ErrUserUnresolved means that the account's server does not know a
 	// user of another server, and could not get them from there either.
 	ErrUserUnresolved = errors.New("the account's server cannot find this user on the other server")
@@ -73,6 +77,15 @@ var (
 	ErrBlocked = errors.New("the user blocks the account")
 	// ErrBlocking means that the account has blocked a user.
 	ErrBlocking = errors.New("the account blocks the user")
+	// ErrServerBlocked means that the account has blocked the whole server of
+	// a user.
+	ErrServerBlocked = errors.New("the account blocks the server of the user")
+	// ErrUserMoved means that a user has moved to another account, so that
+	// nobody can follow this one any more.
+	ErrUserMoved = errors.New("the user has moved to another account, which can be followed instead")
+	// ErrFollowLimit means that the server has refused that an account
+	// follows a user, where it does so only for one that follows too many.
+	ErrFollowLimit = errors.New("the server refused this, most likely as the account follows as many users as it may")
 	// ErrNoFollowRequest means that a user does not ask to follow the
 	// account, or not any more.
 	ErrNoFollowRequest = errors.New("the user does not ask to follow the account")

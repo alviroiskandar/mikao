@@ -81,6 +81,9 @@ type Relation struct {
 	Blocking  bool `json:"blocking"`  // the account blocks the user
 	Blocked   bool `json:"blocked"`   // the user blocks the account
 	Muted     bool `json:"muted"`     // the account mutes the user
+	// ServerBlocked means that the account blocks the server of the user. Not
+	// every server knows that.
+	ServerBlocked bool `json:"serverBlocked,omitzero"`
 }
 
 // NewProfile presents a profile that internal/service returned.
@@ -139,6 +142,7 @@ func newRelation(u misskey.UserDetail) *Relation {
 		Following: *u.IsFollowing, Requested: u.HasPendingRequestFromMe,
 		Followed: u.IsFollowed, Requests: u.HasPendingRequestToMe,
 		Blocking: u.IsBlocking, Blocked: u.IsBlocked, Muted: u.IsMuted,
+		ServerBlocked: u.Extra != nil && u.Extra.ServerBlocked,
 	}
 }
 

@@ -168,6 +168,7 @@ function Standing({ profile: { relation, user } }: { profile: Profile }) {
     relation.blocking && "This account blocks them.",
     relation.blocked && "They block this account.",
     relation.muted && "This account mutes them.",
+    relation.serverBlocked && `This account blocks all of ${user.host}.`,
   ].filter(Boolean);
   if (sentences.length === 0) return null;
   return <p role="status">{sentences.join(" ")}</p>;

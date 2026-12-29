@@ -2,7 +2,9 @@ import { accountApi, useAccounts } from "../accounts";
 import { ApiError, send } from "../api";
 import { ActionButton, ConfirmButton } from "../Form";
 import { useNavigate } from "../Link";
+import { NeedsApproval, useLacks } from "../NeedsApproval";
 import type { FollowChange, Profile } from "../pagedata.gen";
+import { useWords } from "../words";
 
 interface FollowProps {
   profile: Profile;
@@ -14,8 +16,18 @@ interface FollowProps {
 export function FollowButton({ profile, changed }: FollowProps) {
   const { current } = useAccounts();
   const { reload } = useNavigate();
+  const { note } = useWords();
+  const needsApproval = useLacks("write:following");
   const { user, acct, relation, locked } = profile;
   if (!current?.can.follow || relation === null) return null;
+  // Nothing that the server would refuse in any case is offered.
+  const cannotBegin =
+    relation.blocking ||
+    relation.blocked ||
+    relation.serverBlocked === true ||
+    (profile.moved && !current.can.followsMoved);
+  if (cannotBegin && !relation.following && !relation.requested) return null;
+  if (needsApproval) return <NeedsApproval to="follow or unfollow" />;
 
   const change = async (method: "POST" | "DELETE", what: string) => {
     const path = `/users/${encodeURIComponent(user.id)}/${what}`;
@@ -45,7 +57,7 @@ export function FollowButton({ profile, changed }: FollowProps) {
         action={() => change("DELETE", "follow")}
       >
         <p>
-          {current.address} no longer gets their notes in its home timeline.
+          {current.address} no longer gets their {note}s in its home timeline.
           {locked && " To follow them again, it has to ask them."}
         </p>
       </ConfirmButton>
@@ -61,7 +73,6 @@ export function FollowButton({ profile, changed }: FollowProps) {
       </ActionButton>
     );
   }
-  if (relation.blocking || relation.blocked) return null;
   return (
     <ActionButton key="follow" action={() => change("POST", "follow")}>
       {locked ? "Ask to follow" : "Follow"}
@@ -80,6 +91,8 @@ interface AnswerProps {
 /** Answers a user who asks to follow the account. */
 export function AnswerButtons({ userId, acct, answered }: AnswerProps) {
   const { current } = useAccounts();
+  const needsApproval = useLacks("write:following");
+  if (needsApproval) return <NeedsApproval to="answer" />;
   async function answer(how: Answer) {
     if (current === null) return;
     const path = `/follow-requests/${encodeURIComponent(userId)}/${how}`;

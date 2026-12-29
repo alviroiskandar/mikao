@@ -28,7 +28,7 @@ mastodon-up: | $(CACHE)
 	$(MASTODON_COMPOSE) cp proxy:/data/caddy/pki/authorities/local/root.crt $(MIKAO_MASTODON_STATE)/ca.crt
 	cd $(MIKAO_MASTODON_STATE) && umask 077 && \
 		{ [ -s password ] || od -An -N16 -tx1 /dev/urandom | tr -d ' \n' >password; }
-	[ -e $(MIKAO_MASTODON_STATE)/credentials.json ] || for name in current oldest; do \
+	grep -qs '"dave"' $(MIKAO_MASTODON_STATE)/credentials.json || for name in current oldest; do \
 		$(MASTODON_COMPOSE) cp deploy/mastodon/accounts.rb $$name-web:/tmp/accounts.rb && \
 		$(MASTODON_COMPOSE) exec -T $$name-web bundle exec rails runner /tmp/accounts.rb \
 			<$(MIKAO_MASTODON_STATE)/password || exit 1; \

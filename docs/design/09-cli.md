@@ -72,8 +72,12 @@ decides who has it. It asks for no login.
   log has one entry for all of it. Meanwhile, others can see the account as
   online (section 5).
 
-With an account on a Mastodon server, commands only read so far. Others end
-with the exit code 4 and ask the server nothing. Texts are printed without
+With an account on a Mastodon server, commands do not write notes so far, and
+nothing follows with `--follow`. These end with the exit code 4 and ask the server
+nothing, as do those that need another approval; `account show` says what a
+connection lacks, and `account set-key` gets it. `notifications` says on standard
+error how many the server holds back, and `mark-read` moves the marker of the
+account, which other programs share. Texts are printed without
 their markup, with the address of each link. What a filter of the account
 covers shows with `note show`, and of what it hides there is a line in the
 thread. Hints on standard error say that a server is still putting a timeline
@@ -154,7 +158,8 @@ help to remember and prove nothing.
   when, and all else indented below it. No text can thus pass for another
   note. A timeline leaves out what is behind a content warning.
 - `notifications` never marks anything as read. `notifications mark-read`
-  marks all, as Misskey can do no less. With `--seen <id>` it exits with 4
+  marks all, as Misskey can do no less. With an account on a Mastodon server,
+  what arrives at the same time stays unread. With `--seen <id>` it exits with 4
   and marks nothing if there are newer ones than that; `newest` in the
   JSON of the first page is the value for it. It prints those that arrived
   at the same time.

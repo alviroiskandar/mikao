@@ -40,6 +40,11 @@ integration.
 A Mastodon server needs none. The command prints the address of a page of the
 server on which the user approves mikao, and asks for the code that it shows.`
 
+// mastodonHelp explains what the server's page asks for.
+const mastodonHelp = `With accounts on Mastodon servers, mikao can read, follow and show notifications,
+but not post so far. The server's page asks for write access to posts all the
+same: marking notifications as read belongs to that there.`
+
 // findOwner returns the id of the user that --owner names, or nil.
 func (s session) findOwner(ctx context.Context, owner string) (*uuid.UUID, error) {
 	if owner == "" {
@@ -125,7 +130,7 @@ func accountAddCommand(owner *string) *cobra.Command {
 			"or a URL: that of the web pages of the server, which can be another one than in\n" +
 			"the names of its users. The command says beforehand if the server does not let\n" +
 			"mikao revoke the token later.\n\n" + accessTokenHelp + "\n\n" +
-			"With accounts on Mastodon servers, mikao can only read so far.",
+			mastodonHelp,
 		Args: cobra.ExactArgs(1),
 		RunE: withService(func(cmd *cobra.Command, s session, args []string) error {
 			ownerID, err := s.findOwner(cmd.Context(), *owner)
@@ -141,7 +146,7 @@ func accountAddCommand(owner *string) *cobra.Command {
 			}
 			warnKeyEnd(cmd, found.KeyEnd)
 			if found.Software == service.SoftwareMastodon {
-				_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "With accounts on Mastodon servers, mikao can only read so far.")
+				_, _ = fmt.Fprintln(cmd.ErrOrStderr(), mastodonHelp)
 				result, err := s.approveByCode(cmd, func() (service.CodeApproval, error) {
 					return s.BeginByCode(cmd.Context(), s.actor, *ownerID, args[0])
 				})
@@ -205,6 +210,7 @@ func accountSetKeyCommand(owner *string) *cobra.Command {
 			}
 			warnKeyEnd(cmd, end)
 			if c.Software == service.SoftwareMastodon {
+				_, _ = fmt.Fprintln(cmd.ErrOrStderr(), mastodonHelp)
 				result, err := s.approveByCode(cmd, func() (service.CodeApproval, error) {
 					return s.BeginByCodeAgain(cmd.Context(), s.actor, c.ID)
 				})
@@ -313,6 +319,9 @@ func connectionRows(c service.Connection) [][]string {
 			names = append(names, string(p))
 		}
 		rows = append(rows, []string{permissions.title, strings.Join(names, " ")})
+	}
+	if len(c.Lacks()) > 0 {
+		rows = append(rows, []string{"", `"mikao account set-key" asks the server for that; the connection stays as it is`})
 	}
 	return append(rows,
 		[]string{"Connected:", formatTime(c.CreatedAt)},

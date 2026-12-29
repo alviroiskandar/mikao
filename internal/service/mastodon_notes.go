@@ -21,7 +21,7 @@ type mastodonReader struct {
 	// Mastodon's own client.
 	self string
 	// context is where the posts will show, as the filters of the account
-	// name it: "home", "public", "thread" or "account".
+	// name it: "home", "public", "thread", "account" or "notifications".
 	context string
 }
 
@@ -268,6 +268,7 @@ func (r mastodonReader) detail(a mastodon.Account, relation *mastodon.Relationsh
 		d.IsFollowing = &relation.Following
 		d.HasPendingRequestFromMe, d.HasPendingRequestToMe = relation.Requested, relation.RequestedBy
 		d.IsFollowed, d.IsBlocking, d.IsBlocked, d.IsMuted = relation.FollowedBy, relation.Blocking, relation.BlockedBy, relation.Muting
+		d.Extra.ServerBlocked = relation.DomainBlocking
 	}
 	return d, true
 }

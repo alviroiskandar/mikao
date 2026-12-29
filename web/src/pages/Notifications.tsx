@@ -8,6 +8,9 @@ import { Link, useNavigate } from "../Link";
 import { NewAbove, useAbove } from "../live/NewAbove";
 import { useNewest } from "../live/useNewest";
 import { AccountPath } from "../notes/account";
+import { External } from "../notes/External";
+import { webUrl } from "../notes/url";
+import { saysHeldBack } from "../notifications/held";
 import {
   listOf,
   type NotificationList,
@@ -19,6 +22,7 @@ import { NotificationItem } from "../notifications/NotificationItem";
 import { whenSeen } from "../notifications/seen";
 import type {
   Notifications as Data,
+  HeldBack,
   Notification,
   NotificationPage,
   ReadMark,
@@ -107,7 +111,7 @@ export function Notifications({ data }: { data: Data }) {
     first && unread && cameBackTo !== data && failure === "" && !!current;
 
   // How many are unread now is newer than what the header knows.
-  const { unread: number, followRequests } = data.notifications;
+  const { unread: number, followRequests, heldBack } = data.notifications;
   useEffect(() => {
     if (current && number !== null && cameBackTo !== data) {
       report(current.id, {
@@ -209,6 +213,7 @@ export function Notifications({ data }: { data: Data }) {
           Marking these as read: {failure}
         </p>
       )}
+      {first && heldBack && <Held held={heldBack} />}
       <div ref={newest} />
       {items.length === 0 ? (
         <p>
@@ -241,5 +246,18 @@ export function Notifications({ data }: { data: Data }) {
         )}
       </div>
     </>
+  );
+}
+
+/** Leads to what the server keeps out of the list, if anything. */
+function Held({ held }: { held: HeldBack }) {
+  const says = saysHeldBack(held);
+  if (says === "") return null;
+  const page = webUrl(held.url);
+  return (
+    <p className="notice">
+      {says}{" "}
+      {page && <External url={page}>Look at them on {page.host}</External>}
+    </p>
   );
 }

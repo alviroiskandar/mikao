@@ -25,8 +25,8 @@ It works with Misskey from release 2026.9.0 on, with Sharkey from
 misskey.io runs ([decision](decisions/2026-12-29-supported-forks.md)).
 
 With accounts on Mastodon servers from 4.7.0 on
-([decision](decisions/2026-12-29-oldest-mastodon.md)), it only reads so far:
-timelines, threads and profiles.
+([decision](decisions/2026-12-29-oldest-mastodon.md)), it does not write yet: it
+has timelines, threads, profiles, notifications, following and follow requests.
 
 ## Later
 

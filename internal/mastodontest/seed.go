@@ -18,7 +18,9 @@ const (
 	HiddenText   = "This matches the sample filter that hides."
 )
 
-var userNames = []string{"alice", "bob"}
+// userNames are the accounts that get a token. Tests only read with the first
+// two. deploy/mastodon/accounts.rb makes more.
+var userNames = []string{"alice", "bob", "carol", "dave"}
 
 // outOfBand has the instance show the code instead of sending the browser
 // somewhere.
@@ -55,7 +57,7 @@ func (in *Instance) Seed(ctx context.Context, save func() error) error {
 		}
 		user := &in.Users[i]
 		if user.Token == "" {
-			token, err := in.newToken(ctx, name)
+			token, err := in.NewToken(ctx, name, Scopes)
 			if err != nil {
 				return fmt.Errorf("a token for %s: %w", name, err)
 			}
@@ -71,9 +73,11 @@ func (in *Instance) Seed(ctx context.Context, save func() error) error {
 	return in.ensurePosts(ctx, in.Users[0], in.Users[1])
 }
 
-func (in *Instance) newToken(ctx context.Context, username string) (string, error) {
+// NewToken returns a token of the App for some of its scopes, which the
+// account approves. It is always the same for the same scopes.
+func (in *Instance) NewToken(ctx context.Context, username, scopes string) (string, error) {
 	back, err := in.Approve(ctx, username, in.URL+"/oauth/authorize?"+url.Values{
-		"client_id": {in.App.ClientID}, "redirect_uri": {outOfBand}, "response_type": {"code"}, "scope": {Scopes},
+		"client_id": {in.App.ClientID}, "redirect_uri": {outOfBand}, "response_type": {"code"}, "scope": {scopes},
 	}.Encode())
 	if err != nil {
 		return "", err

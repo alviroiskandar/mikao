@@ -22,7 +22,8 @@ const (
 	repliedWait = 5 * time.Second
 )
 
-// mastodonServer is a remoteServer that runs Mastodon. It only reads so far.
+// mastodonServer is a remoteServer that runs Mastodon. It cannot do all of it
+// yet.
 type mastodonServer struct {
 	mastodonKey
 	onlyReads
@@ -106,7 +107,11 @@ func (m mastodonServer) notes(ctx context.Context, where string, p misskey.Pagin
 			page.Items = append(page.Items, n)
 		}
 	}
-	if err := m.addReplied(ctx, reader, page.Items); err != nil {
+	shown := make([]*misskey.Note, len(page.Items))
+	for i := range page.Items {
+		shown[i] = &page.Items[i]
+	}
+	if err := m.addReplied(ctx, reader, shown); err != nil {
 		return misskey.Page[misskey.Note]{}, err
 	}
 	if p.SinceID != "" {
@@ -119,11 +124,10 @@ func (m mastodonServer) notes(ctx context.Context, where string, p misskey.Pagin
 // only the ids. It asks for as many as one call gives. The others, and those
 // that the account may not see, stay links. Its only error is that the token
 // was refused.
-func (m mastodonServer) addReplied(ctx context.Context, reader mastodonReader, notes []misskey.Note) error {
+func (m mastodonServer) addReplied(ctx context.Context, reader mastodonReader, notes []*misskey.Note) error {
 	waiting := map[string][]*misskey.Note{}
 	var ids []string
-	for i := range notes {
-		n := &notes[i]
+	for _, n := range notes {
 		if n.IsPureRenote() && n.Renote != nil {
 			n = n.Renote
 		}
@@ -443,27 +447,12 @@ func withCode(err error, code string) error {
 	return err
 }
 
-// onlyReads answers what mikao cannot do yet with accounts on some servers.
+// onlyReads answers what mikao cannot do yet, which is to write, with accounts on some servers.
 // Abilities say so before anything gets here.
 type onlyReads struct{}
 
 func (onlyReads) SocialTimeline(context.Context, misskey.Paging) (misskey.Page[misskey.Note], error) {
 	return misskey.Page[misskey.Note]{}, ErrNoTimeline
-}
-
-func (onlyReads) Notifications(context.Context, misskey.Paging) (misskey.Page[misskey.Notification], error) {
-	return misskey.Page[misskey.Notification]{}, ErrNotSupported
-}
-
-func (onlyReads) MarkNotificationsRead(context.Context) error       { return ErrNotSupported }
-func (onlyReads) Follow(context.Context, string) error              { return ErrNotSupported }
-func (onlyReads) Unfollow(context.Context, string) error            { return ErrNotSupported }
-func (onlyReads) AcceptFollowRequest(context.Context, string) error { return ErrNotSupported }
-func (onlyReads) RejectFollowRequest(context.Context, string) error { return ErrNotSupported }
-func (onlyReads) CancelFollowRequest(context.Context, string) error { return ErrNotSupported }
-
-func (onlyReads) FollowRequests(context.Context, misskey.Paging) (misskey.Page[misskey.FollowRequest], error) {
-	return misskey.Page[misskey.FollowRequest]{}, ErrNotSupported
 }
 
 func (onlyReads) Limits(context.Context) Limits { return Limits{} }

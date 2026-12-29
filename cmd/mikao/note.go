@@ -213,6 +213,7 @@ func (t *noteText) word(note string) string {
 	return map[string]string{
 		"note": "post", "renote": "boost", "renotes": "boosts", "Notes": "Posts", "Renote of": "Boost of",
 		"home": "quiet public", "specified": "private mention",
+		"posted a note": "posted", "renoted": "boosted", "reacted to": "favourited",
 	}[note]
 }
 
