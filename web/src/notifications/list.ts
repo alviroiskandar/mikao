@@ -30,6 +30,17 @@ export const listOf = (data: Notifications): NotificationList => ({
 });
 
 /**
+ * Whether a notification arrived after another one. The ids of Misskey are in
+ * the order of the alphabet. Those of Mastodon are numbers, which get longer.
+ */
+function isAfter(id: string, other: string): boolean {
+  const areNumbers = /^\d+$/.test(id) && /^\d+$/.test(other);
+  return areNumbers && id.length !== other.length
+    ? id.length > other.length
+    : id > other;
+}
+
+/**
  * Adds all that followed the one asked for, which list.newest was. Others
  * can have arrived since, one by one. Those that the page has too take
  * their place, as it may have grouped them.
@@ -39,11 +50,12 @@ export function withNewer(
   { items, next, newest }: Omit<NotificationPage, "unread" | "followRequests">,
   asked: string | null,
 ): NotificationList {
-  // Their ids are in the order in which they arrived.
-  const before = list.items.filter(({ id }) => asked !== null && id <= asked);
+  const before = list.items.filter(
+    ({ id }) => asked !== null && !isAfter(id, asked),
+  );
   const after = list.items
     .slice(0, list.items.length - before.length)
-    .filter(({ id }) => newest === null || id > newest);
+    .filter(({ id }) => newest === null || isAfter(id, newest));
   return {
     ...list,
     items: [...after, ...items, ...before],
@@ -60,7 +72,7 @@ export function withArrived(
 ): NotificationList {
   const { newest } = list;
   const fresh = arrived
-    .filter(({ id }) => newest === null || id > newest)
+    .filter(({ id }) => newest === null || isAfter(id, newest))
     .reverse();
   if (fresh.length === 0) return list;
   return {
