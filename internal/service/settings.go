@@ -197,6 +197,9 @@ func (s *Service) ListSettings(ctx context.Context, actor Actor) ([]Setting, err
 
 // GetSetting returns one setting.
 func (s *Service) GetSetting(ctx context.Context, actor Actor, name string) (Setting, error) {
+	if err := s.mayTake(ctx, actor, authz.ChangeSettings); err != nil {
+		return Setting{}, err
+	}
 	d, err := findDefinition(name)
 	if err != nil {
 		return Setting{}, err
@@ -224,6 +227,9 @@ type SettingChange struct {
 // answer is ErrSettingChanged. Without it the change is made in any case,
 // and the caller must show Previous.
 func (s *Service) ChangeSetting(ctx context.Context, actor Actor, name, value string, seen *string) (SettingChange, error) {
+	if err := s.mayTake(ctx, actor, authz.ChangeSettings); err != nil {
+		return SettingChange{}, err
+	}
 	d, err := findDefinition(name)
 	if err != nil {
 		return SettingChange{}, err
@@ -238,6 +244,9 @@ func (s *Service) ChangeSetting(ctx context.Context, actor Actor, name, value st
 // ResetSetting gives a setting its default. It is also the way out if the
 // stored value cannot be read.
 func (s *Service) ResetSetting(ctx context.Context, actor Actor, name string) (SettingChange, error) {
+	if err := s.mayTake(ctx, actor, authz.ChangeSettings); err != nil {
+		return SettingChange{}, err
+	}
 	d, err := findDefinition(name)
 	if err != nil {
 		return SettingChange{}, err

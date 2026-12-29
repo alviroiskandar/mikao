@@ -67,6 +67,9 @@ func (s *Service) Bootstrap(ctx context.Context, actor Actor, name string, passw
 // CreateUser creates an enabled user. That a name is taken shows even if
 // the actor may not see who has it.
 func (s *Service) CreateUser(ctx context.Context, actor Actor, name string, role authz.Role, password config.Secret) (User, error) {
+	if err := s.mayTake(ctx, actor, authz.ManageUser); err != nil {
+		return User{}, err
+	}
 	if !role.Valid() {
 		return User{}, errRole
 	}
@@ -174,10 +177,10 @@ func (s *Service) ListUsers(ctx context.Context, actor Actor, request PageReques
 
 // RenameUser gives a user another name.
 func (s *Service) RenameUser(ctx context.Context, actor Actor, id uuid.UUID, name string) (User, error) {
-	if err := checkName(name); err != nil {
-		return User{}, err
-	}
 	return s.changeUser(ctx, actor, id, authz.ManageUser, func(op *operation, user db.User) (db.User, error) {
+		if err := checkName(name); err != nil {
+			return db.User{}, err
+		}
 		if user.Name == name {
 			return user, nil
 		}
@@ -274,10 +277,10 @@ func (s *Service) DeleteUser(ctx context.Context, actor Actor, id uuid.UUID) ([]
 
 // ChangeRole gives a user another role and ends their sessions.
 func (s *Service) ChangeRole(ctx context.Context, actor Actor, id uuid.UUID, role authz.Role) (User, error) {
-	if !role.Valid() {
-		return User{}, errRole
-	}
 	return s.changeUser(ctx, actor, id, authz.ChangeRole, func(op *operation, user db.User) (db.User, error) {
+		if !role.Valid() {
+			return db.User{}, errRole
+		}
 		if user.Role == role {
 			return user, nil
 		}
@@ -340,6 +343,19 @@ func (s *Service) changeUser(ctx context.Context, actor Actor, id uuid.UUID, act
 		return User{}, err
 	}
 	return newUser(user), nil
+}
+
+// mayTake returns ErrNotAllowed if the actor may not take an action on
+// anybody. What was sent is checked after that, so that the answer says nothing
+// to those who may do nothing with it. The operation has to decide again, for
+// whom it is about.
+func (s *Service) mayTake(ctx context.Context, actor Actor, action authz.Action) error {
+	return s.read(ctx, actor, func(op *operation) error {
+		if !op.allowed(action, authz.User) {
+			return ErrNotAllowed
+		}
+		return nil
+	})
 }
 
 // userFor returns a user the actor may take the action on.

@@ -265,6 +265,31 @@ func TestInvalidActors(t *testing.T) {
 	}
 }
 
+// Those who may do nothing with an answer learn nothing from it about what they
+// sent.
+func TestPermissionBeforeInput(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	user, other := f.add("somebody", authz.User), f.add("other", authz.User)
+	actor := service.AsUser(user.ID)
+	_, err := f.CreateUser(t.Context(), actor, "", authz.User, goodSecret)
+	wantError(t, "create with a bad name", err, service.ErrNotAllowed)
+	_, err = f.CreateUser(t.Context(), actor, "new", "king", goodSecret)
+	wantError(t, "create with a bad role", err, service.ErrNotAllowed)
+	_, err = f.RenameUser(t.Context(), actor, other.ID, "")
+	wantError(t, "rename", err, service.ErrNotFound)
+	_, err = f.ChangeRole(t.Context(), actor, other.ID, "king")
+	wantError(t, "change the role", err, service.ErrNotFound)
+	for _, name := range []string{"new-connections", "none"} {
+		_, err = f.GetSetting(t.Context(), actor, name)
+		wantError(t, "read "+name, err, service.ErrNotAllowed)
+		_, err = f.ChangeSetting(t.Context(), actor, name, "x", nil)
+		wantError(t, "change "+name, err, service.ErrNotAllowed)
+		_, err = f.ResetSetting(t.Context(), actor, name)
+		wantError(t, "reset "+name, err, service.ErrNotAllowed)
+	}
+}
+
 func TestBootstrap(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)

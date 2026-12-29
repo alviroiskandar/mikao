@@ -44,6 +44,9 @@ func TestSettingsPage(t *testing.T) {
 			t.Errorf("%s: got %d %s", name, w.Code, w.Body)
 		}
 		checkError(t, name, b.send("PUT", path, object("value", "false", "seen", "true")), http.StatusForbidden, "not_allowed")
+		// Nor do they learn which settings there are, or what they take.
+		checkError(t, name, b.send("PUT", path+"x", object("value", "false", "seen", "true")), http.StatusForbidden, "not_allowed")
+		checkError(t, name, b.send("PUT", path, object("value", "x", "seen", "true")), http.StatusForbidden, "not_allowed")
 	}
 
 	b := s.browser().loginAs("boss")
