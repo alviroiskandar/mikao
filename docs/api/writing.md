@@ -48,8 +48,9 @@ request:
   counts as none: send the same request with the same key.
 - A request that has not come to an end after two minutes counts as
   unknown.
-- mikao remembers a key for a week from the first request. **After that,
-  do not rely on it: the same key can post again.** Do not send old
+- mikao remembers a key for a week from the first request, and that of a
+  scheduled post until a week after it was posted or cancelled. **After
+  that, do not rely on it: the same key can post again.** Do not send old
   drafts again by themselves.
 - The content is all of `post`, or for a renote the note and the
   `visibility` as they were written: an empty one is another content

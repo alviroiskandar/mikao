@@ -24,4 +24,11 @@ WHERE connection_id = @connection_id AND key_hash = @key_hash;
 DELETE FROM submissions WHERE connection_id = @connection_id AND key_hash = @key_hash;
 
 -- name: DeleteOldSubmissions :exec
-DELETE FROM submissions WHERE created_at < now() - @kept::interval;
+-- The key of a scheduled post stays as long as the post is known. Without it,
+-- the same draft could be posted now, and once more at its time.
+DELETE FROM submissions AS s
+WHERE s.created_at < now() - @kept::interval
+    AND NOT EXISTS (
+        SELECT FROM scheduled_posts AS p
+        WHERE p.connection_id = s.connection_id AND p.key_hash = s.key_hash
+    );

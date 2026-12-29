@@ -450,3 +450,38 @@ func TestCleanUpForgetsFinishedScheduledPosts(t *testing.T) {
 		t.Errorf("left are %s", left)
 	}
 }
+
+// Whoever asks again to post a draft that waits must not post it now, however
+// long ago it was scheduled.
+func TestCleanUpKeepsTheKeysOfScheduledPosts(t *testing.T) {
+	t.Parallel()
+	p := newPlanned(t)
+	key, at := service.NewSubmissionKey(), time.Now().Add(30*24*time.Hour)
+	schedule := func() (service.ScheduledPost, error) {
+		return p.Schedule(t.Context(), p.actor, p.c.ID, key, at, contentOf(public("x")))
+	}
+	made, err := schedule()
+	must(t, err)
+	p.exec("UPDATE submissions SET created_at = now() - interval '8 days'")
+	must(t, p.CleanUp(t.Context()))
+
+	_, err = p.Post(t.Context(), p.actor, p.c.ID, key, public("x"))
+	wantError(t, "posting it", err, service.ErrAlreadyScheduled)
+	wantPosts(t, "it waits", p.server)
+	again, err := schedule()
+	if err != nil || again.ID != made.ID {
+		t.Errorf("scheduling it again: got %v, %v", again.ID, err)
+	}
+
+	// Once the post is forgotten, so is its key.
+	_, err = p.CancelScheduled(t.Context(), p.actor, p.c.ID, made.ID, 0)
+	must(t, err)
+	p.exec("UPDATE scheduled_posts SET changed_at = now() - interval '8 days'")
+	must(t, p.CleanUp(t.Context()))
+	must(t, p.CleanUp(t.Context()))
+	var left int
+	p.scan(&left, "SELECT count(*) FROM submissions")
+	if left != 0 {
+		t.Errorf("%d keys are left", left)
+	}
+}

@@ -426,8 +426,9 @@ has a row for it before Misskey is asked.
   id.
 - `Schedule` takes the key of a draft too. Sending a scheduled post does
   not use the table ([section 7](07-scheduler.md)).
-- Rows are removed after a week. They have hashes of the key and of the
-  content and the id of the note, but no text.
+- Rows are removed after a week, but not before the scheduled post of the
+  same key: its draft would be posted twice. They have hashes of the key and
+  of the content and the id of the note, but no text.
 
 misskey.io's variant recognizes a note by itself: if the same account sends
 the same content again within a minute, it answers with the first note. So

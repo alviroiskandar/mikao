@@ -32,8 +32,9 @@ that is no error.
 
 Answers `201` with a [ScheduledPost](#scheduledpost). If no answer came,
 send the same request again: with the same key, content and time, it
-answers the post that was scheduled, as it is now. That holds for a
-week, like all of [Posting once](writing.md#posting-once).
+answers the post that was scheduled, as it is now. That holds until a
+week after it was posted or cancelled; see [Posting
+once](writing.md#posting-once).
 
 Errors: `too_many_scheduled`, `already_scheduled` if the draft was
 scheduled with another content or time, `still_sending` and `key_used`
