@@ -1,0 +1,262 @@
+/* The page behind the viewer does not scroll. */
+.under-viewer {
+  overflow: hidden;
+}
+
+.under-viewer.keeps-bar {
+  scrollbar-gutter: stable;
+}
+
+/* It fills the screen: a bar, the area for the files, and the description. */
+.viewer {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  overflow: clip;
+  touch-action: pinch-zoom;
+}
+
+.viewer[open] {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+
+.viewer:focus {
+  outline: none;
+}
+
+.viewer::backdrop {
+  background: rgb(12 12 16 / 92%);
+}
+
+.viewer-bar {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 8px;
+}
+
+.viewer .plain {
+  flex: none;
+  border-color: var(--control);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.viewer .plain:hover {
+  background: var(--tint-strong);
+}
+
+/* It stays, as it may have the focus. */
+.viewer .plain[aria-disabled="true"] {
+  background: var(--surface);
+  color: var(--muted);
+  opacity: 0.45;
+  cursor: default;
+}
+
+.viewer .plain:focus-visible {
+  outline-color: var(--surface);
+  outline-offset: -5px;
+  box-shadow: 0 0 0 3px var(--accent);
+}
+
+.viewer-place {
+  margin-right: auto;
+  padding: 0.2rem 0.8rem;
+  border-radius: 1em;
+  background: var(--surface);
+  font-size: 0.925rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.viewer-place:empty {
+  visibility: hidden;
+}
+
+.viewer-area {
+  grid-area: 2 / 1;
+  position: relative;
+  overflow: clip;
+  user-select: none;
+}
+
+.viewer-slide {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  transition: transform 0.25s ease-out;
+}
+
+.moving > .viewer-slide {
+  transition: none;
+}
+
+.viewer-slide > * {
+  grid-area: 1 / 1;
+}
+
+.viewer-picture {
+  display: grid;
+  touch-action: none;
+  transition: transform 0.18s ease-out;
+}
+
+.zoomed .viewer-picture {
+  cursor: grab;
+}
+
+.held .viewer-picture {
+  transition: none;
+  cursor: grabbing;
+}
+
+.viewer-picture > img {
+  grid-area: 1 / 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.viewer-slide > .unsized {
+  width: 100%;
+  height: 100%;
+}
+
+.viewer-picture.unsized > img {
+  min-height: 0;
+  object-fit: scale-down;
+}
+
+/* The preview lies there until all of it has come. */
+.viewer-coming {
+  opacity: 0;
+}
+
+/* Its controls need some room, however small it is. */
+.viewer-film {
+  min-width: min(20rem, 100%);
+  min-height: min(10rem, 100%);
+  background: #000;
+  object-fit: contain;
+  touch-action: pinch-zoom;
+}
+
+.note .viewer-message {
+  z-index: 1;
+  max-width: calc(100% - 7rem);
+  margin: 0;
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: center;
+}
+
+.viewer-picture + .viewer-message {
+  align-self: end;
+  margin-bottom: 0.6rem;
+}
+
+/* What comes at once needs no word. */
+.viewer-loading {
+  animation: viewer-late 0.6s step-end;
+  pointer-events: none;
+}
+
+@keyframes viewer-late {
+  from {
+    opacity: 0;
+  }
+}
+
+.viewer .viewer-slide > .sensitive {
+  width: min(24rem, calc(100% - 7.5rem));
+}
+
+.viewer-previous,
+.viewer-next {
+  grid-area: 2 / 1;
+  align-self: center;
+  z-index: 1;
+}
+
+.viewer-previous {
+  justify-self: start;
+  margin-left: 8px;
+}
+
+.viewer-next {
+  justify-self: end;
+  margin-right: 8px;
+}
+
+.viewer-about {
+  grid-area: 3 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  max-height: 30vh;
+  padding: 0.6rem var(--space);
+  background: var(--surface);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+}
+
+.viewer-about > * {
+  flex: none;
+  max-height: 100%;
+}
+
+.note .viewer-about > p {
+  flex: 0 1 auto;
+  max-width: 45rem;
+  align-self: flex-start;
+  margin: auto 0;
+  white-space: pre-wrap;
+}
+
+/* A phone on its side has little height, but room beside the picture. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .viewer[open] {
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+  }
+
+  .viewer-bar {
+    grid-area: 1 / 2 / 3 / 3;
+    flex-direction: column-reverse;
+  }
+
+  .viewer-place {
+    margin: auto 0 0;
+  }
+
+  .viewer-area,
+  .viewer-previous,
+  .viewer-next {
+    grid-area: 1 / 1;
+  }
+
+  .viewer-about {
+    grid-area: 2 / 1;
+    max-height: 4.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viewer-slide,
+  .viewer-picture {
+    transition: none;
+  }
+}

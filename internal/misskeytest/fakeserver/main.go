@@ -4,6 +4,8 @@
 package main
 
 import (
+	"bytes"
+	_ "embed"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -30,6 +32,16 @@ var approval = template.Must(template.New("").Parse(`<!DOCTYPE html>
 <button>Accept</button>
 </form>
 `))
+
+// photo is large enough to show smaller than it is.
+const photo = `<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1600" viewBox="0 0 1200 800">
+<rect width="1200" height="800" fill="#8cf"/><circle cx="900" cy="200" r="90" fill="#fd4"/>
+<path d="M0 800V500l300-150 400 250 300-120 200 100v220z" fill="#496"/></svg>`
+
+// film lasts ten seconds and has no sound.
+//
+//go:embed film.webm
+var film []byte
 
 func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
@@ -73,6 +85,14 @@ func run(log *slog.Logger) error {
 	mux.HandleFunc("GET /media/avatar.svg", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "image/svg+xml")
 		_, _ = w.Write([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="teal"/></svg>`))
+	})
+	mux.HandleFunc("GET /media/photo.svg", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "image/svg+xml")
+		_, _ = w.Write([]byte(photo))
+	})
+	// With ranges, which browsers need to go to a place in it.
+	mux.HandleFunc("GET /media/film.webm", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeContent(w, r, "film.webm", time.Time{}, bytes.NewReader(film))
 	})
 	// For the tests: makes a key, or ends one, makes notes, or lets
 	// something fail.

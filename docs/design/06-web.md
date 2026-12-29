@@ -261,6 +261,55 @@ ones the tests use, and not part of the build. Those of posts of Mastodon
 servers begin with hostile HTML in `internal/richtext/samples_test.go`, and
 `make web-types` writes the trees for them.
 
+### Photos and videos
+
+`Media` shows the files of a note. A click on a photo or a video opens the
+`Viewer` over the page, with that one and all others of the note: the photos
+first, then the videos, as on the page, and also those behind "more files".
+It is in `web/src/notes/viewer/`, and browsers load it with its first use.
+Quotes and what a reply is about are notes with files of their own.
+
+- Photos are links to the original. Without the script, or if the viewer
+  cannot be loaded, they lead there, and clicks with Ctrl or the middle button
+  open a tab at any time. The viewer has a link to the original, too.
+- It is a modal dialog in the place of the note, so it has the colour of the
+  account, and works in a part of the page. The page behind it does not
+  scroll. In the end, the focus returns to what was clicked.
+- Escape, its button, a click beside the picture and going back close it. For
+  the last one it adds an entry to the history with the name of the page's own
+  (`useBack`, [decision](decisions/2026-12-29-entry-for-the-viewer.md)). So
+  the navigation has to take two entries with the same name for the same page.
+  Above another dialog, these close only the viewer.
+- Only the shown file and those beside it are in the document. Until a photo
+  has come, its preview shows in its place, and if it fails, the viewer says
+  so.
+- Videos have the controls of the browser and keep their place between page and
+  viewer. They stop when one goes on or closes it. Only one that was playing in
+  the page goes on by itself. In the page, a click on a video opens the viewer
+  until it is played there
+  ([decision](decisions/2026-12-29-clicks-on-videos.md)).
+
+This is how it is operated:
+
+| To                      | Mouse             | Keys           | Fingers  |
+|-------------------------|-------------------|----------------|----------|
+| go on or back           | buttons, dragging | left and right | swiping  |
+| go to the first or last |                   | Home and End   |          |
+| zoom                    | wheel, buttons    | `+` and `-`    | pinching |
+| zoom in, or out again   | double click      | `0` for out    | two taps |
+| move a zoomed photo     | dragging          | the arrow keys | dragging |
+
+At the edge of a zoomed photo, the next step or swipe goes on. The keys belong
+to the controls of a video while it has the focus. Photos show as a whole at
+first, but are never enlarged for that, and "Full size" shows them as large as
+a page would. `zoom.ts` has the arithmetic: what is under the pointer or
+between the fingers stays there, and a photo cannot leave the screen. Over a
+photo, wheel and fingers do not zoom the page; elsewhere the browser's own zoom
+works. Another photo begins as a whole.
+
+Screen readers hear which file shows, its description and how far it is
+zoomed, and the dialog says with which keys it is operated.
+
 ### Writing notes
 
 `Composer` in `web/src/notes` writes notes, on a page of its own and, for
@@ -597,7 +646,10 @@ Everything from Misskey is written by strangers.
   move or hide things, links are text, as these could part a label from
   its host.
 - What a content warning hides and sensitive files are not in the page
-  until the reader asks, so nothing of them loads.
+  until the reader asks, so nothing of them loads. The viewer covers
+  sensitive files, too, until the reader uncovers them there or in the page.
+- A file of which the account's server has no copy is only a link. The viewer
+  leaves it out, so that nothing loads from a third server by itself.
 - A strict content security policy allows scripts from mikao only.
   Documents contain no script of their own, so it needs no nonce. The
   embedded view is data the browser doesn't run, escaped so that no text

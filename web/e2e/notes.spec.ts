@@ -121,6 +121,23 @@ test("hidden media loads only when it is shown", async ({ page, samples }) => {
   expect(requested.filter((url) => url.includes("media.example"))).toEqual([]);
 });
 
+test("without the script, a photo is a link to the original", async ({
+  browser,
+  samples,
+}) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto(samples);
+  const [tab] = await Promise.all([
+    context.waitForEvent("page"),
+    sample(page, "One image")
+      .getByRole("link", { name: "A sun over two hills" })
+      .click(),
+  ]);
+  await expect(tab).toHaveURL(/\/media\/photo\.svg$/);
+  await context.close();
+});
+
 test("images keep their place before they load", async ({ page, samples }) => {
   await page.route("**/photo.svg", () => {});
   await page.goto(samples, { waitUntil: "commit" });

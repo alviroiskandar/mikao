@@ -1,9 +1,20 @@
 import { EyeOff, FileText } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import {
+  type ComponentType,
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
+import { Problem, useReady } from "../Form";
 import type { NoteFile } from "../pagedata.gen";
 import { External } from "./External";
+import { fileName, type Kind, kindOf, viewable } from "./files";
 import { webUrl } from "./url";
+import { moveTo, type Places, placeOf } from "./viewer/places";
+import type { ViewerProps } from "./viewer/Viewer";
 
 /** As many as Misskey allows; other servers may send more. */
 const maxFiles = 16;
@@ -13,62 +24,145 @@ const maxSigns = 4;
 /** The files of a note. */
 export function Media({ files: given }: { files: NoteFile[] }) {
   const [all, setAll] = useState(false);
+  // The ids of sensitive files that the reader wants to see.
+  const [uncovered, setUncovered] = useState<ReadonlySet<string>>(new Set());
+  const { open, close, view, videos, places, failed } = useViewer();
   if (given.length === 0) return null;
   const files = all ? given : given.slice(0, maxFiles);
   const images = files.filter((file) => kindOf(file) === "image");
   const others = files.filter((file) => kindOf(file) !== "image");
+  function cover(id: string, covered: boolean) {
+    const now = new Set(uncovered);
+    if (covered) now.delete(id);
+    else now.add(id);
+    setUncovered(now);
+  }
+  const list = (some: NoteFile[], className: string) =>
+    some.length > 0 && (
+      <ul className={className}>
+        {some.map((file) => (
+          <li key={file.id}>
+            <Item
+              file={file}
+              sign={given.length <= maxSigns}
+              shown={!file.sensitive || uncovered.has(file.id)}
+              cover={(covered) => cover(file.id, covered)}
+              view={view}
+              videos={videos}
+            />
+          </li>
+        ))}
+      </ul>
+    );
   return (
     <>
-      {images.length > 0 && (
-        <ul className={images.length > 1 ? "media media-grid" : "media"}>
-          {images.map((file) => (
-            <li key={file.id}>
-              <Item file={file} sign={given.length <= maxSigns} />
-            </li>
-          ))}
-        </ul>
-      )}
-      {others.length > 0 && (
-        <ul className="media">
-          {others.map((file) => (
-            <li key={file.id}>
-              <Item file={file} sign={given.length <= maxSigns} />
-            </li>
-          ))}
-        </ul>
-      )}
+      {list(images, images.length > 1 ? "media media-grid" : "media")}
+      {list(others, "media")}
       {files.length < given.length && (
         <button type="button" onClick={() => setAll(true)}>
           {given.length - files.length} more files
         </button>
       )}
+      {failed && (
+        <Problem text="The viewer could not be loaded. Another click opens the original." />
+      )}
+      {open && (
+        <open.Viewer
+          files={viewable(given)}
+          first={open.first}
+          uncovered={uncovered}
+          cover={cover}
+          places={places}
+          closed={close}
+        />
+      )}
     </>
   );
 }
 
-type Kind = "image" | "video" | "audio" | "file";
+/** Opens the viewer with a file, and returns the focus to an element. */
+type View = (file: NoteFile, opener: HTMLElement) => void;
+/** The videos in the page, by the id of their file. */
+type Videos = Map<string, HTMLVideoElement>;
 
-const images = /^image\/(png|apng|gif|jpeg|webp|avif|bmp|svg\+xml|x-icon)$/;
+/**
+ * The viewer over the page, which the browser loads when it is first needed.
+ * There is no function to open it before the script runs, nor if it cannot
+ * be loaded: links then lead to the files.
+ */
+function useViewer() {
+  const ready = useReady();
+  const [open, setOpen] = useState<{
+    Viewer: ComponentType<ViewerProps>;
+    first: string;
+    opener: HTMLElement;
+  } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const loading = useRef(false);
+  const [videos] = useState<Videos>(() => new Map());
+  const [places] = useState<Places>(() => new Map());
 
-function kindOf({ type, thumbnailUrl }: NoteFile): Kind {
-  if (type.startsWith("video/")) return "video";
-  if (type.startsWith("audio/")) return "audio";
-  // Browsers can show the thumbnail of images they cannot show.
-  const shown = images.test(type) || webUrl(thumbnailUrl) !== null;
-  return type.startsWith("image/") && shown ? "image" : "file";
+  async function view({ id }: NoteFile, opener: HTMLElement) {
+    if (loading.current) return;
+    loading.current = true;
+    try {
+      const { Viewer } = await import("./viewer/Viewer");
+      // Nobody could stop those that play below it.
+      for (const [other, video] of videos) {
+        const place = placeOf(video);
+        places.set(other, {
+          ...place,
+          playing: place.playing && other === id,
+        });
+        video.pause();
+      }
+      setOpen({ Viewer, first: id, opener });
+    } catch {
+      setFailed(true);
+    }
+    loading.current = false;
+  }
+
+  // The videos of the viewer have noted their places when it is gone.
+  useEffect(() => {
+    if (open !== null) return;
+    for (const [id, place] of places) {
+      const video = videos.get(id);
+      if (video) moveTo(video, place);
+    }
+    places.clear();
+  }, [open, places, videos]);
+
+  return {
+    failed,
+    view: ready && !failed ? (view satisfies View) : undefined,
+    open,
+    close() {
+      setOpen(null);
+      // Not every browser gives links the focus when they are clicked.
+      open?.opener.focus({ preventScroll: true });
+    },
+    videos,
+    places,
+  };
 }
 
-function Item({ file, sign }: { file: NoteFile; sign: boolean }) {
-  const [shown, setShown] = useState(!file.sensitive);
+interface ItemProps {
+  file: NoteFile;
+  /** Whether its cover has an icon. */
+  sign: boolean;
+  shown: boolean;
+  cover: (covered: boolean) => void;
+  view: View | undefined;
+  videos: Videos;
+}
+
+function Item({ file, sign, shown, cover, ...viewer }: ItemProps) {
   const kind = kindOf(file);
   if (!shown) {
     // Nothing is loaded before the click.
     return (
-      <button
-        type="button"
-        className="sensitive"
-        onClick={() => setShown(true)}
-      >
+      <button type="button" className="sensitive" onClick={() => cover(false)}>
         {sign && <EyeOff />}
         <span>Sensitive {kind}, click to show</span>
       </button>
@@ -76,9 +170,9 @@ function Item({ file, sign }: { file: NoteFile; sign: boolean }) {
   }
   return (
     <>
-      <Content file={file} kind={kind} />
+      <Content file={file} kind={kind} {...viewer} />
       {file.sensitive && (
-        <button type="button" onClick={() => setShown(false)}>
+        <button type="button" onClick={() => cover(true)}>
           <EyeOff />
           Hide
         </button>
@@ -87,7 +181,11 @@ function Item({ file, sign }: { file: NoteFile; sign: boolean }) {
   );
 }
 
-function Content({ file, kind }: { file: NoteFile; kind: Kind }): ReactNode {
+interface ContentProps extends Pick<ItemProps, "file" | "view" | "videos"> {
+  kind: Kind;
+}
+
+function Content({ file, kind, view, videos }: ContentProps): ReactNode {
   const url = webUrl(file.url);
   if (url === null) return <p>{fileName(file)} (no address)</p>;
   const thumbnail = webUrl(file.thumbnailUrl)?.href;
@@ -95,7 +193,11 @@ function Content({ file, kind }: { file: NoteFile; kind: Kind }): ReactNode {
   switch (kind) {
     case "image":
       return (
-        <External url={url} className="image">
+        <External
+          url={url}
+          className="image"
+          {...opening(view && ((opener) => view(file, opener)))}
+        >
           <img
             {...size(file)}
             src={thumbnail ?? url.href}
@@ -109,22 +211,7 @@ function Content({ file, kind }: { file: NoteFile; kind: Kind }): ReactNode {
         </External>
       );
     case "video":
-      return (
-        <figure>
-          <video
-            {...size(file)}
-            src={url.href}
-            poster={thumbnail}
-            aria-label={file.description || fileName(file)}
-            controls
-            playsInline
-            preload="none"
-          />
-          <figcaption>
-            <Download file={file} url={url} />
-          </figcaption>
-        </figure>
-      );
+      return <Film file={file} url={url} view={view} videos={videos} />;
     case "audio":
       return (
         <figure>
@@ -152,15 +239,92 @@ function Content({ file, kind }: { file: NoteFile; kind: Kind }): ReactNode {
   }
 }
 
+/**
+ * What makes a link to a file open the viewer. Clicks that open a tab or a
+ * menu are left to the browser.
+ */
+const opening = (view: ((opener: HTMLElement) => void) | undefined) =>
+  view && {
+    "aria-haspopup": "dialog" as const,
+    onClick(event: MouseEvent<HTMLAnchorElement>) {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+      event.preventDefault();
+      view(event.currentTarget);
+    },
+  };
+
+interface FilmProps extends Pick<ItemProps, "file" | "view" | "videos"> {
+  url: URL;
+}
+
+/**
+ * A video in the page. A click on its picture opens the viewer until it is
+ * played in the page; then all clicks on it are for its controls, which no
+ * script can tell from the picture. Its name opens the viewer at any time.
+ */
+function Film({ file, url, view, videos }: FilmProps) {
+  const [started, setStarted] = useState(false);
+  const open =
+    view &&
+    ((opener: HTMLElement) => {
+      setStarted(false);
+      view(file, opener);
+    });
+  return (
+    <figure>
+      <div className="film">
+        <video
+          {...size(file)}
+          ref={(video) => {
+            if (video) videos.set(file.id, video);
+            return () => void videos.delete(file.id);
+          }}
+          src={url.href}
+          poster={webUrl(file.thumbnailUrl)?.href}
+          aria-label={file.description || fileName(file)}
+          controls
+          playsInline
+          preload="none"
+          onPlay={() => setStarted(true)}
+        />
+        {open && !started && (
+          // For the mouse and the finger. All others have the name.
+          <button
+            type="button"
+            className="film-opener"
+            tabIndex={-1}
+            aria-hidden="true"
+            onClick={({ currentTarget }) =>
+              currentTarget.closest("figure")?.querySelector("a")?.click()
+            }
+          />
+        )}
+      </div>
+      <figcaption>
+        <Download file={file} url={url} open={open} />
+      </figcaption>
+    </figure>
+  );
+}
+
 /** The dimensions keep the place free until the file has loaded. */
 function size({ width, height }: NoteFile) {
   return width > 0 && height > 0 ? { width, height } : { className: "unsized" };
 }
 
-function Download({ file, url }: { file: NoteFile; url: URL }) {
+interface DownloadProps {
+  file: NoteFile;
+  url: URL;
+  /** Shows the file here, in place of leading to it. */
+  open?: ((opener: HTMLElement) => void) | undefined;
+}
+
+function Download({ file, url, open }: DownloadProps) {
   return (
     <>
-      <External url={url}>
+      <External url={url} {...opening(open)}>
         <bdi>{fileName(file)}</bdi>
       </External>{" "}
       <span className="muted">
@@ -176,11 +340,6 @@ function Download({ file, url }: { file: NoteFile; url: URL }) {
     </>
   );
 }
-
-// Characters that change the direction can make "gpj.exe" look like an
-// image.
-const fileName = ({ name }: NoteFile) =>
-  name.replace(/[\p{Cc}\p{Cf}]/gu, "") || "Unnamed file";
 
 function bytes(size: number): string {
   if (size < 1000) return `${size} B`;
