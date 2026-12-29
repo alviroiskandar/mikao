@@ -13,6 +13,7 @@ import { test } from "./test";
 interface Instance {
   name: string;
   url: string;
+  users: { id: string; username: string; token: string }[];
 }
 
 const state = process.env.MIKAO_MASTODON_STATE;
@@ -67,8 +68,13 @@ test("accounts on real Mastodon servers are connected, read and removed", async 
     told.push(request.url(), request.headers().referer ?? "");
   });
 
-  for (const { url } of instances) {
+  for (const instance of instances) {
+    const { url } = instance;
     const address = `alice@${new URL(url).host}`;
+    // Before mikao asks for the first time, as it keeps the number for a while.
+    await act(page, instance, "alice", "POST", "/api/v1/markers", {
+      "notifications[last_read_id]": "1",
+    });
     const begin = async () => {
       await page.getByLabel(/^Server/).fill(url);
       await page
@@ -106,6 +112,8 @@ test("accounts on real Mastodon servers are connected, read and removed", async 
     );
     await readAccount(page, address);
     await readWithoutScript(browser, page, address);
+    await beNotified(page, address);
+    await follow(page, address, instance);
     await page.goto("/settings/connections");
     await item.getByText("Replace the access token").click();
     await item
@@ -144,7 +152,7 @@ async function readAccount(page: Page, address: string) {
   await expect(main).toContainText("Hello from alice!");
   await expect(
     page.getByRole("navigation", { name: "This account" }),
-  ).toHaveText("HomeLocalFederatedProfile");
+  ).toHaveText(/^HomeLocalFederatedNotifications.*Profile$/);
   for (const name of ["Reply", "Boost", "Like", "Vote", "Follow"]) {
     await expect(main.getByRole("button", { name, exact: true })).toHaveCount(
       0,
@@ -188,6 +196,100 @@ async function readAccount(page: Page, address: string) {
 
   await page.goto(`/a/${address}/compose`);
   await expect(page.locator("h1")).toHaveText("Not possible yet");
+}
+
+/** Has a user of the instance do something without mikao. */
+async function act(
+  page: Page,
+  { url, users }: Instance,
+  who: string,
+  method: string,
+  path: string,
+  form: Record<string, string> = {},
+) {
+  const token = users.find(({ username }) => username === who)?.token;
+  const headers = { Authorization: `Bearer ${token}` };
+  const answer = await page.request.fetch(url + path, {
+    method,
+    headers,
+    form,
+  });
+  expect(answer.status(), `${method} ${path}`).toBe(200);
+}
+
+/** The samples have some notifications, which are unread at first. */
+async function beNotified(page: Page, address: string) {
+  await page.goto(`/a/${address}/home`);
+  const link = page
+    .getByRole("navigation", { name: "This account" })
+    .getByRole("link", { name: /^Notifications/ });
+  await expect(link).toContainText("unread");
+  await link.click();
+  const main = page.getByRole("main");
+  await expect(page.locator("h1")).toHaveText("Notifications");
+  await expect(main).toContainText("bob favourited your post");
+  await expect(main).toContainText("bob boosted your post");
+  await expect(main).toContainText("bob replied to you");
+  await expect(link).not.toContainText("unread");
+  // So it is for the server, too.
+  await page.reload();
+  await expect(main).toContainText("bob favourited your post");
+  await expect(link).not.toContainText("unread");
+}
+
+async function follow(page: Page, address: string, instance: Instance) {
+  const main = page.getByRole("main");
+  const idOf = (name: string) =>
+    instance.users.find(({ username }) => username === name)?.id ?? "";
+  const lock = (locked: boolean) =>
+    act(
+      page,
+      instance,
+      "alice",
+      "PATCH",
+      "/api/v1/accounts/update_credentials",
+      { locked: String(locked) },
+    );
+  const dave = (what: string) =>
+    act(
+      page,
+      instance,
+      "dave",
+      "POST",
+      `/api/v1/accounts/${idOf("alice")}/${what}`,
+    );
+  await act(
+    page,
+    instance,
+    "alice",
+    "POST",
+    `/api/v1/accounts/${idOf("dave")}/unfollow`,
+  );
+  await dave("unfollow");
+
+  await page.goto(`/a/${address}/users/dave`);
+  await main.getByRole("button", { name: "Follow", exact: true }).click();
+  await expect(main).toContainText("This account follows them.");
+  await main.getByRole("button", { name: "Unfollow" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await dialog.getByRole("button", { name: "Unfollow" }).click();
+  await expect(
+    main.getByRole("button", { name: "Follow", exact: true }),
+  ).toBeVisible();
+
+  await lock(true);
+  try {
+    await dave("follow");
+    await page.goto(`/a/${address}/follow-requests`);
+    await expect(main).toContainText("@dave");
+    await main.getByRole("button", { name: "Accept" }).click();
+    await expect(main).toContainText("They follow this account now.");
+    await page.goto(`/a/${address}/users/dave`);
+    await expect(main).toContainText("They follow this account.");
+  } finally {
+    await dave("unfollow");
+    await lock(false);
+  }
 }
 
 /** Everything but what is covered shows without the script, too. */
