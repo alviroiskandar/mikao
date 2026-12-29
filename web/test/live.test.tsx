@@ -33,7 +33,7 @@ class Socket {
   onopen: (() => void) | null = null;
   onmessage: ((event: { data: string }) => void) | null = null;
   onclose: ((event: { code: number }) => void) | null = null;
-  sent: { timeline: string | null; watch: string[]; unwatch: string[] }[] = [];
+  sent: { timelines: string[]; watch: string[]; unwatch: string[] }[] = [];
   isOpen = true;
   constructor(readonly url: URL) {
     sockets.push(this);
@@ -190,7 +190,7 @@ test("new notes appear above, once and in order", async () => {
   );
   await act(async () => last().onopen?.());
   expect(last().sent).toEqual([
-    { timeline: "home", watch: ["n5", "n4"], unwatch: [] },
+    { timelines: ["home"], watch: ["n5", "n4"], unwatch: [] },
   ]);
   // They arrive before what lies between is loaded.
   await act(async () => last().tell({ type: "live", timeline: "home" }));
@@ -244,7 +244,7 @@ test("after a gap, what was missed comes first", async () => {
   expect(sockets).toHaveLength(2);
   await act(async () => last().onopen?.());
   expect(last().sent[0]).toEqual({
-    timeline: "home",
+    timelines: ["home"],
     watch: ["n5"],
     unwatch: [],
   });
@@ -332,7 +332,7 @@ test("a full list drops only what is not on the screen", async () => {
 test("other parts of a timeline get no new notes", async () => {
   await show(timeline(["n5"], false));
   await act(async () => last().onopen?.());
-  expect(last().sent[0]?.timeline).toBe(null);
+  expect(last().sent[0]?.timelines).toEqual([]);
 });
 
 test("a page that one comes back to stays until one asks for more", async () => {
@@ -348,7 +348,7 @@ test("a page that one comes back to stays until one asks for more", async () => 
   await wait(times.request);
   // The same socket goes on.
   expect(sockets).toHaveLength(1);
-  expect(last().sent.at(-1)).toMatchObject({ timeline: "local" });
+  expect(last().sent.at(-1)).toMatchObject({ timelines: ["local"] });
   answers[api] = [{ ...connection, id: alice.id, state: "active" }];
   await act(async () => {
     const popped = new Promise((done) =>
@@ -360,12 +360,12 @@ test("a page that one comes back to stays until one asks for more", async () => 
   });
   await wait(times.request);
   expect(document.querySelector("h1")?.textContent).toBe("Home");
-  expect(last().sent.at(-1)?.timeline).toBe(null);
+  expect(last().sent.at(-1)?.timelines).toEqual([]);
   answers[`${home}?since=n5`] = [pageOf(["n6"])];
   answers[`${home}?since=n6`] = [pageOf([])];
   await click("Show newer notes");
   await wait(times.request);
-  expect(last().sent.at(-1)?.timeline).toBe("home");
+  expect(last().sent.at(-1)?.timelines).toEqual(["home"]);
   await act(async () => last().tell({ type: "live", timeline: "home" }));
   await wait(2 * pace.settle);
   await arrive("n7");

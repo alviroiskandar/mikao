@@ -150,8 +150,10 @@ func (f *follower[T]) open(ctx context.Context, action Action) (*Stream, error) 
 }
 
 func (f *follower[T]) follow(ctx context.Context, st *Stream) error {
-	if err := st.Follow(f.timeline); err != nil {
-		return err
+	if f.timeline != "" { // Notifications come without asking.
+		if err := st.Follow(f.timeline); err != nil {
+			return err
+		}
 	}
 	if !f.hasNewest {
 		// Only what arrives from now on is told. An error says right away

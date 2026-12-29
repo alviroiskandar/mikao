@@ -16,6 +16,9 @@ SELECT pg_advisory_xact_lock(hashtextextended('new connection of ' || @owner_id:
 -- name: CountConnectionsOf :one
 SELECT count(*) FROM connections WHERE owner_id = $1;
 
+-- name: ListConnectionIDs :many
+SELECT id FROM connections WHERE owner_id = $1;
+
 -- name: GetConnection :one
 SELECT * FROM connections WHERE id = $1;
 

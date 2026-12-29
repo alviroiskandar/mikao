@@ -192,7 +192,7 @@ func (h *hub) leave(st *Stream) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.drop(st)
-	st.timeline = ""
+	st.timelines = nil
 	for id := range st.watched {
 		h.forget(st, id)
 	}
@@ -205,15 +205,18 @@ func (h *hub) leave(st *Stream) {
 // drop stops telling a stream anything.
 func (h *hub) drop(st *Stream) { delete(h.readers, st) }
 
-func (h *hub) follow(st *Stream, name TimelineName) {
+func (h *hub) follow(st *Stream, names map[TimelineName]bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if st.timeline == name || !h.readers[st] {
+	if !h.readers[st] {
 		return
 	}
-	st.timeline = name
-	if h.up != nil && name != "" && h.up.isLive(channels[name]) {
-		h.tell(st, StreamEvent{Kind: StreamLive, Timeline: name}, 0)
+	before := st.timelines
+	st.timelines = names
+	for name := range names {
+		if !before[name] && h.up != nil && h.up.isLive(channels[name]) {
+			h.tell(st, StreamEvent{Kind: StreamLive, Timeline: name}, 0)
+		}
 	}
 	h.wake()
 }
@@ -396,8 +399,8 @@ func (up *upstream) ask(ctx context.Context) error {
 		h.mu.Lock()
 		names := map[string]bool{misskey.ChannelMain: true}
 		for st := range h.readers {
-			if st.timeline != "" {
-				names[channels[st.timeline]] = true
+			for timeline := range st.timelines {
+				names[channels[timeline]] = true
 			}
 		}
 		for name := range names {
@@ -549,8 +552,11 @@ func (up *upstream) confirm(id string) {
 		for st := range h.readers {
 			if name == misskey.ChannelMain {
 				h.tell(st, StreamEvent{Kind: StreamLive}, 0)
-			} else if channels[st.timeline] == name {
-				h.tell(st, StreamEvent{Kind: StreamLive, Timeline: st.timeline}, 0)
+			}
+			for timeline := range st.timelines {
+				if channels[timeline] == name {
+					h.tell(st, StreamEvent{Kind: StreamLive, Timeline: timeline}, 0)
+				}
 			}
 		}
 	}
@@ -605,7 +611,7 @@ func (up *upstream) passNote(ctx context.Context, m misskey.StreamMessage) error
 		return err
 	}
 	up.hub.tellAll(StreamEvent{Kind: StreamNote, Timeline: timeline, Note: &notes[0]}, m.Size, func(st *Stream) bool {
-		return st.timeline == timeline
+		return st.timelines[timeline]
 	})
 	return nil
 }

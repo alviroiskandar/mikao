@@ -20,11 +20,17 @@ interface Unread {
   counts: Counts;
   /** Tells what is newer than what was asked for before. */
   report: (id: string, now: Partial<Waiting>) => void;
+  /**
+   * Has the stream of an account tell its numbers, which are not asked for as
+   * long as it does. Returns the end of that.
+   */
+  hear: (id: string, stream: Stream) => () => void;
 }
 
 export const UnreadContext = createContext<Unread>({
   counts: {},
   report: () => {},
+  hear: () => () => {},
 });
 export const useUnread = () => useContext(UnreadContext);
 
@@ -39,8 +45,8 @@ const step = 5_000;
  * Asks for the numbers of all accounts at once: when a document has been
  * loaded, and then once a minute while the reader sees it, but not for
  * each page. They are no part of a view, which would have to wait for the
- * servers. The stream tells the numbers of the account whose page is shown,
- * and those are not asked for as long as it does.
+ * servers. Streams tell the numbers of the accounts that the page shows, and
+ * those are not asked for as long as they do.
  */
 export function useUnreadCounts(
   { user, account, accounts }: View,
@@ -50,8 +56,8 @@ export function useUnreadCounts(
   const [counts, setCounts] = useState<Counts>({});
   // When each number was reported. What was asked for before is older.
   const reported = useRef(new Map<string, number>());
-  /** The account whose numbers the stream tells. */
-  const [streamed, setStreamed] = useState<string | null>(null);
+  /** The accounts whose numbers a stream tells. */
+  const [streamed, setStreamed] = useState<ReadonlySet<string>>(new Set());
   const isStreamed = useRef(streamed);
   // What a stream tells replaces an old number at once. Without one, it would
   // stay for a minute.
@@ -69,7 +75,7 @@ export function useUnreadCounts(
         state === "active" &&
         can.notifications &&
         !lacks.includes("read:notifications") &&
-        id !== streamed,
+        !streamed.has(id),
     );
 
   useEffect(() => {
@@ -97,7 +103,7 @@ export function useUnreadCounts(
           ({ id, unread, followRequests }) =>
             unread === null ||
             // It may be older than what the stream has told.
-            id === isStreamed.current ||
+            isStreamed.current.has(id) ||
             wasReported(id)
               ? []
               : [
@@ -133,25 +139,32 @@ export function useUnreadCounts(
       [id]: { ...(known[id] ?? nothing), ...now },
     }));
   });
-  const shown = account?.id ?? null;
-  useEffect(() => {
-    if (shown === null) return;
-    const tell = (id: string | null) => {
-      isStreamed.current = id;
-      setStreamed(id);
+  const [hear] = useState(() => (id: string, stream: Stream) => {
+    const tell = (is: boolean) => {
+      if (isStreamed.current.has(id) === is) return;
+      const now = new Set(isStreamed.current);
+      if (is) now.add(id);
+      else now.delete(id);
+      isStreamed.current = now;
+      setStreamed(now);
     };
     const unlisten = stream.listen(({ type, unread, followRequests }) => {
-      if (type === "down") tell(null);
+      if (type === "down") tell(false);
       if (type !== "unread" || unread === null) return;
-      tell(shown);
-      report(shown, { unread, followRequests: followRequests === true });
+      tell(true);
+      report(id, { unread, followRequests: followRequests === true });
     });
     return () => {
       unlisten();
-      tell(null);
+      tell(false);
     };
-  }, [stream, shown, report]);
-  return { counts, report };
+  });
+  const shown = account?.id ?? null;
+  useEffect(
+    () => (shown === null ? undefined : hear(shown, stream)),
+    [stream, shown, hear],
+  );
+  return { counts, report, hear };
 }
 
 /** How many notifications of some accounts are unread, as far as known. */
