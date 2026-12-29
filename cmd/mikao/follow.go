@@ -16,7 +16,7 @@ import (
 // addFollowFlag gives a command the option --follow. The command must have
 // the options for pages, which it excludes.
 func addFollowFlag(cmd *cobra.Command, follow *bool) {
-	cmd.Flags().BoolVar(follow, "follow", false, "print new ones as they arrive, until Ctrl-C")
+	cmd.Flags().BoolVar(follow, "follow", false, "print new ones as they arrive, until Ctrl-C; not with --after or --limit")
 	cmd.MarkFlagsMutuallyExclusive("follow", "after")
 	cmd.MarkFlagsMutuallyExclusive("follow", "limit")
 }

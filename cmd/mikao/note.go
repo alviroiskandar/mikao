@@ -84,7 +84,7 @@ func timelineCommand() *cobra.Command {
 // of notes.
 func addNotesFlags(cmd *cobra.Command, request *service.NotesRequest) {
 	cmd.Flags().StringVar(&request.Until, "after", "", "continue a list where the page before ended, with older notes")
-	cmd.Flags().StringVar(&request.Since, "since", "", "show the notes that follow the one with this id")
+	cmd.Flags().StringVar(&request.Since, "since", "", "show only notes that are newer than the one with this id")
 	cmd.MarkFlagsMutuallyExclusive("after", "since")
 	cmd.Flags().IntVar(&request.Limit, "limit", service.DefaultNotes,
 		fmt.Sprintf("how many to print, up to %d", service.MaxNotes))
