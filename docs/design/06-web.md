@@ -131,7 +131,9 @@ answer. `PageCache` in `web/src/cache.ts` keeps them, and `useNavigation` in
 - **Changes**: `send` and `sendAs` tell of everything that is changed
   (`web/src/happened.ts`), and a table in `cache.ts` says which pages that makes
   wrong. They are forgotten. An operation that is not in the table makes all pages
-  of the account wrong, so a new one needs an entry only if it changes less. An
+  of the account wrong, so a new one needs an entry only if it changes less. One
+  that is about several accounts has no account in its path, and stands in a table
+  of its own: what it makes wrong is so for all accounts. An
   answer that was asked for before a change does not count, and is asked for again.
 
 A list goes on with the answer (`goesOn` of `useLoaded`) instead of beginning

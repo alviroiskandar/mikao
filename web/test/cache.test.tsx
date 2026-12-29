@@ -775,6 +775,33 @@ test.each([
   end();
 });
 
+test.each([
+  ["/me/crossposts", "timeline scheduled"],
+  ["/me/crossposts/check", "timeline scheduled"],
+  ["/me/crossposts/outcomes", "timeline scheduled"],
+  ["/me/crossposts/scheduled", "timeline"],
+  ["/me/crossposts/scheduled/cancel", "timeline"],
+  ["/me/account-sets", "timeline scheduled"],
+  ["/me/account-sets/7", "timeline scheduled"],
+])("with several accounts, right are after %j: %s", (path, right) => {
+  const names = ["timeline", "scheduled"] as const;
+  const { cache, end } = cacheOf(
+    ...[alice, other].flatMap((account) =>
+      names.map((name): [Account, string, Left] => [account, name, left(name)]),
+    ),
+  );
+  changed(path, null);
+  for (const account of [alice, other]) {
+    const found = () =>
+      names.filter((name) => cache.take(account, name)).join(" ");
+    expect(found()).toBe(right);
+    // Nor can one that shows at the time be kept later.
+    for (const name of names) cache.put(account, name, left(name));
+    expect(found()).toBe(right);
+  }
+  end();
+});
+
 test("what belongs to no account makes everything wrong", () => {
   const { cache, end } = cacheOf([alice, "home", left("timeline")]);
   changed("/me/columns", null);
