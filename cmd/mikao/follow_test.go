@@ -41,14 +41,20 @@ type following struct {
 
 func (c *accountCLI) follow(args ...string) *following {
 	c.t.Helper()
-	ctx, interrupt := context.WithTimeout(c.t.Context(), time.Minute)
-	f := &following{t: c.t, interrupt: interrupt, code: make(chan int, 1)}
-	c.t.Cleanup(interrupt)
-	go func() { f.code <- run(ctx, append(args, "--follow"), strings.NewReader(""), &f.out, &f.errOut) }()
+	f := c.begin(args...)
 	c.wait("the stream", func() bool {
 		_, channels := c.server.Watched()
 		return len(channels) > 0
 	})
+	return f
+}
+
+// begin runs a command with --follow.
+func (c *cli) begin(args ...string) *following {
+	ctx, interrupt := context.WithTimeout(c.t.Context(), time.Minute)
+	f := &following{t: c.t, interrupt: interrupt, code: make(chan int, 1)}
+	c.t.Cleanup(interrupt)
+	go func() { f.code <- run(ctx, append(args, "--follow"), strings.NewReader(""), &f.out, &f.errOut) }()
 	return f
 }
 
@@ -67,7 +73,7 @@ func (c *accountCLI) ready(endpoint string, commands int) {
 	})
 }
 
-func (c *accountCLI) wait(what string, done func() bool) {
+func (c *cli) wait(what string, done func() bool) {
 	c.t.Helper()
 	for end := time.Now().Add(30 * time.Second); !done(); time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(end) {

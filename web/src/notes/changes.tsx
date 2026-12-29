@@ -111,9 +111,24 @@ export function changed(
   const now = change && isNewer(change, note) ? change.note : null;
   // What a note refers to stays, and is loaded less deep inside another.
   return {
-    ...(now ?? note),
+    ...(now ? inPlaceOf(note, now) : note),
     reply: changedRef(note.reply, changes, isRemoved),
     renote: changedRef(note.renote, changes, isRemoved),
+  };
+}
+
+/**
+ * What the filters of an account on a Mastodon server do with a post depends on
+ * where it shows, which nobody knows who has read it again.
+ */
+function inPlaceOf(note: Note, now: Note): Note {
+  if (note.content === undefined) return now;
+  const isEdited = (note.editedAt ?? null) !== (now.editedAt ?? null);
+  const { filtered: _, ...rest } = now;
+  return {
+    ...rest,
+    ...(note.filtered && { filtered: note.filtered }),
+    files: isEdited ? now.files : note.files,
   };
 }
 

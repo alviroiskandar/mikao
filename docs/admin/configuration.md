@@ -334,7 +334,9 @@ variables `HTTP_PROXY` and `HTTPS_PROXY` are ignored.
 
 The servers to reach through that proxy: host names, with a port if it
 is not 443, separated by commas. All others are reached directly. If the
-proxy fails, these servers cannot be reached.
+proxy fails, these servers cannot be reached. If such a server runs
+Mastodon and has its streams on another host, these go through the proxy
+too.
 
 If one of them is not a public host name, `mikao serve` and commands do
 not start. `mikao migrate` does not look at that.

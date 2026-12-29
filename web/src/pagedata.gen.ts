@@ -645,6 +645,8 @@ export interface Abilities {
   notifications: boolean;
   followsMoved: boolean;
   live: boolean;
+  tellsAll: boolean;
+  showsOnline: boolean;
   photosByName: boolean;
   homeEnds: boolean;
   words: Words;

@@ -39,6 +39,7 @@ type Fake struct {
 	reads    fakeReads
 	follows  fakeFollows
 	writes   fakeWrites
+	streams  fakeStreams
 	// viewer is the name of the account that asks.
 	viewer string
 }
@@ -152,6 +153,7 @@ func (f *Fake) Revoke(token string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	delete(f.tokens, token)
+	f.endStreamsOf(token)
 }
 
 // Calls returns the paths asked for since the last time, with the method before
@@ -227,6 +229,10 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if before != nil {
 		before()
 	}
+	if r.URL.Path == "/api/v1/streaming" {
+		f.serveStream(w, r)
+		return
+	}
 
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -287,6 +293,7 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		delete(f.tokens, r.PostFormValue("token"))
+		f.endStreamsOf(r.PostFormValue("token"))
 		answer(200, object{})
 	case "/api/v1/accounts/verify_credentials":
 		grant := f.tokens[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")]

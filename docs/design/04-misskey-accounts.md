@@ -101,9 +101,8 @@ before it looks at the permission.
 
 ### Mastodon servers
 
-Accounts on Mastodon servers are connected with the same form. Nothing new
-appears by itself with them yet, which pages and `mikao account add` say
-beforehand ([section 5](05-misskey-access.md#mastodon-servers)).
+Accounts on Mastodon servers are connected with the same form. What is different
+with them is in [section 5](05-misskey-access.md#mastodon-servers).
 
 A server that does not answer like Misskey is asked whether it is Mastodon.
 Both the name of its software and the number of its API must say so. One that
@@ -152,8 +151,7 @@ These are the scopes, and the permissions that they stand for:
 
 The marker of notifications belongs to `write:statuses` too, and there is
 nothing narrower ([decision](decisions/2026-12-29-mastodon-marker.md)). A stream
-needs `read:statuses` and `read:notifications`, so live updates will not take
-another approval.
+needs `read:statuses` and `read:notifications`.
 
 #### When mikao comes to need more
 

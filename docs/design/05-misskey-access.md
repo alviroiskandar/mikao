@@ -90,7 +90,7 @@ Only accounts that exist are reached like this. What a new server is and has
 still speak with Misskey directly.
 
 The words of the interface are Misskey's. The client for Mastodon answers in
-them, or will:
+them:
 
 | Misskey's                       | From Mastodon                          |
 |---------------------------------|----------------------------------------|
@@ -107,7 +107,8 @@ them, or will:
 | `Emojis` of a note or user of the account's server, which `completion` fills in | come with each post and account; `completion` must not replace them |
 | `localOnly`                     | does not exist, so `LocalNotes` answers `LocalNotesLeave` |
 | `searchableBy`                  | does not exist, so `Searchability` answers nothing |
-| `StreamConnected`               | Mastodon confirms nothing; the client makes it up after a moment without an error |
+| the channels of a stream        | `main` and `homeTimeline` are both `user`, `localTimeline` is `public:local`, and `globalTimeline` is `public` |
+| `StreamConnected`               | Mastodon confirms nothing; `mastodonStream` makes it up after a moment without an error |
 | `StreamRefused`                 | an error of the endpoint `streaming` with the status 401 |
 
 ## Notes
@@ -335,15 +336,23 @@ Misskey, if it is a matter of two seconds; otherwise the reader is told when to
 come back. An account can begin to follow 400 users a day. With more, it is told
 to come back after midnight, UTC.
 
-No page is told by the server what happens, so it asks. While a page is open, the
-numbers of unread notifications are asked for once a minute, as for accounts
-without a stream. That takes two calls for each account, for all tabs together:
-`unread_count`, which counts up to 100, and `verify_credentials` for the follow
-requests. A page that shows a timeline, the notes of a user or notifications also
-asks once a minute what is new, which takes one call, and another one if there are
-replies. Together these are at most 20 of the 300 calls in 5 minutes, and 15 of the
-300 in 15 minutes that name a place in a list. Each further tab on the screen adds
-half of that.
+While a page is open, mikao asks once a minute for what
+[the stream does not tell](#streams-of-mastodon-servers). For all pages, columns
+and tabs of a connection together, that is
+
+- 2 calls for the numbers: `unread_count`, which counts up to 100, and
+  `verify_credentials` for the follow requests;
+- 1 for each 20 posts that show, and 5 at most.
+
+So one timeline takes some 25 of the 300 calls in 5 minutes, and never more than
+35. A new post that replies to another one or quotes takes one more, up to 20 in a
+minute. The notes of a user are not in the stream: such a page asks once a minute
+what is new.
+
+If the server has no stream that works, a page or column that shows a timeline or
+notifications asks once a minute too. That takes one call, and another one if there
+are replies, and for each of them 15 of the 300 in 15 minutes that name a place in a
+list.
 
 ### Writing with Mastodon accounts
 
@@ -431,7 +440,8 @@ For an account on a Mastodon server:
 | followers, or followed users          | 2, or 3 if there are none     |
 | the first page of notifications       | 4, and 1 if there are replies; 4 more to mark, if any are unread |
 | older notifications                   | 1, and 1 if there are replies |
-| an open page                          | 2 in a minute for each account |
+| an open page                          | 1 WebSocket; 2 in a minute, and 1 for each 20 posts that show, 5 at most |
+| a new post that replies or quotes     | 1                             |
 | a list of posts or notifications on the screen | 1 in a minute, and 1 if there are replies |
 | the requests to follow the account    | 1                             |
 | following, unfollowing                | 3; up to 2 more if it is refused |
@@ -714,11 +724,12 @@ call. It goes on if whoever asked first gives up.
 
 ## Streaming
 
-`mikao serve` keeps one WebSocket to Misskey for each connection that
+`mikao serve` keeps one WebSocket to the server for each connection that
 some page is watching, and tells all of those pages what happens. The
 code is in `internal/misskey/stream.go`, which speaks with Misskey, and
 `internal/service/streams.go` and `hub.go`, which share a WebSocket among
-its readers. The part between mikao and browsers is in
+its readers. What is different with Mastodon is
+[below](#streams-of-mastodon-servers). The part between mikao and browsers is in
 [section 6](06-web.md).
 
 Browsers receive events over a WebSocket rather than server-sent
@@ -761,6 +772,48 @@ asks for:
   that is not for everybody, or whose author does not show all notes to
   everybody. If that fails, or if more arrive than there is time for, it
   hides the inner one.
+
+### Streams of Mastodon servers
+
+`internal/mastodon/stream.go` speaks with Mastodon, and `mastodonStream` in
+`internal/service/mastodon_stream.go` puts it into the words of the hub.
+
+- The server names the address, which can be on another host. It has to pass
+  `internal/netguard` like any other, and goes through the proxy if the server
+  does. The token goes there in the `Authorization` header, never in the URL.
+- One subscription, `user`, has the home timeline and the notifications, and
+  tells of every post in them that was edited or deleted. It is there for every
+  page, so that a post changes on others too. `public` and `public:local` are
+  added for their timelines.
+- **Nothing is confirmed.** A channel counts as live once the server has answered
+  a ping and a second has passed without an error
+  ([decision](decisions/2026-12-30-streams-of-mastodon.md)). If it refuses
+  something, it does not say what, so the WebSocket is closed.
+- It ignores a new subscription as long as it has not ended the one before, which
+  takes it a moment. So mikao waits a second before it comes back to a timeline.
+- It sends what happens before mikao says that it is live. Notifications are left
+  out until then: one that was told would make those of the break before look as
+  if they had been told as well.
+- The jobs of the server make several notifications at once, so mikao keeps each
+  for 0.3 seconds and tells them in the order of their ids.
+- **The public streams are the same for everybody.** They lack who may quote a
+  post, which mikao takes from the policy that comes along, and whether the
+  account may and wants to see a quoted one. So `FinishStreamed` asks for a post
+  that quotes, and shows nothing of the other one if that fails. The server does
+  apply the filters, blocks and mutes of the account.
+- `FinishStreamed` also gets the post that a new one replies to, as lists do.
+- **It does not tell of favourites, boosts, votes and replies**, nor that
+  something was read in another program (`Abilities.TellsAll`). `hub_looks.go`
+  asks for that once a minute, and at once when mikao itself has marked
+  notifications as read.
+- What a filter does with a post depends on where it shows, so pages keep that
+  when a post changes.
+- Posts that the server holds back or merges later come without a word.
+- A post from another server gets its id from when it was written, as with
+  Misskey. If it arrives late during a break, it is not found afterwards.
+- Mastodon ends a stream whose token was revoked, and answers 401 to the next.
+- **Without a stream that works**, mikao tries again as below, and nothing is said
+  to be live. Pages ask once a minute, and so does `--follow`.
 
 ### Who may have a stream
 
@@ -825,13 +878,15 @@ one every 10 seconds. A note that was deleted needs no call.
   is back.
 - Readers are told when it breaks off and when it is live again.
 
-`FollowTimeline` and `FollowNotifications` are for the command line. They
+`FollowTimeline` and `FollowNotifications` are for the command line. While
+there is no stream, they ask once a minute. They
 catch up by themselves: up to 1000 entries, then they say that some are
 missing and go on with the newest 100.
 
 ### What others see
 
-Misskey shows an account as online for ten minutes after a WebSocket was
+Mastodon does not show whether an account is online
+(`Abilities.ShowsOnline`). Misskey shows an account as online for ten minutes after a WebSocket was
 opened, and as long as it is open. Calls do not have this effect. So an
 account looks online to others while its owner has one of its pages on the
 screen, and while `--follow` runs, as with Misskey's own client. It does

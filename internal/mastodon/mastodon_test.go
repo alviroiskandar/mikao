@@ -15,7 +15,7 @@ import (
 
 func instanceClient(t *testing.T, in *mastodontest.Instance, token Secret) *Client {
 	t.Helper()
-	guard, err := netguard.New(strings.TrimPrefix(in.URL, "https://"))
+	guard, err := netguard.New(must(in.Hosts(t.Context()))(t))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -102,8 +102,9 @@ federate and send no mail.
 They are a compose project of their own, `mikao-mastodon` in
 `deploy/mastodon/`: one pair serves all work trees of a host.
 
-- They take about 1.2 GB of memory, 1.6 GB after the tests have run, and at
-  most 4 GB. The images have 1.3 GB each, the data 100 MB. The first start
+- They take about 1.4 GB of memory, 1.8 GB after the tests have run, and at
+  most 4.5 GB. The images have 1.3 GB each and 0.5 GB for the streams, the
+  data 100 MB. The first start
   takes a minute once the images are there, a later one half a minute, and
   the tests about one. `make ci` does not need them.
 - They answer at `https://mastodon-current.localhost:4121` and
@@ -112,6 +113,9 @@ They are a compose project of their own, `mikao-mastodon` in
 - Mastodon insists on HTTPS. A proxy in front has an authority of its own,
   whose certificate Go takes from the file that `SSL_CERT_FILE` names. Their
   addresses are not public, so `internal/netguard` must exempt them.
+- The streams of the current one are at `https://streaming-current.localhost:4121`,
+  as big servers have them on a host of their own. Those of the other one are at
+  the address of its web pages. `Hosts` of an instance names both hosts.
 - The accounts of the current one have the domain `accounts.localhost`, which
   is not that of its web pages. Many servers are set up like that.
 - Each has the users `alice` and `bob` with sample posts and access tokens, and
@@ -154,7 +158,9 @@ They are a compose project of their own, `mikao-mastodon` in
   that other tests show how mikao works without them.
 - `mastodontest.Fake` answers like Mastodon for connecting accounts, reading
   and writing with them, notifications and following, and sends whatever a test
-  puts into a post. It refuses what the scopes of a token do not allow.
+  puts into a post. It opens streams only after `SetStreaming`, too, and tells
+  through them only what a test has it tell. It refuses what the scopes of a
+  token do not allow.
 - Browser tests cover rendering with and without the renderer, and two
   accounts in two tabs. They fail on anything the browser complains
   about, such as blocked content or differing renderings. Each worker has

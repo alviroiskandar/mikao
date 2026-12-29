@@ -55,22 +55,35 @@ export function withNewer(
   };
 }
 
-/** Adds some that have just arrived, the oldest first. */
+/** Those of which a page puts several into one, so that it lacks their ids. */
+const isGrouped = ({ type }: Notification) =>
+  type === "reaction" || type === "renote";
+
+/**
+ * Adds some that have just arrived. A server can work on several at once, so one
+ * can come after another that has a later id.
+ */
 export function withArrived(
   list: NotificationList,
   arrived: Notification[],
 ): NotificationList {
   const { newest } = list;
-  const fresh = arrived
-    .filter(({ id }) => newest === null || isAfter(id, newest))
-    .reverse();
+  const known = new Set(list.items.map(({ id }) => id));
+  const oldest = list.items.at(-1)?.id ?? newest;
+  const fresh = arrived.filter(
+    (item) =>
+      newest === null ||
+      isAfter(item.id, newest) ||
+      (!isGrouped(item) &&
+        !known.has(item.id) &&
+        oldest !== null &&
+        isAfter(item.id, oldest)),
+  );
   if (fresh.length === 0) return list;
-  return {
-    ...list,
-    items: [...fresh, ...list.items],
-    newest: fresh[0]?.id ?? newest,
-    unread: true,
-  };
+  const items = [...fresh, ...list.items].sort((a, b) =>
+    a.id === b.id ? 0 : isAfter(a.id, b.id) ? -1 : 1,
+  );
+  return { ...list, items, newest: items[0]?.id ?? newest, unread: true };
 }
 
 /** Adds those that precede the one asked for, which list.older was. */

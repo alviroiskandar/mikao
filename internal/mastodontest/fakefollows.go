@@ -207,20 +207,24 @@ func (f *Fake) notificationPage(w http.ResponseWriter, r *http.Request) []object
 	}
 	all = all[max(len(all)-limit, 0):]
 	for _, n := range slices.Backward(all) {
-		o := object{
-			"id": strconv.Itoa(n.id), "type": n.Type, "created_at": time.Date(2026, 12, 28, 9, 0, n.id, 0, time.UTC),
-			"group_key": "ungrouped", "account": f.userObject(n.By),
-		}
-		if s := f.status(n.Status); s != nil {
-			o["status"] = f.statusObject(*s)
-		}
-		maps.Copy(o, n.More)
-		found = append(found, o)
+		found = append(found, f.notificationObject(n))
 	}
 	if len(all) > 0 { // also on the last page
 		w.Header().Set("Link", `<https://elsewhere.example/x?max_id=`+strconv.Itoa(all[0].id)+`>; rel="next"`)
 	}
 	return found
+}
+
+func (f *Fake) notificationObject(n FakeNotification) object {
+	o := object{
+		"id": strconv.Itoa(n.id), "type": n.Type, "created_at": time.Date(2026, 12, 28, 9, 0, n.id, 0, time.UTC),
+		"group_key": "ungrouped", "account": f.userObject(n.By),
+	}
+	if s := f.status(n.Status); s != nil {
+		o["status"] = f.statusObject(*s)
+	}
+	maps.Copy(o, n.More)
+	return o
 }
 
 // changeRelation follows, unfollows and answers requests. mine is the name of

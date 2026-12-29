@@ -53,7 +53,7 @@ func (s *Service) FollowTimeline(ctx context.Context, actor Actor, id uuid.UUID,
 			slices.Reverse(page.Notes)
 			return page.Notes, page.Newer, timelineError(err)
 		},
-		event: func(e StreamEvent, _ string) (note misskey.Note, id string, isNew bool) {
+		event: func(e StreamEvent) (note misskey.Note, id string, isNew bool) {
 			if e.Kind != StreamNote || e.Timeline != name {
 				return note, "", false
 			}
@@ -67,6 +67,9 @@ func (s *Service) FollowTimeline(ctx context.Context, actor Actor, id uuid.UUID,
 // FollowNotifications is FollowTimeline for the notifications of an
 // account. Similar ones are grouped only if they were missed.
 func (s *Service) FollowNotifications(ctx context.Context, actor Actor, id uuid.UUID, tell func(Followed[NotificationGroup]) error) error {
+	// The server can work on several at once, so one can come after another that
+	// has a later id.
+	seen := &recentIDs{}
 	f := &follower[NotificationGroup]{
 		service: s, actor: actor, connection: id, action: ActionConnectionReadNotifications, tell: tell,
 		read: func(ctx context.Context, a *activeAccount, since string) ([]NotificationGroup, string, error) {
@@ -74,15 +77,18 @@ func (s *Service) FollowNotifications(ctx context.Context, actor Actor, id uuid.
 			slices.Reverse(page.Groups)
 			return page.Groups, page.Newest, err
 		},
-		event: func(e StreamEvent, newest string) (g NotificationGroup, id string, isNew bool) {
+		event: func(e StreamEvent) (g NotificationGroup, id string, isNew bool) {
 			if e.Kind != StreamNotification {
 				return g, "", false
 			}
-			id = e.Notification.Members[0].ID
-			// Their ids are in the order in which they arrive.
-			return *e.Notification, id, id > newest
+			return *e.Notification, e.Notification.Members[0].ID, true
 		},
-		isNew: func(NotificationGroup) bool { return true },
+		isNew: func(g NotificationGroup) (isNew bool) {
+			for _, n := range g.Members {
+				isNew = seen.add(n.ID) || isNew
+			}
+			return isNew
+		},
 	}
 	return f.run(ctx)
 }
@@ -104,7 +110,7 @@ type follower[T any] struct {
 	// that; or the newest part if since is empty.
 	read func(ctx context.Context, a *activeAccount, since string) ([]T, string, error)
 	// event returns what an event brings, if it is of this list.
-	event func(e StreamEvent, newest string) (T, string, bool)
+	event func(StreamEvent) (T, string, bool)
 	// isNew reports whether something was not told yet.
 	isNew func(T) bool
 	tell  func(Followed[T]) error
@@ -171,32 +177,57 @@ func (f *follower[T]) follow(ctx context.Context, st *Stream) error {
 		}
 		f.hasNewest = true
 	}
+	isLive := false
 	for {
-		e, err := st.Next(ctx)
+		e, err := f.next(ctx, st, isLive)
 		if err != nil {
 			return err
 		}
+		if e.Kind == StreamDown {
+			isLive = false
+		}
 		if e.Kind == StreamLive && e.Timeline == f.timeline {
-			if err := f.catchUp(ctx, st); err != nil {
+			isLive = true
+			if err := f.catchUp(ctx, st, true); err != nil {
 				return err
 			}
 			continue
 		}
-		item, id, isNew := f.event(e, f.newest)
+		item, id, isNew := f.event(e)
 		if !isNew || !f.isNew(item) {
 			continue
 		}
-		f.newest = max(f.newest, id)
+		f.newest = laterID(f.newest, id)
 		if err := f.tell(Followed[T]{Items: []T{item}}); err != nil {
 			return err
 		}
 	}
 }
 
+// next waits for the next event. As long as the stream is not live, it asks from
+// time to time what is new: a server can work without its streams.
+func (f *follower[T]) next(ctx context.Context, st *Stream, isLive bool) (StreamEvent, error) {
+	for {
+		if isLive {
+			return st.Next(ctx)
+		}
+		limited, cancel := context.WithTimeout(ctx, f.service.streams.times.Look)
+		e, err := st.Next(limited)
+		isLate := limited.Err() != nil && ctx.Err() == nil
+		cancel()
+		if err == nil || !isLate || !errors.Is(err, context.DeadlineExceeded) {
+			return e, err
+		}
+		if err := f.catchUp(ctx, st, false); err != nil {
+			return StreamEvent{}, err
+		}
+	}
+}
+
 // catchUp tells what has arrived before the stream was live. If the server
-// fails, it tries again. The stream keeps what arrives meanwhile, or ends
+// fails, it tries again if insists is true. The stream keeps what arrives meanwhile, or ends
 // if that is too much, and then everything begins anew.
-func (f *follower[T]) catchUp(ctx context.Context, st *Stream) error {
+func (f *follower[T]) catchUp(ctx context.Context, st *Stream, insists bool) error {
 	times := f.service.streams.times
 	delay := retryDelay{times.Retry, times.RetryMax}
 	// Misskey may still be putting the last notes into its lists.
@@ -222,6 +253,8 @@ func (f *follower[T]) catchUp(ctx context.Context, st *Stream) error {
 			return ctx.Err()
 		case err != nil && !isOfServer(err):
 			return err
+		case err != nil && !insists:
+			return nil
 		case err != nil:
 			wait = delay.take()
 			continue
@@ -235,7 +268,7 @@ func (f *follower[T]) catchUp(ctx context.Context, st *Stream) error {
 		}
 		// An empty list had no part to go on from.
 		if last == "" || last == since || missed || since == "" {
-			f.newest = max(f.newest, last)
+			f.newest = laterID(f.newest, last)
 			return nil
 		}
 		f.newest = last

@@ -6,6 +6,7 @@ import {
   maxNotes,
   type NoteList,
   withAnswer,
+  withArrived,
   withNewer,
   withOlder,
 } from "../src/notes/list";
@@ -43,6 +44,18 @@ test("a note is there once, as it was sent last", () => {
   const longer = withNewer(list, page, "6");
   expect(ids(longer)).toEqual([7, 6, 5]);
   expect(longer.notes[1]?.text).toBe("edited");
+});
+
+test("ids that are numbers can get longer", () => {
+  const list = listOf(pageOf([9, 8], "8", "9"));
+  const [ten, seven] = pageOf([10, 7], null, null).items;
+  const longer = withArrived(
+    list,
+    [ten, seven] as NotePage["items"],
+    () => true,
+  );
+  expect(longer && ids(longer)).toEqual([10, 9, 8]);
+  expect(longer).toMatchObject({ older: "8", newer: "10" });
 });
 
 test("what comes after another end is not added", () => {

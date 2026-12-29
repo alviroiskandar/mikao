@@ -7,8 +7,8 @@
 # instances reach neither the internet nor each other's addresses, so they
 # do not federate, and they send no mail.
 #
-# The server for streams is a program of its own, which is not here, as
-# nothing uses it yet.
+# The server for streams is a program of its own. That of the current release
+# has another address than the web pages, as on big servers.
 
 name: mikao-mastodon
 
@@ -48,6 +48,18 @@ x-web: &web
     timeout: 5s
     retries: 3
 
+x-streaming: &streaming
+  <<: *mastodon
+  healthcheck:
+    test: [CMD, curl, -fsS, -o, /dev/null, "http://127.0.0.1:4000/api/v1/streaming/health"]
+    start_period: 1m
+    start_interval: 1s
+    interval: 30s
+    timeout: 5s
+    retries: 3
+  mem_limit: 256m
+  cpus: 0.5
+
 x-redis: &redis
   image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
   # It has the home timelines and the queue of jobs.
@@ -73,6 +85,7 @@ services:
       <<: *environment
       LOCAL_DOMAIN: accounts.localhost
       WEB_DOMAIN: mastodon-current.localhost:${MASTODON_CURRENT_PORT:-4121}
+      STREAMING_API_BASE_URL: wss://streaming-current.localhost:${MASTODON_CURRENT_PORT:-4121}
       DB_NAME: current
       REDIS_HOST: current-redis
     volumes:
@@ -84,6 +97,15 @@ services:
     <<: *current
     command: [bundle, exec, sidekiq]
     healthcheck: {disable: true}
+    depends_on:
+      current-web: {condition: service_healthy}
+  current-streaming:
+    <<: *streaming
+    image: ghcr.io/mastodon/mastodon-streaming:v5.0.4@sha256:575efd94b36bfd615a3542ee2b61bb3b1355b8e5ed65224410027a1fb4763d52
+    environment:
+      <<: *environment
+      DB_NAME: current
+      REDIS_HOST: current-redis
     depends_on:
       current-web: {condition: service_healthy}
 
@@ -105,6 +127,15 @@ services:
     <<: *oldest
     command: [bundle, exec, sidekiq]
     healthcheck: {disable: true}
+    depends_on:
+      oldest-web: {condition: service_healthy}
+  oldest-streaming:
+    <<: *streaming
+    image: ghcr.io/mastodon/mastodon-streaming:v4.7.0@sha256:5f5c6fee47c3cd39fe15b6bf968b36dfcc778c58e78788e1bce04df5d4b29284
+    environment:
+      <<: *environment
+      DB_NAME: oldest
+      REDIS_HOST: oldest-redis
     depends_on:
       oldest-web: {condition: service_healthy}
 
@@ -152,7 +183,7 @@ services:
     networks:
       data:
       mastodon:
-        aliases: [mastodon-current.localhost, mastodon-oldest.localhost]
+        aliases: [mastodon-current.localhost, streaming-current.localhost, mastodon-oldest.localhost]
     configs:
       - source: caddyfile
         target: /etc/caddy/Caddyfile
@@ -181,8 +212,13 @@ configs:
         tls internal
         reverse_proxy current-web:3000
       }
+      https://streaming-current.localhost:${MASTODON_CURRENT_PORT:-4121} {
+        tls internal
+        reverse_proxy current-streaming:4000
+      }
       https://mastodon-oldest.localhost:${MASTODON_OLDEST_PORT:-4122} {
         tls internal
+        reverse_proxy /api/v1/streaming* oldest-streaming:4000
         reverse_proxy oldest-web:3000
       }
 

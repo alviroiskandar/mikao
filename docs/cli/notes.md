@@ -59,8 +59,8 @@ Ctrl-C. Add `--since <id>` to begin after a note that you have seen.
 
 If the connection breaks, mikao connects again and prints what it has
 missed. If that is too much, it says that some are left out. While it
-waits, others can see the account as online. In scripts, follow like
-[this](scripts.md#following).
+waits, others can see an account on a Misskey server as online. In
+scripts, follow like [this](scripts.md#following).
 
 ### A note and its replies
 

@@ -590,28 +590,6 @@ func TestMastodonFailures(t *testing.T) {
 	}
 }
 
-// Whatever mikao cannot do yet is refused before the server hears of it.
-func TestWhatMastodonAccountsCannotDo(t *testing.T) {
-	t.Parallel()
-	f := newReading(t)
-	ctx, as, id := t.Context(), f.owner, f.c.ID
-	for what, do := range map[string]func() error{
-		"stream": func() error {
-			_, err := f.OpenStream(ctx, as, id, service.ActionConnectionReadTimeline, nil)
-			return err
-		},
-		"follow a timeline": func() error {
-			return f.FollowTimeline(ctx, as, id, service.TimelineHome, "", func(service.Followed[misskey.Note]) error { return nil })
-		},
-		"follow notifications": func() error {
-			return f.FollowNotifications(ctx, as, id, func(service.Followed[service.NotificationGroup]) error { return nil })
-		},
-	} {
-		wantError(t, what, do(), service.ErrNotSupported)
-	}
-	f.wantCalls("all that")
-}
-
 // What a Misskey server sends under the names that mikao uses for others does
 // not pass for them.
 func TestMisskeyCannotSendWhatIsForOthers(t *testing.T) {

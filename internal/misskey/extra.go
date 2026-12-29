@@ -36,6 +36,10 @@ type NoteExtra struct {
 	Mentions []User
 	// Quotable says whether the account may quote the note.
 	Quotable Quotable
+	// Unchecked means that Renote, which the note quotes, came through a stream
+	// that is the same for everybody: whether the account may and wants to see
+	// it was not checked.
+	Unchecked bool
 }
 
 // UnmarshalJSON reads nothing. What a server sends under this name is not

@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"mikao/internal/db"
+	"mikao/internal/mastodon"
 	"mikao/internal/misskey"
 )
 
@@ -51,6 +52,12 @@ const (
 	// The same for what a server sends faster than it can be processed.
 	serverMessages = 256
 	serverBytes    = 4 << 20
+	// How much a server without Abilities.TellsAll is asked for a connection in
+	// the time of StreamTimes.Look: notesAtOnce notes in each of looksAtOnce
+	// calls, and up to newAtOnce calls for new notes that lack something.
+	notesAtOnce = mastodon.MaxStatuses
+	looksAtOnce = 5
+	newAtOnce   = 20
 )
 
 // StreamTimes says how patient streams are. Tests make them shorter.
@@ -78,6 +85,12 @@ type StreamTimes struct {
 	// Recount is how often the number of unread notifications is asked for,
 	// in case that the server has not told of a change.
 	Recount time.Duration
+	// Look is how often a server is asked for what its stream does not tell,
+	// unless it has Abilities.TellsAll, and how often a list that is followed
+	// is asked for while there is no stream.
+	Look time.Duration
+	// Confirm is how long to wait after asking a server that confirms nothing.
+	Confirm time.Duration
 }
 
 // DefaultStreamTimes are for real servers.
@@ -86,7 +99,7 @@ var DefaultStreamTimes = StreamTimes{
 	Retry: 2 * time.Second, RetryMax: 5 * time.Minute, Stable: time.Minute,
 	Ping: 30 * time.Second, Answer: 15 * time.Second,
 	Settle: 2500 * time.Millisecond, Pace: time.Second, Again: 10 * time.Second,
-	Recount: 5 * time.Minute,
+	Recount: 5 * time.Minute, Look: time.Minute, Confirm: time.Second,
 }
 
 // WithStreams says how streams behave and where their problems are logged.
@@ -137,6 +150,7 @@ type StreamEvent struct {
 // the other methods may be called concurrently.
 type Stream struct {
 	hub    *hub
+	names  []TimelineName // that the server has
 	events *queue[StreamEvent]
 	cancel context.CancelFunc
 	closed sync.Once
@@ -223,7 +237,7 @@ func (all *streams) add(actor Actor, c db.Connection, check func(context.Context
 		all.running.Go(h.run)
 	}
 	ctx, cancel := context.WithCancel(all.ctx)
-	st := &Stream{hub: h, events: newQueue[StreamEvent](readerEvents, readerBytes), cancel: cancel, watched: map[string]bool{}}
+	st := &Stream{hub: h, names: Software(c.Software).abilities().Timelines, events: newQueue[StreamEvent](readerEvents, readerBytes), cancel: cancel, watched: map[string]bool{}}
 	h.join(st)
 	all.open++
 	all.byUser[c.OwnerID]++
@@ -314,6 +328,9 @@ func (st *Stream) Follow(names ...TimelineName) error {
 	for _, name := range names {
 		if !slices.Contains(Timelines, name) {
 			return errTimelineName
+		}
+		if !slices.Contains(st.names, name) {
+			return ErrNoTimeline
 		}
 		wanted[name] = true
 	}

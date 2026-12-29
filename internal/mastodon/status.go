@@ -134,6 +134,10 @@ type QuoteApproval struct {
 	// CurrentUser is what happens if the account does: "automatic",
 	// "manual", "denied" or "unknown".
 	CurrentUser string `json:"current_user"`
+	// Automatic and Manual name those who may without being asked, or whose
+	// quotes the author looks at: "public", "followers" and "following".
+	Automatic []string `json:"automatic"`
+	Manual    []string `json:"manual"`
 }
 
 // FilterResult is a filter that a post matches.

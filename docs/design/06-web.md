@@ -303,7 +303,7 @@ state of the history ([decision](decisions/2026-12-29-links-in-columns.md)).
 **Live updates.** All columns of an account share one stream, which follows
 several timelines. At most 8 accounts are live in a tab, those on the screen
 first, as a user may have 20 streams. The menu of a column keeps an account
-from being live, for its server shows it as online meanwhile, and several
+from being live, for a Misskey server shows it as online meanwhile, and several
 accounts that come and go together can be linked by that. Columns that are not
 live look for new notes once a minute, like any page without a stream.
 
@@ -787,7 +787,7 @@ there is no gap, and nothing shows twice.
 - A list of notes holds 200. If one would have to go that is on the screen
   or above, no more are added, as after too large a gap. So it is with more
   than 200 notifications.
-- Without a stream, as for Mastodon accounts or while it is down, the list asks
+- Without a stream, as while it is down, the list asks
   for new ones once a minute as long as its tab shows. So do the notes of a
   profile, which no stream tells of.
 - Only where new notes do not come by themselves is there a button to ask for

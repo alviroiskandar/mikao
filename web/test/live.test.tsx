@@ -669,7 +669,10 @@ test("new notifications appear one by one, and are not doubled", async () => {
   await act(async () => last().tell({ type: "live" }));
   const tell = (id: string) =>
     act(async () =>
-      last().tell({ type: "notification", notification: item(id) }),
+      last().tell({
+        type: "notification",
+        notification: { ...item(id), type: "reaction" },
+      }),
     );
   await tell("m4");
   await tell("m5");

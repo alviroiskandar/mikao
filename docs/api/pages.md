@@ -49,7 +49,8 @@ GET /api/v1/pages/
         "write": true, "follow": true, "notifications": true,
         "reactions": true, "namesRecipients": false,
         "votesTogether": false, "sensitiveNotes": false,
-        "keepsFiles": true, "markup": true, "followsMoved": true, "live": true,
+        "keepsFiles": true, "markup": true, "followsMoved": true,
+        "live": true, "tellsAll": true, "showsOnline": true,
         "photosByName": true, "homeEnds": false, "words": "notes"
       },
       "lacks": [], "state": "active"
@@ -200,6 +201,8 @@ A connection of the reader, in short.
 | `notifications` | boolean        |                                       |
 | `followsMoved`  | boolean        | one can also follow a user who has moved |
 | `live`          | boolean        | there is a [stream](stream.md)        |
+| `tellsAll`      | boolean        | the stream tells of reactions, renotes and votes, and of what was read elsewhere, as they happen. Without it, mikao asks for them once a minute |
+| `showsOnline`   | boolean        | others can see the account as online while there is a stream |
 | `photosByName`  | boolean        | the server has the photo of a user under `/avatar/@<name>@<host>`; where not, see [photos](reading.md#get-apiv1accountsaccountphotos) |
 | `homeEnds`      | boolean        | the server keeps only the newest part of the home timeline |
 | `words`         | string         | whose words its users know. One of `notes` and `posts` |

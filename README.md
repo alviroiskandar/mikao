@@ -22,7 +22,7 @@ does everything the web interface does.
 - **Administer:** manage users and their connections, read the audit log
   and change the system settings.
 
-Accounts on Mastodon servers cannot do quite all of this yet; see below.
+Accounts on Mastodon servers cannot do quite all of this; see below.
 
 ## Supported servers
 
@@ -32,7 +32,7 @@ Accounts on Mastodon servers cannot do quite all of this yet; see below.
 | Sharkey    | 2025.4.7     | Access tokens stay valid               |
 | misskey.io | its variant  | Access tokens stay valid               |
 | yojo-art   | 1.12.0       | No notes that stay on the server       |
-| Mastodon   | 4.7.0        | Pages do not update by themselves yet  |
+| Mastodon   | 4.7.0        | No social timeline, no posts that stay |
 
 Other forks of Misskey may work, but are not tested. Other software with
 Mastodon's API, such as GoToSocial, is refused.
@@ -50,11 +50,11 @@ your account there say. If you have chosen nothing, only you find them.
 
 ### Mastodon
 
-Pages of these accounts do not update by themselves yet. What Mastodon
-does not have is missing: reactions other than favourites, posts that
-stay on the server, and the social timeline. The server deletes a file
-after a day if no post has it, so a post with files can be scheduled at
-most 23 hours ahead.
+What Mastodon does not have is missing: reactions other than favourites,
+posts that stay on the server, and the social timeline. The numbers of
+favourites, boosts and votes on open pages are up to a few minutes old.
+The server deletes a file after a day if no post has it, so a post with
+files can be scheduled at most 23 hours ahead.
 
 Accounts that were connected when mikao could not post there need
 another approval, on the page of your connections.

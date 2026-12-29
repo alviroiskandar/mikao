@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
+	"mikao/internal/limiter"
 )
 
 const (
@@ -18,12 +20,6 @@ const (
 	// maxStreamMessage is the size of a message, in bytes. A note takes a
 	// few kilobytes, with those inside it.
 	maxStreamMessage = 1 << 20
-	// A server that sends more than streamRate units in a second is read
-	// more slowly, after streamBurst. A message is a unit, or more if it is
-	// long: one for each streamUnit bytes.
-	streamRate  = 100
-	streamBurst = 1000
-	streamUnit  = 10 << 10
 )
 
 // The channels of a stream that mikao uses, by Misskey's names. All need
@@ -80,10 +76,7 @@ type StreamMessage struct {
 type Stream struct {
 	client *Client
 	conn   *websocket.Conn
-
-	// What the server may still send at once, and since when.
-	units float64
-	last  time.Time
+	pace   *limiter.Pace
 }
 
 const streamEndpoint = "streaming"
@@ -111,7 +104,7 @@ func (c *Client) OpenStream(ctx context.Context) (*Stream, error) {
 		return nil, c.transportError(ctx, r, err, false, false)
 	}
 	conn.SetReadLimit(maxStreamMessage)
-	return &Stream{client: c, conn: conn, units: streamBurst, last: time.Now()}, nil
+	return &Stream{client: c, conn: conn, pace: limiter.NewPace()}, nil
 }
 
 // StreamRefused reports whether a stream did not open or has ended because
@@ -134,7 +127,7 @@ func (s *Stream) Read(ctx context.Context) (StreamMessage, error) {
 		if err != nil {
 			return StreamMessage{}, s.failure(ctx, err)
 		}
-		if err := s.slowDown(ctx, len(data)); err != nil {
+		if err := s.pace.Wait(ctx, len(data)); err != nil {
 			return StreamMessage{}, s.failure(ctx, err)
 		}
 		if kind != websocket.MessageText {
@@ -145,18 +138,6 @@ func (s *Stream) Read(ctx context.Context) (StreamMessage, error) {
 			return m, nil
 		}
 	}
-}
-
-// slowDown waits if the server sends too much.
-func (s *Stream) slowDown(ctx context.Context, size int) error {
-	now := time.Now()
-	s.units = min(s.units+now.Sub(s.last).Seconds()*streamRate, streamBurst)
-	s.last = now
-	s.units -= 1 + float64(size)/streamUnit
-	if s.units >= 0 {
-		return nil
-	}
-	return sleep(ctx, time.Duration(-s.units/streamRate*float64(time.Second)))
 }
 
 // failure ends the stream and makes the error for that.

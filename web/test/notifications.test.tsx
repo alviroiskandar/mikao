@@ -486,7 +486,10 @@ test("unread ones show for each account, and are asked for once a minute", async
 });
 
 test("without a stream, an old answer does not replace what the page knows", async () => {
-  const still = { ...alice, can: { ...alice.can, live: false } };
+  const still = {
+    ...alice,
+    can: { ...alice.can, live: false, tellsAll: false },
+  };
   const newer = view(pageOf(["m1"], { unread: 3 }));
   // mikao has kept this from before somebody asked to follow the account.
   answers[counts] = unread(0, 0);

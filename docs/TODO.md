@@ -29,7 +29,6 @@ and each decision it makes is a new file under
 
 ## Using an account
 
-- [`mastodon`](todo/mastodon.md): Live updates with accounts on Mastodon servers.
 
 ## Finishing
 

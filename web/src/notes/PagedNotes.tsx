@@ -243,7 +243,11 @@ export function PagedNotes({
     !first || newest.fails || newest.state === "behind" || list.cut;
   return (
     <>
-      <PageHead heading={heading} live={newest.state === "live"} what="notes">
+      <PageHead
+        heading={heading}
+        live={newest.state === "live"}
+        what={`${note}s`}
+      >
         <Refresh href={first ? href : ""}>{`Look for ${note}s`}</Refresh>
       </PageHead>
       {navigation}
@@ -274,8 +278,8 @@ export function PagedNotes({
       </div>
       {newest.state === "behind" && (
         <p className="notice">
-          There are more new notes than mikao adds by itself, so none are added
-          now.
+          There are more new {note}s than mikao adds by itself, so none are
+          added now.
         </p>
       )}
       {page.preparing && (
@@ -284,7 +288,7 @@ export function PagedNotes({
           accounts that were not used for long. Look again in a minute.
         </p>
       )}
-      <NewAbove above={above} what="new note" />
+      <NewAbove above={above} what={`new ${note}`} />
       <div ref={top} />
       {list.notes.length === 0 ? (
         !page.preparing && (

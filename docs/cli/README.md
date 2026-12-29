@@ -188,8 +188,8 @@ The server then shows a code; paste it.
 
 ```console
 $ mikao account add mastodon.example --owner alice
-With accounts on Mastodon servers, mikao can do nearly all that it can do with
-Misskey accounts, but notes and notifications cannot be followed as they come.
+With accounts on Mastodon servers, mikao can do all that it can do with Misskey
+accounts, as far as Mastodon has it.
 Open this page in a browser, log in as the account and approve mikao:
 
   https://mastodon.example/oauth/authorize?client_id=...
@@ -279,18 +279,15 @@ The ID of the connection works in place of the address, and needs no
 
 ## What does not work with Mastodon accounts
 
-- `--follow` ends with the exit code 4 and asks the server nothing.
 - `note react` takes a heart only, which makes the post a favourite.
 - `--local-only` is refused: no post stays on its server.
+- There is no `social` timeline.
 
 [Writing](notes.md#with-mastodon-accounts) also differs in some ways.
 
-```console
-$ mikao timeline home --follow --account alice@mastodon.example
-mikao: alice@mastodon.example: mikao cannot do this yet with accounts on this server
-```
+With `--follow`, posts and notifications come at once. If the server has
+no working stream, mikao asks once a minute for what is new.
 
-There is no `social` timeline, and the server keeps only the newest
-posts of the home timeline. If it says that it is still putting the
-timeline together, look again in a minute. Texts are printed without
-their markup, with the address of each link.
+The server keeps only the newest posts of the home timeline. If it says
+that it is still putting the timeline together, look again in a minute.
+Texts are printed without their markup, with the address of each link.
