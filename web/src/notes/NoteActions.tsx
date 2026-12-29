@@ -118,6 +118,7 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
           <Link
             href={pages.compose("reply", note.id)}
             follow={() => toggle("reply")}
+            aria-haspopup="dialog"
             aria-expanded={open === "reply"}
             role="button"
           >
@@ -171,6 +172,7 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
           <Link
             href={pages.compose("quote", note.id)}
             follow={() => toggle("quote")}
+            aria-haspopup="dialog"
             aria-expanded={open === "quote"}
             role="button"
           >
@@ -278,7 +280,11 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
             key={open}
             noteId={note.id}
             quote={open === "quote"}
-            close={() => setOpen(null)}
+            close={(kept) => {
+              const what = open === "reply" ? "reply" : "quote";
+              setOpen(null);
+              if (kept) setSaid({ text: `Your ${what} is kept as a draft.` });
+            }}
             posted={({ account, id, warning }) => {
               if (open === "reply") writes.reportReply();
               setOpen(null);

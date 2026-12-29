@@ -166,9 +166,11 @@ export function draftStorage(
   };
   return {
     load,
-    save(draft: Draft) {
-      if (!isEmpty(draft)) storage.set(name, JSON.stringify(draft));
-      else this.remove(draft);
+    /** Returns false if the browser does not keep it. */
+    save(draft: Draft): boolean {
+      if (!isEmpty(draft)) return storage.set(name, JSON.stringify(draft));
+      this.remove(draft);
+      return true;
     },
     /** Leaves the draft of another tab. */
     remove(draft: Draft) {

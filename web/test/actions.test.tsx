@@ -160,6 +160,50 @@ test("the picker offers what the note accepts, and only renders what shows", asy
   expect(has(":rude:")).toBe(true);
 });
 
+test("closing a reply keeps the draft and says so", async () => {
+  answers.set(
+    `GET ${api}/composer?reply=n1`,
+    json({
+      ...limits,
+      target: {
+        note: theirs(),
+        quote: false,
+        visibilities: ["public"],
+        localOnly: false,
+        recipients: [],
+        omitted: 0,
+      },
+    }),
+  );
+  await open(thread(theirs()));
+  await click("Reply");
+  const reply = () => document.querySelector("dialog");
+  // One sees what one answers.
+  expect(reply()?.querySelector(".answered")?.textContent).toContain("hello");
+  await click("Close");
+  expect(text()).not.toContain("draft");
+  await click("Reply");
+  await type("Text", "Not yet");
+  await click("Close");
+  expect(reply()).toBeNull();
+  expect(text()).toContain("Your reply is kept as a draft.");
+
+  // Without room for more, it asks, although an older draft is there.
+  await click("Reply");
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new Error("full");
+  });
+  await type("Text", "Lost?");
+  vi.mocked(confirm).mockReturnValueOnce(false);
+  await click("Close");
+  expect(reply()).not.toBeNull();
+  await click("Close");
+  expect(reply()).toBeNull();
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(text()).not.toContain("kept as a draft");
+  vi.restoreAllMocks();
+});
+
 test("a renote names the account, and is sent once", async () => {
   await open(thread(theirs({ renotesCount: 1 })));
   await click("Renote");

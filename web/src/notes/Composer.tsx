@@ -60,6 +60,17 @@ const audiences: Record<Visibility, string> = {
 };
 const visibilities = Object.keys(audiences) as Visibility[];
 
+export interface ComposerState {
+  /** The draft is being sent. */
+  busy: boolean;
+  /** Files are on their way, which stops when the composer goes. */
+  uploading: boolean;
+  /** Something is written that was not sent. */
+  unsent: boolean;
+  /** The browser has it as a draft, as it is now. */
+  kept: boolean;
+}
+
 interface Props {
   composer: ComposerData;
   /** Runs once the note is posted. The composer is empty again then. */
@@ -70,6 +81,8 @@ interface Props {
   edited?: ScheduledPost;
   /** Closes the composer. The draft is kept. */
   close?: () => void;
+  /** Tells whoever may close the composer what would be lost. */
+  report?: (state: ComposerState) => void;
 }
 
 /** Writes a note with the account of the page, a reply or a quote. */
@@ -87,6 +100,7 @@ function Fields({
   scheduled,
   edited,
   close,
+  report,
 }: Props & { account: Account }) {
   const { target, textLimit, cwLimit, fileLimit, maxFiles } = composer;
   const ready = useReady();
@@ -101,6 +115,7 @@ function Fields({
   const [picking, setPicking] = useState(false);
   const running = useRef(false);
   const loaded = useRef(false);
+  const kept = useRef(true);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const inPlace = close !== undefined;
 
@@ -128,7 +143,7 @@ function Fields({
     // The first time, the draft that is stored has not been read yet.
     if (loaded.current) {
       if (edited && !changed) storage.remove(draft);
-      else storage.save(draft);
+      else kept.current = storage.save(draft);
     }
     loaded.current = true;
   }, [draft]);
@@ -148,6 +163,9 @@ function Fields({
     })),
   );
   useUnsent(uploading || changed);
+  useEffect(() =>
+    report?.({ busy, uploading, unsent: changed, kept: kept.current }),
+  );
 
   function attach(files: File[]) {
     const room = maxFiles - draft.files.length - uploads.length;

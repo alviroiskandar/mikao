@@ -264,10 +264,25 @@ ones the tests use, and not part of the build. Those of posts of Mastodon
 servers begin with hostile HTML in `internal/richtext/samples_test.go`, and
 `make web-types` writes the trees for them.
 
+### Overlays
+
+Replies and quotes lie over the page and move nothing in it. `Overlay` in `web/src/notes` is a modal `<dialog>`, like the questions
+before an action. So the browser keeps the focus in it and returns it, shows
+it above everything, and closes the topmost one with the escape key.
+
+- A click beside it closes it, but not if the pointer went down inside, as
+  when text is selected.
+- Small screens have it as a sheet at the bottom, which stands on the keyboard
+  (`visualViewport`).
+- It is in the page where it was opened, so it gets the account from there.
+- Closing a reply keeps the draft and says so. While the reply is being sent,
+  it does not close. It asks first if that would stop an upload, or if the
+  browser could not keep the draft.
+
 ### Writing notes
 
 `Composer` in `web/src/notes` writes notes, on a page of its own and, for
-replies and quotes, below the note. Its data comes from `ReadComposer`,
+replies and quotes, in an overlay with the other note. Its data comes from `ReadComposer`,
 which reads the other note again. Its heading and its button name the
 account that posts, and it says to whom a reply goes. It offers only the
 visibilities that the service allows, and begins with the widest of them.
