@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"net/http"
 	"net/netip"
 	"slices"
 	"strings"
@@ -112,9 +113,26 @@ func TestProxy(t *testing.T) {
 			t.Errorf("%s: connected", direct)
 		}
 	}
+	// Streams of a server go where its other requests do, but only of that one.
+	for _, name := range []string{"https://blocked.example.com", "https://another.example.com"} {
+		server, err := f.Parse(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req, err := http.NewRequestWithContext(For(t.Context(), server), http.MethodGet, "https://other.example.com/", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The proxy does not speak TLS.
+		resp, err := f.Client(Streaming).Do(req)
+		if err == nil {
+			_ = resp.Body.Close()
+			t.Errorf("the stream of %s: connected", name)
+		}
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if want := []string{"8.8.8.8", "9.9.9.9"}; !slices.Equal(p.asked, want) {
+	if want := []string{"8.8.8.8", "9.9.9.9", "1.1.1.1"}; !slices.Equal(p.asked, want) {
 		t.Errorf("the proxy was asked for %v, want %v", p.asked, want)
 	}
 	if !slices.Contains(f.allowed, "1.1.1.1:443") || !slices.Contains(f.allowed, "8.8.8.8:8443") {

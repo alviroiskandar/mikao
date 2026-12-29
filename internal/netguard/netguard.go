@@ -179,7 +179,7 @@ func (g *Guard) DialContext(ctx context.Context, network, address string) (net.C
 		// The final dot keeps the resolver from trying the search
 		// domains of the internal network.
 		host += "."
-		if g.proxied[net.JoinHostPort(strings.TrimSuffix(host, "."), port)] {
+		if g.isProxied(ctx, net.JoinHostPort(strings.TrimSuffix(host, "."), port)) {
 			return g.dialThrough(ctx, host, port)
 		}
 	}

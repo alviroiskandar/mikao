@@ -63,6 +63,20 @@ func (g *Guard) UseProxy(p Proxy) error {
 	return nil
 }
 
+type serverKey struct{}
+
+// For returns a context for requests that go to another host on behalf of a
+// server, such as to where it has its streams. They go through the proxy if
+// those to the server do. All other rules are about the host itself.
+func For(ctx context.Context, server Origin) context.Context {
+	return context.WithValue(ctx, serverKey{}, server.address())
+}
+
+func (g *Guard) isProxied(ctx context.Context, address string) bool {
+	server, _ := ctx.Value(serverKey{}).(string)
+	return g.proxied[address] || g.proxied[server]
+}
+
 // dialThrough connects to a public name through the proxy.
 func (g *Guard) dialThrough(ctx context.Context, host, port string) (net.Conn, error) {
 	ctx, cancel := context.WithTimeout(ctx, connectTimeout)
