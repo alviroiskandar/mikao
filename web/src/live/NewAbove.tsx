@@ -2,6 +2,7 @@ import { ArrowUp } from "lucide-react";
 import { type RefObject, useEffect, useState } from "react";
 
 import { count } from "../notes/Poll";
+import { useScroller } from "../position";
 
 /**
  * Counts what was added above what the reader looks at. top is an element
@@ -25,25 +26,16 @@ export function useAbove(top: RefObject<Element | null>) {
 
 /** Leads to what was added above, without moving anything by itself. */
 export function NewAbove({ above, what }: { above: number; what: string }) {
+  const scroller = useScroller();
   if (above === 0) return null;
   return (
     <button
       type="button"
       className="main-button new-above"
-      onClick={() => scrollTo(0, 0)}
+      onClick={() => (scroller.current ?? window).scrollTo(0, 0)}
     >
       <ArrowUp />
       {count(above, what)} above
     </button>
-  );
-}
-
-/** Whether a place in a list is on the screen or above it, or in use. */
-export function isNeeded(id: string): boolean {
-  const element = document.querySelector(`[data-anchor="${CSS.escape(id)}"]`);
-  return (
-    element !== null &&
-    (element.getBoundingClientRect().top < innerHeight ||
-      element.contains(document.activeElement))
   );
 }

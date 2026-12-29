@@ -18,7 +18,7 @@ const viewOf = (page: Page): View => ({
   user: reader("alice"),
   page,
   account: alice,
-  accounts,
+  accounts: accounts.map((account) => ({ ...account, state: "active" })),
 });
 const profileView = (profile: Profile) =>
   viewOf({
@@ -196,7 +196,7 @@ test("one's own profile leads to Misskey's settings and to the requests", async 
       }),
     ),
   );
-  expect(labels()).toEqual([]);
+  expect(labels()).toEqual(["Follow from another account"]);
   const links = [...main().querySelectorAll("a")].map((a) => [
     a.textContent,
     a.getAttribute("href"),
@@ -214,6 +214,22 @@ test("one's own profile leads to Misskey's settings and to the requests", async 
   );
   expect(own?.textContent).toBe("Profile");
   expect(own?.getAttribute("href")).toBe(`${base}/users/alice`);
+});
+
+test("one's own profile leads to one's other accounts, to follow it from there", async () => {
+  const own = profileWith({ self: true, relation: null });
+  await open(profileView(own));
+  // Nobody asks to follow it, so there is no word of that.
+  expect(text()).not.toContain("follow this account");
+  const others = [...main().querySelectorAll(".sheet a")];
+  expect(others.map((link) => link.getAttribute("href"))).toEqual([
+    "/a/bob@localhost:3000/users/alice@misskey.example",
+  ]);
+  expect(others[0]?.textContent).toContain("bob@localhost:3000");
+  // It is the same button as on all other profiles that follows.
+  await act(async () => root.unmount());
+  await open(profileView(profileWith({})));
+  expect(text()).not.toContain("Follow from another account");
 });
 
 test("what strangers wrote cannot act or hide where a link leads", async () => {

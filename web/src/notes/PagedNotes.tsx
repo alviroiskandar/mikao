@@ -11,10 +11,11 @@ import { sendAs } from "../api";
 import { LoadLink } from "../Form";
 import { useKept } from "../kept";
 import { Link, useNavigate } from "../Link";
-import { isNeeded, NewAbove, useAbove } from "../live/NewAbove";
+import { NewAbove, useAbove } from "../live/NewAbove";
 import { LookLink, PageHead } from "../live/PageHead";
-import { useNewest } from "../live/useNewest";
+import { pace, useLasting, useNewest } from "../live/useNewest";
 import type { Note, NotePage, TimelineName } from "../pagedata.gen";
+import { isNeeded, useScroller } from "../position";
 import { useStill } from "../useStill";
 import { useWords } from "../words";
 import { AccountPath } from "./account";
@@ -72,6 +73,8 @@ export function PagedNotes({
   const list = kept.page === page ? kept.list : listOf(page);
   const [news, setNews] = useState("");
   const holdStill = useStill();
+  const scroller = useScroller();
+  const isUsed = (id: string) => isNeeded(id, scroller.current);
 
   // The list with all changes, also those that do not show yet.
   const latest = useRef({ page, list });
@@ -103,8 +106,14 @@ export function PagedNotes({
   const [wantsMore, setWantsMore] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   const { above, addAbove } = useAbove(top);
+  /** Whether new notes are added without anybody asking. */
+  const addsThem =
+    timeline !== undefined &&
+    first &&
+    (cameBackTo !== page || wantsMore) &&
+    current?.can.live === true;
   const newest = useNewest<Note>({
-    on: timeline !== undefined && first && (cameBackTo !== page || wantsMore),
+    on: addsThem,
     timeline: timeline ?? null,
     data: page,
     pick: (message) =>
@@ -120,14 +129,14 @@ export function PagedNotes({
       const fits = addNew((last) => {
         const next = withNewer(last, found, asked);
         const left = new Set(next.notes.map(({ id }) => id));
-        const isLost = ({ id }: Note) => !left.has(id) && isNeeded(id);
+        const isLost = ({ id }: Note) => !left.has(id) && isUsed(id);
         return last.notes.some(isLost) ? null : next;
       });
       if (!fits) return "no room";
       return asked === null ? "all" : found.items.map(({ id }) => id);
     },
     add: (arrived, caughtUp) =>
-      addNew((last) => withArrived(last, arrived, isNeeded, caughtUp)),
+      addNew((last) => withArrived(last, arrived, isUsed, caughtUp)),
     beforeChange: holdStill,
   });
   /** Is change for what comes by itself. */
@@ -157,16 +166,24 @@ export function PagedNotes({
   }
 
   const { newer, older } = list;
+  // Nobody has to ask for what comes by itself, unless it does not come.
+  const isStuck = useLasting(
+    newest.state === "waiting",
+    pace.patience,
+    // At the very top, the button would come to stand above the screen.
+    () => (scroller.current?.scrollTop ?? scrollY) > 0 && holdStill(),
+  );
+  const mayAsk = !addsThem || isStuck || newest.state === "behind" || list.cut;
   return (
     <>
       <PageHead heading={heading} live={newest.state === "live"} what="notes">
-        {newer === null && (
+        {first && (
           <LookLink href={href} follow={reload}>{`Look for ${note}s`}</LookLink>
         )}
       </PageHead>
       {navigation}
       <div className="pager">
-        {newer !== null && (
+        {newer !== null && mayAsk && (
           <LoadLink
             href={`${href}?since=${encodeURIComponent(newer)}`}
             load={() => load("since", newer)}

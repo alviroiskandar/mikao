@@ -38,6 +38,7 @@ import type {
   NotificationPage,
   ReadMark,
 } from "../pagedata.gen";
+import { useScroller } from "../position";
 import { useUnread } from "../unread";
 import { useStill } from "../useStill";
 
@@ -71,6 +72,7 @@ export function Notifications({ data }: { data: Data }) {
   const { failure, news } =
     result.data === data ? result : { failure: "", news: "" };
   const holdStill = useStill();
+  const scroller = useScroller();
   const newest = useRef<HTMLDivElement>(null);
 
   // The list with all changes, also those that do not show yet.
@@ -173,13 +175,14 @@ export function Notifications({ data }: { data: Data }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
     if (!marksItself || newest.current === null) return;
-    return whenSeen(newest.current, () => {
+    const seen = () => {
       markNow.current().catch((error: unknown) => {
         if (!(error instanceof ApiError)) throw error;
         if (error.code === "not_logged_in") leave(location.href);
         else setResult({ data, failure: error.message, news: "" });
       });
-    });
+    };
+    return whenSeen(newest.current, seen, scroller.current);
   }, [marksItself, list.newest, data]);
 
   async function load(asked: string) {

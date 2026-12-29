@@ -15,6 +15,11 @@ The keys of posted notes are there for a week
 MiAuth requests that are not completed are there too, for half an hour:
 Redis may lose them, and the user would have to begin again.
 
+How a user has arranged the columns of advanced mode
+([section 6](06-web.md)) is one row of `column_layouts`, as JSON: it is always
+read and written as a whole. It names connections by their ids and holds
+nothing of Misskey, but the names of users whose profile has a column.
+
 The tables whose names begin with `oauth_` are for Mastodon servers
 ([section 4](04-misskey-accounts.md)): the applications that mikao has
 registered there, with their encrypted secrets; approvals that are not
