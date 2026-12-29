@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"math/rand/v2"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"mikao/internal/formfile"
 	"mikao/internal/netguard"
 )
 
@@ -92,7 +94,7 @@ type request struct {
 	endpoint string
 	path     string // under /api/, if it is not the endpoint
 	params   any    // sent as JSON
-	file     *uploadBody
+	file     *formfile.Body
 	list     bool // allows a longer answer
 	urgent   bool // does not wait for its turn
 	// write marks calls that change something. They are not repeated.
@@ -188,7 +190,7 @@ func (c *Client) send(ctx context.Context, r request) error {
 	// mayHaveActed reports whether Misskey can have received enough to
 	// change something. It ignores a file that is cut short.
 	mayHaveActed := func() bool {
-		return r.write && connected.Load() && (r.file == nil || r.file.complete.Load())
+		return r.write && connected.Load() && (r.file == nil || r.file.Complete())
 	}
 
 	client := c.api
@@ -212,9 +214,9 @@ func (c *Client) send(ctx context.Context, r request) error {
 		}
 	}
 	if err != nil {
-		if r.file != nil && !r.file.complete.Load() {
-			if cause := r.file.sourceErr.Load(); cause != nil {
-				return *cause
+		if r.file != nil && !r.file.Complete() {
+			if cause := r.file.Err(); cause != nil {
+				return fmt.Errorf("%s: %w", r.endpoint, cause)
 			}
 		}
 		return c.transportError(ctx, r, err, connected.Load(), mayHaveActed())
@@ -238,7 +240,7 @@ func (c *Client) newRequest(ctx context.Context, r request) (*http.Request, erro
 	var body io.Reader
 	contentType := "application/json"
 	if r.file != nil {
-		body, contentType = r.file, r.file.contentType
+		body, contentType = r.file, r.file.ContentType()
 	} else {
 		params := r.params
 		if params == nil {
@@ -256,7 +258,7 @@ func (c *Client) newRequest(ctx context.Context, r request) (*http.Request, erro
 		return nil, err
 	}
 	if r.file != nil {
-		req.ContentLength = r.file.length
+		req.ContentLength = r.file.Length()
 	}
 	req.Header.Set("Content-Type", contentType)
 	req.Header.Set("User-Agent", "mikao")
