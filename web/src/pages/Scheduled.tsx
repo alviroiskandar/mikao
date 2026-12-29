@@ -29,11 +29,13 @@ import type {
   Account,
   Scheduled as Data,
   ScheduledPost,
+  Visibility,
 } from "../pagedata.gen";
 import "../scheduled/scheduled.css";
 import { offsetOf, zoneName } from "../scheduled/time";
 import { Time } from "../Time";
 import { useNow } from "../useNow";
+import { useWords, type Vocabulary } from "../words";
 
 /** The page of an account's scheduled posts. */
 export function Scheduled({ data: { posts } }: { data: Data }) {
@@ -41,6 +43,7 @@ export function Scheduled({ data: { posts } }: { data: Data }) {
   const pages = useAccountPages();
   const [problem, setProblem] = useState("");
   const now = useNow();
+  const { note } = useWords();
   useCurrent(posts.waiting);
   if (account === null) return <h1>Scheduled posts</h1>;
   const usable = account.state === "active";
@@ -68,7 +71,7 @@ export function Scheduled({ data: { posts } }: { data: Data }) {
         {usable && (
           <Link className="button main-button" href={pages.write}>
             <SquarePen />
-            Write a note
+            Write a {note}
           </Link>
         )}
       </div>
@@ -183,6 +186,7 @@ function Item({ post, account, usable, tell }: ItemProps) {
   const { id, state, at, version, problem, retryAt } = post;
   const path = `/scheduled/${id}`;
   const when = new Date(at).getTime();
+  const { note } = useWords();
   const now = useNow();
 
   async function act(method: "POST" | "DELETE", to: string, body?: object) {
@@ -216,7 +220,7 @@ function Item({ post, account, usable, tell }: ItemProps) {
         {state === "posted" && post.noteId && (
           <>
             {" "}
-            <Link href={pages.note(post.noteId)}>Show the note</Link>
+            <Link href={pages.note(post.noteId)}>Show the {note}</Link>
           </>
         )}
       </p>
@@ -241,12 +245,13 @@ function Item({ post, account, usable, tell }: ItemProps) {
           <span>
             <strong>It may have been posted or not.</strong> mikao does not send
             it again by itself. Please look first:{" "}
-            <Look href={pages.home}>your home timeline</Look> has your newest
-            notes
+            <Look href={pages.home}>your home timeline</Look> has your newest{" "}
+            {note}s
             {post.post?.replyId && (
               <>
-                , and <Look href={pages.note(post.post.replyId)}>the note</Look>{" "}
-                its replies
+                , and{" "}
+                <Look href={pages.note(post.post.replyId)}>the {note}</Look> its
+                replies
               </>
             )}
             .
@@ -301,7 +306,11 @@ function Item({ post, account, usable, tell }: ItemProps) {
             }
             action={cancel}
           >
-            <p>Its text is deleted. Files stay in the drive of the account.</p>
+            <p>
+              Its text is deleted.{" "}
+              {account.can.keepsFiles &&
+                "Files stay in the drive of the account."}
+            </p>
           </ConfirmButton>
         )}
       </div>
@@ -317,18 +326,16 @@ function Look({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
-const audiences = {
-  public: "Public",
-  home: "Home timelines",
-  followers: "Followers",
-  specified: "Direct",
-};
+const audienceOf = ({ note, visibilities }: Vocabulary, v: Visibility) =>
+  // "Home" alone would not be understood here.
+  v === "home" && note === "note" ? "Home timelines" : visibilities[v];
 
 /** What is posted, as it was written. */
 function Content({
   post: { post, files, recipients },
 }: Pick<ItemProps, "post">) {
   const pages = useAccountPages();
+  const words = useWords();
   if (post === null) return null;
   const { replyId, quoteId, poll, cw, text } = post;
   const about = replyId || quoteId;
@@ -351,8 +358,9 @@ function Content({
         <span>
           <Audience />
           <span>
-            {audiences[post.visibility]}
-            {names.length > 0 && ` to ${names.join(", ")}`}
+            {audienceOf(words, post.visibility)}
+            {names.length > 0 &&
+              ` ${post.visibility === "specified" ? "to" : "- tells"} ${names.join(", ")}`}
           </span>
         </span>
         {post.localOnly && (
@@ -378,7 +386,7 @@ function Content({
             {replyId ? <Reply /> : <Quote />}
             <span>
               {replyId ? "replies to " : "quotes "}
-              <Link href={pages.note(about)}>a note</Link>
+              <Link href={pages.note(about)}>a {words.note}</Link>
             </span>
           </span>
         )}

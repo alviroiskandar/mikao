@@ -25,7 +25,6 @@ import {
 } from "../Form";
 import { Name } from "../frame/AccountSwitcher";
 import { Link, useNavigate } from "../Link";
-import { aboutWritingPosts } from "../NeedsApproval";
 import type { Connection, ConnectionSettings as Data } from "../pagedata.gen";
 import { PermissionProblems, permissions } from "../permissions";
 import { Time } from "../Time";
@@ -274,9 +273,6 @@ function ReplaceKey({
           Approve mikao again on {host}
         </ActionButton>
       </p>
-      {connection.software === "mastodon" && (
-        <p className="muted">{aboutWritingPosts}</p>
-      )}
       {/* mikao could not revoke a token there that it has not got itself. */}
       {connection.software !== "mastodon" && (
         <Form
@@ -368,8 +364,7 @@ function Connect({ tell }: { tell: Tell }) {
         />
       </Form>
       <p className="muted">
-        With accounts on Mastodon servers, mikao can read, follow and show
-        notifications, but not post so far. {aboutWritingPosts}
+        With accounts on Mastodon servers, nothing new appears by itself yet.
       </p>
       <details className="fold">
         <summary>

@@ -7,6 +7,7 @@ import { Composer } from "../notes/Composer";
 import { Note } from "../notes/Note";
 import type { EditScheduled as Data, ScheduledState } from "../pagedata.gen";
 import "../scheduled/scheduled.css";
+import { useWords } from "../words";
 
 /** Why a post cannot be changed. */
 const reasons: Record<ScheduledState, string> = {
@@ -23,6 +24,7 @@ export function EditScheduled({ data }: { data: Data }) {
   const pages = useAccountPages();
   const { navigate } = useNavigate();
   const { post, composer, gone } = data;
+  const { note } = useWords();
   const [saved, setSaved] = useState(false);
   // Once the composer has nothing unsent any more, or it would ask.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once it is saved
@@ -36,8 +38,8 @@ export function EditScheduled({ data }: { data: Data }) {
       {post.problem && <p className="problem">{post.problem.message}</p>}
       {gone && (
         <p className="notice">
-          The note that this replies to or quotes cannot be read any more. If
-          you save, this becomes a note of its own.
+          The {note} that this replies to or quotes cannot be read any more. If
+          you save, this becomes a {note} of its own.
         </p>
       )}
       {composer ? (

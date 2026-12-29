@@ -8,6 +8,10 @@ interface Props {
   uploads: Upload[];
   /** How many characters a description may have. */
   descriptionLimit: number;
+  /** Whether each file has a mark for being sensitive. */
+  marksEach: boolean;
+  /** Whether a file stays on the server if no note has it. */
+  keeps: boolean;
   change: (files: DraftFile[]) => void;
   /** Cancels an upload. */
   remove: (id: number) => void;
@@ -18,6 +22,8 @@ export function AttachmentList({
   files,
   uploads,
   descriptionLimit,
+  marksEach,
+  keeps,
   change,
   remove,
 }: Props) {
@@ -34,27 +40,33 @@ export function AttachmentList({
             <textarea
               rows={2}
               value={description}
-              maxLength={descriptionLimit}
+              maxLength={descriptionLimit || undefined}
               onChange={(event) =>
                 update(index, { description: event.target.value })
               }
             />
           </label>
           <div className="actions">
-            <label className="switch">
-              <input
-                type="checkbox"
-                checked={sensitive}
-                onChange={(event) =>
-                  update(index, { sensitive: event.target.checked })
-                }
-              />
-              Sensitive
-            </label>
+            {marksEach && (
+              <label className="switch">
+                <input
+                  type="checkbox"
+                  checked={sensitive}
+                  onChange={(event) =>
+                    update(index, { sensitive: event.target.checked })
+                  }
+                />
+                Sensitive
+              </label>
+            )}
             <button
               type="button"
               aria-label={`Remove ${file.name}`}
-              title="It stays in the drive of the account."
+              title={
+                keeps
+                  ? "It stays in the drive of the account."
+                  : "The server deletes it after about a day."
+              }
               onClick={() => change(files.toSpliced(index, 1))}
             >
               <Trash2 />

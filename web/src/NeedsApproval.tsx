@@ -22,7 +22,3 @@ export function NeedsApproval({ to }: { to: string }) {
     </div>
   );
 }
-
-/** Why the page of a Mastodon server asks for more than one would expect. */
-export const aboutWritingPosts =
-  "Its page asks for write access to posts, as marking notifications as read belongs to that there. mikao does not post with these accounts yet.";
