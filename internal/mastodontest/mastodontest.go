@@ -33,9 +33,9 @@ const (
 )
 
 // Scopes are what mikao will ask for, all steps included, and what the samples
-// need.
+// and tests need.
 const Scopes = "read:accounts read:statuses read:notifications read:follows read:search " +
-	"write:statuses write:media write:favourites write:follows read:filters write:filters"
+	"write:statuses write:media write:favourites write:follows read:filters write:filters write:accounts write:blocks write:notifications"
 
 // Credentials has the instances. Password is that of all their accounts.
 type Credentials struct {
