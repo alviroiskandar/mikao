@@ -119,10 +119,13 @@ function Item({ connection, tell }: { connection: Connection; tell: Tell }) {
           software={connection.software}
         />
         {lacksApproval(connection) && state === "active" && (
-          <p className="notice">
-            mikao did not need this when you connected the account. Approve
-            mikao again on {connection.host} to allow it. The connection stays
-            as it is, and until then everything else works as before.
+          <p className="notice with-sign">
+            <ShieldCheck />
+            <span>
+              mikao did not need this when you connected the account. Approve
+              mikao again on {connection.host} to allow it. The connection stays
+              as it is, and until then everything else works as before.
+            </span>
           </p>
         )}
         <p className="facts">

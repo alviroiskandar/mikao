@@ -4,6 +4,7 @@ import {
   CalendarClock,
   ChartColumn,
   Download,
+  ExternalLink,
   Flag,
   FlaskConical,
   KeyRound,
@@ -86,7 +87,10 @@ export function NotificationItem({ about }: { about: Notification }) {
         )}
         {page && (
           <p>
-            <External url={page}>Open on {page.host}</External>
+            <External className="button" url={page}>
+              <ExternalLink />
+              Open on {page.host}
+            </External>
           </p>
         )}
         {note && <NoteItem note={note} />}

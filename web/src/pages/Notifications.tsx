@@ -3,6 +3,8 @@ import {
   Bell,
   CheckCheck,
   ChevronDown,
+  ExternalLink,
+  Filter,
   UserRoundCheck,
   UserRoundPlus,
 } from "lucide-react";
@@ -294,9 +296,17 @@ function Held({ held }: { held: HeldBack }) {
   if (says === "") return null;
   const page = webUrl(held.url);
   return (
-    <p className="notice">
-      {says}{" "}
-      {page && <External url={page}>Look at them on {page.host}</External>}
-    </p>
+    <div className="notice with-sign">
+      <Filter />
+      <div>
+        <p>{says}</p>
+        {page && (
+          <External className="button" url={page}>
+            <ExternalLink />
+            Look at them on {page.host}
+          </External>
+        )}
+      </div>
+    </div>
   );
 }
