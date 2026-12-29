@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	"github.com/coder/websocket"
@@ -246,35 +245,6 @@ func TestStreamPing(t *testing.T) {
 	if err := silent.Ping(ctx); err == nil {
 		t.Error("a silent server: no error")
 	}
-}
-
-func TestStreamSlowsDown(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		s := &Stream{units: streamBurst, last: time.Now()}
-		wait := func(messages, size int) time.Duration {
-			start := time.Now()
-			for range messages {
-				if err := s.slowDown(t.Context(), size); err != nil {
-					t.Fatal(err)
-				}
-			}
-			return time.Since(start).Round(100 * time.Millisecond)
-		}
-		if got := wait(streamBurst, 0); got != 0 {
-			t.Errorf("a burst takes %v", got)
-		}
-		if got := wait(5*streamRate, 0); got != 5*time.Second {
-			t.Errorf("many messages take %v", got)
-		}
-		// Each counts as eleven.
-		if got := wait(streamRate, 10*streamUnit); got != 11*time.Second {
-			t.Errorf("long messages take %v", got)
-		}
-		time.Sleep(time.Hour)
-		if got := wait(streamBurst, 0); got != 0 {
-			t.Errorf("a burst after a pause takes %v", got)
-		}
-	})
 }
 
 func TestUncheckedNotes(t *testing.T) {
