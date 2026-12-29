@@ -72,6 +72,21 @@ func IsEmoji(text string) bool {
 		})
 }
 
+// usableFor reports whether Misskey takes the emoji as a reaction to a note. It
+// would take a heart otherwise, also in place of an earlier reaction. Nobody
+// but the server knows who has the role that a restricted one needs.
+func (e Emoji) usableFor(n *misskey.Note) bool {
+	switch {
+	case e.Restricted:
+		return false
+	case e.Sensitive && strings.HasPrefix(n.ReactionAcceptance, "nonSensitiveOnly"):
+		return false
+	case e.LocalOnly:
+		return n.User.Host == "" && (n.Renote == nil || n.Renote.User.Host == "")
+	}
+	return true
+}
+
 // React adds a reaction to a note, in place of the one that the account may
 // have there: an emoji, or :name: for a custom one of the server. Misskey
 // takes a heart instead if the note or a role does not allow it, which

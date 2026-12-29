@@ -108,7 +108,8 @@ GET /api/v1/accounts/alice@misskey.example/composer?reply=n00001
         {
           "reaction": ":tulip@.:",
           "url": "https://misskey.example/media/avatar.svg",
-          "count": 2, "mine": false
+          "count": 2, "mine": false,
+          "usable": true
         }
       ],
       "accepts": "all"
@@ -251,7 +252,8 @@ Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
           {
             "reaction": ":tulip@.:",
             "url": "https://misskey.example/media/avatar.svg",
-            "count": 2, "mine": false
+            "count": 2, "mine": false,
+            "usable": true
           }
         ],
         "accepts": "all"
@@ -326,7 +328,8 @@ Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
           {
             "reaction": ":tulip@.:",
             "url": "https://misskey.example/media/avatar.svg",
-            "count": 2, "mine": false
+            "count": 2, "mine": false,
+            "usable": true
           }
         ],
         "accepts": "all"
@@ -423,7 +426,8 @@ Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
       {
         "reaction": ":tulip@.:",
         "url": "https://misskey.example/media/avatar.svg", "count": 3,
-        "mine": true
+        "mine": true,
+        "usable": true
       }
     ],
     "accepts": "all"
@@ -464,7 +468,8 @@ Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
       {
         "reaction": ":tulip@.:",
         "url": "https://misskey.example/media/avatar.svg", "count": 2,
-        "mine": false
+        "mine": false,
+        "usable": true
       }
     ],
     "accepts": "all"

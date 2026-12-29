@@ -38,7 +38,7 @@ export function Reactions({ reactions }: { reactions: Reaction[] }) {
 export function ReactionEmoji({
   reaction,
   url,
-}: Omit<Reaction, "count" | "mine">) {
+}: Pick<Reaction, "reaction" | "url">) {
   const name = /^:([^:@]+)(@[^:]*)?:$/.exec(reaction)?.[1];
   return (
     <span className="reaction">

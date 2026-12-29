@@ -85,7 +85,9 @@ test("a reaction shows at once and is undone if it fails", async () => {
   await open(
     thread(
       theirs({
-        reactions: [{ reaction: "👍", url: "", count: 2, mine: false }],
+        reactions: [
+          { reaction: "👍", url: "", count: 2, mine: false, usable: true },
+        ],
       }),
     ),
   );
@@ -107,7 +109,9 @@ test("a reaction shows at once and is undone if it fails", async () => {
     json({
       account: "",
       note: theirs({
-        reactions: [{ reaction: "\u2764", url: "", count: 1, mine: true }],
+        reactions: [
+          { reaction: "\u2764", url: "", count: 1, mine: true, usable: true },
+        ],
       }),
     }),
   );

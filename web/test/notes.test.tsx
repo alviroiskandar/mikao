@@ -222,14 +222,21 @@ test("files show by their type", async () => {
 test("reactions show their emoji or name, and one's own", async () => {
   const container = await showNote({
     reactions: [
-      { reaction: "👍", url: "", count: 3, mine: false },
+      { reaction: "👍", url: "", count: 3, mine: false, usable: true },
       {
         reaction: ":cat@.:",
         url: "https://media.example/cat.png",
         count: 2,
         mine: true,
+        usable: true,
       },
-      { reaction: ":dog@a.example:", url: "", count: 1, mine: false },
+      {
+        reaction: ":dog@a.example:",
+        url: "",
+        count: 1,
+        mine: false,
+        usable: true,
+      },
     ],
   });
   const items = [...container.querySelectorAll(".reactions li")];
@@ -251,6 +258,7 @@ test("many reactions are cut, but never one's own", async () => {
     url: "",
     count: 1,
     mine: i === 400,
+    usable: true,
   }));
   const container = await showNote({ reactions });
   expect(container.querySelectorAll(".reactions li")).toHaveLength(32);
@@ -360,6 +368,7 @@ test("a page full of hostile notes stays within the renderer's limits", () => {
         url,
         count: 1,
         mine: false,
+        usable: true,
       })),
     };
   };

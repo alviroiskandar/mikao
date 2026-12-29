@@ -4,6 +4,7 @@ package service_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"errors"
 	"image"
@@ -330,6 +331,28 @@ func TestMisskeyRenoteAndDelete(t *testing.T) {
 	})
 }
 
+// addEmoji gives the server a custom emoji and returns its name.
+func (m *onMisskey) addEmoji(c service.Connection) string {
+	m.t.Helper()
+	var picture bytes.Buffer
+	must(m.t, png.Encode(&picture, image.NewGray(image.Rect(0, 0, 3, 2))))
+	file, err := m.UploadFile(m.t.Context(), m.actor, c.ID, service.NewFile{
+		Name: "e.png", Size: int64(picture.Len()), Content: &picture,
+	})
+	must(m.t, err)
+	name := "r_" + strings.ToLower(file.ID)
+	var emoji struct {
+		ID string `json:"id"`
+	}
+	must(m.t, m.in.Call(m.t.Context(), m.in.Admin.NativeToken, "admin/emoji/add", map[string]any{"name": name, "fileId": file.ID}, &emoji))
+	m.t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		must(m.t, m.in.Call(ctx, m.in.Admin.NativeToken, "admin/emoji/delete", map[string]string{"id": emoji.ID}, nil))
+	})
+	return name
+}
+
 func TestMisskeyReactAndVote(t *testing.T) {
 	eachMisskey(t, func(t *testing.T, m *onMisskey) {
 		c, err := m.connectKey(m.account.Token)
@@ -350,6 +373,16 @@ func TestMisskeyReactAndVote(t *testing.T) {
 		must(t, err)
 		if now.MyReaction != "\u2764" || len(now.Reactions) != 1 {
 			t.Errorf("got %q of %v", now.MyReaction, now.Reactions)
+		}
+		// Another one in place of it, with one call. Whoever sees a custom one
+		// of the server can use it, too.
+		name := m.addEmoji(c)
+		eventuallyAllowed(t, "a custom one", func() error {
+			now, err = m.React(t.Context(), m.actor, c.ID, note.ID, ":"+name+":")
+			return err
+		})
+		if got := api.NewNote(*now).Reactions; len(got) != 1 || got[0].Reaction != ":"+name+"@.:" || !got[0].Mine || !got[0].Usable {
+			t.Errorf("got %+v", got)
 		}
 		eventuallyAllowed(t, "taking back", func() error {
 			now, err = m.Unreact(t.Context(), m.actor, c.ID, note.ID)

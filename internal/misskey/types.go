@@ -215,6 +215,12 @@ type Note struct {
 	Emojis map[string]string `json:"emojis"`
 
 	Extra *NoteExtra `json:"extra,omitempty"`
+
+	// UsableEmojis does not come from the server: internal/service finds out
+	// which custom emoji of the account's server have the name of one in
+	// Reactions, wherever that is from, and can be a reaction to this note. It
+	// has their URLs by name.
+	UsableEmojis map[string]string `json:"-"`
 }
 
 func (n Note) valid() bool {

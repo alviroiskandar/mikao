@@ -56,14 +56,15 @@ func TestNoteJSON(t *testing.T) {
 	full.Poll = &misskey.Poll{Multiple: true, ExpiresAt: &end, Choices: []misskey.PollChoice{{Text: "yes", Votes: 2, IsVoted: true}}}
 	full.Reactions = map[string]int{"👍": 2, ":cat@.:": 7, ":b@remote.example:": 2, "🎉": 0}
 	full.ReactionEmojis = map[string]string{"cat@.": "https://media.example/cat.png", "b@remote.example": "https://media.example/b.png"}
+	full.UsableEmojis = map[string]string{"b": "https://media.example/own.png"}
 	full.MyReaction = ":cat@.:"
 	full.RepliesCount, full.RenoteCount = 3, -1
 	full.ReactionAcceptance = "nonSensitiveOnly"
 	head := authorJSON("a") + `"hidden":false,"visibility":"home","localOnly":true,"channel":"Cooking","url":"https://remote.example/n/1",`
 	reactions := `"repliesCount":3,"renotesCount":0,"reactions":[` +
-		`{"reaction":":cat@.:","url":"https://media.example/cat.png","count":7,"mine":true},` +
-		`{"reaction":":b@remote.example:","url":"https://media.example/b.png","count":2,"mine":false},` +
-		`{"reaction":"👍","url":"","count":2,"mine":false}],"accepts":"nonSensitive"}`
+		`{"reaction":":cat@.:","url":"https://media.example/cat.png","count":7,"mine":true,"usable":false},` +
+		`{"reaction":":b@remote.example:","url":"https://media.example/b.png","count":2,"mine":false,"usable":true,"ownUrl":"https://media.example/own.png"},` +
+		`{"reaction":"👍","url":"","count":2,"mine":false,"usable":true}],"accepts":"nonSensitive"}`
 	want = start + head + `"cw":"","text":"hello","emojis":{"cat":"https://media.example/cat.png"},` +
 		`"files":[{"id":"f","name":"a.png","type":"image/png","size":5,"url":"https://media.example/a.png","thumbnailUrl":"",` +
 		`"description":"A sun","sensitive":true,"width":11,"height":0}],` +

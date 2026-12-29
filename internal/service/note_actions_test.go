@@ -3,8 +3,10 @@ package service_test
 import (
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
+	"mikao/internal/api"
 	"mikao/internal/authz"
 	"mikao/internal/misskey"
 	"mikao/internal/misskeytest"
@@ -151,4 +153,49 @@ func TestWritingDropsTheCache(t *testing.T) {
 	_, err = f.Post(t.Context(), actor, c.ID, service.NewSubmissionKey(), public("x"))
 	wantError(t, "no answer", err, misskey.ErrOutcomeUnknown)
 	f.wantProfile("after an unknown outcome", c, "ali", 1)
+}
+
+func TestReactionsThatCanBeUsed(t *testing.T) {
+	t.Parallel()
+	f := newCached(t, nil)
+	urls := map[string]string{}
+	for name, details := range map[string]map[string]any{
+		"cat": {}, "rude": {"isSensitive": true}, "here": {"localOnly": true},
+		"vip": {"roleIdsThatCanBeUsedThisEmojiAsReaction": []string{"r1"}},
+	} {
+		urls[name] = "https://media.example/" + name + ".png"
+		f.server.SetEmojiDetails(name, details)
+	}
+	f.server.SetEmojis(urls)
+	alice := f.add("alice", authz.User)
+	actor := service.AsUser(alice.ID)
+	c, _ := f.connect(alice, f.server, "ali")
+	reactions := map[string]int{
+		"\u2764": 1, "1\ufe0f\u20e3": 1, "\u2139": 1, ":cat@.:": 1, ":cat@b.example:": 1, ":dog@b.example:": 1,
+		":gone@.:": 1, ":rude@.:": 1, ":here@.:": 1, ":vip@.:": 1,
+	}
+	accepting := func(by, what string) string {
+		return f.server.AddNotes(misskeytest.FakeNote{By: by, Text: "x", Reactions: reactions, More: map[string]any{"reactionAcceptance": what}})[0]
+	}
+	for _, test := range []struct{ what, note, want string }{
+		{"all", accepting("uma", ""), "1\ufe0f\u20e3 :cat@.: :cat@b.example: :here@.: :rude@.: \u2139 \u2764"},
+		{"nothing sensitive", accepting("uma", "nonSensitiveOnly"), "1\ufe0f\u20e3 :cat@.: :cat@b.example: :here@.: \u2139 \u2764"},
+		{"only likes", accepting("uma", "likeOnly"), "\u2764"},
+	} {
+		thread, err := f.ReadThread(t.Context(), actor, c.ID, test.note, "")
+		must(t, err)
+		var usable []string
+		for _, r := range api.NewNote(thread.Note).Reactions {
+			if r.Usable {
+				usable = append(usable, r.Reaction)
+			}
+			if (r.OwnURL != "") != (r.Reaction == ":cat@b.example:" && test.what != "only likes") {
+				t.Errorf("%s: %s has the picture %q", test.what, r.Reaction, r.OwnURL)
+			}
+		}
+		slices.Sort(usable)
+		if got := strings.Join(usable, " "); got != test.want {
+			t.Errorf("%s: got %q, want %q", test.what, got, test.want)
+		}
+	}
 }

@@ -385,7 +385,9 @@ test("changes of notes show, but not over one's own", async () => {
   const like = (more: Partial<Note>) =>
     note("n5", { accepts: "likes", ...more });
   await change("n5", like({}));
-  const reactions = [{ reaction: "\u2764", url: "", count: 1, mine: true }];
+  const reactions = [
+    { reaction: "\u2764", url: "", count: 1, mine: true, usable: true },
+  ];
   answers[`${api}/notes/n5/reaction`] = [
     { account: "", note: like({ reactions, text: "liked" }) },
   ];

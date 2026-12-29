@@ -42,5 +42,9 @@ func (a *activeAccount) Server(ctx context.Context) (misskey.Meta, error) {
 }
 
 func (a *activeAccount) EmojiURLs(ctx context.Context, names ...string) map[string]string {
-	return a.emojiURLs(ctx, names)
+	urls := map[string]string{}
+	for name, emoji := range a.emojisNamed(ctx, names) {
+		urls[name] = emoji.URL
+	}
+	return urls
 }

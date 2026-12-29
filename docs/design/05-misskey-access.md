@@ -437,7 +437,18 @@ shows that one for both. If the first was deleted meanwhile, the answer is
 no clear one, and the outcome counts as unknown.
 
 Reactions need no key: the same one twice is refused, and mikao takes that
-for success. Neither do votes and deletions, which happen once at most.
+for success. A new reaction replaces an earlier one, which the server does by
+itself: if mikao removed that first and the second call failed, it would be
+lost. Neither do votes and deletions, which happen once at most.
+
+A server that does not accept a reaction takes a heart, also in place of an
+earlier reaction. So a note says of each of its reactions whether the account
+can react with the same (`usableFor`): with emoji of Unicode, and with custom
+ones that the account's server has and that the note accepts. Of another
+server's emoji, that goes for the one of the same name
+([decision](decisions/2026-12-29-reacting-like-others.md)). Emoji that take a
+role are not offered there, as mikao does not know the roles of the account;
+the picker has them.
 
 ### Who sees it
 
@@ -566,8 +577,8 @@ new call.
   that was not asked for lack of time is not marked as failed.
 - A failure is kept for 30 seconds, so that not every page waits for a
   server that is down.
-- Notes name custom emoji of the account's server, and `emojiURLs` finds
-  their URLs in memory. It waits two seconds at most for the list. The
+- Notes name custom emoji of the account's server, and `emojisNamed`
+  finds them in memory. It waits two seconds at most for the list. The
   page is then shown without the emoji, and the next one has them. That
   holds while the call waits for others, too.
 

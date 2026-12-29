@@ -39,7 +39,7 @@ export function withReaction(
             ? { ...same, count: same.count + 1, mine: true }
             : reaction,
         )
-      : [...others, { ...mine, count: 1, mine: true }],
+      : [...others, { ...mine, count: 1, mine: true, usable: true }],
   };
 }
 

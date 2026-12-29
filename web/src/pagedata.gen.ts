@@ -261,6 +261,8 @@ export interface Reaction {
   url: string;
   count: number;
   mine: boolean;
+  usable: boolean;
+  ownUrl?: string;
 }
 
 export type Accepts = "all" | "likes" | "nonSensitive";
