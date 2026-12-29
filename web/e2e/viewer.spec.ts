@@ -579,6 +579,11 @@ test("a photo is zoomed with the mouse and the keys", async ({
 
   // Another size of the window keeps it on the screen.
   await page.setViewportSize({ width: 500, height: 800 });
+  // Without the zoom, it is as wide as the window once the viewer knows that.
+  await expect(shown(page).locator(".viewer-picture")).toHaveCSS(
+    "width",
+    "500px",
+  );
   now = await box(page);
   expect(now.x).toBeLessThanOrEqual(0);
   expect(now.x + now.width).toBeGreaterThanOrEqual(499);
