@@ -1,76 +1,120 @@
 # mikao
 
-mikao is a self-hosted web client for Misskey, Sharkey and Mastodon. One mikao
-user can connect several accounts, on one server or many, and use them
-side by side, each under its own URL. A command line tool, `mikao`,
+mikao is a self-hosted web client for Misskey, Sharkey and Mastodon. One
+mikao user can connect several accounts, on one server or many, and use
+them side by side, each under its own URL. A command line tool, `mikao`,
 does everything the web interface does.
 
-## State
+## What it does
 
-mikao is being built: users can log in, also with a code from an
-authenticator app as a second step, change their password, end their
-sessions, connect accounts, read timelines, threads, profiles
-and notifications with them, follow users, post, reply, renote, react
-and vote, at once or at a later time. New notes and notifications appear
-on open pages by themselves. Administrators manage users and their
-connections, read the audit log and change the system settings. All of
-this is possible on the command line too.
+- **Read** timelines, threads, profiles and notifications. New notes
+  and notifications appear on open pages by themselves.
+- **Write:** post, reply, renote, react and vote, at once or at a
+  later time.
+- **Follow** users, and answer those who ask to follow you.
+- **Log in safely:** with a code from an authenticator app as a second
+  step, if you like. You can see and end your sessions.
+- **Administer:** manage users and their connections, read the audit log
+  and change the system settings.
 
-It works with Misskey from release 2026.9.0 on, with Sharkey from
-2025.4.7 on, with yojo-art from 1.12.0 on, and with the variant that
-misskey.io runs. Other forks may work, but are not tested.
+Accounts on Mastodon servers cannot do all of this yet; see below.
 
-- Sharkey and misskey.io do not let mikao revoke access tokens: one that
-  mikao no longer needs stays valid until you delete it in the settings
-  of your server.
-- yojo-art sends every note to other servers, so mikao does not offer to
-  keep one on the server there. Searches find your notes as the settings
-  of your account there say. If you have chosen nothing, only you find
-  them.
+## Supported servers
 
-With accounts on Mastodon servers from release 4.7.0 on, mikao reads
-timelines, threads and profiles, shows notifications, follows users and
-answers follow requests. It does not post, favourite or vote with them yet,
-and its pages do not update by themselves. Accounts that were connected when
-mikao only read there need another approval for the rest, on the page of your
-connections. Other software with Mastodon's API, such as GoToSocial, is refused.
+| Server     | From release | Limits                                 |
+|------------|--------------|----------------------------------------|
+| Misskey    | 2026.9.0     |                                        |
+| Sharkey    | 2025.4.7     | Access tokens stay valid               |
+| misskey.io | its variant  | Access tokens stay valid               |
+| yojo-art   | 1.12.0       | No notes that stay on the server       |
+| Mastodon   | 4.7.0        | Reading, notifications, following only |
+
+Other forks of Misskey may work, but are not tested. Other software with
+Mastodon's API, such as GoToSocial, is refused.
+
+### Sharkey and misskey.io
+
+They do not let mikao revoke access tokens. One that mikao no longer
+needs stays valid until you delete it in the settings of your server.
+
+### yojo-art
+
+It sends every note to other servers, so mikao does not offer to keep
+one on the server there. Searches find your notes as the settings of
+your account there say. If you have chosen nothing, only you find them.
+
+### Mastodon
+
+mikao reads timelines, threads and profiles, shows notifications,
+follows users and answers follow requests. It does not post, favourite
+or vote with these accounts yet, and their pages do not update by
+themselves.
+
+Accounts that were connected when mikao only read there need another
+approval for the rest, on the page of your connections.
 
 ## Documentation
 
-- [docs/setup.md](docs/setup.md): installing mikao, upgrades, backups
-  and troubleshooting.
-- [docs/design.md](docs/design.md): the design, its decisions and
-  their reasons.
-- [docs/TODO.md](docs/TODO.md): the open work, one item per file
-  under docs/todo/.
+- [Setup](docs/setup.md): installing mikao, upgrades, backups and
+  troubleshooting.
+- [Design](docs/design.md): how mikao works, its decisions and their
+  reasons.
+- [TODO](docs/TODO.md): the open work, one item per file under
+  `docs/todo/`.
 
 ## Contributing
 
-Development happens on the `dev` branch. With Docker, make and git:
+You need Docker, make and git. Everything else, such as Go and Node,
+runs in containers. Development happens on the `dev` branch.
 
-    make ci     run every check; -j4 is faster
-    make up     start the development stack
-    make down   stop it
+### Run it
 
-    make misskey-up     start two local Misskey instances
-    make test-misskey   run the tests that need them
-    make test-misskey-web
-                        the same for those in a browser
-    make forks-up, make test-forks, make test-forks-web
-                        the same with local forks of Misskey
+Start the development stack, and create the first user, a superadmin:
 
-    make mastodon-up    start two local Mastodon instances
-    make test-mastodon  run the tests that need them
-    make test-mastodon-web
-                        the same for those in a browser
+```sh
+make up
+docker compose exec mikao mikao bootstrap <name>
+```
 
-    make test-production
-                        install the production stack and use it
+The stack listens on 127.0.0.1 only. Show the ports it got:
 
-`docker compose ps` shows the ports the stack got on 127.0.0.1.
-The command line runs inside it:
+```sh
+docker compose ps
+```
 
-    docker compose exec mikao mikao bootstrap <name>
-                        create the first superadmin
-    docker compose exec mikao mikao --help
-                        list the commands
+List the commands of the command line tool:
+
+```sh
+docker compose exec mikao mikao --help
+```
+
+Stop the stack:
+
+```sh
+make down
+```
+
+### Check your changes
+
+Run every check before you send a change. `-j4` runs four at a time:
+
+```sh
+make -j4 ci
+```
+
+### Test with real servers
+
+`make ci` uses imitations of the servers. These tests use real ones,
+which run locally. Start the servers you need, then run their tests:
+
+| Servers          | Start              | Test                 | Test in a browser        | Stop                 |
+|------------------|--------------------|----------------------|--------------------------|----------------------|
+| Misskey          | `make misskey-up`  | `make test-misskey`  | `make test-misskey-web`  | `make misskey-down`  |
+| Forks of Misskey | `make forks-up`    | `make test-forks`    | `make test-forks-web`    | `make forks-down`    |
+| Mastodon         | `make mastodon-up` | `make test-mastodon` | `make test-mastodon-web` | `make mastodon-down` |
+
+`make test-production` needs none of them. It installs the production
+stack as the setup guide says, and uses it.
+
+[Development](docs/design/10-development.md) has the details, such as
+the addresses and logins of these servers.
