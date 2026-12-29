@@ -64,6 +64,8 @@ interface Props {
   /** Goes back to what it has shown before, if there is anything. */
   back: (() => void) | null;
   write: () => void;
+  /** Is called before the page opens elsewhere, which then goes on with it. */
+  keep: () => void;
   layout: ColumnLayout;
   /** Moves the column. */
   arrange: (change: Change, says: string) => void;
@@ -258,7 +260,7 @@ function Menu(props: Props & { title: string; ready: boolean }) {
           }
         }}
       >
-        <Link className="menu-item" href={path}>
+        <Link className="menu-item" href={path} onClick={props.keep}>
           <ExternalLink />
           Open as a page
         </Link>

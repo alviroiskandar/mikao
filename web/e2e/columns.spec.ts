@@ -1,5 +1,6 @@
 import { type BrowserContext, expect, type Page } from "@playwright/test";
 
+import { arrange, column } from "./arrange";
 import { addUser, connect, type Misskey } from "./servers";
 import { openMenu, test } from "./test";
 
@@ -13,7 +14,6 @@ const permissions = [
 ];
 
 interface Account {
-  id: string;
   address: string;
   username: string;
   server: Misskey;
@@ -33,7 +33,7 @@ async function logIn(page: Page, user: string) {
 async function start(page: Page, [one, two]: [Misskey, Misskey]) {
   const user = addUser(password);
   const n = ++users;
-  const made: Omit<Account, "id">[] = [];
+  const made: Account[] = [];
   for (const [server, username] of [
     [one, `left${n}`],
     [one, `right${n}`],
@@ -46,36 +46,9 @@ async function start(page: Page, [one, two]: [Misskey, Misskey]) {
   await one.forgetNotes();
   await two.forgetNotes();
   await logIn(page, user);
-  const view = await (await page.request.get("/api/v1/pages/")).json();
-  const accounts = made.map((account, i) => ({
-    ...account,
-    id: view.accounts[i].id as string,
-  }));
-  return { user, accounts: accounts as [Account, Account, Account] };
+  return { user, accounts: made as [Account, Account, Account] };
 }
 
-/** Stores a layout: each text is a place, such as "a:0:home,b:1:home". */
-async function arrange(page: Page, accounts: Account[], ...places: string[]) {
-  const answer = await page.request.put("/api/v1/me/columns", {
-    headers: { Origin: new URL(page.url()).origin },
-    data: {
-      version: 0,
-      quiet: [],
-      places: places.map((place) => ({
-        width: 340,
-        columns: place.split(",").map((text, _, { length }) => {
-          const [id, account, kind] = text.split(":");
-          const connection = accounts[Number(account)]?.id;
-          return { id, connection, kind, user: "", share: 12 / length };
-        }),
-      })),
-    },
-  });
-  expect(answer.status()).toBe(200);
-}
-
-const column = (page: Page, id: string) =>
-  page.locator(`[data-column="${id}"]`);
 const order = (page: Page) =>
   page
     .locator("[data-column]")
@@ -157,7 +130,7 @@ test("columns are live, through one stream for each account", async ({
 }) => {
   const { accounts } = await start(page, misskeys);
   const [left, right] = accounts;
-  await arrange(page, accounts, "a:0:home", "b:0:notifications", "c:1:home");
+  await arrange(page, "a:0:home", "b:0:notifications", "c:1:home");
   const opened = async () => {
     const both = [left, right].map(async ({ server, username }) => {
       return (await server.streams(username)).opened;
@@ -197,7 +170,7 @@ test("notifications are read once somebody does something there", async ({
   const { accounts } = await start(page, misskeys);
   const [{ server, username }] = accounts;
   await server.notify({ for: username, type: "follow", by: "uma" });
-  await arrange(page, accounts, "a:0:notifications", "b:1:home");
+  await arrange(page, "a:0:notifications", "b:1:home");
   await page.goto("/columns");
   await expect(column(page, "a")).toContainText("followed you");
   await column(page, "b").getByLabel("Content").click();
@@ -216,7 +189,7 @@ test("one goes on and back in each column", async ({
   const [left] = accounts;
   const notes = Array.from({ length: 25 }, (_, i) => `Note number ${i}.`);
   await left.server.addNotes(...notes.map((text) => ({ by: "uma", text })));
-  await arrange(page, accounts, "a:0:local", "b:1:local");
+  await arrange(page, "a:0:local", "b:1:local");
   await page.goto("/columns");
   const [a, b] = [column(page, "a"), column(page, "b")];
   const old = a.locator("[data-anchor]").filter({ hasText: "Note number 5." });
@@ -256,8 +229,8 @@ test("columns are moved and resized with mouse and keyboard", async ({
   misskeys,
   problems,
 }) => {
-  const { accounts } = await start(page, misskeys);
-  await arrange(page, accounts, "a:0:home", "b:1:home", "c:2:home");
+  await start(page, misskeys);
+  await arrange(page, "a:0:home", "b:1:home", "c:2:home");
   await page.setViewportSize({ width: 1600, height: 800 });
   await page.goto("/columns");
   for (const id of ["a", "b", "c"]) await isLive(page, id);
@@ -327,8 +300,8 @@ test("columns are moved and resized by touch", async ({
   misskeys,
   baseURL,
 }) => {
-  const { accounts } = await start(page, misskeys);
-  await arrange(page, accounts, "a:0:home", "b:1:home");
+  await start(page, misskeys);
+  await arrange(page, "a:0:home", "b:1:home");
   const context = await browser.newContext({
     storageState: await page.context().storageState(),
     viewport: { width: 1000, height: 800 },
@@ -374,7 +347,7 @@ test("profiles in two columns act with their own accounts", async ({
 }) => {
   const { accounts } = await start(page, misskeys);
   const [left, right] = accounts;
-  await arrange(page, accounts, "a:0:home", "b:1:home");
+  await arrange(page, "a:0:home", "b:1:home");
   await left.server.addNotes({ by: "uma", text: "Hello." });
   await page.setViewportSize({ width: 1600, height: 800 });
   await page.goto("/columns");
@@ -398,8 +371,8 @@ test("two tabs that change the columns keep each other's changes", async ({
   context,
   misskeys,
 }) => {
-  const { accounts } = await start(page, misskeys);
-  await arrange(page, accounts, "a:0:home", "b:1:home", "c:2:home");
+  await start(page, misskeys);
+  await arrange(page, "a:0:home", "b:1:home", "c:2:home");
   await page.setViewportSize({ width: 1600, height: 800 });
   await page.goto("/columns");
   const other = await context.newPage();
@@ -420,10 +393,118 @@ test("two tabs that change the columns keep each other's changes", async ({
   await other.close();
 });
 
+/** Has pages answer only once the returned function is called. */
+async function holdPages(page: Page) {
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await page.route("**/api/v1/pages/a/**", async (route) => {
+    await held;
+    await route.continue().catch(() => {});
+  });
+  return release;
+}
+
+test("columns and simple mode go on with the same pages", async ({
+  page,
+  misskeys,
+  problems,
+}) => {
+  const { accounts } = await start(page, misskeys);
+  const [left] = accounts;
+  const texts = Array.from({ length: 25 }, (_, i) => `Note number ${i}.`);
+  await left.server.addNotes(...texts.map((text) => ({ by: "uma", text })));
+  await arrange(page, "a:0:local");
+  await page.goto("/columns");
+  await isLive(page, "a");
+  // The place goes by the first note on the screen: those in a column are
+  // higher, so that not all of the others fit.
+  const first = () =>
+    page.evaluate(() => {
+      const scroller = document.querySelector(".column-scroller");
+      const top = scroller?.getBoundingClientRect().top ?? 0;
+      return Array.from(document.querySelectorAll("[data-anchor]")).find(
+        (element) => element.getBoundingClientRect().bottom > top + 1,
+      )?.textContent;
+    });
+  await column(page, "a")
+    .locator(".column-scroller")
+    .evaluate((scroller) => scroller.scrollTo(0, 1_200));
+  const place = /Note number \d+\./.exec((await first()) ?? "")?.[0] ?? "none";
+  expect(place).not.toBe("none");
+  expect(place).not.toBe("Note number 24.");
+
+  const release = await holdPages(page);
+  await column(page, "a")
+    .getByRole("button", { name: /^Menu of the column/ })
+    .click();
+  await page.getByRole("link", { name: "Open as a page" }).click();
+  await page.waitForURL(`/a/${left.address}/local`);
+  await expect.poll(first).toContain(place);
+  await page.goBack();
+  await page.waitForURL("/columns");
+  await expect.poll(first).toContain(place);
+  release();
+  await isLive(page, "a");
+  await expect.poll(first).toContain(place);
+
+  // The same after a page that has nothing to do with them.
+  await page.locator(".open-menu").click();
+  await page
+    .getByRole("link", { name: "Your connections", exact: true })
+    .click();
+  await page.waitForURL("/settings/connections");
+  await expect(page.locator("h1")).toHaveText("Your connections");
+  await page.goBack();
+  await expect(
+    column(page, "a").locator("[data-anchor]").first(),
+  ).toBeAttached();
+  await expect.poll(first).toContain(place);
+  expect(problems).toEqual([]);
+});
+
+test("a logout in another tab takes away what columns show", async ({
+  page,
+  context,
+  misskeys,
+}) => {
+  const { accounts } = await start(page, misskeys);
+  const [left] = accounts;
+  await left.server.addNotes({ by: "uma", text: "Private." });
+  await arrange(page, "a:0:local", "b:1:local");
+  await page.goto("/columns");
+  await isLive(page, "a");
+  await isLive(page, "b");
+  await column(page, "a").locator("a:has(time)").first().click();
+  await expect(
+    column(page, "a").getByRole("heading", { name: "Replies" }),
+  ).toBeVisible();
+
+  const other = await context.newPage();
+  await other.goto("/accounts");
+  await openMenu(other);
+  await other.getByRole("button", { name: "Log out" }).click();
+  await expect(
+    other.getByRole("banner").getByRole("link", { name: "Log in" }),
+  ).toBeVisible();
+  await expect(page.getByText("Private.")).toHaveCount(0);
+  for (const id of ["a", "b"]) {
+    await expect(column(page, id)).toContainText("You have been logged out");
+  }
+  await column(page, "a")
+    .getByRole("button", { name: "Back in this column" })
+    .click();
+  await wait(page, 500);
+  await expect(page.getByText("Private.")).toHaveCount(0);
+  await column(page, "b").getByRole("button", { name: "Load again" }).click();
+  await expect(page).toHaveTitle("Log in - mikao");
+});
+
 test("a quiet account has no stream", async ({ page, misskeys }) => {
   const { accounts } = await start(page, misskeys);
   const [, , far] = accounts;
-  await arrange(page, accounts, "a:2:local");
+  await arrange(page, "a:2:local");
   await page.goto("/columns");
   await isLive(page, "a");
   await column(page, "a")
@@ -431,11 +512,16 @@ test("a quiet account has no stream", async ({ page, misskeys }) => {
     .click();
   await page.getByLabel(`Live updates of ${far.address}`).uncheck();
   await page.keyboard.press("Escape");
-  await expect(column(page, "a")).toContainText("No live updates");
+  const refresh = column(page, "a").getByRole("link", {
+    name: "Look for notes",
+  });
+  await expect(column(page, "a")).not.toContainText("appear by themselves");
   await page.reload();
-  await expect(column(page, "a")).toContainText("No live updates");
+  await expect(refresh).toBeVisible();
+  await wait(page, 1_500);
+  await expect(column(page, "a")).not.toContainText("appear by themselves");
   await far.server.addNotes({ by: "uma", text: "Nobody told." });
-  await column(page, "a").getByRole("button", { name: "Look again" }).click();
+  await refresh.click();
   await expect(column(page, "a")).toContainText("Nobody told.");
 });
 
@@ -450,7 +536,7 @@ test("a small screen shows one column at a time", async ({
     by: "uma",
     text: `A long word: ${"x".repeat(90)}`,
   });
-  await arrange(page, accounts, "a:0:local,b:1:notifications", "c:2:home");
+  await arrange(page, "a:0:local,b:1:notifications", "c:2:home");
   await far.server.calls();
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/columns");
@@ -484,7 +570,7 @@ test("without the script, columns lead to the pages", async ({
   test.skip(!rendered, "nothing shows without both");
   const { user, accounts } = await start(page, misskeys);
   const [left] = accounts;
-  await arrange(page, accounts, "a:0:home", "b:1:notifications");
+  await arrange(page, "a:0:home", "b:1:notifications");
   const state = await page.context().storageState();
   const context = await browser.newContext({
     javaScriptEnabled: false,
