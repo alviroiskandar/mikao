@@ -281,14 +281,17 @@ type crossError struct {
 
 func (e *crossError) Error() string { return e.message }
 
+// explainInList describes the error of one account where its address stands
+// before that.
+func explainInList(c service.Connection, err error) api.CrossPostProblem {
+	message, _ := explain(context.Background(), aboutAccount(c, err))
+	return api.CrossPostProblem{Message: strings.TrimPrefix(message, c.Address()+": ")}
+}
+
 // presentCross prints what became of each account. verb says what was to be
 // done, such as "posted". The error has the exit code for all of them.
 func presentCross(cmd *cobra.Command, results []service.CrossResult, verb string) error {
-	list := api.NewCrossPostResults(results, func(c service.Connection, err error) api.CrossPostProblem {
-		message, _ := explain(context.Background(), aboutAccount(c, err))
-		message = strings.TrimPrefix(message, c.Address()+": ") // It stands before it.
-		return api.CrossPostProblem{Message: message}
-	})
+	list := api.NewCrossPostResults(results, explainInList)
 	var text noteText
 	for _, r := range list.Results {
 		line := r.Account + ": "

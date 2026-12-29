@@ -596,6 +596,21 @@ pages, commands and whatever comes later.
   up to 20, so that they can be named and included.
 - mikao deletes only what the account itself has written. Misskey lets
   moderators delete the notes of others.
+- What another account of the same user has written can be deleted wherever a
+  copy of it shows, by the account that has written it
+  ([decision](decisions/2026-12-30-notes-of-ones-other-accounts.md)).
+  `FindOriginal` in `internal/service/copies.go` goes by the ActivityPub ID of
+  the copy, whose origin and author must be those of a connection. It never goes
+  by the host in the name of the author: a Mastodon server can have names under
+  another domain than its address. Then it asks the server of that account, and
+  only what this says is shown and deleted. Misskey's IDs are
+  `/notes/<id>`. Mastodon's are `/users/<name>/statuses/<id>` or
+  `/ap/users/<id of the account>/statuses/<id>`.
+- `FindCopies` adds the notes that other accounts posted together with it, by
+  the table `note_copies`
+  ([decision](decisions/2026-12-30-deleting-everywhere.md)). Each account reads
+  its own. That has eight seconds, so that a server which is down does not keep
+  the rest from being deleted.
 - Some servers delete the replies to a note and quotes of it along with it,
   and what replies to those, whoever wrote them. Nothing tells which servers
   do. So mikao warns of it on every server before it deletes a note.

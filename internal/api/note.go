@@ -27,6 +27,9 @@ type Note struct {
 	Channel string `json:"channel"`
 	// URL is the note's page on the server it comes from, or empty.
 	URL string `json:"url"`
+	// URI is the ActivityPub ID of the note. It is left out if the server does
+	// not tell, as Misskey for its own notes.
+	URI string `json:"uri,omitzero"`
 
 	// CW is the content warning, nil without one. An empty one hides the
 	// content too.
@@ -226,6 +229,7 @@ func newNote(n misskey.Note, depth int) Note {
 		Visibility:   n.Visibility,
 		LocalOnly:    n.LocalOnly,
 		URL:          cmp.Or(n.URL, n.URI),
+		URI:          n.URI,
 		Emojis:       notNullMap(n.Emojis),
 		Files:        []NoteFile{},
 		Reply:        newNoteRef(n.ReplyID, n.Reply, detailed, max(depth, detailedRenotes)+1),

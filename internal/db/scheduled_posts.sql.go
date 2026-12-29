@@ -269,12 +269,21 @@ func (q *Queries) FindScheduledPostByKey(ctx context.Context, arg FindScheduledP
 	return i, err
 }
 
-const finishScheduledPost = `-- name: FinishScheduledPost :execrows
-UPDATE scheduled_posts
-SET state = $1::text, note_id = $2, problem = $3, problem_detail = $4,
-    content = CASE WHEN $1::text = 'posted' THEN NULL ELSE content END,
-    version = version + 1, changed_at = now()
-WHERE id = $5 AND claim = $6 AND state = ANY($7::text[])
+const finishScheduledPost = `-- name: FinishScheduledPost :one
+WITH finished AS (
+    UPDATE scheduled_posts
+    SET state = $1::text, note_id = $2, problem = $3, problem_detail = $4,
+        content = CASE WHEN $1::text = 'posted' THEN NULL ELSE content END,
+        version = version + 1, changed_at = now()
+    WHERE id = $5 AND claim = $6 AND state = ANY($7::text[])
+    RETURNING connection_id, note_id, crosspost_id, state
+), recorded AS (
+    INSERT INTO note_copies (connection_id, note_id, crosspost_id)
+    SELECT connection_id, note_id, crosspost_id FROM finished
+    WHERE state = 'posted' AND note_id <> '' AND crosspost_id IS NOT NULL
+    ON CONFLICT DO NOTHING
+)
+SELECT count(*) FROM finished
 `
 
 type FinishScheduledPostParams struct {
@@ -287,9 +296,10 @@ type FinishScheduledPostParams struct {
 	FromStates    []string
 }
 
-// Does nothing if the claim is lost.
+// Does nothing if the claim is lost, and returns 0. It also writes down which
+// notes belong together, as the posts are forgotten after a week.
 func (q *Queries) FinishScheduledPost(ctx context.Context, arg FinishScheduledPostParams) (int64, error) {
-	result, err := q.db.Exec(ctx, finishScheduledPost,
+	row := q.db.QueryRow(ctx, finishScheduledPost,
 		arg.State,
 		arg.NoteID,
 		arg.Problem,
@@ -298,10 +308,9 @@ func (q *Queries) FinishScheduledPost(ctx context.Context, arg FinishScheduledPo
 		arg.Claim,
 		arg.FromStates,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const getScheduledPost = `-- name: GetScheduledPost :one

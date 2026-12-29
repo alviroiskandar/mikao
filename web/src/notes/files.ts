@@ -17,6 +17,10 @@ export function kindOf({ type, thumbnailUrl }: NoteFile): Kind {
 export const browsersShow = ({ type }: NoteFile) =>
   images.test(type) || type === "image/*";
 
+/** Whether it is of a kind that is there for moving pictures. */
+export const isAnimated = ({ type }: NoteFile) =>
+  type === "image/gif" || type === "image/apng";
+
 // Characters that change the direction can make "gpj.exe" look like an
 // image.
 export const fileName = ({ name }: NoteFile) =>

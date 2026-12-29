@@ -33,6 +33,10 @@ const (
 
 // CrossPost is what several accounts are to post.
 type CrossPost struct {
+	// Draft is made up by whoever asks, like a key, and stays the same when some
+	// of the accounts try again later. By it, all notes are known to belong
+	// together. Without one, those do that this request is the first to post.
+	Draft string
 	// Post is what they have in common. It has no files, as those belong to
 	// the drive of one account.
 	Post    Post
@@ -174,6 +178,9 @@ func (p CrossPost) checkKeys() error {
 		if err := checkSubmissionKey(t.Key); err != nil {
 			return err
 		}
+	}
+	if p.Draft != "" && !submissionKeyPattern.MatchString(p.Draft) {
+		return &InputError{"draft", "must have 20 to 64 letters, digits or hyphens"}
 	}
 	return nil
 }
@@ -371,6 +378,10 @@ func (s *Service) CrossPost(ctx context.Context, actor Actor, p CrossPost) ([]Cr
 			return nil, err
 		}
 	}
+	group := crossPostID(connections[0].OwnerID, p.Draft)
+	for _, r := range results {
+		s.recordCopy(ctx, group, r)
+	}
 	each(len(results), func(i int) {
 		if results[i].Outcome == CrossPosted && connections[i].usable() == nil {
 			s.describePosted(ctx, actor, p.Targets[i], contents[i].Post, &results[i])
@@ -384,7 +395,7 @@ func (s *Service) CrossPost(ctx context.Context, actor Actor, p CrossPost) ([]Cr
 			return results, nil
 		}
 	}
-	return s.sendCross(ctx, actor, p.Targets, contents, results, known), nil
+	return s.sendCross(ctx, actor, group, p.Targets, contents, results, known), nil
 }
 
 // describePosted reads a note that was posted before, as far as that is
@@ -404,7 +415,7 @@ func (s *Service) describePosted(ctx context.Context, actor Actor, t CrossTarget
 }
 
 // sendCross posts what is not known to be posted. To one server it is one after the other.
-func (s *Service) sendCross(ctx context.Context, actor Actor, targets []CrossTarget, contents []ScheduledContent, results []CrossResult, known []bool) []CrossResult {
+func (s *Service) sendCross(ctx context.Context, actor Actor, group uuid.UUID, targets []CrossTarget, contents []ScheduledContent, results []CrossResult, known []bool) []CrossResult {
 	byServer := map[string][]int{}
 	for i, r := range results {
 		if !known[i] {
@@ -433,6 +444,7 @@ func (s *Service) sendCross(ctx context.Context, actor Actor, targets []CrossTar
 				} else {
 					t := targets[i]
 					result.submitted(s.Post(sending, actor, t.ConnectionID, t.Key, contents[i].Post))
+					s.recordCopy(sending, group, result)
 				}
 				outcomes <- done{i, result}
 			}

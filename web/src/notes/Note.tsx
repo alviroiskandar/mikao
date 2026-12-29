@@ -276,20 +276,22 @@ function Header({ note, label }: { note: NoteData; label: string }) {
   const avatar = webUrl(author.avatarUrl);
   return (
     <header className="note-header">
-      {avatar ? (
-        <img
-          className="avatar"
-          src={avatar.href}
-          alt=""
-          width="44"
-          height="44"
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
-        />
-      ) : (
-        <span className="avatar" />
-      )}
+      <AvatarLink user={author}>
+        {avatar ? (
+          <img
+            className="avatar"
+            src={avatar.href}
+            alt=""
+            width="44"
+            height="44"
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+          />
+        ) : (
+          <span className="avatar" />
+        )}
+      </AvatarLink>
       <div className="note-author">
         <span id={label}>
           <Name user={author} />
@@ -323,6 +325,30 @@ export function Name({ user }: { user: MisskeyUser }) {
   return (
     <Link className="name" href={pages.user(user.username, user.host)}>
       <PlainMfm text={user.name || user.username} emojis={user.emojis} />
+    </Link>
+  );
+}
+
+/**
+ * Makes the picture of a user lead to their profile. The name beside it does
+ * that too, so keyboards and screen readers are spared a second link.
+ */
+export function AvatarLink({
+  user,
+  children,
+}: {
+  user: MisskeyUser;
+  children: ReactNode;
+}) {
+  const pages = useAccountPages();
+  return (
+    <Link
+      className="avatar-link"
+      href={pages.user(user.username, user.host)}
+      tabIndex={-1}
+      aria-hidden="true"
+    >
+      {children}
     </Link>
   );
 }

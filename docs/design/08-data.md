@@ -20,6 +20,11 @@ learns of that. It has no text or other settings.
 The last 30 emoji that were used with a connection are in `recent_emojis`
 ([decision](decisions/2026-12-29-recent-emoji.md)).
 
+`note_copies` says which notes of a user's accounts were posted together, by
+their ids on the servers and nothing else, so that they can be deleted
+together ([decision](decisions/2026-12-30-deleting-everywhere.md)). A row goes
+with its note, if mikao deletes that, or with the connection.
+
 MiAuth requests that are not completed are there too, for half an hour:
 Redis may lose them, and the user would have to begin again.
 

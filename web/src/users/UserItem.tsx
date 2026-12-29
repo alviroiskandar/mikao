@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { Name } from "../notes/Note";
+import { AvatarLink, Name } from "../notes/Note";
 import { webUrl } from "../notes/url";
 import type { MisskeyUser, Relation } from "../pagedata.gen";
 import { Acct } from "./Acct";
@@ -26,7 +26,9 @@ interface Props {
 export function UserItem({ user, relation = null, children }: Props) {
   return (
     <div className="user-item">
-      <UserAvatar url={user.avatarUrl} className="avatar" />
+      <AvatarLink user={user}>
+        <UserAvatar url={user.avatarUrl} className="avatar" />
+      </AvatarLink>
       <div>
         <Name user={user} /> <Acct user={user} />
         {user.isBot && (

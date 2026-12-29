@@ -82,6 +82,11 @@ test("following from a note, and unfollowing", async ({
   await parts(page).getByRole("link", { name: "Followers" }).click();
   await expect(page.locator(".user-item")).toHaveCount(1);
   await expect(page.locator(".user-item")).toContainText(`@${username}`);
+  const profile = page.url();
+  await page.locator(".user-item .avatar").click();
+  await expect(page).not.toHaveURL(profile);
+  await expect(page.locator(".profile")).toContainText(`@${username}`);
+  await page.goBack();
   await page.goBack();
 
   await button(page, "Unfollow").click();

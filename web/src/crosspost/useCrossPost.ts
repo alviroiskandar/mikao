@@ -322,6 +322,9 @@ export function useCrossPost(
     }
     const now = latest.current.targets.filter(canBeSent);
     const body = {
+      // By this, mikao knows later that the notes of all belong together, also
+      // if some are posted in another try.
+      ...(!at && { draft: latest.current.key }),
       ...(at && { at: at.toISOString() }),
       post: commonOf(postOf(sending, null, account.can)),
       targets: now.map((target) =>

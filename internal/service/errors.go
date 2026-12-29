@@ -133,6 +133,9 @@ var (
 	// server does not say whether it would.
 	ErrLocalNotesLeave  = errors.New("the note was not sent: it is to stay on the server, but this server sends every note to other servers too")
 	ErrLocalNotesUnsure = errors.New("the note was not sent: it is to stay on the server, but the server does not say whether it would keep it to itself")
+	// ErrDeletionLimit means that an account has deleted as many posts as its
+	// server allows for now.
+	ErrDeletionLimit = errors.New("the server allows an account 30 deletions in half an hour")
 	// ErrNotOwnNote means that somebody else has written a note.
 	ErrNotOwnNote = errors.New("the note is by somebody else")
 	// ErrNotApproved means that a MiAuth request was not approved, or

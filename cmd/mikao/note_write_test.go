@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"mikao/internal/api"
 	"mikao/internal/misskey"
 	"mikao/internal/misskeytest"
+	"mikao/internal/service"
 )
 
 func TestNotePost(t *testing.T) {
@@ -214,4 +216,79 @@ func TestNoteForOthersThanChosen(t *testing.T) {
 	if warning := decode[api.Posted](t, out).Warning; !strings.Contains(warning, "does not stay") || errOut != warning+"\n" {
 		t.Errorf("got %q and %q", warning, errOut)
 	}
+}
+
+// The page of one account has the copy of what another one has written.
+func TestNoteDeleteFindsTheOriginal(t *testing.T) {
+	c := newAccountCLI(t)
+	ali, _ := c.connect("alice", c.server, "ali")
+	cat, _ := c.connect("alice", c.other, "cat")
+	original := c.other.AddNotes(misskeytest.FakeNote{By: "cat", Text: "the original"})[0]
+	copied := c.server.AddNotes(misskeytest.FakeNote{By: "cat", Host: "short.example", Text: "a copy",
+		More: map[string]any{"uri": c.other.URL + "/notes/" + original}})[0]
+	out, _ := c.run(exitOK, "", "note", "delete", copied, "--account", ali.Account, "--yes", "--json")
+	if got := decode[api.DeletedNote](t, out); got.Account != cat.Account || got.ID != original {
+		t.Errorf("got %+v", got)
+	}
+	c.run(exitNotFound, "", "note", "show", original, "--account", cat.Account)
+	c.run(exitOK, "", "note", "show", copied, "--account", ali.Account)
+	theirs := c.server.AddNotes(misskeytest.FakeNote{By: "eve", Host: "x.example", Text: "hers"})[0]
+	c.run(exitRefused, "", "note", "delete", theirs, "--account", ali.Account, "--yes")
+}
+
+func TestNoteDeleteEverywhere(t *testing.T) {
+	c := newAccountCLI(t)
+	ali, _ := c.connect("alice", c.server, "ali")
+	cat, _ := c.connect("alice", c.other, "cat")
+	post := func() (one, two string) {
+		t.Helper()
+		out, _ := c.run(exitOK, "", "crosspost", "post", "x", "--account", ali.Account, "--account", cat.Account, "--json")
+		results := decode[api.CrossPostResults](t, out).Results
+		return results[0].NoteID, results[1].NoteID
+	}
+	remove := func(code int, id string, more ...string) (out, errOut string) {
+		t.Helper()
+		return c.run(code, "", append([]string{"note", "delete", id, "--account", ali.Account, "--yes"}, more...)...)
+	}
+	outcomes := func(out string) (got []service.DeletionOutcome) {
+		t.Helper()
+		for _, r := range decode[api.Deletions](t, out).Results {
+			got = append(got, r.Outcome)
+		}
+		return got
+	}
+
+	one, two := post()
+	out, _ := remove(exitOK, one, "--everywhere", "--json")
+	if got := outcomes(out); !slices.Equal(got, []service.DeletionOutcome{service.NoteDeleted, service.NoteDeleted}) {
+		t.Errorf("got %s", out)
+	}
+	c.run(exitNotFound, "", "note", "show", two, "--account", cat.Account)
+
+	// Without the flag, the other one is only named.
+	one, two = post()
+	if _, errOut := remove(exitOK, one); !strings.Contains(errOut, cat.Account+" has posted it too, as "+two) {
+		t.Errorf("got %q", errOut)
+	}
+	c.run(exitOK, "", "note", "show", two, "--account", cat.Account)
+
+	one, two = post()
+	c.other.Fail("notes/delete", misskeytest.FakeFailure{Status: http.StatusBadGateway})
+	out, errOut := remove(exitUnknown, one, "--everywhere")
+	if !strings.Contains(out, ali.Account+": deleted "+one) || !strings.Contains(out, cat.Account+": unknown, "+two) || !strings.Contains(errOut, "safely try again:\n  mikao note delete "+two+" --account "+cat.Account) {
+		t.Errorf("got %q and %q", out, errOut)
+	}
+	c.other.Fail("notes/delete", misskeytest.FakeFailure{})
+	c.run(exitNotFound, "", "note", "delete", one, "--account", ali.Account, "--yes") // It cannot name the rest any more.
+	c.run(exitOK, "", "note", "delete", two, "--account", cat.Account, "--yes")
+
+	// What cannot be shown is not deleted.
+	one, two = post()
+	c.other.Fail("notes/show", misskeytest.FakeFailure{Status: http.StatusBadGateway})
+	out, errOut = remove(exitPartly, one, "--everywhere")
+	if !strings.Contains(out, cat.Account+": not deleted, "+two) || !strings.Contains(errOut, "not deleted by "+cat.Account) {
+		t.Errorf("got %q and %q", out, errOut)
+	}
+	c.other.Fail("notes/show", misskeytest.FakeFailure{})
+	c.run(exitOK, "", "note", "delete", two, "--account", cat.Account, "--yes")
 }

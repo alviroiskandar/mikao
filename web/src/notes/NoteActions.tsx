@@ -6,19 +6,21 @@ import {
   Repeat2,
   Reply,
   SmilePlus,
-  Trash2,
   Undo2,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { useAccounts } from "../accounts";
 import { ActionButton, ConfirmButton, Problem, useReady } from "../Form";
 import { Link } from "../Link";
-import type { Emoji, Note } from "../pagedata.gen";
+import type { Account, Emoji, Note } from "../pagedata.gen";
 import { useWords } from "../words";
 import { useAccountPages } from "./account";
 import { ComposeHere } from "./ComposeHere";
 import { Counts, Original, RenotesCount, RepliesCount } from "./Counts";
+import { DeleteNote } from "./DeleteNote";
 import { EmojiPicker } from "./EmojiPicker";
+import { writerOf } from "./original";
 import { ReactionEmoji } from "./Reactions";
 import { heart, useReacting, type Wanted } from "./reacting";
 import { isOwn, mineOf, type NoteWrites, useNoteWrites } from "./writes";
@@ -55,10 +57,15 @@ interface Said {
   warning?: string;
 }
 
+/** Whether mikao can delete what an account has written. */
+const canDelete = ({ state, can, lacks }: Account) =>
+  state === "active" && can.write && !lacks.includes("write:notes");
+
 type Open = "reply" | "quote" | "react" | null;
 
 function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
   const { account } = writes;
+  const { all } = useAccounts();
   const words = useWords();
   const pages = useAccountPages();
   const ready = useReady();
@@ -68,6 +75,7 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
   const renoteKey = useRef("");
   const newRenote = useRef({ id: "", warning: "" });
   const own = isOwn(note, account);
+  const writer = own ? account : writerOf(note, account, all.filter(canDelete));
   const mine = mineOf(note);
   // Of those for some only, the author may still pass on their own.
   const passable =
@@ -202,7 +210,7 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
             <ReactionEmoji {...mine} />
           </button>
         )}
-        {(own || note.url) && (
+        {(writer || note.url) && (
           <More>
             <Original note={note} />
             {note.url && (
@@ -216,22 +224,7 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
                 Copy the address
               </ActionButton>
             )}
-            {own && (
-              <ConfirmButton
-                label="Delete"
-                icon={<Trash2 />}
-                destroys
-                question={`Delete this ${words.note} of ${account.address}?`}
-                action={writes.remove}
-                done={writes.reportRemoved}
-              >
-                <p>
-                  It is deleted for good, with its reactions. Depending on the
-                  server, replies to it and quotes of it by others may be
-                  deleted with it. Copies on other servers may stay.
-                </p>
-              </ConfirmButton>
-            )}
+            {writer && <DeleteNote note={note} writer={writer} />}
           </More>
         )}
       </div>
