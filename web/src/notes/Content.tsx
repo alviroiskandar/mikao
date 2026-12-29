@@ -35,8 +35,33 @@ export const Content = memo(function Content({ nodes, emojis }: Props) {
 // A custom emoji does not touch letters, digits or other colons.
 const emojiCode = /(?<![\p{L}\p{N}:]):([A-Za-z0-9_]{2,}):(?![\p{L}\p{N}:])/gu;
 
-/** Formulas between \( and \) or \[ and \], which can have line breaks. */
-const formula = /(\\\(.+?\\\)|\\\[.+?\\\])/gs;
+const closing: Record<string, string> = { "\\(": "\\)", "\\[": "\\]" };
+
+/**
+ * Splits a text at its formulas, which are between \( and \) or \[ and \] and
+ * can have line breaks. Every other part is one, with its marks. An expression
+ * would search a text to its end for each mark that nothing closes.
+ */
+export function splitAtFormulas(text: string): string[] {
+  const parts: string[] = [];
+  const unclosed = new Set<string>();
+  const marks = /\\[([]/g;
+  let start = 0;
+  for (let mark = marks.exec(text); mark !== null; mark = marks.exec(text)) {
+    const end = closing[mark[0]] as string;
+    if (unclosed.has(end)) continue;
+    // There is something between them.
+    const at = text.indexOf(end, mark.index + 3);
+    if (at < 0) {
+      unclosed.add(end);
+      continue;
+    }
+    parts.push(text.slice(start, mark.index), text.slice(mark.index, at + 2));
+    start = at + 2;
+    marks.lastIndex = start;
+  }
+  return [...parts, text.slice(start)];
+}
 
 class Renderer {
   private images = maxImages;
@@ -120,7 +145,7 @@ class Renderer {
   private formulasIn(text: string): ReactNode {
     if (!text.includes("\\")) return this.text(text);
     // Every other part is a formula.
-    const parts = text.split(formula).map((part, index) => {
+    const parts = splitAtFormulas(text).map((part, index) => {
       if (index % 2 === 0) return this.text(part);
       if (--this.formulas < 0) return part;
       return this.formula(part);

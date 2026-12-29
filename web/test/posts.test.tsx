@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { content } from "../samples/content.gen";
 import { noteWith, refTo } from "../samples/notes";
 import { App } from "../src/App";
-import { Content } from "../src/notes/Content";
+import { Content, splitAtFormulas } from "../src/notes/Content";
 import type {
   ContentNode,
   HeldBack,
@@ -140,6 +140,27 @@ test("formulas in posts can have line breaks and be wrong", () => {
     expect(html(words(text))).toContain(text);
   }
   expect(html({ kind: "code", text: "\\(x\\)" })).not.toContain("<math");
+});
+
+test("a text is split at its formulas, and soon", () => {
+  const expression = /(\\\(.+?\\\)|\\\[.+?\\\])/gs;
+  const pieces = ["\\(", "\\)", "\\[", "\\]", "\\", "(", "]", "a", "\n"];
+  let seed = 1;
+  for (let run = 0; run < 5000; run++) {
+    let text = "";
+    for (let left = run % 12; left >= 0; left--) {
+      seed = (seed * 48271) % 2147483647;
+      text += pieces[seed % pieces.length];
+    }
+    expect(splitAtFormulas(text)).toEqual(text.split(expression));
+  }
+  // The expression takes seconds for each of these.
+  const start = process.cpuUsage();
+  for (const mark of ["\\(", "\\(\\[", "\\\\(", "\\[\\)", "\\(\\\\"]) {
+    const text = mark.repeat(400_000 / mark.length);
+    expect(splitAtFormulas(text).join("") === text).toBe(true);
+  }
+  expect(process.cpuUsage(start).user / 1000).toBeLessThan(1000);
 });
 
 test("offers nothing that is not possible yet", async () => {
