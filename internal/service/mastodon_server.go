@@ -323,6 +323,21 @@ func (m mastodonServer) UserByID(ctx context.Context, id string) (misskey.UserDe
 	return m.profile(ctx, a)
 }
 
+// Photos leaves out users who do not exist any more.
+func (m mastodonServer) Photos(ctx context.Context, ids []string) (map[string]string, error) {
+	users, err := m.client.Accounts(ctx, ids)
+	if err != nil {
+		return nil, fromMastodon(err)
+	}
+	photos := map[string]string{}
+	for _, user := range users {
+		if url := mediaURL(user.Avatar); url != "" {
+			photos[user.ID] = url
+		}
+	}
+	return photos, nil
+}
+
 // UserByName makes two calls to the server, and another one if it does not know
 // a user of another server yet.
 func (m mastodonServer) UserByName(ctx context.Context, username, host string) (misskey.UserDetail, error) {

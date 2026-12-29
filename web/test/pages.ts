@@ -46,6 +46,7 @@ export const everything: Abilities = {
   notifications: true,
   followsMoved: true,
   live: true,
+  photosByName: true,
   homeEnds: false,
   words: "notes",
 };
@@ -63,6 +64,7 @@ export const withPosts: Abilities = {
   notifications: true,
   followsMoved: false,
   live: false,
+  photosByName: false,
   homeEnds: true,
   words: "posts",
 };

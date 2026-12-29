@@ -38,6 +38,9 @@ type Abilities struct {
 	FollowsMoved bool `json:"followsMoved"`
 	// Live means that an open page is told what happens.
 	Live bool `json:"live"`
+	// PhotosByName means that the server has the photo of a user under
+	// /avatar/@name@host. Elsewhere, Service.UserPhotos finds it.
+	PhotosByName bool `json:"photosByName"`
 	// HomeEnds means that the server keeps only the newest part of a home
 	// timeline.
 	HomeEnds bool `json:"homeEnds"`
@@ -69,7 +72,7 @@ func (s Software) abilities() Abilities {
 	}
 	return Abilities{
 		Timelines: Timelines, Write: true, Follow: true, Notifications: true, FollowsMoved: true, Live: true,
-		Reactions: true, KeepsFiles: true, Markup: true, Words: WordsNotes,
+		Reactions: true, KeepsFiles: true, Markup: true, PhotosByName: true, Words: WordsNotes,
 	}
 }
 

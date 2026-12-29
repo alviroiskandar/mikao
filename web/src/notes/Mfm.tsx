@@ -15,6 +15,7 @@ import { CustomEmoji } from "./Emoji";
 import { External } from "./External";
 import { type Effect, effects } from "./effects";
 import { Formula } from "./Formula";
+import { Mention, maxPills } from "./Mention";
 import "./mfm.css";
 import { Time } from "../Time";
 import { describeUrl, webUrl } from "./url";
@@ -148,6 +149,7 @@ class Renderer {
   private elements = maxElements;
   private effects = maxEffects;
   private images = maxImages;
+  private pills = maxPills;
   private formulas = maxFormulas;
 
   constructor(
@@ -245,7 +247,11 @@ class Renderer {
     const user = [name, host ?? this.host] as const;
     const text = `@${acct(...user)}`;
     if (around.inLink) return text;
-    return <Link href={this.pages.user(...user)}>{text}</Link>;
+    // What moves has no part that moves apart, and a page has its limits.
+    if (around.moved || --this.pills < 0) {
+      return <Link href={this.pages.user(...user)}>{text}</Link>;
+    }
+    return <Mention username={user[0]} host={user[1]} />;
   }
 
   private link(

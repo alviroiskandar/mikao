@@ -53,6 +53,7 @@ var Pages = []Data{
 // Parts lists types that components use but no page's data contains.
 var Parts = []any{
 	api.FollowChange{},
+	api.UserPhotos{},
 	api.ReadMark{},
 	api.UnreadCounts{},
 	service.Post{},

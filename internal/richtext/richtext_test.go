@@ -9,7 +9,7 @@ import (
 )
 
 var options = Options{
-	Mentions: map[string]User{"https://a.example/@bob": {"bob", ""}, "https://far.example/@eve": {"eve", "far.example"}},
+	Mentions: map[string]User{"https://a.example/@bob": {"1", "bob", ""}, "https://far.example/@eve": {"2", "eve", "far.example"}},
 	Tags:     []string{"mikao"},
 }
 

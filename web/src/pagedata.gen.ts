@@ -302,6 +302,7 @@ export interface ContentNode {
   kind: ContentKind;
   text?: string;
   url?: string;
+  id?: string;
   username?: string;
   host?: string;
   in?: Array<ContentNode>;
@@ -643,6 +644,7 @@ export interface Abilities {
   notifications: boolean;
   followsMoved: boolean;
   live: boolean;
+  photosByName: boolean;
   homeEnds: boolean;
   words: Words;
 }
@@ -687,6 +689,10 @@ export interface Reader {
 
 export interface FollowChange {
   profile: Profile | null;
+}
+
+export interface UserPhotos {
+  items: Record<string, string>;
 }
 
 export interface ReadMark {

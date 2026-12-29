@@ -628,3 +628,28 @@ func TestMisskeyCannotSendWhatIsForOthers(t *testing.T) {
 		t.Errorf("got %s", asText(n))
 	}
 }
+
+func TestMastodonPhotosOfUsers(t *testing.T) {
+	t.Parallel()
+	f := newReading(t)
+	id := f.mastodon.AddStatuses(status{By: "bob", HTML: `<p><a href="https://far.example/@eve">@eve</a></p>`, More: map[string]any{
+		"mentions": []any{map[string]any{"id": "77", "username": "eve", "acct": "eve@far.example", "url": "https://far.example/@eve"}},
+	}})[0]
+	content := f.thread(id, "").Note.Content
+	eve := content[0].In[0]
+	if eve.Kind != "mention" || eve.ID != "77" {
+		t.Fatalf("got %+v", content)
+	}
+	bob := f.thread(id, "").Note.Author.ID
+	photos, err := f.UserPhotos(t.Context(), f.owner, f.c.ID, []string{bob, eve.ID})
+	must(t, err)
+	if len(photos) != 1 || !strings.HasSuffix(photos[bob], "/media/avatar.svg") {
+		t.Errorf("got %v", photos)
+	}
+	for _, ids := range [][]string{{}, {""}, {"1", "1"}, {"a/b"}, make([]string, 41)} {
+		_, err := f.UserPhotos(t.Context(), f.owner, f.c.ID, ids)
+		wantInputError(t, fmt.Sprint(ids), err, "ids", "")
+	}
+	_, err = f.UserPhotos(t.Context(), service.AsUser(f.add("mallory", authz.User).ID), f.c.ID, []string{"1"})
+	wantError(t, "somebody else's", err, service.ErrNotFound)
+}

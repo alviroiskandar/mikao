@@ -12,6 +12,13 @@ export const AccountPath = createContext("");
 export function useAccountPages() {
   const base = useContext(AccountPath);
   return {
+    /** Of the account's server. */
+    host: base.slice(base.lastIndexOf("@") + 1),
+    /** Writes the host like Go does, and that of the account as none. */
+    nameOf: (username: string, host: string) => ({
+      username,
+      host: hostIn(base, host),
+    }),
     home: `${base}/home`,
     scheduled: `${base}/scheduled`,
     note: (id: string) => `${base}/notes/${encode(id)}`,
