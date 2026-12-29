@@ -56,12 +56,20 @@ func parseReaction(text string) (reaction, custom string, err error) {
 	if name := customReactionPattern.FindStringSubmatch(text); name != nil {
 		return ":" + name[1] + ":", name[1], nil
 	}
-	isEmoji := len(text) <= 64 && strings.ContainsFunc(text, func(r rune) bool { return r > unicode.MaxASCII }) &&
-		!strings.ContainsFunc(text, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsSpace(r) || r == unicode.ReplacementChar })
-	if !isEmoji {
+	if !IsEmoji(text) {
 		return "", "", &InputError{"reaction", "must be an emoji, or :name: for one of the server"}
 	}
 	return text, "", nil
+}
+
+// IsEmoji reports whether a text can be an emoji of Unicode. Misskey decides
+// that for good, and takes a heart for what is none.
+func IsEmoji(text string) bool {
+	const information = '\u2139' // An emoji that Unicode counts as a letter.
+	return len(text) <= 64 && strings.ContainsFunc(text, func(r rune) bool { return r > unicode.MaxASCII }) &&
+		!strings.ContainsFunc(text, func(r rune) bool {
+			return unicode.IsLetter(r) && r != information || unicode.IsSpace(r) || r == unicode.ReplacementChar
+		})
 }
 
 // React adds a reaction to a note, in place of the one that the account may

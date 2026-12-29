@@ -79,6 +79,9 @@ func TestReactions(t *testing.T) {
 		want("take back", n, err, "", 0)
 	}
 
+	// Unicode counts it as a letter.
+	_, err = f.React(t.Context(), actor, c.ID, ids[0], "\u2139\ufe0f")
+	must(t, err)
 	for _, reaction := range []string{"", "a", ":", "::", ":a b:", ":cat@remote.example:", "👍 👍", "good👍", "1"} {
 		_, err = f.React(t.Context(), actor, c.ID, ids[0], reaction)
 		wantInputError(t, reaction, err, "reaction", "")
