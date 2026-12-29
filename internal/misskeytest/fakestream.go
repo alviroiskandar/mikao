@@ -17,7 +17,7 @@ type fakeStreams struct {
 	streaming bool
 	silent    bool
 	streams   map[*fakeStream]bool
-	opened    int
+	opened    map[string]int // by the username
 }
 
 // fakeStream is a WebSocket of an account.
@@ -58,7 +58,22 @@ func (f *Fake) isSilent() bool {
 func (f *Fake) Streams() (open, opened int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return len(f.streams), f.opened
+	for _, times := range f.opened {
+		opened += times
+	}
+	return len(f.streams), opened
+}
+
+// StreamsOf is Streams for one account.
+func (f *Fake) StreamsOf(username string) (open, opened int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for s := range f.streams {
+		if s.key.Username == username {
+			open++
+		}
+	}
+	return open, f.opened[username]
 }
 
 // Watched returns the ids of the notes whose changes are asked for, and the
@@ -200,10 +215,10 @@ func (f *Fake) serveStream(w http.ResponseWriter, r *http.Request) {
 	}
 	f.mu.Lock()
 	if f.streams == nil {
-		f.streams = map[*fakeStream]bool{}
+		f.streams, f.opened = map[*fakeStream]bool{}, map[string]int{}
 	}
 	f.streams[s] = true
-	f.opened++
+	f.opened[key.Username]++
 	f.mu.Unlock()
 
 	go func() {

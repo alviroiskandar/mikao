@@ -224,9 +224,14 @@ export async function startMisskey() {
     setStreaming: (on: boolean) => post("streaming", { on: String(on) }),
     /** Breaks all streams off. */
     endStreams: () => post("end-streams", {}),
-    /** How many streams are open, and how many have been so far. */
-    streams: async (): Promise<{ open: number; opened: number }> =>
-      JSON.parse(await post("streams", {})),
+    /**
+     * How many streams of an account are open, and how many have been so far.
+     * Those of other tests may go on for a while.
+     */
+    streams: async (
+      username: string,
+    ): Promise<{ open: number; opened: number }> =>
+      JSON.parse(await post("streams", { username })),
     setDown: (down: boolean) => post("down", { down: String(down) }),
     stop: () => server.stop(),
   };

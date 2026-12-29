@@ -185,8 +185,8 @@ func run(log *slog.Logger) error {
 	mux.HandleFunc("POST /test/end-streams", func(_ http.ResponseWriter, _ *http.Request) {
 		fake.EndStreams(0)
 	})
-	mux.HandleFunc("POST /test/streams", func(w http.ResponseWriter, _ *http.Request) {
-		open, opened := fake.Streams()
+	mux.HandleFunc("POST /test/streams", func(w http.ResponseWriter, r *http.Request) {
+		open, opened := fake.StreamsOf(r.FormValue("username"))
 		_ = json.NewEncoder(w).Encode(map[string]int{"open": open, "opened": opened})
 	})
 

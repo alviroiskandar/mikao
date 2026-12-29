@@ -83,12 +83,14 @@ test("two accounts in two tabs, and two tabs with one stream", async ({
   const [alice, bob] = (await start(page, ...misskeys)) as [Account, Account];
   await addNotes(alice, "first for alice");
   await addNotes(bob, "first for bob");
-  const before = await alice.server.streams();
+  const before = await alice.server.streams(alice.username);
   await page.goto(`${alice.base}/home`);
   await isLive(page);
   const second = await openTab(context, `${alice.base}/home`);
   const other = await openTab(context, `${bob.base}/home`);
-  expect((await alice.server.streams()).opened - before.opened).toBe(1);
+  expect(
+    (await alice.server.streams(alice.username)).opened - before.opened,
+  ).toBe(1);
 
   await addNotes(alice, "news for alice");
   await addNotes(bob, "news for bob");
@@ -109,7 +111,9 @@ test("two accounts in two tabs, and two tabs with one stream", async ({
   await page.getByRole("link", { name: "Local", exact: true }).click();
   await isLive(page);
   await expect(page.locator("h1")).toHaveText("Local");
-  expect((await alice.server.streams()).opened - before.opened).toBe(1);
+  expect(
+    (await alice.server.streams(alice.username)).opened - before.opened,
+  ).toBe(1);
   expect(serious(problems)).toEqual([]);
 });
 
@@ -200,7 +204,9 @@ test("a stream ends with the connection and with the session", async ({
   await page.goto(`${account.base}/home`);
   await isLive(page);
   mikao("account", "disable", account.address);
-  await expect.poll(async () => (await server.streams()).open).toBe(0);
+  await expect
+    .poll(async () => (await server.streams(account.username)).open)
+    .toBe(0);
   await expect(page.getByRole("main")).not.toContainText(
     "appear by themselves",
   );
@@ -216,7 +222,9 @@ test("a stream ends with the connection and with the session", async ({
   ).toBeVisible();
   // mikao keeps it a little longer than its readers.
   await expect
-    .poll(async () => (await server.streams()).open, { timeout: 30_000 })
+    .poll(async () => (await server.streams(account.username)).open, {
+      timeout: 30_000,
+    })
     .toBe(0);
   await addNotes(account, "not for a stranger");
   await page.waitForTimeout(500);
