@@ -1,10 +1,11 @@
 # Setting up mikao
 
 From a fresh host to the first connected account, and what comes after:
-upgrades, backups, a new encryption key, and what to do when something
-fails. The examples install mikao for `https://mikao.example`, with its
-sources in `~/mikao`, its data in `/srv/mikao` and its backups in
-`/srv/mikao-backups`.
+upgrades, backups, and what to do when something fails. What comes later
+is in [Administering mikao](admin/README.md), and every setting in
+[Configuration](admin/configuration.md). The examples install mikao for
+`https://mikao.example`, with its sources in `~/mikao`, its data in
+`/srv/mikao` and its backups in `/srv/mikao-backups`.
 
 ## What you need
 
@@ -57,8 +58,9 @@ account, users can turn on a second login step, a code from an
 authenticator app. Superadmins should. The clock of the host has to be
 right for that, to within half a minute.
 
-Everybody can now connect accounts on any Misskey or Mastodon server. To restrict
-that, see the system settings, or `mikao settings list`.
+You can now [create users](admin/README.md#users). They can connect
+accounts on any public server, unless you
+[restrict that](admin/README.md#who-may-connect-what).
 
 ### What is where
 
@@ -80,7 +82,9 @@ deletes both.** `docker compose down` alone deletes no data.
 `/srv/mikao`. The files it names there are in `~/mikao/deploy/production`;
 keep the sources where they are.
 
-After a change of `.env`, run `docker compose up --detach --wait` again.
+[Configuration](admin/configuration.md#the-env-of-an-installation) says
+what can be in `.env`. After a change, run
+`docker compose up --detach --wait` again; `restart` does not apply it.
 To change more than `.env` offers, write a Compose file of your own and
 add its path to `COMPOSE_FILE` there. Changed sources would be in the way
 of upgrades.
@@ -88,14 +92,15 @@ of upgrades.
 ### The command line
 
 `docker compose exec mikao mikao` runs commands in the running server's
-container, and `docker compose exec mikao mikao --help` lists them. The
-audit log cannot know who you are, unless you say so:
+container. `docker compose exec mikao mikao --help` lists them, and
+[their guide](cli/README.md) describes them. The audit log cannot know
+who you are, unless you say so:
 
     docker compose exec -e MIKAO_OPERATOR=alice mikao mikao user list
 
 The commands `mikao key create` and `mikao key add` change the key file,
 which the server cannot. They run in a container of their own, as shown
-[below](#replacing-the-encryption-key).
+in [the guide](admin/README.md#encryption-keys).
 
 ## Behind your own reverse proxy
 
@@ -148,20 +153,8 @@ session in the settings of your account.
 
 ## Servers that block yours
 
-Some servers, or the services that protect them, refuse the
-addresses of hosting companies. mikao then says that the server refuses
-its connections. Ask its administrators first. If you have a SOCKS5 proxy
-elsewhere, mikao can use it for these servers, whatever they run. Write its URL,
-`socks5://user:password@host:port`, into `/srv/mikao/secrets/proxy` with
-the mode 600, and add a Compose file of your own to `COMPOSE_FILE`:
-
-    services:
-      mikao:
-        environment:
-          MIKAO_MISSKEY_PROXY_FILE: /run/secrets/proxy
-          MIKAO_MISSKEY_PROXY_HOSTS: misskey.example
-        volumes:
-          - /srv/mikao/secrets/proxy:/run/secrets/proxy:ro
+mikao can use a SOCKS5 proxy for servers that refuse its connections:
+see [the guide](admin/README.md#servers-that-block-yours).
 
 ## Upgrading
 
@@ -299,10 +292,10 @@ A restore brings back what was true at the time of the backup:
   may post notes again.
 - All sessions are ended.
 
-If the key file is lost for good, make the installation without it, which
-makes a new one, and use `restore.sh --abandon-keys`. That restores
-everything else. The owners then have to give their connections new access
-tokens.
+If the key file is lost for good and you restore on a fresh host, make
+the installation without it, which makes a new one, and use
+`restore.sh --abandon-keys`. That restores everything else. The owners
+then have to give their connections new access tokens.
 
 Users with a second login step still need one, as whoever knows their
 password could get in otherwise. But mikao cannot check the codes of their
@@ -312,22 +305,10 @@ off [as below](#troubleshooting).
 
 ## Replacing the encryption key
 
-Do this if somebody may have seen the key file. mikao keeps running.
-
-    cd /srv/mikao
-    docker compose run --rm tool key add
-    docker compose run --rm tool key rotate
-
-The second command tells which key is no longer used. Older backups still
-need that one. Once you no longer need them, delete its line from
-`secrets/key/mikao.key`. Then replace your copy of the key file.
-
-If somebody may have seen the database **and** the key file, a new key
-does not help: they have the access tokens, also old ones that a server did
-not let mikao revoke. The owners must revoke those on their servers and
-connect their accounts again. They also have the secrets of the
-authenticator apps, so users with a second login step should turn it off
-and set it up again.
+Do this if somebody may have seen the key file. mikao keeps running. The
+guide has [the steps](admin/README.md#replacing-the-key), what to do
+[if the key is lost](admin/README.md#a-lost-key), and what else is
+needed [after a break-in](admin/README.md#after-a-suspected-break-in).
 
 ## Replacing the database password
 
@@ -371,8 +352,9 @@ needs it so that it can tell clients apart.
 
 **mikao restarts again and again.** Its log ends with the reason:
 
-- *the key file is missing* or *lacks a key*: put your copy back in place.
-  Do not make a new one; it cannot decrypt anything.
+- *the key file is missing* or *lacks a key*: put your copy back in
+  place. Do not make a new one; it cannot decrypt anything. If there is
+  no copy, see [A lost key](admin/README.md#a-lost-key).
 - *the key file ... is open to others*: `chmod 600` it. After copying it
   as another user, also make it belong to `MIKAO_USER` in `.env`.
 - *the database schema is newer than this mikao*: the sources are older
@@ -397,8 +379,9 @@ after about ten seconds, and Docker starts it again.
 **A container is "unhealthy".** Docker shows this but does nothing about
 it. `docker compose restart <name>` does.
 
-**Somebody forgot their password.** An administrator can reset it. If
-nobody can log in any more:
+**Somebody forgot their password.** An administrator can
+[reset it](admin/README.md#forgotten-passwords). If nobody can log in
+any more:
 
     docker compose exec mikao mikao user reset-password alice
 
@@ -409,8 +392,9 @@ superadmin, or nobody else can log in:
 
     docker compose exec mikao mikao user disable-totp alice
 
-Make sure that it is really they who ask. Resetting the password does not
-turn it off.
+Make sure that it is really they who ask. Resetting the password does
+not turn it off. See
+[A lost second step](admin/README.md#a-lost-second-step).
 
 **Codes from the app are refused.** Each works once, so wait for the next.
 If all are refused, the clock of the phone or of the host is wrong. `date`

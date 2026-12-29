@@ -201,7 +201,8 @@ during that time.
 ### What the installation allows
 
 Three system settings ([section 8](08-data.md)) limit what may be
-connected:
+connected. [Configuration](../admin/configuration.md#system-settings) has
+their values and defaults:
 
 - `allowed-servers` lists the servers, of any kind. By default any is allowed.
 - `new-connections` can be switched off, so that no further account can
@@ -314,7 +315,8 @@ refused, or lacks a key that a connection or an app needs. On the command line,
 only what needs a key fails: a connection or user can always be deleted,
 but then the keys are not revoked, which is told.
 
-To replace the key while the server runs:
+To replace the key while the server runs, for which
+[the guide](../admin/README.md#replacing-the-key) has the commands:
 
 1. `mikao key add` puts a new key first. It replaces the file, so the
    directory must be writable. A server that is running reads the file

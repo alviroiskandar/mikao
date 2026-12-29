@@ -436,3 +436,25 @@ func TestConfigurationExplainsEverything(t *testing.T) {
 	}
 	compare(t, "sections", explained, names)
 }
+
+func TestAuditActionsAreDocumented(t *testing.T) {
+	exist := map[string]bool{}
+	constant := regexp.MustCompile(`\bAction\w+ +(?:Action )?= "(\w+\.\w+)"`)
+	eachFile(t, []string{top + "internal/service"}, ".go", func(path, content string) {
+		if !strings.HasSuffix(path, "_test.go") {
+			for _, found := range constant.FindAllStringSubmatch(content, -1) {
+				exist[found[1]] = true
+			}
+		}
+	})
+	_, section, found := strings.Cut(readFile(t, top+"docs/admin/README.md"), "\nWhat is recorded:\n")
+	if !found {
+		t.Fatal("the guide does not say what is recorded")
+	}
+	section, _, _ = strings.Cut(section, "\n**Not recorded**")
+	documented := map[string]bool{}
+	for _, found := range regexp.MustCompile("`(\\w+\\.\\w+)`").FindAllStringSubmatch(section, -1) {
+		documented[found[1]] = true
+	}
+	compare(t, "actions in the audit log", documented, exist)
+}

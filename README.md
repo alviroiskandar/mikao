@@ -57,6 +57,8 @@ approval for the rest, on the page of your connections.
 
 - [Setup](docs/setup.md): installing mikao, upgrades, backups and
   troubleshooting.
+- [Administration](docs/admin/README.md): users, roles, connections and
+  encryption keys, and [every setting](docs/admin/configuration.md).
 - [Design](docs/design.md): how mikao works, its decisions and their
   reasons.
 - [TODO](docs/TODO.md): the open work, one item per file under
