@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -151,6 +153,30 @@ func TestNotePostWithoutAnAnswer(t *testing.T) {
 	}
 	if n := len(c.server.Posts()); n != 1 {
 		t.Errorf("%d notes", n)
+	}
+}
+
+// fullDisk refuses what is written to it.
+type fullDisk struct{}
+
+func (fullDisk) Write([]byte) (int, error) { return 0, errors.New("no space left on device") }
+
+// Whoever took this for a failure would post the note again.
+func TestPostedButNotShown(t *testing.T) {
+	c := newAccountCLI(t)
+	connection, _ := c.connect("alice", c.server, "ali")
+	for i, option := range []string{"--json", "--json=false"} {
+		var errOut bytes.Buffer
+		args := []string{"note", "post", "x", "--account", connection.Account, option}
+		if code := run(t.Context(), args, strings.NewReader(""), fullDisk{}, &errOut); code != exitNotShown {
+			t.Errorf("%s: exit code %d", option, code)
+		}
+		if !strings.Contains(errOut.String(), "it was done") {
+			t.Errorf("%s: got %q", option, errOut.String())
+		}
+		if n := len(c.server.Posts()); n != i+1 {
+			t.Errorf("%s: %d notes", option, n)
+		}
 	}
 }
 

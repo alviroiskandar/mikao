@@ -96,6 +96,7 @@ Exit codes:
   3    what the command names does not exist
   4    refused, such as a name that is taken; nothing was changed
   5    a server gave no clear answer: it may have been done or not
+  6    done, but the result could not be printed
   130  interrupted; a change may have been made
 
 Usage:

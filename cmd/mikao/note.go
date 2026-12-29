@@ -177,7 +177,7 @@ func presentText(cmd *cobra.Command, value any, text string) error {
 		return writeJSON(cmd.OutOrStdout(), value)
 	}
 	_, err = io.WriteString(cmd.OutOrStdout(), text)
-	return err
+	return notPrinted(err)
 }
 
 // presentNext tells on standard error how to continue a list, unless it

@@ -94,6 +94,7 @@ timeline without `--since`.
 | 3    | What the command names does not exist. |
 | 4    | Refused: not allowed, a name that is taken, the last superadmin, a limit or a missing permission on a server, something that is not possible yet with the account, or a question not answered with yes. Nothing was changed, but files that were uploaded for a note stay in the drive. |
 | 5    | A server gave no clear answer. It may have been done or not. |
+| 6    | Done, but the result could not be printed, as on a full disk. |
 | 130  | Interrupted. A change may have been made. |
 
 Docker has codes of its own. It also ends with 1 if mikao is not
@@ -107,14 +108,14 @@ for `schedule post`, `reply` and `quote`, which schedule it twice.
 
 | Code                     | Was it posted? | Run it again?                |
 |--------------------------|----------------|------------------------------|
-| 0                        | yes            | no                           |
+| 0, 6                     | yes            | no                           |
 | 2, 3, 4                  | no             | yes, once the reason is gone |
 | 1, 5, 130 and all others | perhaps        | only after you have looked   |
 
 The code 1 is among them although it mostly means that nothing was
-posted: the command also fails if it has posted the note and then cannot
-print the result, as on a full disk. As for 130: if a script is
-interrupted, the command it has begun goes on in the container.
+posted, since it stands for whatever nobody has thought of. As for 130:
+if a script is interrupted, the command it has begun goes on in the
+container.
 
 ```sh
 result=$(mikao note post - --json --account alice@misskey.example <report.txt)
@@ -122,6 +123,7 @@ code=$?
 case $code in
 0) printf '%s\n' "$result" | jq -r .id ;;
 2|3|4) echo "not posted" >&2 ;;
+6) echo "posted, but the result is lost" >&2 ;;
 *) echo "look for the note before you post it again" >&2 ;;
 esac
 exit "$code"
