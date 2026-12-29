@@ -73,27 +73,12 @@ func (a *activeAccount) publishesInChannels(ctx context.Context, n misskey.Note)
 // isOwn reports whether the account wrote a note.
 func (a *activeAccount) isOwn(n misskey.Note) bool { return n.User.ID == a.connection.RemoteID }
 
-// Limits is what a note may have on a server, as far as that is known.
-type Limits struct {
-	// TextLimit is how many characters the text may have, CWLimit how many
-	// the content warning, and FileLimit how many bytes a file.
-	TextLimit int
-	CWLimit   int
-	FileLimit int64
-	// MaxFiles is how many files a note may have, and DescriptionLimit how
-	// many characters the description of each.
-	MaxFiles         int
-	DescriptionLimit int
-	// MaxChoices is how many choices a poll may have, and ChoiceLimit how
-	// many characters each.
-	MaxChoices  int
-	ChoiceLimit int
-}
-
 // Composer is what somebody has to know to write a note.
 type Composer struct {
-	Limits
-	LocalNotes LocalNotes
+	PostRules
+	// Visibility is the one to begin with: that of PostRules.Defaults, or the
+	// widest that Target allows if that is narrower.
+	Visibility misskey.Visibility
 	Target     *Target
 }
 
@@ -108,7 +93,9 @@ type Target struct {
 	// note in a channel is in the channel then, and only then.
 	LocalOnly bool
 	// Recipients are those who take part in what is replied to, but for
-	// the account itself: they get a reply that is a direct note.
+	// the account itself: they get a reply that is a direct note. With
+	// Abilities.NamesRecipients, they are told of any reply, and the author
+	// of a note has to get a direct one that quotes it.
 	Recipients []misskey.User
 	// Omitted counts those that are not in Recipients, because they are
 	// too many or gone.
@@ -134,24 +121,41 @@ func (s *Service) ReadComposer(ctx context.Context, actor Actor, id uuid.UUID, r
 	}
 	var c Composer
 	err := s.useConnection(ctx, actor, id, ActionConnectionReadNote, func(ctx context.Context, a *activeAccount) error {
-		if !a.can().Write {
-			return ErrNotSupported
+		if err := a.mayWrite(); err != nil {
+			return err
 		}
-		var getting sync.WaitGroup
-		defer getting.Wait()
-		getting.Go(func() { c.Limits = a.Limits(ctx) })
-		getting.Go(func() { c.LocalNotes = a.localNotes(ctx) })
-		if reply+quote == "" {
-			return nil
+		var asking sync.WaitGroup
+		var rulesErr, targetErr error
+		asking.Go(func() { c.PostRules, rulesErr = a.rules(ctx) })
+		if reply+quote != "" {
+			asking.Go(func() {
+				var target Target
+				target, targetErr = a.target(ctx, reply+quote, quote != "")
+				c.Target = &target
+			})
 		}
-		target, err := a.target(ctx, reply+quote, quote != "")
-		c.Target = &target
-		return err
+		asking.Wait()
+		if targetErr != nil {
+			return targetErr
+		}
+		return rulesErr
 	})
 	if err != nil {
 		return Composer{}, err
 	}
+	c.Visibility = c.Defaults.Visibility
+	if c.Target != nil && !slices.Contains(c.Target.Visibilities, c.Visibility) {
+		c.Visibility = c.Target.Visibilities[0]
+	}
 	return c, nil
+}
+
+// mayWrite is for what prepares writing, but counts as reading.
+func (a *activeAccount) mayWrite() error {
+	if !a.can().Write {
+		return ErrNotSupported
+	}
+	return newConnection(a.connection, "").approved(ActionConnectionPost)
 }
 
 func (a *activeAccount) target(ctx context.Context, noteID string, quote bool) (Target, error) {
@@ -163,12 +167,22 @@ func (a *activeAccount) target(ctx context.Context, noteID string, quote bool) (
 	if err != nil {
 		return Target{}, err
 	}
+	if quote {
+		if err := quotable(n); err != nil {
+			return Target{}, err
+		}
+	}
 	t := Target{Quote: quote, Visibilities: allowed.visibilities, LocalOnly: allowed.localOnly, Recipients: []misskey.User{}}
-	if !quote && (n.Channel == nil || !t.LocalOnly) { // In a channel it is for everybody.
+	names := a.can().NamesRecipients
+	// A quote reaches its author only where names decide that, and what is in a
+	// channel is for everybody.
+	if (!quote || names) && (n.Channel == nil || !t.LocalOnly) {
 		if !a.isOwn(n) {
 			t.Recipients = append(t.Recipients, n.User)
 		}
-		if n.Visibility == misskey.VisibilitySpecified {
+		if names && !quote {
+			a.addNamed(&t, n)
+		} else if !quote && n.Visibility == misskey.VisibilitySpecified {
 			if err := a.addParticipants(ctx, &t, n); err != nil {
 				return Target{}, err
 			}
@@ -189,6 +203,33 @@ func (a *activeAccount) target(ctx context.Context, noteID string, quote bool) (
 	c.finish(ctx, a)
 	t.Note = notes[0]
 	return t, nil
+}
+
+// addNamed adds those whom a note names besides its author.
+func (a *activeAccount) addNamed(t *Target, n misskey.Note) {
+	if n.Extra == nil {
+		return
+	}
+	for _, user := range n.Extra.Mentions {
+		isIn := func(other misskey.User) bool { return other.ID == user.ID }
+		if user.ID == a.connection.RemoteID || slices.ContainsFunc(t.Recipients, isIn) {
+			continue
+		}
+		if len(t.Recipients) > maxParticipants {
+			t.Omitted++
+			continue
+		}
+		t.Recipients = append(t.Recipients, user)
+	}
+}
+
+// quotable returns ErrNotToQuote if the author of a note does not let the
+// account quote it, where servers have such rules.
+func quotable(n misskey.Note) error {
+	if n.Extra != nil && n.Extra.Quotable == misskey.QuotableNo {
+		return ErrNotToQuote
+	}
+	return nil
 }
 
 // addParticipants adds those who got a direct note besides its author.
@@ -234,8 +275,8 @@ func (s *Service) FindRecipient(ctx context.Context, actor Actor, id uuid.UUID, 
 	}
 	var user misskey.User
 	err := s.useConnection(ctx, actor, id, ActionConnectionReadProfile, func(ctx context.Context, a *activeAccount) error {
-		if !a.can().Write {
-			return ErrNotSupported
+		if err := a.mayWrite(); err != nil {
+			return err
 		}
 		name, err := ParseUserName(text, a.connection.Host)
 		if err != nil {

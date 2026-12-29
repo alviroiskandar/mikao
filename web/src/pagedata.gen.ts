@@ -234,6 +234,7 @@ export interface NoteFile {
   sensitive: boolean;
   width: number;
   height: number;
+  keptUntil?: string | null;
 }
 
 export interface PollChoice {
@@ -248,6 +249,7 @@ export interface Poll {
   choices: Array<PollChoice>;
   votesHidden?: boolean;
   voters?: number | null;
+  closed?: boolean;
 }
 
 export interface NoteRef {
@@ -277,6 +279,8 @@ export interface ContentNode {
 }
 
 export type QuoteState = "pending" | "refused" | "deleted" | "muted" | "unavailable";
+
+export type Quotable = "yes" | "asks" | "no";
 
 export interface Filtered {
   by: Array<string>;
@@ -308,6 +312,7 @@ export interface Note {
   editedAt?: string | null;
   quoteState?: QuoteState;
   renoted?: boolean;
+  quotable?: Quotable;
   filtered?: Filtered | null;
 }
 
@@ -486,11 +491,19 @@ export interface Composer {
   textLimit: number;
   cwLimit: number;
   fileLimit: number;
+  imageLimit: number;
+  urlLength: number;
   maxFiles: number;
   descriptionLimit: number;
   maxChoices: number;
   choiceLimit: number;
+  pollsEnd: boolean;
+  minOpenFor: number;
+  maxOpenFor: number;
   localNotes: LocalNotes;
+  visibility: Visibility;
+  sensitive: boolean;
+  language: string;
   target: Target | null;
 }
 
@@ -516,6 +529,8 @@ export interface Post {
   quoteId: string;
   fileIds: Array<string>;
   poll: PostPoll | null;
+  sensitive?: boolean;
+  language?: string;
 }
 
 export interface ScheduledFile {
@@ -523,6 +538,7 @@ export interface ScheduledFile {
   name: string;
   description: string;
   sensitive: boolean;
+  keptUntil?: string | null;
 }
 
 export interface ScheduledRecipient {
@@ -573,6 +589,11 @@ export interface Abilities {
   timelines: Array<TimelineName>;
   write: boolean;
   follow: boolean;
+  reactions: boolean;
+  namesRecipients: boolean;
+  votesTogether: boolean;
+  sensitiveNotes: boolean;
+  keepsFiles: boolean;
   notifications: boolean;
   followsMoved: boolean;
   live: boolean;

@@ -14,7 +14,22 @@ type Abilities struct {
 	// Write is posting, now or later, reacting, voting and deleting.
 	Write bool `json:"write"`
 	// Follow is following users and answering requests to follow the account.
-	Follow        bool `json:"follow"`
+	Follow bool `json:"follow"`
+	// Reactions means that one can react with any emoji, and not only with a
+	// heart, which is a favourite.
+	Reactions bool `json:"reactions"`
+	// NamesRecipients means that a note reaches those whom its text names, and
+	// that a reply tells nobody else of itself. mikao writes the names of
+	// Post.RecipientIDs in front of the text then, whatever the visibility is.
+	NamesRecipients bool `json:"namesRecipients"`
+	// VotesTogether means that one votes once in a poll, for all that one
+	// chooses, and not in one's own.
+	VotesTogether bool `json:"votesTogether"`
+	// SensitiveNotes means that a note is marked as sensitive with all its
+	// files; see Post.Sensitive. Elsewhere, each file has a mark.
+	SensitiveNotes bool `json:"sensitiveNotes"`
+	// KeepsFiles means that a file stays on the server if no note has it.
+	KeepsFiles    bool `json:"keepsFiles"`
 	Notifications bool `json:"notifications"`
 	// FollowsMoved means that one can also follow a user who has moved to
 	// another account.
@@ -46,11 +61,14 @@ func (c Connection) Abilities() Abilities { return c.Software.abilities() }
 func (s Software) abilities() Abilities {
 	if s == SoftwareMastodon {
 		return Abilities{
-			Timelines: []TimelineName{TimelineHome, TimelineLocal, TimelineGlobal}, Follow: true, Notifications: true, HomeEnds: true,
-			Words: WordsPosts,
+			Timelines: []TimelineName{TimelineHome, TimelineLocal, TimelineGlobal}, Write: true, Follow: true, Notifications: true, HomeEnds: true,
+			NamesRecipients: true, VotesTogether: true, SensitiveNotes: true, Words: WordsPosts,
 		}
 	}
-	return Abilities{Timelines: Timelines, Write: true, Follow: true, Notifications: true, FollowsMoved: true, Live: true, Words: WordsNotes}
+	return Abilities{
+		Timelines: Timelines, Write: true, Follow: true, Notifications: true, FollowsMoved: true, Live: true,
+		Reactions: true, KeepsFiles: true, Words: WordsNotes,
+	}
 }
 
 // What the actions on connections need. One that is in no list needs Write, so
@@ -68,6 +86,16 @@ var (
 
 // permissionFor has the permissions that actions take beyond read:account.
 var permissionFor = map[Action]misskey.Permission{
+	ActionConnectionPost:                  "write:notes",
+	ActionConnectionRenote:                "write:notes",
+	ActionConnectionDeleteNote:            "write:notes",
+	ActionConnectionSchedule:              "write:notes",
+	ActionConnectionEditScheduled:         "write:notes",
+	ActionConnectionRetryScheduled:        "write:notes",
+	ActionConnectionReact:                 "write:reactions",
+	ActionConnectionUnreact:               "write:reactions",
+	ActionConnectionVote:                  "write:votes",
+	ActionConnectionUpload:                "write:drive",
 	ActionConnectionReadNotifications:     "read:notifications",
 	ActionConnectionMarkNotificationsRead: "write:notifications",
 	ActionConnectionFollow:                "write:following",

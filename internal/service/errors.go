@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"mikao/internal/misskey"
 )
@@ -115,6 +116,12 @@ var (
 	// ErrNotToPassOn means that a note is not for everybody, so that others
 	// than its author can neither renote nor quote it.
 	ErrNotToPassOn = errors.New("the author does not let the note be renoted or quoted")
+	// ErrNotToQuote means that the author of a note does not let the account
+	// quote it, though it may renote it.
+	ErrNotToQuote = errors.New("the author does not let the account quote the note")
+	// ErrFileNotReady means that the server still works on a file, so that no
+	// note can have it yet. Nothing was sent.
+	ErrFileNotReady = errors.New("the server still works on a file; nothing was sent")
 	// ErrLocalNotesLeave means that a note is to stay on the server, by the
 	// wish of its author or as it is about one that does, but that the
 	// server would send it to others. ErrLocalNotesUnsure means that the
@@ -159,6 +166,23 @@ type InputError struct {
 
 func (e *InputError) Error() string { return e.Field + " " + e.Problem }
 
+// FilesExpireError means that something cannot be scheduled for a time by which
+// its server has deleted a file. It is an InputError too.
+type FilesExpireError struct {
+	// Until is the latest time for which it can be scheduled.
+	Until time.Time
+}
+
+func (e *FilesExpireError) Error() string { return e.input().Error() }
+
+// Unwrap returns the InputError.
+func (e *FilesExpireError) Unwrap() error { return e.input() }
+
+func (e *FilesExpireError) input() *InputError {
+	return &InputError{"time", "is too late for the files: the server deletes a file a day after its upload if nothing has it by then. " +
+		"It must be " + e.Until.UTC().Format("2006-01-02 15:04 MST") + " at the latest, or the files uploaded later"}
+}
+
 // UnrevokedKeyError means that an operation failed for the reason in Err
 // after a server had given mikao a key, which could not be revoked. The
 // user can revoke it there.
@@ -190,7 +214,7 @@ func (e *RefusalError) Unwrap() []error { return []error{e.Reason, e.Err} }
 
 // The reasons of a RefusalError.
 var (
-	ErrFileGone        = errors.New("a file is not in the account's drive any more")
+	ErrFileGone        = errors.New("a file is not on the server any more")
 	ErrProhibitedWords = errors.New("the server does not allow some of the words")
 	ErrTooManyMentions = errors.New("the server does not allow so many mentions")
 	ErrDriveFull       = errors.New("the drive of the account is full")

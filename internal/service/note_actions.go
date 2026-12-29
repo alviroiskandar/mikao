@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"uuid"
@@ -45,6 +46,20 @@ func (s *Service) deleteNote(ctx context.Context, actor Actor, id uuid.UUID, not
 	})
 }
 
+// Unrenote takes back the renote of a note, by the id of the note, where the
+// server knows which renote that is. ErrNotSupported means that TakeBackRenote
+// has to be used. It is no error if there is none. It returns the note like
+// React.
+func (s *Service) Unrenote(ctx context.Context, actor Actor, id uuid.UUID, noteID string) (*misskey.Note, error) {
+	return s.changeNote(ctx, actor, id, ActionConnectionDeleteNote, noteID, func(ctx context.Context, a *activeAccount) (*misskey.Note, error) {
+		now, err := a.Unrenote(ctx, noteID)
+		if err == nil || errors.Is(err, misskey.ErrOutcomeUnknown) {
+			a.changed(ctx)
+		}
+		return now, err
+	}, nil)
+}
+
 var customReactionPattern = regexp.MustCompile(`^:([A-Za-z0-9_+-]{1,128})(@\.)?:$`)
 
 // heart is what Misskey takes for a reaction that it does not accept.
@@ -73,11 +88,15 @@ func (s *Service) React(ctx context.Context, actor Actor, id uuid.UUID, noteID, 
 	if err != nil {
 		return nil, err
 	}
-	return s.changeNote(ctx, actor, id, ActionConnectionReact, noteID, func(ctx context.Context, a *activeAccount) error {
-		if custom != "" && a.lacksEmoji(ctx, custom) {
-			return &InputError{"reaction", "is no emoji of this server"}
+	return s.changeNote(ctx, actor, id, ActionConnectionReact, noteID, func(ctx context.Context, a *activeAccount) (*misskey.Note, error) {
+		if !a.can().Reactions && strings.TrimSuffix(reaction, "\ufe0f") != heart {
+			return nil, &InputError{"reaction", "can only be a heart on this server, which is a favourite"}
 		}
-		return unlessCode(a.React(ctx, noteID, reaction), "ALREADY_REACTED")
+		if custom != "" && a.lacksEmoji(ctx, custom) {
+			return nil, &InputError{"reaction", "is no emoji of this server"}
+		}
+		now, err := a.React(ctx, noteID, reaction)
+		return now, unlessCode(err, "ALREADY_REACTED")
 	}, func(n *misskey.Note) {
 		if n.MyReaction != "" {
 			return
@@ -99,35 +118,53 @@ func (s *Service) React(ctx context.Context, actor Actor, id uuid.UUID, noteID, 
 // Unreact takes back the reaction of the account to a note, if there is
 // one. It returns the note like React.
 func (s *Service) Unreact(ctx context.Context, actor Actor, id uuid.UUID, noteID string) (*misskey.Note, error) {
-	return s.changeNote(ctx, actor, id, ActionConnectionUnreact, noteID, func(ctx context.Context, a *activeAccount) error {
-		return unlessCode(a.Unreact(ctx, noteID), "NOT_REACTED")
+	return s.changeNote(ctx, actor, id, ActionConnectionUnreact, noteID, func(ctx context.Context, a *activeAccount) (*misskey.Note, error) {
+		now, err := a.Unreact(ctx, noteID)
+		return now, unlessCode(err, "NOT_REACTED")
 	}, nil)
 }
 
-// Vote votes in the poll of a note, for the choice with this index. That
-// cannot be taken back. If the poll allows several choices, each is a vote
-// of its own. It returns the note like React.
-func (s *Service) Vote(ctx context.Context, actor Actor, id uuid.UUID, noteID string, choice int) (*misskey.Note, error) {
-	if choice < 0 || choice >= 1000 {
-		return nil, &InputError{"choice", "does not exist"}
+// Vote votes in the poll of a note, for the choices with these indexes. That
+// cannot be taken back. With Abilities.VotesTogether, one votes once, for all
+// that one wants to choose. Elsewhere each choice is a vote of its own, and
+// takes a call of its own. It returns the note like React.
+func (s *Service) Vote(ctx context.Context, actor Actor, id uuid.UUID, noteID string, choices ...int) (*misskey.Note, error) {
+	for i, choice := range choices {
+		if choice < 0 || choice >= 1000 {
+			return nil, &InputError{"choice", "does not exist"}
+		}
+		if slices.Contains(choices[:i], choice) {
+			return nil, &InputError{"choice", "is there twice"}
+		}
 	}
-	return s.changeNote(ctx, actor, id, ActionConnectionVote, noteID, func(ctx context.Context, a *activeAccount) error {
-		return a.Vote(ctx, noteID, choice)
+	if len(choices) == 0 {
+		return nil, &InputError{"choice", "is missing"}
+	}
+	return s.changeNote(ctx, actor, id, ActionConnectionVote, noteID, func(ctx context.Context, a *activeAccount) (*misskey.Note, error) {
+		if len(choices) > 1 && !a.can().VotesTogether {
+			return nil, &InputError{"choice", "must be one, as each is a vote of its own on this server"}
+		}
+		return nil, a.Vote(ctx, noteID, choices)
 	}, nil)
 }
 
-// changeNote does something with a note and returns it as it is then. adjust
-// may add what the server leaves out.
-func (s *Service) changeNote(ctx context.Context, actor Actor, id uuid.UUID, action Action, noteID string, change func(context.Context, *activeAccount) error, adjust func(*misskey.Note)) (*misskey.Note, error) {
+// changeNote does something with a note and returns it as it is then, which
+// change may know already. adjust may add what the server leaves out.
+func (s *Service) changeNote(ctx context.Context, actor Actor, id uuid.UUID, action Action, noteID string, change func(context.Context, *activeAccount) (*misskey.Note, error), adjust func(*misskey.Note)) (*misskey.Note, error) {
 	if err := checkNoteID("note", noteID); err != nil {
 		return nil, err
 	}
 	var now *misskey.Note
 	err := s.useConnection(ctx, actor, id, action, func(ctx context.Context, a *activeAccount) error {
-		if err := change(ctx, a); err != nil {
+		told, err := change(ctx, a)
+		if err != nil {
 			return err
 		}
 		// It is done, whatever becomes of this.
+		if told != nil {
+			now = a.presentable(ctx, *told)
+			return nil
+		}
 		n, err := a.Note(ctx, noteID)
 		if err != nil {
 			return nil

@@ -311,6 +311,9 @@ type DriveFile struct {
 		Width  float64 `json:"width"`
 		Height float64 `json:"height"`
 	} `json:"properties"`
+	// KeptUntil is when a server of another kind deletes the file if no note
+	// has it. Misskey keeps files.
+	KeptUntil *time.Time `json:"-"`
 }
 
 // Following is an entry in a list of followers or followed users.

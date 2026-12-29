@@ -4,11 +4,12 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"mime"
+	"path"
 	"strings"
 	"time"
 	"unicode"
 	"unicode/utf16"
-	"unicode/utf8"
 	"uuid"
 
 	"mikao/internal/misskey"
@@ -50,11 +51,11 @@ func (s *Service) UploadFile(ctx context.Context, actor Actor, id uuid.UUID, f N
 	case f.Size > maxUpload:
 		return misskey.DriveFile{}, tooLarge(maxUpload)
 	}
-	if err := checkDescription(f.Description); err != nil {
-		return misskey.DriveFile{}, err
-	}
 	var file misskey.DriveFile
 	err := s.useConnection(ctx, actor, id, ActionConnectionUpload, func(ctx context.Context, a *activeAccount) error {
+		if err := a.checkFileWords(ctx, f.Description, f.Sensitive); err != nil {
+			return err
+		}
 		waiting, cancel := context.WithTimeout(ctx, uploadWait)
 		defer cancel()
 		leave, err := s.uploads.Enter(waiting, a.connection.OwnerID)
@@ -65,7 +66,7 @@ func (s *Service) UploadFile(ctx context.Context, actor Actor, id uuid.UUID, f N
 			return fmt.Errorf("other uploads are running: %w", misskey.ErrBusy)
 		}
 		defer leave()
-		if limit := a.Limits(ctx).FileLimit; f.Size > limit {
+		if limit := a.Limits(ctx).fileLimit(f.Name); f.Size > limit {
 			return tooLarge(limit)
 		}
 		file, err = a.Upload(ctx, misskey.NewFile{
@@ -92,11 +93,11 @@ func (s *Service) DescribeFile(ctx context.Context, actor Actor, id uuid.UUID, f
 	if !remoteIDPattern.MatchString(fileID) {
 		return misskey.DriveFile{}, &InputError{"file", "is not the id of a file"}
 	}
-	if err := checkDescription(description); err != nil {
-		return misskey.DriveFile{}, err
-	}
 	var file misskey.DriveFile
 	err := s.useConnection(ctx, actor, id, ActionConnectionUpload, func(ctx context.Context, a *activeAccount) (err error) {
+		if err := a.checkFileWords(ctx, description, sensitive); err != nil {
+			return err
+		}
 		if isBlank(description) {
 			description = ""
 		}
@@ -121,11 +122,27 @@ func (a *activeAccount) checkFile(f misskey.DriveFile) error {
 	return a.checkAnswer(f)
 }
 
-func checkDescription(text string) error {
-	if !utf8.ValidString(text) || utf8.RuneCountInString(text) > MaxDescription {
-		return &InputError{"description", fmt.Sprintf("is longer than %d characters", MaxDescription)}
+// checkFileWords checks what somebody says about a file. The server is asked
+// only if what mikao knows of its kind does not decide.
+func (a *activeAccount) checkFileWords(ctx context.Context, description string, sensitive bool) error {
+	if sensitive && a.can().SensitiveNotes {
+		return &InputError{"sensitive", "is said of the whole post on this server"}
 	}
-	return nil
+	limits := Software(a.connection.Software).limits()
+	if limits.DescriptionLimit == 0 && description != "" {
+		limits = a.Limits(ctx)
+	}
+	return limits.checkDescription(description)
+}
+
+// fileLimit is how many bytes a file of this name may have.
+func (l Limits) fileLimit(name string) int64 {
+	kind, _, _ := strings.Cut(mime.TypeByExtension(strings.ToLower(path.Ext(name))), "/")
+	// A picture that moves can count as a video.
+	if l.ImageLimit > 0 && kind == "image" && !strings.EqualFold(path.Ext(name), ".gif") {
+		return l.ImageLimit
+	}
+	return l.FileLimit
 }
 
 // fileName makes a name such that Misskey accepts it. It keeps the end,

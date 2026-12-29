@@ -3,7 +3,9 @@
 A file goes into the drive of the account first. The note then names it
 by its id, in `fileIds`. mikao passes it on and keeps no copy. A file
 that no note uses stays in the drive, and can only be deleted on the
-server.
+server. A Mastodon server has no drive: it deletes such a file after a
+day, as [`keptUntil`](reading.md#notefile) says. mikao waits there for up
+to a minute until the server has processed a video or a sound.
 
 ### `POST /api/v1/accounts/{account}/files`
 
@@ -63,8 +65,8 @@ the note is posted.
 
 | Field         | Type    | Meaning                                        |
 |---------------|---------|------------------------------------------------|
-| `description` | string  | at most 512 characters, or empty for none      |
-| `sensitive`   | boolean |                                                |
+| `description` | string  | at most `descriptionLimit` characters, or empty for none |
+| `sensitive`   | boolean | refused as `invalid` with `sensitiveNotes` in [`can`](pages.md#abilities), where the [post](writing.md#post) says it |
 
 Answers `200` with a [NoteFile](reading.md#notefile). Both fields are
 set each time, so a missing one empties what was there.

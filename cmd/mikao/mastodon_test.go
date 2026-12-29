@@ -240,16 +240,9 @@ Replies:
 
 	// What is not possible yet, in one sentence and without asking.
 	server.Calls()
-	for _, args := range [][]string{
-		{"note", "post", "x"}, {"note", "reply", first, "x"}, {"note", "quote", first, "x"}, {"note", "renote", first}, {"note", "delete", first, "--yes"},
-		{"note", "react", first, "\u2764"}, {"note", "unreact", first}, {"note", "vote", first, "1"},
-		{"notifications", "--follow"},
-		{"schedule", "list"}, {"schedule", "post", "x", "--at", time.Now().Add(time.Hour).Format(time.RFC3339)},
-	} {
-		out, errOut := c.run(exitRefused, "x", append(args, "--account", account)...)
-		if out != "" || !strings.Contains(errOut, "mikao cannot do this yet with accounts on this server") {
-			t.Errorf("%q: got %q and %q", args, out, errOut)
-		}
+	out, errOut = run(exitRefused, "notifications", "--follow")
+	if out != "" || !strings.Contains(errOut, "mikao cannot do this yet with accounts on this server") {
+		t.Errorf("got %q and %q", out, errOut)
 	}
 	if calls := server.Calls(); len(calls) > 0 {
 		t.Errorf("the server was asked %v", calls)

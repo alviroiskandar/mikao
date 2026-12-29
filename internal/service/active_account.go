@@ -9,6 +9,7 @@ import (
 
 	"mikao/internal/cache"
 	"mikao/internal/db"
+	"mikao/internal/mastodon"
 	"mikao/internal/misskey"
 	"mikao/internal/netguard"
 )
@@ -119,6 +120,9 @@ const serverLifetime = 15 * time.Minute
 var (
 	metaLimits  = cache.Limits{Lifetime: serverLifetime, Total: 4 << 20, PerUser: 256 << 10}
 	emojiLimits = cache.Limits{Lifetime: serverLifetime, Total: 96 << 20, PerUser: 24 << 20}
+	// Those of Mastodon servers are a tenth as many, and wanted only for
+	// choosing one.
+	mastodonEmojiLimits = cache.Limits{Lifetime: serverLifetime, Total: 24 << 20, PerUser: 12 << 20}
 )
 
 const (
@@ -210,10 +214,18 @@ type emojiList struct {
 func (s *Service) ListEmojis(ctx context.Context, actor Actor, id uuid.UUID) ([]Emoji, error) {
 	var all emojiList
 	err := s.useConnection(ctx, actor, id, ActionConnectionReadEmojis, func(ctx context.Context, a *activeAccount) (err error) {
-		all, err = s.emojis.Get(ctx, a.connection.OwnerID, a.origin)
+		all, err = s.emojisFor(Software(a.connection.Software)).Get(ctx, a.connection.OwnerID, a.origin)
 		return err
 	})
 	return all.list, err
+}
+
+// emojisFor returns what is kept of the emoji of servers of a kind.
+func (s *Service) emojisFor(kind Software) *cache.Servers[emojiList] {
+	if kind == SoftwareMastodon {
+		return s.mastodonEmojis
+	}
+	return s.emojis
 }
 
 // loadEmojis returns the emoji of a server. Those beyond maxEmojis are left
@@ -221,32 +233,53 @@ func (s *Service) ListEmojis(ctx context.Context, actor Actor, id uuid.UUID) ([]
 func (s *Service) loadEmojis(ctx context.Context, server netguard.Origin) (emojiList, error) {
 	all := emojiList{urls: map[string]string{}}
 	size := 0
-	_, err := s.describing(server).Emojis(ctx, func(e misskey.Emoji) {
-		emoji := Emoji{
-			Name: e.Name, URL: mediaURL(e.URL), Sensitive: e.Sensitive, LocalOnly: e.LocalOnly, Restricted: len(e.ReactionRoleIDs) > 0,
-		}
-		if emoji.URL == "" || len(e.Name) > maxEmojiName || all.urls[e.Name] != "" || all.cut {
-			return
-		}
-		if len(e.Category) <= maxEmojiName {
-			emoji.Category = e.Category
-		}
-		for _, alias := range e.Aliases[:min(len(e.Aliases), maxAliases)] {
-			if alias != "" && len(alias) <= maxEmojiName {
-				emoji.Aliases = append(emoji.Aliases, alias)
-			}
-		}
-		if size += oneEmojiSize(emoji); size > maxEmojis {
-			all.cut = true
-			return
-		}
-		all.urls[emoji.Name] = emoji.URL
-		all.list = append(all.list, emoji)
-	})
+	_, err := s.describing(server).Emojis(ctx, func(e misskey.Emoji) { all.add(e, &size) })
 	if err != nil {
 		return emojiList{}, anonymousError(err)
 	}
 	return all, nil
+}
+
+// loadMastodonEmojis is loadEmojis for a Mastodon server. One that is closed to
+// strangers tells none. Whoever knows the name of an emoji can write it all the
+// same.
+func (s *Service) loadMastodonEmojis(ctx context.Context, server netguard.Origin) (emojiList, error) {
+	all := emojiList{urls: map[string]string{}}
+	size := 0
+	client := mastodon.New(s.guard, server, mastodon.Secret{}).WaitingOut(func() func() { return func() {} })
+	_, err := client.Emojis(ctx, func(e mastodon.Emoji) {
+		if e.VisibleInPicker {
+			all.add(misskey.Emoji{Name: e.Shortcode, URL: e.URL, Category: e.Category}, &size)
+		}
+	})
+	if err != nil && !errors.Is(err, mastodon.ErrLoginNeeded) {
+		return emojiList{}, fromMastodon(err)
+	}
+	return all, nil
+}
+
+// add adds an emoji, unless size gets larger than maxEmojis.
+func (all *emojiList) add(e misskey.Emoji, size *int) {
+	emoji := Emoji{
+		Name: e.Name, URL: mediaURL(e.URL), Sensitive: e.Sensitive, LocalOnly: e.LocalOnly, Restricted: len(e.ReactionRoleIDs) > 0,
+	}
+	if emoji.URL == "" || len(e.Name) > maxEmojiName || all.urls[e.Name] != "" || all.cut {
+		return
+	}
+	if len(e.Category) <= maxEmojiName {
+		emoji.Category = e.Category
+	}
+	for _, alias := range e.Aliases[:min(len(e.Aliases), maxAliases)] {
+		if alias != "" && len(alias) <= maxEmojiName {
+			emoji.Aliases = append(emoji.Aliases, alias)
+		}
+	}
+	if *size += oneEmojiSize(emoji); *size > maxEmojis {
+		all.cut = true
+		return
+	}
+	all.urls[emoji.Name] = emoji.URL
+	all.list = append(all.list, emoji)
 }
 
 func emojiSize(all emojiList) int {

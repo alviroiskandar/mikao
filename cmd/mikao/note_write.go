@@ -129,12 +129,12 @@ func pipedText(cmd *cobra.Command) (string, error) {
 }
 
 // check finds mistakes before any file is uploaded.
-func (f *postFlags) check() error {
+func (f *postFlags) check(c service.Connection) error {
 	post := f.post
 	for i := range f.files {
 		post.FileIDs = append(post.FileIDs, strconv.Itoa(i))
 	}
-	return post.Check()
+	return c.CheckPost(post)
 }
 
 // submit finds the recipients, uploads the files and posts the note, or
@@ -173,7 +173,7 @@ func (f *postFlags) complete(cmd *cobra.Command, s session, c service.Connection
 		}
 		f.addRecipient(user)
 	}
-	if err := f.check(); err != nil {
+	if err := f.check(c); err != nil {
 		return err
 	}
 	if len(f.files) > 0 && f.post.LocalOnly {

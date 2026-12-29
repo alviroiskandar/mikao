@@ -196,7 +196,7 @@ func TestErrorsAreDocumented(t *testing.T) {
 		add(e.status, e.code)
 	}
 	// Those that describe makes itself.
-	for _, err := range []error{&service.InputError{}, &throttledError{}, &redirectError{}, errors.New("unknown")} {
+	for _, err := range []error{&service.InputError{}, &service.FilesExpireError{}, &throttledError{}, &redirectError{}, errors.New("unknown")} {
 		status, detail, _ := describe(err)
 		add(status, detail.Code)
 	}
