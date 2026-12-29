@@ -17,7 +17,7 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 
 import { accountStorage, explain, problemOf, useAccounts } from "../accounts";
 import { ApiError, sendAs } from "../api";
@@ -39,6 +39,7 @@ import { useNow } from "../useNow";
 export function Scheduled({ data: { posts } }: { data: Data }) {
   const { current: account } = useAccounts();
   const pages = useAccountPages();
+  const id = useId();
   const [problem, setProblem] = useState("");
   const now = useNow();
   useCurrent(posts.waiting);
@@ -90,16 +91,16 @@ export function Scheduled({ data: { posts } }: { data: Data }) {
         </div>
       )}
       {open.length > 0 && (
-        <section aria-labelledby="open">
-          <h2 id="open">
+        <section aria-labelledby={`${id}open`}>
+          <h2 id={`${id}open`}>
             <TriangleAlert />
             Not posted as planned
           </h2>
           {list(open)}
         </section>
       )}
-      <section aria-labelledby="waiting">
-        <h2 id="waiting">
+      <section aria-labelledby={`${id}waiting`}>
+        <h2 id={`${id}waiting`}>
           <CalendarClock />
           Waiting for their time
         </h2>
@@ -107,8 +108,8 @@ export function Scheduled({ data: { posts } }: { data: Data }) {
         {list(waiting)}
       </section>
       {posts.posted.length > 0 && (
-        <section aria-labelledby="posted">
-          <h2 id="posted">
+        <section aria-labelledby={`${id}posted`}>
+          <h2 id={`${id}posted`}>
             <CircleCheck />
             Posted in the last days
           </h2>
