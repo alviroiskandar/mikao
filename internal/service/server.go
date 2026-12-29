@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"mikao/internal/misskey"
@@ -34,7 +35,13 @@ type remoteServer interface {
 	SocialTimeline(context.Context, misskey.Paging) (misskey.Page[misskey.Note], error)
 	GlobalTimeline(context.Context, misskey.Paging) (misskey.Page[misskey.Note], error)
 	Notifications(context.Context, misskey.Paging) (misskey.Page[misskey.Notification], error)
-	MarkNotificationsRead(context.Context) error
+	// MarkNotificationsRead marks those up to seen as read, the newest one that
+	// the user has seen. It is empty for whoever has seen that there are none,
+	// and nil to mark all. exact is false if the server can only mark all:
+	// what has arrived meanwhile may be marked too then.
+	MarkNotificationsRead(ctx context.Context, seen *string) (exact bool, err error)
+	// Waiting says what waits for the user of the account.
+	Waiting(context.Context) (waiting, error)
 
 	Note(ctx context.Context, id string) (misskey.Note, error)
 	// Thread returns a note, what it replies to and the replies to it after
@@ -54,6 +61,8 @@ type remoteServer interface {
 	Unfollow(ctx context.Context, id string) error
 	FollowRequests(context.Context, misskey.Paging) (misskey.Page[misskey.FollowRequest], error)
 	AcceptFollowRequest(ctx context.Context, id string) error
+	// RejectFollowRequest returns ErrNoFollowRequest, or an error with the code
+	// that explainUserError takes for it, if there is none.
 	RejectFollowRequest(ctx context.Context, id string) error
 	CancelFollowRequest(ctx context.Context, id string) error
 
@@ -101,6 +110,47 @@ type misskeyServer struct {
 	// parameters are what it takes with a new note, from the cache unless
 	// latest is true.
 	parameters func(ctx context.Context, latest bool) (misskey.NoteParameters, error)
+}
+
+// Notifications returns those of the account. If Misskey has left out all that
+// it has found, it is asked for as many as it gives: there are none only if it
+// has none among those.
+func (m misskeyServer) Notifications(ctx context.Context, p misskey.Paging) (misskey.Page[misskey.Notification], error) {
+	page, err := m.Client.Notifications(ctx, p)
+	if err == nil && page.Last == "" && p.Limit < MaxNotifications {
+		p.Limit = MaxNotifications
+		page, err = m.Client.Notifications(ctx, p)
+	}
+	return page, err
+}
+
+// MarkNotificationsRead marks all, whatever was seen.
+func (m misskeyServer) MarkNotificationsRead(ctx context.Context, _ *string) (exact bool, err error) {
+	return false, m.Client.MarkNotificationsRead(ctx)
+}
+
+// Waiting makes one call, which tells both.
+func (m misskeyServer) Waiting(ctx context.Context) (waiting, error) {
+	me, err := m.Me(ctx)
+	if err != nil {
+		return waiting{}, err
+	}
+	return waiting{true, max(me.UnreadNotifications, 0), me.HasFollowRequests}, nil
+}
+
+// RejectFollowRequest makes two calls, as Misskey does not tell that there was
+// no request.
+func (m misskeyServer) RejectFollowRequest(ctx context.Context, id string) error {
+	found, err := m.UserByID(ctx, id)
+	switch {
+	case errors.Is(err, misskey.ErrNotFound):
+		// A suspended user has no profile, but the request is there.
+	case err != nil:
+		return err
+	case !found.HasPendingRequestToMe:
+		return ErrNoFollowRequest
+	}
+	return m.Client.RejectFollowRequest(ctx, id)
 }
 
 // SendsEmojis is false: Misskey leaves out those of its own users.

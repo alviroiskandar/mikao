@@ -455,7 +455,12 @@ func (onlyReads) Notifications(context.Context, misskey.Paging) (misskey.Page[mi
 	return misskey.Page[misskey.Notification]{}, ErrNotSupported
 }
 
-func (onlyReads) MarkNotificationsRead(context.Context) error       { return ErrNotSupported }
+func (onlyReads) MarkNotificationsRead(context.Context, *string) (bool, error) {
+	return false, ErrNotSupported
+}
+
+func (onlyReads) Waiting(context.Context) (waiting, error) { return waiting{}, ErrNotSupported }
+
 func (onlyReads) Follow(context.Context, string) error              { return ErrNotSupported }
 func (onlyReads) Unfollow(context.Context, string) error            { return ErrNotSupported }
 func (onlyReads) AcceptFollowRequest(context.Context, string) error { return ErrNotSupported }

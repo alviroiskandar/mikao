@@ -100,12 +100,6 @@ func (s *Service) ReadNotifications(ctx context.Context, actor Actor, id uuid.UU
 			reading.Go(func() { waiting, unreadErr = a.waitingNow(ctx, countWait) })
 		}
 		answer, err := a.Notifications(ctx, paging)
-		if err == nil && answer.Last == "" && paging.Limit < MaxNotifications {
-			// Misskey may have left out all of them. There are none only if
-			// it has none among many.
-			paging.Limit = MaxNotifications
-			answer, err = a.Notifications(ctx, paging)
-		}
 		reading.Wait()
 		if errors.Is(unreadErr, misskey.ErrKeyRefused) {
 			err = unreadErr
@@ -149,10 +143,10 @@ type ReadMark struct {
 // seen is the newest of them. It is empty for whoever has seen that there
 // are none. If it is nil, they are marked whatever they are.
 //
-// Misskey can only mark all at once. So this looks for newer ones before,
-// and does nothing if there are any. It looks again afterwards, since one
-// may have arrived in between, and returns that too. It makes up to three
-// calls to the server.
+// This looks for newer ones before, and does nothing if there are any. Misskey
+// can only mark all at once, so there it looks again afterwards, since one may
+// have arrived in between, and returns that too. It makes up to three calls to
+// the server.
 func (s *Service) MarkNotificationsRead(ctx context.Context, actor Actor, id uuid.UUID, seen *string) (ReadMark, error) {
 	if seen != nil && *seen != "" {
 		if err := checkNotificationID("seen", *seen); err != nil {
@@ -171,12 +165,15 @@ func (s *Service) MarkNotificationsRead(ctx context.Context, actor Actor, id uui
 		if err := look(); err != nil || len(mark.Newer.Groups) > 0 {
 			return err
 		}
-		err = a.MarkNotificationsRead(ctx)
+		exact, err := a.MarkNotificationsRead(ctx, seen)
 		a.changed(ctx) // the number of unread ones
 		if err != nil {
 			return err
 		}
 		mark.Marked = true
+		if exact {
+			return nil // What has arrived since stays unread.
+		}
 		if err := look(); errors.Is(err, misskey.ErrKeyRefused) {
 			return err
 		} else if err != nil {
@@ -288,7 +285,7 @@ const (
 )
 
 // waiting is what waits for the user of an account, unless the server
-// failed to tell. One call tells both.
+// failed to tell.
 type waiting struct {
 	Known          bool
 	Unread         int // notifications
@@ -325,14 +322,14 @@ func (a *activeAccount) waiting(ctx context.Context) (waiting, error) {
 func (a *activeAccount) waitingNow(ctx context.Context, limit time.Duration) (waiting, error) {
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	me, err := a.Me(ctx)
+	found, err := a.Waiting(ctx)
 	switch {
 	case errors.Is(err, misskey.ErrKeyRefused) || errors.Is(err, misskey.ErrBusy):
 		return waiting{}, err
 	case err != nil:
 		return waiting{}, nil
 	}
-	return waiting{true, max(me.UnreadNotifications, 0), me.HasFollowRequests}, nil
+	return found, nil
 }
 
 // Unread says how many notifications of an account are not read, and
