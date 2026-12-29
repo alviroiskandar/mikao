@@ -25,8 +25,8 @@ It works with Misskey from release 2026.9.0 on, with Sharkey from
 misskey.io runs ([decision](decisions/2026-12-29-supported-forks.md)).
 
 With accounts on Mastodon servers from 4.7.0 on
-([decision](decisions/2026-12-29-oldest-mastodon.md)), it does not write yet: it
-has timelines, threads, profiles, notifications, following and follow requests.
+([decision](decisions/2026-12-29-oldest-mastodon.md)), it does the same, but for
+updates while a page is open and for what Mastodon does not have.
 
 ## Later
 
@@ -35,7 +35,7 @@ has timelines, threads, profiles, notifications, following and follow requests.
 - Automation: actions run by rules and conditions, and convenient
   control of bot accounts.
 - Further forks of Misskey.
-- [The rest for Mastodon](../todo/mastodon.md).
+- [Live updates with accounts on Mastodon servers](../todo/mastodon.md).
 
 The design leaves room for automation in one way only: every action on
 an account goes through one service (section 2) that takes the

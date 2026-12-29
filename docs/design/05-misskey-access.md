@@ -60,9 +60,8 @@ the client of `internal/misskey` with some methods of its own, and
   much of the thread they return, depends on the server.
 - `Limits` says what a note may have. Misskey tells the length of a text and
   the size of a file; the rest are constants. The composer gets them all.
-  `Post.Check` has the same constants, as it runs before a server is asked. A
-  server that allows less needs a check in `newNote`, where the length of
-  the text is checked.
+  `Connection.CheckPost` knows what holds for all servers of a kind, as it runs
+  before one is asked, and `newNote` checks a note against `Limits`.
 - `LocalNotes` says whether the server can keep a note to itself.
 - `MarkNotificationsRead`, `Waiting` and `HeldBack` are about notifications,
   which servers mark, count and hold back in different ways.
@@ -346,6 +345,47 @@ replies. Together these are at most 20 of the 300 calls in 5 minutes, and 15 of 
 300 in 15 minutes that name a place in a list. Each further tab on the screen adds
 half of that.
 
+### Writing with Mastodon accounts
+
+`mastodon_writes.go` does it. Posting once and who sees a post hold as below;
+this is what is different:
+
+- **Names.** Only those whom the text names are told of a post, so `Prepare`
+  writes the recipients in front of it
+  ([decision](decisions/2026-12-29-names-and-defaults.md)). `ReadComposer` gives
+  the author of the other post and up to 20 whom it names. A private mention
+  whose text names somebody else is refused.
+- **Settings of the account** for new posts are read with the composer. The
+  visibility, the language and whether files are sensitive are sent with every
+  post. Who may quote it is not, so there the setting counts.
+- **Quotes** need the leave of the author, which `quote_approval` of a post
+  tells; `Note.quotable` has it. The author is told of a quote and can read it,
+  also if it is for followers only. A private mention that quotes has to go to
+  that author.
+- **Files** have to be processed before a post can have them. An upload waits up
+  to a minute for that and a post up to 10 seconds; then nothing is posted,
+  and a scheduled post is tried again. The server deletes a file after a day if
+  no post has it
+  ([decision](decisions/2026-12-29-files-of-scheduled-posts.md)). They are
+  sensitive or not all together.
+- **Counting** follows the server: what looks like one character is one, an
+  address has a fixed length, a name counts without its host, and the
+  content warning counts too. `internal/mastodon/length.go` and
+  `web/src/notes/length.ts` do the same and share their samples. For rare
+  addresses the releases differ, and the server has the last word.
+- **Favourites** are the only reaction, and an account has one boost of a post. A
+  boost can be taken back by the id of the post, for `renoted` does not say
+  which boost it is.
+- **Votes** are cast once, for all choices together, and not in one's own polls.
+- **The answer** to a favourite, or to taking it or a boost back, is shown as
+  it is. The server may show the old state for a moment if it is asked again.
+- **Refusals** come in the language of the account. If a post is refused, mikao
+  goes by `unexpected_accounts` and by whether the files still exist.
+- **`Idempotency-Key`** is sent as a second line of defence. The server remembers
+  it for an hour, but only once the post is made, so the table `submissions`
+  decides. The client writes the header in small letters: with the usual
+  spelling, Go repeats a request by itself if the connection breaks.
+
 ## What a look costs
 
 | What                                  | Calls to the server           |
@@ -395,6 +435,14 @@ For an account on a Mastodon server:
 | following, unfollowing                | 3; up to 2 more if it is refused |
 | withdrawing a request                 | 4                             |
 | accepting or rejecting a request      | 1                             |
+| the composer                          | 1, and 1 for a reply or a quote |
+| posting                               | 1; 1 more if there are recipients, for the post it replies to or quotes, for each file, for each other name in a private mention, and if it comes without a language |
+| a file                                | 1, 1 more a second while the server works on it, and 1 if it is described later |
+| boosting                              | 2                             |
+| taking a boost back                   | 1 by the post, 2 by the boost |
+| making a favourite, taking it back    | 1                             |
+| voting                                | 3                             |
+| deleting a post                       | 2                             |
 
 The details of the server come on top, once in 15 minutes at most.
 
@@ -504,7 +552,8 @@ A renote is taken back by deleting it by its own id. Misskey's
 `notes/unrenote` would delete the account's quotes of the note too.
 
 After a reaction or a vote the note is read again, since Misskey takes a
-heart for a reaction that it does not accept.
+heart for a reaction that it does not accept. A Mastodon server gives the post
+in its answer to a favourite.
 
 What a list of notes says of one's own votes may not have been put together
 for this reader; what `notes/show` says is. Where that can be so, mikao
@@ -518,7 +567,8 @@ A file is passed on while it is read and never kept, neither in memory nor
 on disk. Its size must be known in advance. It is limited to what the
 server says, and to 1 GiB. A user uploads three files at once; further
 ones wait for up to 30 seconds. Misskey accepts 120 files an hour. A file
-that is not used in the end stays in the account's drive.
+that is not used in the end stays in the account's drive. Mastodon has none:
+the server deletes such a file after a day.
 
 A server may take a file for one that it has got a moment ago, and answer
 with that. Then the file gets the description that was given last, also in
