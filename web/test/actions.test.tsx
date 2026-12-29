@@ -78,7 +78,8 @@ test.each([
 
 const reactions = () =>
   [...document.querySelectorAll(".reactions li")].map(
-    ({ textContent }) => textContent,
+    (item) =>
+      `${item.textContent}${item.querySelector("[aria-pressed=true]") ? ", yours" : ""}`,
   );
 
 test("a reaction shows at once and is undone if it fails", async () => {
@@ -98,7 +99,7 @@ test("a reaction shows at once and is undone if it fails", async () => {
   await type("Search", "cat");
   await click(":cat:");
   expect(asked.at(-1)).toEqual({ what: path, body: { reaction: ":cat:" } });
-  expect(reactions()).toEqual(["👍 2", " 1 (one is yours)"]);
+  expect(reactions()).toEqual(["👍 2", " 1, yours"]);
   await act(async () => answer(refusal("blocked", 403)() as Response));
   expect(reactions()).toEqual(["👍 2"]);
   expect(text()).toContain("Because of blocked.");
@@ -118,7 +119,7 @@ test("a reaction shows at once and is undone if it fails", async () => {
   await click("React");
   await type("Search", "thumbs");
   await click("👍 thumbs up yes good like");
-  expect(reactions()).toEqual(["\u2764 1 (one is yours)"]);
+  expect(reactions()).toEqual(["\u2764 1, yours"]);
   expect(text()).toContain("took a heart instead");
 
   // Nor is it another one if it only looks different.
@@ -128,14 +129,14 @@ test("a reaction shows at once and is undone if it fails", async () => {
   expect(text()).not.toContain("took a heart instead");
 
   answers.set(`DELETE ${api}/notes/n1/reaction`, refusal("rate_limited", 429));
-  await click("Take back your reaction");
+  await click("Remove Reaction");
   expect(reactions()).toHaveLength(1);
   expect(text()).toContain("Because of rate_limited.");
   answers.set(
     `DELETE ${api}/notes/n1/reaction`,
     json({ account: "", note: null }),
   );
-  await click("Take back your reaction");
+  await click("Remove Reaction");
   expect(reactions()).toEqual([]);
 });
 

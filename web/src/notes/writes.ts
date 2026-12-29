@@ -8,6 +8,7 @@ import type {
   Reaction,
 } from "../pagedata.gen";
 import { useReportNote } from "./changes";
+import { plainEmoji } from "./choices";
 
 /** Whether an account has written a note. Names are not case-sensitive. */
 export const isOwn = ({ author }: Note, { address }: Account) =>
@@ -91,7 +92,10 @@ export function useNoteWrites(note: Note) {
     account: current,
     react: (reaction: string, url: string) =>
       change(
-        withReaction(note, { reaction: reaction.replace(/:$/, "@.:"), url }),
+        withReaction(note, {
+          reaction: plainEmoji(reaction).replace(/:$/, "@.:"),
+          url,
+        }),
         () => sendAs(current, "PUT", `${path}/reaction`, { reaction }),
       ),
     unreact: () =>

@@ -331,36 +331,61 @@
 .note .reactions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .reactions li {
   max-width: 100%;
   padding: 0.15rem 0.65rem;
-  border-radius: 1em;
-  background: var(--tint);
+  border-radius: 18px;
   font-size: 0.925rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-.reactions .more {
-  padding: 0;
-  background: none;
-}
-
-.reactions .more button {
-  min-height: 32px;
-}
-
 .reactions .mine {
+  color: var(--accent);
+}
+
+/* What one can click is a surface, the rest is not. */
+.reactions li:has(> button) {
+  padding: 0;
+}
+
+.reactions li > button {
+  min-height: 36px;
+  padding: 0.15rem 0.65rem;
+  border: 0;
+  border-radius: 18px;
+  background: var(--tint);
+  font-size: inherit;
+}
+
+.reactions li > button:hover:enabled {
+  background: var(--tint-strong);
+}
+
+.reactions li > button[aria-pressed="true"] {
   background: var(--tint-strong);
   color: var(--accent);
   box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 
+@media (scripting: none) {
+  .reactions li > button {
+    background: none;
+  }
+}
+
 .poll li:not(:has(button)) {
   padding-right: 0.9rem;
+}
+
+.reaction .emoji-sign {
+  font-size: 1.3em;
+  line-height: 1;
+  vertical-align: -0.12em;
 }
 
 .reaction .emoji {

@@ -209,7 +209,8 @@ notes above and marking notifications as read go by what is on the screen.
   button has its words, which may be hidden where there is no room for them.
   An icon takes up to 500 bytes of a page, so nothing that a page can have
   hundreds of gets one.
-- Buttons are at least 44 pixels high. `main-button` is for what a page or a
+- Buttons are at least 44 pixels high, but for reactions with 36, of which a
+  note can have many. `main-button` is for what a page or a
   form is for, `bad-button` for what takes something away for good.
 - `Table` shows its rows as lists on small screens.
 - Emoji are pictures of Twemoji, which come as a font for all texts
@@ -263,6 +264,20 @@ for it before React takes over a page that comes with one.
 ones the tests use, and not part of the build. Those of posts of Mastodon
 servers begin with hostile HTML in `internal/richtext/samples_test.go`, and
 `make web-types` writes the trees for them.
+
+### Reactions
+
+Whoever shows a note with its buttons also has its reactions as buttons. A
+click adds the same reaction, in place of one's own if there is one, and a
+click on one's own removes it. Neither asks, as both can be undone.
+
+- Only those are buttons that the account can use (`usable`, section 5). The
+  others have no ground, and a reader without the script sees all like that.
+- `useReacting` does this for the reactions, the picker and the button
+  "Remove Reaction". A note takes one change at a time: further clicks do
+  nothing until the server has answered, or a double click would undo itself.
+- Reactions keep their places on the page while the numbers change, so that
+  no other one moves below the finger.
 
 ### Overlays
 

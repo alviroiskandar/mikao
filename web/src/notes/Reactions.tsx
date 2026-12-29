@@ -1,37 +1,127 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
-import type { Reaction } from "../pagedata.gen";
+import { Problem, useReady } from "../Form";
+import type { Note, Reaction } from "../pagedata.gen";
 import { useWords } from "../words";
 import { CustomEmoji } from "./Emoji";
+import { sameAs, useReacting } from "./reacting";
+import { mineOf, useNoteWrites } from "./writes";
 
 /** A note can have thousands of different ones. */
 const maxShown = 30;
 
-export function Reactions({ reactions }: { reactions: Reaction[] }) {
+interface Props {
+  note: Note;
+  /** Whether a click on a reaction adds the same one, or removes one's own. */
+  usable: boolean;
+}
+
+export function Reactions({ note, usable }: Props) {
   const [all, setAll] = useState(false);
   const words = useWords();
-  if (reactions.length === 0) return null;
+  const ready = useReady();
+  const possible = useNoteWrites(note);
+  const writes = usable && !note.hidden ? possible : null;
+  const { react, busy, error, said } = useReacting(note, writes);
+  const refocus = useFocusAfterRemoval();
+  const reactions = useStableOrder(note.reactions);
+  const mine = mineOf(note);
+
   const shown = all
     ? reactions
     : reactions.filter(({ mine }, index) => mine || index < maxShown);
   const rest = reactions.length - shown.length;
   return (
-    <ul className="reactions" aria-label={words.Reactions}>
-      {shown.map(({ reaction, url, count, mine }) => (
-        <li key={reaction} className={mine ? "mine" : undefined}>
-          <ReactionEmoji reaction={reaction} url={url} /> {count}
-          {mine && <span className="visually-hidden"> (one is yours)</span>}
-        </li>
-      ))}
-      {rest > 0 && (
-        <li className="more">
-          <button type="button" onClick={() => setAll(true)}>
-            {rest} more
-          </button>
-        </li>
+    <>
+      {reactions.length > 0 && (
+        <ul className="reactions" aria-label={words.Reactions}>
+          {shown.map((given) => {
+            const { reaction, count } = given;
+            const to = writes && sameAs(given, mine);
+            const what = (
+              <>
+                <ReactionEmoji {...given} /> {count}
+              </>
+            );
+            if (writes === null || (to === null && !given.mine)) {
+              return (
+                <li key={reaction} className={given.mine ? "mine" : undefined}>
+                  {what}
+                  {given.mine && (
+                    <span className="visually-hidden"> (one is yours)</span>
+                  )}
+                </li>
+              );
+            }
+            return (
+              <li key={reaction}>
+                <button
+                  type="button"
+                  disabled={!ready}
+                  aria-pressed={given.mine}
+                  aria-busy={busy}
+                  title={
+                    given.mine
+                      ? "Remove your reaction"
+                      : `React with ${to?.text}${given.ownUrl ? " of your server" : ""}`
+                  }
+                  onClick={(event) => {
+                    refocus(event.currentTarget);
+                    react(given.mine ? null : to);
+                  }}
+                >
+                  {what}
+                </button>
+              </li>
+            );
+          })}
+          {rest > 0 && (
+            <li className="more">
+              <button type="button" onClick={() => setAll(true)}>
+                {rest} more
+              </button>
+            </li>
+          )}
+        </ul>
       )}
-    </ul>
+      {error && <Problem text={error} />}
+      {said && <p role="status">{said}</p>}
+    </>
   );
+}
+
+/**
+ * Keeps reactions where they are while their numbers change, so that no other
+ * one moves below the finger. New ones come last.
+ */
+function useStableOrder(reactions: Reaction[]): Reaction[] {
+  const order = useRef<string[]>([]);
+  const byName = new Map(reactions.map((given) => [given.reaction, given]));
+  const names = new Set([...order.current, ...byName.keys()]);
+  const sorted = [...names].flatMap((name) => byName.get(name) ?? []);
+  useLayoutEffect(() => {
+    order.current = sorted.map(({ reaction }) => reaction);
+  });
+  return sorted;
+}
+
+/**
+ * The last reaction of its kind goes with the button that removed it. The
+ * focus moves on to the buttons of the note then.
+ */
+function useFocusAfterRemoval() {
+  const clicked = useRef<{ button: Element; note: Element | null }>(null);
+  useLayoutEffect(() => {
+    if (clicked.current === null) return;
+    const { button, note } = clicked.current;
+    if (button.isConnected) return;
+    clicked.current = null;
+    if (document.activeElement !== document.body) return;
+    note?.querySelector<HTMLElement>(".note-actions button")?.focus();
+  });
+  return (button: Element) => {
+    clicked.current = { button, note: button.closest("article") };
+  };
 }
 
 /** An emoji as Misskey names it in reactions: "👍" or ":name@host:". */

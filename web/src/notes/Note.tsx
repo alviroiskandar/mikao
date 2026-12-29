@@ -126,7 +126,7 @@ function Unhidden({
         )}
         {note.quoteState && <NoQuote state={note.quoteState} />}
       </Body>
-      <Reactions reactions={note.reactions} />
+      <Reactions note={note} usable={actions !== undefined} />
       <footer>
         {actions ? actions(note, renotedBy) : <Counts note={note} />}
       </footer>

@@ -386,10 +386,10 @@ test("reacting with one of thousands of emoji", async ({
   );
   await picker.getByLabel("Search").fill("alias4321");
   await picker.getByRole("button", { name: ":e4321:" }).click();
-  const mine = note.locator(".reactions .mine");
+  const mine = note.locator(".reactions [aria-pressed=true]");
   await expect(mine).toContainText("1");
   await expect(mine.getByRole("img")).toHaveAttribute("alt", ":e4321:");
-  await page.getByRole("button", { name: "Take back your reaction" }).click();
+  await page.getByRole("button", { name: "Remove Reaction" }).click();
   await expect(mine).toHaveCount(0);
   await server.setEmojis({});
   expect(serious(problems)).toEqual([]);
