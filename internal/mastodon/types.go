@@ -23,7 +23,7 @@ type Instance struct {
 	} `json:"api_versions"`
 	Configuration struct {
 		URLs struct {
-			Streaming string `json:"streaming"` // can be on another host
+			Streaming string `json:"streaming"` // see OpenStream
 		} `json:"urls"`
 		Statuses struct {
 			MaxCharacters       int `json:"max_characters"` // with the content warning
