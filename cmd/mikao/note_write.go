@@ -378,7 +378,7 @@ func noteRenoteCommand(account *accountFlags) *cobra.Command {
 }
 
 func noteDeleteCommand(account *accountFlags) *cobra.Command {
-	var yes bool
+	var yes, everywhere bool
 	cmd := &cobra.Command{
 		Use:   "delete <id> --account <account>",
 		Short: "Delete a note of the account, or take back a renote",
@@ -387,6 +387,11 @@ func noteDeleteCommand(account *accountFlags) *cobra.Command {
 			"The id can also be that of a copy which the server of the account has of a note\n" +
 			"by another account of the same user. The original is deleted then, as the account\n" +
 			"that has written it, which the output names.\n\n" +
+			"If several accounts posted the note together, only that of the one account is\n" +
+			"deleted, and the others are named. With --everywhere theirs are deleted too. What\n" +
+			"becomes of each is printed, and the exit code is 7 if some were not deleted. One\n" +
+			"whose server cannot show it stays. mikao does not know what was posted together\n" +
+			"before it had this command, unless it was scheduled.\n\n" +
 			"Depending on the server, replies to the note and quotes of it are deleted with\n" +
 			"it, also those by others.",
 		Args: cobra.ExactArgs(1),
@@ -403,6 +408,16 @@ func noteDeleteCommand(account *accountFlags) *cobra.Command {
 				return aboutAccount(c, err)
 			}
 			c = original.Connection
+			if everywhere {
+				return deleteEverywhere(cmd, s, original, yes)
+			}
+			others, err := s.OtherCopies(cmd.Context(), s.actor, c.ID, original.ID)
+			if err != nil {
+				return err
+			}
+			for _, other := range others {
+				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "%s has posted it too, as %s; --everywhere deletes that as well.\n", other.Connection.Address(), other.ID)
+			}
 			about := original.ID
 			if original.Note != nil {
 				if text := excerpt(api.NewNote(*original.Note)); text != "" {
@@ -422,7 +437,100 @@ func noteDeleteCommand(account *accountFlags) *cobra.Command {
 		}),
 	}
 	addYesFlag(cmd, &yes)
+	cmd.Flags().BoolVar(&everywhere, "everywhere", false, "also delete what other accounts have posted together with it")
 	return cmd
+}
+
+// deleteEverywhere deletes a note and those that were posted together with it.
+func deleteEverywhere(cmd *cobra.Command, s session, original service.NoteCopy, yes bool) error {
+	copies, err := s.FindCopies(cmd.Context(), s.actor, original.Connection.ID, original.ID)
+	if err != nil {
+		return aboutAccount(original.Connection, err)
+	}
+	var notes []service.OwnNote
+	var results []service.Deletion
+	var lines []string
+	for _, one := range copies {
+		line := one.Connection.Address() + ": " + one.ID
+		if one.Err != nil {
+			results = append(results, service.Deletion{Connection: one.Connection, ID: one.ID, Outcome: service.NoteStays, Err: one.Err})
+			lines = append(lines, line+" stays, as its server does not show it")
+			continue
+		}
+		notes = append(notes, service.OwnNote{ConnectionID: one.Connection.ID, ID: one.ID})
+		if one.Note != nil {
+			if text := excerpt(api.NewNote(*one.Note)); text != "" {
+				line += fmt.Sprintf(" (%q)", text)
+			}
+		}
+		lines = append(lines, line)
+	}
+	if !yes {
+		for _, line := range lines {
+			_, _ = fmt.Fprintln(cmd.ErrOrStderr(), escape(line, ""))
+		}
+	}
+	if err := confirmUnless(yes, cmd, "to delete the notes",
+		"Depending on the server, replies and quotes by others may be deleted too. Delete "+count(len(notes), "note", "notes")+" for good?"); err != nil {
+		return err
+	}
+	deleted, err := s.DeleteNotes(cmd.Context(), s.actor, notes)
+	if err != nil {
+		return err
+	}
+	return presentDeletions(cmd, append(deleted, results...))
+}
+
+// presentDeletions prints what became of each note. The error has the exit code
+// for all of them.
+func presentDeletions(cmd *cobra.Command, results []service.Deletion) error {
+	list := api.NewDeletions(results, explainInList)
+	var text noteText
+	var doubtful, stay []string
+	again := "" // The note that was named may be gone, so it cannot name the rest.
+	for _, r := range list.Results {
+		line := r.Account + ": "
+		switch r.Outcome {
+		case service.NoteDeleted:
+			line += "deleted " + r.ID
+		case service.NoteGone:
+			line += "was gone, " + r.ID
+		case service.NoteUnknown:
+			line += "unknown, " + r.ID
+			doubtful = append(doubtful, r.Account)
+		default:
+			line += "not deleted, " + r.ID
+			stay = append(stay, r.Account)
+		}
+		if r.Problem != nil {
+			line += ": " + r.Problem.Message
+		}
+		text.line(line)
+		if r.Outcome == service.NoteUnknown || r.Outcome == service.NoteStays {
+			again += "\n  mikao note delete " + r.ID + " --account " + r.Account
+		}
+	}
+	if len(stay) == len(results) {
+		return &crossError{exitRefused, "nothing was deleted:\n" + strings.TrimSuffix(text.String(), "\n")}
+	}
+	err := presentText(cmd, list, text.String())
+	var summary *crossError
+	switch {
+	case len(doubtful) > 0:
+		summary = &crossError{exitUnknown, "it is not known whether it was deleted by " + strings.Join(doubtful, ", ")}
+		if len(stay) > 0 {
+			summary.message += ", and it was not by " + strings.Join(stay, ", ")
+		}
+	case len(stay) > 0:
+		summary = &crossError{exitPartly, "not deleted by " + strings.Join(stay, ", ") + ", but by the others"}
+	default:
+		return err
+	}
+	summary.message += "; you can safely try again:" + again
+	if err != nil {
+		return fmt.Errorf("%w; %s", err, summary.message)
+	}
+	return summary
 }
 
 func noteReactCommand(account *accountFlags) *cobra.Command {

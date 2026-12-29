@@ -328,6 +328,24 @@ If another account of the same user has written the note, and the one you
 name only sees a copy, the original is deleted by the account that has
 written it. The question and the output name that account.
 
+If you posted the note with several accounts, the others are named, with
+the IDs of their notes. `--everywhere` deletes those too:
+
+```console
+$ mikao note delete avbnrl65hskc000x --account alice@misskey.example --everywhere --yes
+alice@misskey.example: deleted avbnrl65hskc000x
+news@another.example: deleted 116754321098765432
+```
+
+Each account has a result of its own. The exit code is 7 if some notes were
+not deleted, and 5 if a server gave no clear answer. The note that you named
+may be gone then, so the commands to try again with the others are printed.
+They do no harm if a note is gone after all. A note that its server cannot
+show stays, as you could not see what you delete. To delete only some of them, name each with its own account.
+
+mikao knows what was posted together since it has this option, and what was
+scheduled together up to a week before.
+
 ## Scheduling
 
 ```console
