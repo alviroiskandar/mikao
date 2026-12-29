@@ -19,7 +19,7 @@ import { LoadLink } from "../Form";
 import { useKept } from "../kept";
 import { Link, useNavigate } from "../Link";
 import { NewAbove, useAbove } from "../live/NewAbove";
-import { LookLink, PageHead } from "../live/PageHead";
+import { PageHead, Refresh } from "../live/PageHead";
 import { pace, useNewest } from "../live/useNewest";
 import { useLoaded } from "../loaded";
 import type { Note, NotePage, TimelineName } from "../pagedata.gen";
@@ -241,9 +241,7 @@ export function PagedNotes({
   return (
     <>
       <PageHead heading={heading} live={newest.state === "live"} what="notes">
-        {first && (
-          <LookLink href={href} follow={reload}>{`Look for ${note}s`}</LookLink>
-        )}
+        <Refresh href={first ? href : ""}>{`Look for ${note}s`}</Refresh>
       </PageHead>
       {navigation}
       <div className="pager">

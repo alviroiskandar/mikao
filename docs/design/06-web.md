@@ -140,6 +140,10 @@ hours, it takes its place at the top; further down, the list catches up like aft
 any gap ("Live updates"). `useOldNotes` knows of which notes nothing new was
 heard, and asks for the part of the list with those that come onto the screen.
 
+Every page that is kept has a small button at its top, `Refresh`, which loads it
+anew. It turns while mikao is being asked, also without a click. If that fails, it
+says that the page may be old, and the page stays.
+
 A click on a link to the page that shows leads to its top. Links with `anew`, such
 as "Go to the newest", show a page as if it had never been there.
 
@@ -507,7 +511,7 @@ there is no gap, and nothing shows twice.
   profile, which no stream tells of.
 - Only where new notes do not come by themselves is there a button to ask for
   them: on other parts than the newest, after a gap, and if looking for them has
-  failed. Another one, which is always on the newest part, loads the page again.
+  failed.
 - A late note from another server takes its place among the others.
 - Only the newest part of a timeline and of notifications gets new ones.
 - Threads get changes of their notes, but new replies only when one goes there

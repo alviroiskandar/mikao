@@ -5,6 +5,7 @@ import { useAccounts } from "../accounts";
 
 import { useKept } from "../kept";
 import { Link } from "../Link";
+import { PageHead, Refresh } from "../live/PageHead";
 import { AccountPath, acct } from "../notes/account";
 import "../notes/notes.css";
 import type { FollowRequests as Data } from "../pagedata.gen";
@@ -39,7 +40,9 @@ export function FollowRequests({ data: { requests, first } }: { data: Data }) {
   }
   return (
     <>
-      <h1>Follow requests</h1>
+      <PageHead heading={<h1>Follow requests</h1>}>
+        <Refresh />
+      </PageHead>
       {!first && (
         <p>
           <Link className="button" href={`${base}/follow-requests`} anew>

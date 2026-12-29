@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { accountApi } from "./accounts";
+import { ApiError } from "./api";
 import { isKept, type Left, type PageCache } from "./cache";
 import { tell } from "./happened";
 import type { Kept } from "./kept";
@@ -423,6 +424,39 @@ export function useNavigation(
     void renew().catch(() => {});
   }
 
+  /** Gets the page of an account anew because the reader wants that. */
+  async function refresh() {
+    const { account, page } = now.current.view;
+    if (account === null) {
+      void show(location.href, "reload");
+      return;
+    }
+    running.current?.abort();
+    const request = new AbortController();
+    const { signal } = request;
+    running.current = request;
+    let answer: Answer;
+    try {
+      answer = await askAgain(
+        cache,
+        { href: location.href, page, account },
+        signal,
+      );
+    } catch (error) {
+      if (signal.aborted) return; // For another page.
+      throw error;
+    }
+    if (signal.aborted) return;
+    if (answer.is === "failed") throw new ApiError("failed", answer.problem);
+    if (answer.is === "elsewhere") {
+      if (answer.to === null) expire();
+      else leave(location.href);
+      return;
+    }
+    notice(answer.view);
+    enter(location.href, "reload", answer);
+  }
+
   const back = useRef(() => {});
   useEffect(() => {
     back.current = () => {
@@ -498,5 +532,6 @@ export function useNavigation(
       } else if (mayLeave()) void show(href, "follow", options);
     },
     reload: () => void show(location.href, "reload"),
+    refresh,
   };
 }

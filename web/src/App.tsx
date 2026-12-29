@@ -34,7 +34,6 @@ export function App({
   const [cache] = useState(() => new PageCache());
   const { view, visit, turn, kept, loaded, loading, isHidden, ...navigation } =
     useNavigation(initial, leave, cache);
-  const { navigate, reload } = navigation;
   const stream = useDocumentStream(view, live);
   const unread = useUnreadCounts(view, counts, stream);
   const main = useRef<HTMLElement>(null);
@@ -57,7 +56,7 @@ export function App({
   }, [turn]);
 
   return (
-    <NavigationProvider value={{ navigate, reload, leave }}>
+    <NavigationProvider value={{ ...navigation, leave }}>
       <AccountsContext value={{ current: view.account, all: view.accounts }}>
         <StreamContext value={stream}>
           <UnreadContext value={unread}>

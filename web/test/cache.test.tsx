@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { noteWith } from "../samples/notes";
 import { App } from "../src/App";
 import { forgetAccounts, noticeReader } from "../src/accounts";
-import { type Left, limits, PageCache } from "../src/cache";
+import { isKept, type Left, limits, PageCache } from "../src/cache";
 import { tell } from "../src/happened";
 import type {
   Account,
@@ -23,6 +23,7 @@ import {
   profileWith,
   reader,
   relation,
+  pages as samples,
 } from "./pages";
 
 const alice: Account = { ...(accounts[0] as Account), state: "active" };
@@ -318,6 +319,45 @@ test("a server that fails for now does not take the page away", async () => {
   expect(leave).not.toHaveBeenCalled();
 });
 
+const refresher = () =>
+  document.querySelector<HTMLElement>("main .refresh") as HTMLElement;
+
+test("one can load a page anew, which keeps it if that fails", async () => {
+  await visitBoth(timeline(["n5", "n4"], "n4"));
+  const first = later(problem("rate_limited", "Not so often."), 429);
+  const second = later(timeline(["n7"], "n7", "local"));
+  answers[`${pages}/local`] = [first.answer, second.answer];
+  await press("Look for notes");
+  expect(refresher().ariaBusy ?? refresher().getAttribute("aria-busy")).toBe(
+    "true",
+  );
+  expect(refresher().title).toBe("Loading");
+  await first.give();
+  expect(refresher().getAttribute("aria-busy")).toBe("false");
+  expect(shown()).toEqual(["l1"]);
+  expect(document.querySelector("main [role=alert]")?.textContent).toBe(
+    "This page may be old. Not so often.",
+  );
+  await press("Look for notes");
+  expect(shown()).toEqual(["l1"]);
+  await second.give();
+  expect(shown()).toEqual(["n7"]);
+  expect(document.querySelector("main [role=alert]")).toBeNull();
+});
+
+test("a page that comes from memory says that it is asked for again", async () => {
+  await visitBoth();
+  const home = later(problem("server_unavailable", "It is down."), 503);
+  answers[`${pages}/home`] = [home.answer];
+  await follow(`${base}/home`);
+  expect(refresher().getAttribute("aria-busy")).toBe("true");
+  await home.give();
+  expect(refresher().getAttribute("aria-busy")).toBe("false");
+  expect(document.querySelector("main [role=alert]")?.textContent).toBe(
+    "This page may be old. It is down.",
+  );
+});
+
 test("a page that the server does not show any more goes", async () => {
   await visitBoth();
   answers[`${pages}/home`] = [
@@ -545,6 +585,14 @@ test("who was answered stays while the page is asked for again", async () => {
   await again.give();
   expect(shown()).toEqual(["u2", "u3"]);
   expect(text()).toContain("They follow this account now.");
+});
+
+test("every page that is kept can be loaded anew", async () => {
+  for (const page of samples.filter(isKept)) {
+    await open(viewOf(page));
+    expect([page.name, refresher() !== null]).toEqual([page.name, true]);
+    await act(async () => root.unmount());
+  }
 });
 
 /** Clicks on the tab of the page that shows. */

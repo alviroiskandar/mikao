@@ -184,6 +184,7 @@ test("a server that is down does not take the pages away", async ({
 }) => {
   const account = await start(page, server);
   await addNotes(account, "a note");
+  const refresh = page.getByRole("link", { name: "Look for notes" });
   await page.goto(`${account.base}/home`);
   await tab(page, "Local").click();
   await expect(heading(page)).toHaveText("Local");
@@ -194,9 +195,20 @@ test("a server that is down does not take the pages away", async ({
     await expect(heading(page)).toHaveText("Home");
     expect((await answered).status()).toBe(503);
     await expect(texts(page)).toHaveText(["a note"]);
+    const alert = page.getByRole("main").getByRole("alert");
+    await expect(alert).toContainText("This page may be old.");
+    // Nor does asking for it.
+    await refresh.click();
+    await expect(refresh).toHaveAttribute("aria-busy", "false");
+    await expect(alert).toContainText("This page may be old.");
+    await expect(texts(page)).toHaveText(["a note"]);
   } finally {
     await server.setDown(false);
   }
+  await addNotes(account, "another one");
+  await refresh.click();
+  await expect(texts(page)).toHaveText(["another one", "a note"]);
+  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
 });
 
 test("a logout in another tab takes everything away", async ({

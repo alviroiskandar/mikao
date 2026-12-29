@@ -22,7 +22,7 @@ import { ActionButton, LoadLink } from "../Form";
 import { useKept } from "../kept";
 import { Link, useNavigate } from "../Link";
 import { NewAbove, useAbove } from "../live/NewAbove";
-import { LookLink, PageHead } from "../live/PageHead";
+import { PageHead, Refresh } from "../live/PageHead";
 import { useNewest } from "../live/useNewest";
 import { useLoaded } from "../loaded";
 import { AccountPath } from "../notes/account";
@@ -62,7 +62,7 @@ const maxItems = 200;
  */
 export function Notifications({ data }: { data: Data }) {
   const { current } = useAccounts();
-  const { reload, leave } = useNavigate();
+  const { leave } = useNavigate();
   const { counts, report } = useUnread();
   const base = useContext(AccountPath);
   const href = `${base}/notifications`;
@@ -244,11 +244,7 @@ export function Notifications({ data }: { data: Data }) {
         live={live.state === "live"}
         what="ones"
       >
-        {first && (
-          <LookLink href={href} follow={reload}>
-            Look for new ones
-          </LookLink>
-        )}
+        <Refresh href={first ? href : ""}>Look for new ones</Refresh>
       </PageHead>
       <div className="pager">
         {!first && (

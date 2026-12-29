@@ -15,6 +15,11 @@ export interface Navigation {
   navigate: (href: string, options?: { anew?: boolean }) => void;
   /** Gets the data of the page that is shown again. */
   reload: () => void;
+  /**
+   * Gets the page anew, and keeps it if that fails: then it throws an ApiError.
+   * Where it is missing, reload does.
+   */
+  refresh?: () => Promise<void>;
   /** Loads a document, as opposed to changing the page in place. */
   leave: (href: string) => void;
 }
