@@ -107,10 +107,10 @@ func markReadCommand(flags *accountFlags) *cobra.Command {
 		}
 		found, err := s.MarkNotificationsRead(cmd.Context(), s.actor, c.ID, newest)
 		if err != nil {
-			return err
+			return errorOf(c, err)
 		}
 		if !found.Marked {
-			return errNewerNotifications
+			return errorOf(c, errNewerNotifications)
 		}
 		mark := api.NewReadMark(found)
 		if asJSON, _ := cmd.Flags().GetBool("json"); !asJSON && mark.Unchecked {

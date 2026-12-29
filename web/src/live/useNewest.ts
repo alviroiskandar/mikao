@@ -13,6 +13,8 @@ export const pace = {
   settle: 1_000,
   /** The time before asking again after a failure. */
   retry: 15_000,
+  /** How long the stream may take before the reader is offered to ask. */
+  patience: 5_000,
   /** What arrives in this time is shown together. */
   together: 250,
 };
@@ -172,6 +174,38 @@ export function useNewest<T>(options: Options<T>) {
 
   const resume = useCallback(() => start.current(), []);
   return { state: on ? state : "waiting", resume };
+}
+
+/**
+ * Whether something has been so for longer than it should be. beforeChange is
+ * called right before the answer changes.
+ */
+export function useLasting(
+  is: boolean,
+  time: number,
+  beforeChange: () => void,
+): boolean {
+  const [lasts, setLasts] = useState(false);
+  const before = useRef(beforeChange);
+  useEffect(() => {
+    before.current = beforeChange;
+  });
+  useEffect(() => {
+    if (!is) return;
+    let done = false;
+    const timer = setTimeout(() => {
+      done = true;
+      before.current();
+      setLasts(true);
+    }, time);
+    return () => {
+      clearTimeout(timer);
+      if (!done) return;
+      before.current();
+      setLasts(false);
+    };
+  }, [is, time]);
+  return lasts;
 }
 
 const sleep = (time: number) => new Promise((done) => setTimeout(done, time));

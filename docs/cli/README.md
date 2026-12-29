@@ -67,23 +67,9 @@ mikao completion bash >~/.local/share/bash-completion/completions/mikao
 ### In a container of its own
 
 Two things need another container than that of the server: attaching
-files, which it cannot see, and following a timeline in a script. In the
-production stack, write this to `/srv/mikao/cli.yaml`, with the
-directory of your sources:
-
-```yaml
-services:
-  cli:
-    extends:
-      file: /home/alice/mikao/deploy/production/compose.yaml
-      service: mikao
-    profiles: [cli]
-    healthcheck: {disable: true}
-```
-
-Then add `:/srv/mikao/cli.yaml` to the end of `COMPOSE_FILE` in
-`/srv/mikao/.env`. This runs a command in a new container, which is
-removed afterwards:
+files, which it cannot see, and following a timeline in a script. The
+production stack has the service `cli` for that. This runs a command in a
+new container, which is removed afterwards:
 
 ```sh
 cd /srv/mikao
@@ -92,8 +78,10 @@ docker compose run --rm --no-deps -e MIKAO_OPERATOR="$USER" cli user list
 
 - The service `mikao` cannot be used for this in production: with Caddy
   it has a fixed network address, which the server occupies.
-- The development stack needs no such file. Write `mikao` in place of
-  `cli` there.
+- The development stack has no `cli`. Write `mikao` in its place there.
+- If you have a Compose file of your own, such as for a
+  [proxy](../admin/README.md#servers-that-block-yours), give `cli` the
+  same variables and volumes as `mikao`.
 - Behind your own reverse proxy, the network has room for four of these
   containers at a time.
 - Stop those that are still running before you upgrade mikao: the

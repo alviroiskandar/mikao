@@ -367,9 +367,9 @@ Do this if somebody may have seen the key file. mikao keeps running.
     6cba380fb077c22e  unused   0            0           0
     The key 6cba380fb077c22e is no longer used. Keep it as long as you may restore a backup of the database from before.
 
-1. Look at the list. If a key is `missing`, `key rotate` has left out
-   what needs it, and still ended without an error. See
-   [A lost key](#a-lost-key).
+1. If the key file lacks a key, `key rotate` ends with an error that
+   names it. What needs that key was left out, and the rest is encrypted
+   with the new one. See [A lost key](#a-lost-key).
 2. **Copy the key file to your safe place again.** The old copy cannot
    read what is encrypted now.
 3. Once you need no backup from before, delete the line of the `unused`
@@ -460,6 +460,9 @@ elsewhere, mikao can use it for these servers, whatever they run.
              MIKAO_MISSKEY_PROXY_HOSTS: misskey.example.com,misskey.example.net
            volumes:
              - ${MIKAO_DIR}/secrets/proxy:/run/secrets/proxy:ro
+
+   If you use the service [`cli`](../cli/README.md#in-a-container-of-its-own),
+   give it the same.
 
 3. Add `:/srv/mikao/proxy.yaml` to the line `COMPOSE_FILE` in `.env`,
    and run `docker compose up --detach --wait`.

@@ -41,6 +41,7 @@ PROJECT = f"mikao-production-{secrets.token_hex(4)}"
 STUB = f"{PROJECT}-stub"
 NGINX = f"{PROJECT}-nginx"
 MISSKEY = f"{PROJECT}-misskey"
+ACCOUNT = "/api/v1/accounts/bob@misskey.example:3000"
 PASSWORDS = {name: f"{name} {secrets.token_hex(12)}" for name in ("alice", "bob")}
 # The authenticator apps of users with a second login step, by name.
 APPS = {}
@@ -151,9 +152,12 @@ class Client:
         return self.context.wrap_socket(raw, server_hostname=HOST)
 
     def request(self, method, path, body=None, headers=None):
+        sent = {"Origin": ORIGIN, "Sec-Fetch-Site": "same-origin"} | (headers or {})
+        if method != "GET" and path.startswith(ACCOUNT):
+            shown = json.loads(mikao("account", "show", "bob@misskey.example:3000", "--json"))
+            sent["Mikao-Connection"] = shown["id"]
         connection = http.client.HTTPSConnection(HOST, timeout=20)
         connection.sock = self.socket()
-        sent = {"Origin": ORIGIN, "Sec-Fetch-Site": "same-origin"} | (headers or {})
         if self.cookies:
             sent["Cookie"] = "; ".join(f"{k}={v}" for k, v in self.cookies.items())
         if body is not None:
@@ -392,9 +396,20 @@ def check_connection():
 
 def upload(client):
     """Attaches a file that is larger than many proxies allow."""
-    return client.request("POST", "/api/v1/accounts/bob@misskey.example:3000/files", bytes(3 << 20),
+    return client.request("POST", ACCOUNT + "/files", bytes(3 << 20),
                           {"Content-Type": "application/octet-stream",
                            "Content-Disposition": "attachment; filename=zeros"})
+
+
+def check_cli():
+    """The service for commands that need more than the server's container."""
+    step("a command in a container of its own")
+    picture = work / "picture.png"
+    picture.write_bytes(b"a picture")
+    printed = compose("run", "--rm", "--no-deps", "-T", "--volume", f"{picture}:/files/picture.png:ro",
+                      "cli", "note", "post", "with a file", "--file", "/files/picture.png",
+                      "--account", "bob@misskey.example:3000", "--json", merge=False)
+    check(len(json.loads(printed)["note"]["files"]) == 1, "the note has no file:", printed)
 
 
 def check_stream(client, expected):
@@ -438,7 +453,7 @@ def check_code(expected, name="alice", **code):
     check(found == expected, "login with", *code, "gave", found, "and not", expected)
 
 
-POSTS = "/api/v1/accounts/bob@misskey.example:3000/scheduled"
+POSTS = ACCOUNT + "/scheduled"
 
 
 def plan(text, seconds):
@@ -448,9 +463,7 @@ def plan(text, seconds):
 
 
 def schedule(client, text, seconds):
-    shown = json.loads(mikao("account", "show", "bob@misskey.example:3000", "--json"))
-    answer = client.request("POST", POSTS, plan(text, seconds) | {
-        "key": secrets.token_hex(16), "connection": shown["id"]})
+    answer = client.request("POST", POSTS, plan(text, seconds) | {"key": secrets.token_hex(16)})
     check(answer.status == 201, "schedule:", answer.status, answer.data)
     return json.loads(answer.data)["id"]
 
@@ -899,6 +912,7 @@ def test():
     backup = check_backup(client)
     client = restore_on_fresh_host(client, backup)
     check_new_secrets(client)
+    check_cli()  # Those before count what was posted.
     check_stub(client)
     app = APPS["alice"]
     check_logs([MARKER, session, *PASSWORDS.values(), app.secret, *app.recovery])

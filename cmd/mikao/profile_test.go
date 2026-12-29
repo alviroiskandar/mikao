@@ -231,6 +231,12 @@ func TestFollowCommandsFail(t *testing.T) {
 	if _, errOut := c.run(exitRefused, "", strings.Fields("follow uma"+account)...); !strings.Contains(errOut, "try again in 30m0s") {
 		t.Errorf("got %q", errOut)
 	}
+	for _, code := range []string{"YOUR_ACCOUNT_SUSPENDED", "YOUR_ACCOUNT_MOVED"} {
+		c.server.Fail("following/create", misskeytest.FakeFailure{Status: http.StatusForbidden, Code: code})
+		if _, errOut := c.run(exitRefused, "", strings.Fields("follow uma"+account)...); !strings.HasPrefix(errOut, "mikao: "+connection.Account+": ") {
+			t.Errorf("%s: got %q", code, errOut)
+		}
+	}
 	c.server.Fail("following/create", misskeytest.FakeFailure{Status: http.StatusBadGateway})
 	if _, errOut := c.run(exitUnknown, "", strings.Fields("follow uma"+account)...); !strings.Contains(errOut, "outcome unknown") {
 		t.Errorf("got %q", errOut)

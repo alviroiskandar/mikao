@@ -77,6 +77,9 @@ func TestKeyRotation(t *testing.T) {
 	}
 	c.run(exitFailure, "", "key", "list")
 	c.run(exitOK, "", "key", "create")
+	if _, errOut = c.run(exitFailure, "", "key", "rotate"); !strings.Contains(errOut, "lacks the key "+current) {
+		t.Errorf("got %q", errOut)
+	}
 	out, _ = c.run(exitOK, "", "key", "abandon", current, "--yes")
 	if out != "1 connections need a new access token\n" {
 		t.Errorf("got %q", out)

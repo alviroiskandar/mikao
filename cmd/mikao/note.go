@@ -177,7 +177,7 @@ func presentText(cmd *cobra.Command, value any, text string) error {
 		return writeJSON(cmd.OutOrStdout(), value)
 	}
 	_, err = io.WriteString(cmd.OutOrStdout(), text)
-	return err
+	return notPrinted(err)
 }
 
 // presentNext tells on standard error how to continue a list, unless it
@@ -345,7 +345,7 @@ func (t *noteText) content(n api.Note) {
 	}
 	if n.Renote != nil {
 		what := t.word("Renote of")
-		if n.Content != nil {
+		if !isPureRenote(n) {
 			what = "Quotes"
 		}
 		if n.Renote.Note == nil {
@@ -355,6 +355,11 @@ func (t *noteText) content(n api.Note) {
 		t.line(what + ":")
 		t.indented(func() { t.note(*n.Renote.Note, false) })
 	}
+}
+
+// isPureRenote reports whether a note that has another one adds nothing to it.
+func isPureRenote(n api.Note) bool {
+	return n.Text == "" && n.CW == nil && n.Reply == nil && len(n.Files) == 0 && !n.HasPoll
 }
 
 var quoteStates = map[misskey.QuoteState]string{

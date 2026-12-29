@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 
 	"mikao/internal/misskey"
@@ -17,6 +18,7 @@ const (
 	exitNotFound    = 3
 	exitRefused     = 4
 	exitUnknown     = 5
+	exitNotShown    = 6
 	exitInterrupted = 130 // what shells report for Ctrl-C
 )
 
@@ -27,12 +29,41 @@ const exitCodesHelp = `Exit codes:
   3    what the command names does not exist
   4    refused, such as a name that is taken; nothing was changed
   5    a server gave no clear answer: it may have been done or not
+  6    done, but the result could not be printed
   130  interrupted; a change may have been made`
 
 // usageError is a mistake in how a command was called or answered.
 type usageError string
 
 func (e usageError) Error() string { return string(e) }
+
+// outputError means that a result could not be printed. Whatever the command
+// does was done before that, and doing it again could post a note twice.
+type outputError struct{ err error }
+
+func (e *outputError) Error() string {
+	return "it was done, but the result could not be printed: " + e.err.Error()
+}
+func (e *outputError) Unwrap() error { return e.err }
+
+// notPrinted marks the error of writing a result, if there is one.
+func notPrinted(err error) error {
+	if err == nil {
+		return nil
+	}
+	return &outputError{err}
+}
+
+// errorOf names the account that an error is about. Mistakes in how the command
+// was called have nothing to do with it.
+func errorOf(c service.Connection, err error) error {
+	var usage usageError
+	var input *service.InputError
+	if err == nil || errors.Is(err, errDeclined) || errors.As(err, &usage) || errors.As(err, &input) {
+		return err
+	}
+	return fmt.Errorf("%s: %w", c.Address(), err)
+}
 
 var errDeclined = errors.New("not confirmed; nothing was changed")
 
@@ -53,6 +84,7 @@ var explanations = []struct {
 	{service.ErrAlreadyConnected, exitRefused, `; "mikao account set-key" gives it another key`},
 	{service.ErrSeveralOwners, exitUsage, "; name one with --owner"},
 	{service.ErrOtherAccount, exitRefused, ""},
+	{service.ErrTOTPOff, exitRefused, ""},
 	{service.ErrNotApproved, exitRefused, "; a code works once, and for ten minutes"},
 	{service.ErrDisabled, exitRefused, "; enable it first"},
 	{service.ErrDisabledByAdministrator, exitRefused, "; enable it first"},
@@ -98,11 +130,18 @@ var explanations = []struct {
 	{misskey.ErrPermissionMissing, exitRefused, `; "mikao account set-key" gives the connection another key`},
 	{misskey.ErrNotFound, exitNotFound, ""},
 	{misskey.ErrRateLimited, exitRefused, ""},
+	{misskey.ErrAccountSuspended, exitRefused, ""},
+	{misskey.ErrAccountDeleted, exitRefused, ""},
+	{misskey.ErrAccountMoved, exitRefused, ""},
 	{misskey.ErrRefused, exitRefused, ""},
 }
 
 // explain returns what to tell about an error, and the exit code.
 func explain(ctx context.Context, err error) (message string, code int) {
+	var output *outputError
+	if errors.As(err, &output) {
+		return err.Error(), exitNotShown
+	}
 	// Before the interruption that may have been the cause: whoever tries
 	// again has to know.
 	if errors.Is(err, misskey.ErrOutcomeUnknown) {

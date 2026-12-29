@@ -88,7 +88,7 @@ func printFollowed[T, Shown any](p *followPrinter, arrived service.Followed[T], 
 		}
 		write(&text, show(item))
 		if _, err := io.WriteString(p.out, text.String()); err != nil {
-			return err
+			return notPrinted(err)
 		}
 		p.printed = true
 	}
