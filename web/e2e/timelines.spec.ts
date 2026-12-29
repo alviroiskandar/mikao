@@ -107,12 +107,11 @@ test("newer notes do not move what one reads", async ({
 }) => {
   const [account] = (await start(page, server)) as [Account];
   await addNotes(account, "old", 40);
-  await page.goto(`${account.base}/home`);
+  // Where the list does not begin with the newest, one has to ask for them.
+  await page.goto(`${account.base}/home?until=z`);
   await expect(notes(page)).toHaveCount(30);
 
   await addNotes(account, "new", 9);
-  // There is no stream here, so that one may ask after a while.
-  await expect(link(page, "Show newer notes")).toBeVisible();
   const before = await top(page, "old 40.");
   await link(page, "Show newer notes").click();
   await expect(page.getByRole("status")).toHaveText("9 newer notes above.");

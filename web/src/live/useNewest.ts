@@ -15,8 +15,12 @@ export const pace = {
   lag: 5_000,
   /** The time before asking again after a failure. */
   retry: 15_000,
-  /** How long the stream may take before the reader is offered to ask. */
-  patience: 5_000,
+  /** How often to ask for new ones while no stream tells of them. */
+  look: 60_000,
+  /** How often to see whether it is time for that. */
+  step: 5_000,
+  /** How long a stream may take to come back with a tab. */
+  patience: 10_000,
   /** What arrives in this time is shown together. */
   together: 250,
 };
@@ -29,6 +33,8 @@ const maxWaiting = 200;
 interface Options<T> {
   /** Whether the list may get new ones at all. */
   on: boolean;
+  /** Whether a stream tells of new ones, as long as there is one. */
+  streams: boolean;
   /** The timeline that the list shows, or null for notifications. */
   timeline: TimelineName | null;
   /** Everything begins anew with other data. */
@@ -51,20 +57,23 @@ interface Options<T> {
 }
 
 /**
- * waiting: there is no stream. live: the list gets all that is new. behind:
- * there is more than the list takes by itself, so it gets nothing until
- * resume is called.
+ * waiting: there is no stream, so the list is asked for new ones once a minute.
+ * live: the list gets all that is new. behind: there is more than the list
+ * takes by itself, so it gets nothing until resume is called.
  */
 export type Newest = "waiting" | "live" | "behind";
 
 /**
  * Adds to a list what is new, in order, without gaps and without doubles.
- * Whenever the stream begins, it first loads what the list has missed.
+ * Whenever the stream begins, it first loads what the list has missed. While
+ * there is none, it looks once a minute, but not in a tab in the background.
  */
 export function useNewest<T>(options: Options<T>) {
-  const { on, timeline, data } = options;
+  const { on, streams, timeline, data } = options;
   const stream = useStream();
   const [state, setState] = useState<Newest>("waiting");
+  /** Whether it could not look for new ones the last time. */
+  const [fails, setFails] = useState(false);
   const latest = useRef(options);
   useEffect(() => {
     latest.current = options;
@@ -80,6 +89,9 @@ export function useNewest<T>(options: Options<T>) {
     let current: Newest = "waiting";
     let arrived: T[] = [];
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // The list has just been loaded.
+    let lookedAt = performance.now();
+    let isLooking = false;
 
     function become(now: Newest) {
       if (now === current) return;
@@ -103,19 +115,28 @@ export function useNewest<T>(options: Options<T>) {
       }
     }
 
+    /** Loads a part. Returns null if nothing more is to be done. */
+    async function loadPart(part: number, isOver: () => boolean) {
+      if (part <= maxParts) {
+        const ids = await latest.current.loadNewer();
+        lookedAt = performance.now();
+        if (isOver()) return null;
+        setFails(false);
+        if (ids !== "no room") return ids;
+      }
+      stop("behind");
+      return null;
+    }
+
     async function catchUp() {
       stop("waiting");
       const mine = run;
       const isOver = () => ended || mine !== run;
       await sleep(pace.settle * (1 + Math.random()));
       for (let part = 1; !isOver(); part++) {
-        if (part > maxParts) {
-          stop("behind");
-          return;
-        }
-        let ids: string[] | "all" | "no room";
+        let ids: string[] | "all" | null;
         try {
-          ids = await latest.current.loadNewer();
+          ids = await loadPart(part, isOver);
         } catch (error) {
           if (!(error instanceof ApiError)) throw error;
           if (error.code === "not_logged_in") return;
@@ -123,11 +144,7 @@ export function useNewest<T>(options: Options<T>) {
           await sleep(pace.retry * (1 + Math.random()));
           continue;
         }
-        if (isOver()) return;
-        if (ids === "no room") {
-          stop("behind");
-          return;
-        }
+        if (ids === null) return;
         const { idOf } = latest.current;
         const waiting = new Set(arrived.map(idOf));
         // What is loaded reaches what has arrived, or the end.
@@ -142,13 +159,57 @@ export function useNewest<T>(options: Options<T>) {
         }
       }
     }
+    /** Whether the stream tells of all that is new, or is about to. */
+    const isLive = () => streams && stream.isLive(timeline);
+
+    /** Asks for new ones if nobody tells of them and it is time. */
+    async function look() {
+      const now = performance.now();
+      if (
+        document.hidden ||
+        isLooking ||
+        isLive() ||
+        current === "behind" ||
+        now - lookedAt < pace.look
+      ) {
+        return;
+      }
+      lookedAt = now;
+      isLooking = true;
+      const mine = run;
+      // Once the stream is live, that catches up.
+      const isOver = () => ended || mine !== run;
+      try {
+        for (let part = 1; !isOver(); part++) {
+          const ids = await loadPart(part, isOver);
+          if (ids === null || ids === "all" || ids.length === 0) return;
+        }
+      } catch (error) {
+        if (!(error instanceof ApiError)) throw error;
+        // It looks again in a minute.
+        if (!isOver()) setFails(true);
+      } finally {
+        isLooking = false;
+      }
+    }
+    const looking = setInterval(() => void look(), pace.step);
+    const show = () => {
+      // The stream is most likely there in a moment, and catches up.
+      if (streams) lookedAt = performance.now() - pace.look + pace.patience;
+      else void look();
+    };
+    document.addEventListener("visibilitychange", show);
+
     const begin = () => void catchUp();
     start.current = () => {
-      if (stream.isLive(timeline)) begin();
+      if (isLive()) begin();
+      else become("waiting");
     };
 
     const unlisten = stream.listen((message) => {
+      if (!streams) return;
       if (message.type === "down") {
+        lookedAt = performance.now();
         stop("waiting");
       } else if (message.type === "live") {
         if (message.timeline === timeline) begin();
@@ -162,52 +223,24 @@ export function useNewest<T>(options: Options<T>) {
         else if (arrived.length > maxWaiting) arrived.shift();
       }
     });
-    const unfollow = timeline === null ? () => {} : stream.follow(timeline);
+    const unfollow =
+      streams && timeline !== null ? stream.follow(timeline) : () => {};
     start.current();
     return () => {
       ended = true;
       clearTimeout(timer);
+      clearInterval(looking);
+      document.removeEventListener("visibilitychange", show);
       setState("waiting");
+      setFails(false);
       start.current = () => {};
       unlisten();
       unfollow();
     };
-  }, [stream, on, timeline, data]);
+  }, [stream, on, streams, timeline, data]);
 
   const resume = useCallback(() => start.current(), []);
-  return { state: on ? state : "waiting", resume };
-}
-
-/**
- * Whether something has been so for longer than it should be. beforeChange is
- * called right before the answer changes.
- */
-export function useLasting(
-  is: boolean,
-  time: number,
-  beforeChange: () => void,
-): boolean {
-  const [lasts, setLasts] = useState(false);
-  const before = useRef(beforeChange);
-  useEffect(() => {
-    before.current = beforeChange;
-  });
-  useEffect(() => {
-    if (!is) return;
-    let done = false;
-    const timer = setTimeout(() => {
-      done = true;
-      before.current();
-      setLasts(true);
-    }, time);
-    return () => {
-      clearTimeout(timer);
-      if (!done) return;
-      before.current();
-      setLasts(false);
-    };
-  }, [is, time]);
-  return lasts;
+  return { state: on ? state : "waiting", fails, resume };
 }
 
 const sleep = (time: number) => new Promise((done) => setTimeout(done, time));

@@ -126,6 +126,21 @@ for (const streams of [true, false]) {
   });
 }
 
+test("without a stream, a page looks for new notes by itself", async ({
+  page,
+  misskeys: [server],
+}) => {
+  await page.clock.install();
+  const account = await start(page, server);
+  await addNotes(account, "old");
+  await page.goto(`${account.base}/home`);
+  await expect(texts(page)).toHaveText(["old"]);
+  await addNotes(account, "new");
+  await page.clock.runFor(61_000);
+  await expect(texts(page)).toHaveText(["new", "old"]);
+  await expect(page.getByText("Show newer notes")).toHaveCount(0);
+});
+
 test("far down in a timeline, and there again by a link", async ({
   page,
   misskeys: [server],

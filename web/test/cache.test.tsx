@@ -393,7 +393,9 @@ test("somebody else gets nothing of the first reader", async () => {
 
 test("without a proof of the session, mikao is asked first", async () => {
   await visitBoth();
+  answers[`${api}/timelines/local?since=l1`] = [json(pageOf([]))];
   await wait(limits.proof);
+  asked = [];
   const allowed = later({ ...connection, id: alice.id, state: "active" });
   answers[api] = [allowed.answer];
   answers[`${pages}/home`] = [json(timeline(["n6", "n5"], "n5"))];

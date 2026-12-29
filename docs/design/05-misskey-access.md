@@ -336,12 +336,15 @@ Misskey, if it is a matter of two seconds; otherwise the reader is told when to
 come back. An account can begin to follow 400 users a day. With more, it is told
 to come back after midnight, UTC.
 
-No page is told by the server what happens, so nothing appears by itself. While a
-page is open, the numbers of unread notifications are asked for once a minute, as
-for accounts without a stream. That takes two calls for each account, for all
-tabs together: `unread_count`, which counts up to 100, and
-`verify_credentials` for the follow requests. These are 10 of the 300 calls in 5
-minutes, and none of the 300 that name a place in a list.
+No page is told by the server what happens, so it asks. While a page is open, the
+numbers of unread notifications are asked for once a minute, as for accounts
+without a stream. That takes two calls for each account, for all tabs together:
+`unread_count`, which counts up to 100, and `verify_credentials` for the follow
+requests. A page that shows a timeline, the notes of a user or notifications also
+asks once a minute what is new, which takes one call, and another one if there are
+replies. Together these are at most 20 of the 300 calls in 5 minutes, and 15 of the
+300 in 15 minutes that name a place in a list. Each further tab on the screen adds
+half of that.
 
 ## What a look costs
 
@@ -364,6 +367,7 @@ minutes, and none of the 300 that name a place in a list.
 | the first page of notifications       | 1 for the list, and 1 to `i`; 2 more for the list and 1 to mark, if any are unread |
 | older notifications                   | 1                             |
 | an open page, for all tabs of an account together | 1 WebSocket, and 1 to `i` when it opens and every 5 minutes |
+| a list of notes or notifications on the screen that no stream tells of, such as on a profile | 1 in a minute |
 | each time the stream becomes live     | 1 for each tab that shows a timeline or notifications, and up to 2 more after a gap |
 | a new note that replies to another one, or passes on one that may be hidden | 1 |
 | other reactions to a note, or votes   | 1, at most once in 10 seconds for a note |
@@ -382,6 +386,7 @@ For an account on a Mastodon server:
 | the first page of notifications       | 4, and 1 if there are replies; 4 more to mark, if any are unread |
 | older notifications                   | 1, and 1 if there are replies |
 | an open page                          | 2 in a minute for each account |
+| a list of posts or notifications on the screen | 1 in a minute, and 1 if there are replies |
 | the requests to follow the account    | 1                             |
 | following, unfollowing                | 3; up to 2 more if it is refused |
 | withdrawing a request                 | 4                             |

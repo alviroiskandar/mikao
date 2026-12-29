@@ -500,13 +500,16 @@ there is no gap, and nothing shows twice.
 - A list of notes holds 200. If one would have to go that is on the screen
   or above, no more are added, as after too large a gap. So it is with more
   than 200 notifications.
+- Without a stream, as for Mastodon accounts or while it is down, the list asks
+  for new ones once a minute as long as its tab shows. So do the notes of a
+  profile, which no stream tells of.
 - Only where new notes do not come by themselves is there a button to ask for
-  them: on other parts than the newest, for accounts without a stream,
-  after a gap, and if the stream takes longer than five seconds.
-  Another one, which is always on the newest part, loads the page again.
+  them: on other parts than the newest, after a gap, and if looking for them has
+  failed. Another one, which is always on the newest part, loads the page again.
 - A late note from another server takes its place among the others.
 - Only the newest part of a timeline and of notifications gets new ones.
-- Threads and profiles get changes of their notes but no new ones.
+- Threads get changes of their notes, but new replies only when one goes there
+  again or asks for them.
 - The reader's own reactions and votes show at once. For two seconds after
   one, what the stream says of the note is ignored, as it may be older.
 

@@ -5,7 +5,6 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { noteWith } from "../samples/notes";
 import { App } from "../src/App";
-import { pace } from "../src/live/useNewest";
 import type { NotePage, Page, View } from "../src/pagedata.gen";
 import { accounts, connection, reader } from "./pages";
 
@@ -29,8 +28,8 @@ const pageOf = (
   next,
   newer,
 });
-const timeline = (notes: NotePage) =>
-  viewOf({ name: "timeline", data: { name: "home", notes, first: true } });
+const timeline = (notes: NotePage, first = true) =>
+  viewOf({ name: "timeline", data: { name: "home", notes, first } });
 const thread = (id: string) =>
   viewOf({
     name: "note",
@@ -67,12 +66,9 @@ const json =
 async function open(view: View) {
   root = createRoot(document.body.firstElementChild as Element);
   await act(async () => root.render(<App view={view} leave={leave} />));
-  // There is no stream in these tests, so that one may ask after a while.
-  await act(() => new Promise((done) => setTimeout(done, 5)));
 }
 
 beforeEach(() => {
-  pace.patience = 0;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("fetch", async (url: string) => asked(url));
   vi.stubGlobal("scrollTo", vi.fn());
@@ -137,7 +133,7 @@ async function visitNote(id: string) {
 }
 
 test("notes are added in both directions, and links work without it", async () => {
-  await open(timeline(pageOf(["n5", "n4"], "n4")));
+  await open(timeline(pageOf(["n5", "n4"], "n4"), false));
   answers[`${api}/timelines/home?until=n4`] = json(pageOf(["n3"], "n3"));
   answers[`${api}/timelines/home?since=n5`] = json(pageOf(["n7", "n6"]));
   const older = await click("Show older notes");

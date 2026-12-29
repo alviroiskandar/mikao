@@ -99,6 +99,10 @@ beforeEach(() => {
   vi.stubGlobal("scrollBy", vi.fn());
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     checkConnection(url, init);
+    // The page looks for new ones once a minute, which most tests are not about.
+    if (url.includes("?since=") && !(url in answers)) {
+      return Response.json(pageOf([]));
+    }
     asked.push(init?.body ? `${url} ${init.body}` : url);
     const answer = answers[url];
     if (answer === undefined) throw new Error(`unexpected: ${url}`);
@@ -218,6 +222,20 @@ test("a tab in the background waits until the reader comes", async () => {
   await show(true);
   await wait(seenAfter);
   expect(asked).toEqual([seen("m1")]);
+});
+
+test("without a stream, new ones are looked for, and have to be seen", async () => {
+  onScreen = false;
+  await open(view(pageOf(["m1"], { unread: 0 })));
+  const since = `${api}/notifications?since=m1`;
+  answers[since] = json(pageOf(["m2"]));
+  await wait(60_000);
+  expect(shown()).toEqual(["m2", "m1"]);
+  await wait(30_000);
+  expect(asked).toEqual([since]);
+  await act(async () => scroll(true));
+  await wait(seenAfter);
+  expect(asked).toEqual([since, seen("m2")]);
 });
 
 test("scrolled away from the newest, nothing is marked", async () => {

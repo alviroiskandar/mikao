@@ -20,7 +20,7 @@ import { useKept } from "../kept";
 import { Link, useNavigate } from "../Link";
 import { NewAbove, useAbove } from "../live/NewAbove";
 import { LookLink, PageHead } from "../live/PageHead";
-import { pace, useLasting, useNewest } from "../live/useNewest";
+import { pace, useNewest } from "../live/useNewest";
 import { useLoaded } from "../loaded";
 import type { Note, NotePage, TimelineName } from "../pagedata.gen";
 import { isAtTop, isInUse, isNeeded, useScroller } from "../position";
@@ -118,12 +118,10 @@ export function PagedNotes({
 
   const top = useRef<HTMLDivElement>(null);
   const { above, addAbove } = useAbove(top);
-  /** Whether new notes are added without anybody asking. */
-  const addsThem =
-    timeline !== undefined && first && current?.can.live === true;
   const newest = useNewest<Note>({
     // What came meanwhile is about to be there.
-    on: addsThem && !loaded.isAsking,
+    on: first && current !== null && !loaded.isAsking,
+    streams: timeline !== undefined && current?.can.live === true,
     timeline: timeline ?? null,
     data: page,
     pick: (message) =>
@@ -234,13 +232,8 @@ export function PagedNotes({
 
   const { newer, older } = list;
   // Nobody has to ask for what comes by itself, unless it does not come.
-  const isStuck = useLasting(
-    newest.state === "waiting",
-    pace.patience,
-    // At the very top, the button would come to stand above the screen.
-    () => (scroller.current?.scrollTop ?? scrollY) > 0 && holdStill(),
-  );
-  const mayAsk = !addsThem || isStuck || newest.state === "behind" || list.cut;
+  const mayAsk =
+    !first || newest.fails || newest.state === "behind" || list.cut;
   return (
     <>
       <PageHead heading={heading} live={newest.state === "live"} what="notes">

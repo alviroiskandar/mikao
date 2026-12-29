@@ -96,6 +96,7 @@ export function Notifications({ data }: { data: Data }) {
   }
   const live = useNewest<Notification>({
     on: data.first && cameBackTo !== data,
+    streams: current?.can.live === true,
     timeline: null,
     data,
     pick: ({ notification }) => notification,
