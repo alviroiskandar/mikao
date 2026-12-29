@@ -1017,6 +1017,10 @@ Use "mikao note [command] --help" for more information about a command.
 Delete a note that the account has written. With the id of a renote, this takes
 it back. It asks first; without a terminal it needs --yes.
 
+The id can also be that of a copy which the server of the account has of a note
+by another account of the same user. The original is deleted then, as the account
+that has written it, which the output names.
+
 Depending on the server, replies to the note and quotes of it are deleted with
 it, also those by others.
 

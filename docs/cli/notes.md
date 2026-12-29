@@ -317,12 +317,16 @@ Reacted as alice@misskey.example:
 
 ```console
 $ mikao note delete avbnrl65hskc000x --account alice@misskey.example
-Depending on the server, replies and quotes by others may be deleted with it. Delete the note avbnrl65hskc000x of alice@misskey.example for good? [y/N] y
+Depending on the server, replies and quotes by others may be deleted with it. Delete the note avbnrl65hskc000x ("Hello from the command line") of alice@misskey.example for good? [y/N] y
 Deleted as alice@misskey.example: avbnrl65hskc000x
 ```
 
 With the ID of your renote, and not that of the original, this takes
 back the renote.
+
+If another account of the same user has written the note, and the one you
+name only sees a copy, the original is deleted by the account that has
+written it. The question and the output name that account.
 
 ## Scheduling
 

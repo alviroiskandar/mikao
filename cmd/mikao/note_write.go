@@ -384,6 +384,9 @@ func noteDeleteCommand(account *accountFlags) *cobra.Command {
 		Short: "Delete a note of the account, or take back a renote",
 		Long: "Delete a note that the account has written. With the id of a renote, this takes\n" +
 			"it back. It asks first; without a terminal it needs --yes.\n\n" +
+			"The id can also be that of a copy which the server of the account has of a note\n" +
+			"by another account of the same user. The original is deleted then, as the account\n" +
+			"that has written it, which the output names.\n\n" +
 			"Depending on the server, replies to the note and quotes of it are deleted with\n" +
 			"it, also those by others.",
 		Args: cobra.ExactArgs(1),
@@ -392,16 +395,30 @@ func noteDeleteCommand(account *accountFlags) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if _, asks := terminal(cmd.InOrStdin()); !yes && !asks {
+				return confirmUnless(yes, cmd, "to delete the note", "")
+			}
+			original, err := s.FindOriginal(cmd.Context(), s.actor, c.ID, args[0])
+			if err != nil {
+				return aboutAccount(c, err)
+			}
+			c = original.Connection
+			about := original.ID
+			if original.Note != nil {
+				if text := excerpt(api.NewNote(*original.Note)); text != "" {
+					about += fmt.Sprintf(" (%q)", text)
+				}
+			}
 			err = confirmUnless(yes, cmd, "to delete the note",
 				fmt.Sprintf(c.Abilities().Words.Say("Depending on the server, replies and quotes by others may be deleted with it. "+
-					"Delete the note %s of %s for good?"), args[0], c.Address()))
+					"Delete the note %s of %s for good?"), about, c.Address()))
 			if err != nil {
 				return err
 			}
-			if err := s.DeleteNote(cmd.Context(), s.actor, c.ID, args[0]); err != nil {
+			if err := s.DeleteNote(cmd.Context(), s.actor, c.ID, original.ID); err != nil {
 				return aboutAccount(c, err)
 			}
-			return present(cmd, api.DeletedNote{Account: c.Address(), ID: args[0]}, [][]string{{"Deleted as " + c.Address() + ": " + args[0]}})
+			return present(cmd, api.DeletedNote{Account: c.Address(), ID: original.ID}, [][]string{{"Deleted as " + c.Address() + ": " + original.ID}})
 		}),
 	}
 	addYesFlag(cmd, &yes)

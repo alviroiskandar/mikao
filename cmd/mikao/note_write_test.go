@@ -215,3 +215,21 @@ func TestNoteForOthersThanChosen(t *testing.T) {
 		t.Errorf("got %q and %q", warning, errOut)
 	}
 }
+
+// The page of one account has the copy of what another one has written.
+func TestNoteDeleteFindsTheOriginal(t *testing.T) {
+	c := newAccountCLI(t)
+	ali, _ := c.connect("alice", c.server, "ali")
+	cat, _ := c.connect("alice", c.other, "cat")
+	original := c.other.AddNotes(misskeytest.FakeNote{By: "cat", Text: "the original"})[0]
+	copied := c.server.AddNotes(misskeytest.FakeNote{By: "cat", Host: "short.example", Text: "a copy",
+		More: map[string]any{"uri": c.other.URL + "/notes/" + original}})[0]
+	out, _ := c.run(exitOK, "", "note", "delete", copied, "--account", ali.Account, "--yes", "--json")
+	if got := decode[api.DeletedNote](t, out); got.Account != cat.Account || got.ID != original {
+		t.Errorf("got %+v", got)
+	}
+	c.run(exitNotFound, "", "note", "show", original, "--account", cat.Account)
+	c.run(exitOK, "", "note", "show", copied, "--account", ali.Account)
+	theirs := c.server.AddNotes(misskeytest.FakeNote{By: "eve", Host: "x.example", Text: "hers"})[0]
+	c.run(exitRefused, "", "note", "delete", theirs, "--account", ali.Account, "--yes")
+}

@@ -198,7 +198,7 @@ func TestDeletingANoteWarns(t *testing.T) {
 	connection, _ := c.connect("alice", c.server, "ali")
 	id := c.server.AddNotes(misskeytest.FakeNote{By: "ali", Text: "mine"})[0]
 	u := startOnTerminal(t, "note", "delete", id, "--account", connection.Account)
-	u.waitFor("replies and quotes by others may be deleted with it. Delete the note "+id+" of "+connection.Account+" for good? [y/N] ", true)
+	u.waitFor("replies and quotes by others may be deleted with it. Delete the note "+id+" (\"mine\") of "+connection.Account+" for good? [y/N] ", true)
 	u.enter("n\n")
 	u.wait(exitRefused)
 	c.run(exitOK, "", "note", "show", id, "--account", connection.Account)
