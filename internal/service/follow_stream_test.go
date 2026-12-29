@@ -88,6 +88,22 @@ func (f *streaming) isLive() {
 	time.Sleep(50 * time.Millisecond) // It asks for what came before.
 }
 
+// hasBegun waits until a list is followed from what it has now. It is looked at
+// first, and again once the stream is live.
+func (f *streaming) hasBegun(endpoint string) {
+	f.t.Helper()
+	looked := 0
+	soon(f.t, "it has looked twice", func() bool {
+		for _, call := range f.server.Calls() {
+			if call == endpoint {
+				looked++
+			}
+		}
+		return looked >= 2
+	})
+	time.Sleep(50 * time.Millisecond) // for the answer
+}
+
 func (f *streaming) post(n int) []string {
 	notes := make([]misskeytest.FakeNote, n)
 	for i := range notes {
@@ -103,7 +119,7 @@ func TestFollowTimeline(t *testing.T) {
 	f.post(5)
 	before := f.countAudit()
 	following := f.follow(c, commandLine, "")
-	f.isLive()
+	f.hasBegun("notes/timeline")
 	following.want("what was there before")
 	following.want("new ones", f.post(3)...)
 
@@ -151,7 +167,7 @@ func TestFollowEmptyTimeline(t *testing.T) {
 	f := newStreaming(t, patient)
 	c, _ := f.connect(f.alice, f.server, "ali")
 	following := f.follow(c, f.as, "")
-	f.isLive()
+	f.hasBegun("notes/timeline")
 	following.want("the first", f.post(1)...)
 }
 
@@ -161,7 +177,7 @@ func TestFollowAfterLongGap(t *testing.T) {
 	c, _ := f.connect(f.alice, f.server, "ali")
 	f.post(1)
 	following := f.follow(c, f.as, "")
-	f.isLive()
+	f.hasBegun("notes/timeline")
 	f.server.SetStreaming(false)
 	f.server.EndStreams(0)
 	soon(t, "it is down", func() bool { open, _ := f.server.Streams(); return open == 0 })
@@ -181,7 +197,7 @@ func TestFollowWhileServerFails(t *testing.T) {
 	c, _ := f.connect(f.alice, f.server, "ali")
 	f.post(1)
 	following := f.follow(c, f.as, "")
-	f.isLive()
+	f.hasBegun("notes/timeline")
 	f.server.Fail("notes/timeline", misskeytest.FakeFailure{Status: 500})
 	f.server.SetStreaming(false)
 	f.server.EndStreams(0)
@@ -200,7 +216,7 @@ func TestFollowEndsWithAccess(t *testing.T) {
 	c, _ := f.connect(f.alice, f.server, "ali")
 	f.post(1)
 	following := f.follow(c, commandLine, "")
-	f.isLive()
+	f.hasBegun("notes/timeline")
 	// It goes on with another key.
 	_, err := f.ReplaceKey(t.Context(), f.as, c.ID, config.NewSecret(f.server.AddKey("ali")))
 	must(t, err)
@@ -240,17 +256,8 @@ func TestFollowNotifications(t *testing.T) {
 			return nil
 		})
 	})
-	// It looks at first and once it is live. What it finds there is grouped.
-	looked := 0
-	soon(t, "it has looked twice", func() bool {
-		for _, call := range f.server.Calls() {
-			if call == "i/notifications" {
-				looked++
-			}
-		}
-		return looked >= 2
-	})
-	time.Sleep(50 * time.Millisecond)
+	// What it finds by looking is grouped.
+	f.hasBegun("i/notifications")
 	f.server.Notify(reaction, reaction)
 	following.want("one by one", "m00002 of 1", "m00003 of 1")
 	f.server.SetStreaming(false)
