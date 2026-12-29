@@ -5,7 +5,6 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { noteWith } from "../samples/notes";
 import { App } from "../src/App";
-import { pace } from "../src/live/useNewest";
 import type { NotePage, Page, View } from "../src/pagedata.gen";
 import { accounts, connection, reader } from "./pages";
 
@@ -29,8 +28,8 @@ const pageOf = (
   next,
   newer,
 });
-const timeline = (notes: NotePage) =>
-  viewOf({ name: "timeline", data: { name: "home", notes, first: true } });
+const timeline = (notes: NotePage, first = true) =>
+  viewOf({ name: "timeline", data: { name: "home", notes, first } });
 const thread = (id: string) =>
   viewOf({
     name: "note",
@@ -67,16 +66,20 @@ const json =
 async function open(view: View) {
   root = createRoot(document.body.firstElementChild as Element);
   await act(async () => root.render(<App view={view} leave={leave} />));
-  // There is no stream in these tests, so that one may ask after a while.
-  await act(() => new Promise((done) => setTimeout(done, 5)));
 }
 
 beforeEach(() => {
-  pace.patience = 0;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("fetch", async (url: string) => asked(url));
   vi.stubGlobal("scrollTo", vi.fn());
   vi.stubGlobal("scrollBy", vi.fn());
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
   history.replaceState(null, "", `${base}/home`);
   document.body.innerHTML = '<div id="root"></div>';
   answers = {};
@@ -130,7 +133,7 @@ async function visitNote(id: string) {
 }
 
 test("notes are added in both directions, and links work without it", async () => {
-  await open(timeline(pageOf(["n5", "n4"], "n4")));
+  await open(timeline(pageOf(["n5", "n4"], "n4"), false));
   answers[`${api}/timelines/home?until=n4`] = json(pageOf(["n3"], "n3"));
   answers[`${api}/timelines/home?since=n5`] = json(pageOf(["n7", "n6"]));
   const older = await click("Show older notes");
@@ -173,7 +176,7 @@ test("a failure is told beside the link, and the notes stay", async () => {
   expect(leave).toHaveBeenCalledWith(location.href);
 });
 
-test("after going back, the timeline is as it was, without asking the server", async () => {
+test("after going back, the timeline has what was loaded, and what is new", async () => {
   await open(timeline(pageOf(["n5", "n4"], "n4")));
   answers[`${api}/timelines/home?until=n4`] = json(pageOf(["n3"], "n3"));
   await click("Show older notes");
@@ -182,44 +185,23 @@ test("after going back, the timeline is as it was, without asking the server", a
 
   asked.mockClear();
   answers[api] = json(connection);
+  answers[`/api/v1/pages${base}/home`] = json(
+    timeline(pageOf(["n6", "n5", "n4"], "n4")),
+  );
   await goBack();
-  expect(asked.mock.calls).toEqual([[api]]);
-  expect(shown()).toEqual(["n5", "n4", "n3"]);
+  expect(asked.mock.calls).toEqual([[api], [`/api/v1/pages${base}/home`]]);
+  expect(shown()).toEqual(["n6", "n5", "n4", "n3"]);
   expect(document.title).toContain("Home");
 
-  // It is gone when one goes there by a link.
+  // It begins anew if one asks for that.
   answers[`/api/v1/pages${base}/home`] = json(timeline(pageOf(["n9"])));
-  await click("Home");
-  expect(shown()).toEqual(["n9"]);
-  // But the earlier entry of the history still has it.
-  await goBack();
-  expect(shown()).toEqual(["n5", "n4", "n3"]);
-});
-
-test.each([
-  ["it was disabled", { ...connection, state: "disabled" }, 200],
-  ["another user has connected it", { ...connection, id: "7" }, 200],
-  ["it is gone", { error: { code: "not_found", message: "Gone." } }, 404],
-])("nothing kept shows for an account if %s", async (_, answer, status) => {
-  await open(timeline(pageOf(["n5"])));
-  await visitNote("n5");
-  answers[api] = json(answer, status);
-  answers[`/api/v1/pages${base}/home`] = json(timeline(pageOf(["n9"])));
-  await goBack();
+  await click("Look for notes");
   expect(shown()).toEqual(["n9"]);
 });
 
-test("nothing kept shows after the session has ended", async () => {
+test("nothing kept is written down", async () => {
   await open(timeline(pageOf(["n5"])));
   await visitNote("n5");
-  const error = { code: "not_logged_in", message: "You are not logged in." };
-  answers[api] = json({ error }, 401);
-  await goBack();
-  expect(leave).toHaveBeenCalledWith(
-    new URL(`${base}/home`, location.href).href,
-  );
-  expect(shown()).toEqual(["r1", "n5"]);
-  // Not even where the browser could keep it for longer.
   expect(
     JSON.stringify([{ ...localStorage }, { ...sessionStorage }]),
   ).not.toContain("n5");

@@ -6,11 +6,13 @@ export interface View {
   page: Page;
   account: Account | null;
   accounts: Array<Account>;
+  advanced?: boolean;
 }
 
 export type Page =
   | { name: "front"; data: Front }
   | { name: "start"; data: Start }
+  | { name: "columns"; data: Columns }
   | { name: "login"; data: Login }
   | { name: "account-settings"; data: AccountSettings }
   | { name: "system-settings"; data: SystemSettings }
@@ -39,6 +41,31 @@ export type Front = Record<string, never>;
 
 export interface Start {
   open: boolean;
+}
+
+export type ColumnKind = "home" | "local" | "social" | "global" | "notifications" | "scheduled" | "user";
+
+export interface Column {
+  id: string;
+  connection: string;
+  kind: ColumnKind;
+  user: string;
+  share: number;
+}
+
+export interface ColumnPlace {
+  width: number;
+  columns: Array<Column>;
+}
+
+export interface ColumnLayout {
+  version: number;
+  places: Array<ColumnPlace>;
+  quiet: Array<string>;
+}
+
+export interface Columns {
+  layout: ColumnLayout;
 }
 
 export interface Login {

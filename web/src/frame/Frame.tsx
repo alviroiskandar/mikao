@@ -1,8 +1,10 @@
 import {
+  Columns2,
   Layers,
   LogIn,
   LogOut,
   Plug,
+  Plus,
   Settings,
   Shield,
   Sun,
@@ -17,11 +19,13 @@ import type { Reader, View } from "../pagedata.gen";
 import { forgetUnsent } from "../unsent";
 import { AccountNavigation } from "./AccountNavigation";
 import { AccountSwitcher } from "./AccountSwitcher";
+import { ModePicker } from "./ModePicker";
 import { Popover } from "./Popover";
 import { ThemePicker } from "./ThemePicker";
 import {
   AdministrationNavigation,
   isAdministration,
+  startPath,
   UserNavigation,
 } from "./UserNavigation";
 import "./frame.css";
@@ -40,7 +44,7 @@ interface Props {
  * small and wide screens, since the server does not know which one it is.
  */
 export function Frame({ view, theme, children }: Props) {
-  const { user, account, accounts, page } = view;
+  const { user, account, accounts, page, advanced = false } = view;
   if (user === null) {
     return (
       <div className="frame outside">
@@ -67,16 +71,29 @@ export function Frame({ view, theme, children }: Props) {
     );
   }
   const administers = isAdministration(page);
+  const hasColumns = page.name === "columns";
   const hue = account === null ? "" : hueOf(account, accounts);
   return (
-    <div className={`frame inside ${hue} ${administers ? "wide" : ""}`}>
+    <div
+      className={`frame inside ${hue} ${administers ? "wide" : ""} ${hasColumns ? "advanced" : ""}`}
+    >
       <header className="bar">
         {accounts.length === 0 && <Brand />}
         <AccountSwitcher isAdministration={administers} />
         {administers ? (
           <AdministrationNavigation page={page} reader={user} />
+        ) : hasColumns ? (
+          <button
+            type="button"
+            className="plain open-add"
+            popoverTarget="add-column"
+            aria-label="Add a column"
+            title="Add a column"
+          >
+            <Plus />
+          </button>
         ) : account === null ? (
-          <UserNavigation page={page} />
+          <UserNavigation page={page} advanced={advanced} />
         ) : (
           account.state === "active" && <AccountNavigation page={page} />
         )}
@@ -89,7 +106,7 @@ export function Frame({ view, theme, children }: Props) {
           <Settings />
           <span className="label">{user.name}</span>
         </button>
-        <Menu user={user} theme={theme} />
+        <Menu user={user} theme={theme} advanced={advanced} />
       </header>
       {children}
     </div>
@@ -105,12 +122,24 @@ function Brand() {
   );
 }
 
-function Menu({ user, theme }: { user: Reader; theme: View["theme"] }) {
+interface MenuProps {
+  user: Reader;
+  theme: View["theme"];
+  advanced: boolean;
+}
+
+function Menu({ user, theme, advanced }: MenuProps) {
   const { leave } = useNavigate();
   const [section] = user.administration;
   return (
     <Popover id="menu" className="sheet menu" aria-label="mikao">
-      <Link className="menu-item" href="/">
+      {advanced && (
+        <Link className="menu-item" href="/columns">
+          <Columns2 />
+          Your columns
+        </Link>
+      )}
+      <Link className="menu-item" href={startPath(advanced)}>
         <Layers />
         Your accounts
       </Link>
@@ -128,6 +157,7 @@ function Menu({ user, theme }: { user: Reader; theme: View["theme"] }) {
           Administration
         </Link>
       )}
+      <ModePicker advanced={advanced} />
       <ThemePicker initial={theme} />
       <ActionButton
         className="menu-item"

@@ -320,6 +320,42 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
   {
     front: [{}],
     start: [{ open: true }, { open: false }],
+    columns: [
+      { layout: { version: 0, places: [], quiet: [] } },
+      {
+        layout: {
+          version: 3,
+          places: [
+            {
+              width: 340,
+              columns: [
+                { id: "a", connection: "1", kind: "home", user: "", share: 6 },
+                {
+                  id: "b",
+                  connection: "2",
+                  kind: "notifications",
+                  user: "",
+                  share: 6,
+                },
+              ],
+            },
+            {
+              width: 500,
+              columns: [
+                {
+                  id: "c",
+                  connection: "1",
+                  kind: "user",
+                  user: "bob@other.example",
+                  share: 12,
+                },
+              ],
+            },
+          ],
+          quiet: ["2"],
+        },
+      },
+    ],
     login: [{ next: "/" }],
     "account-settings": [
       {

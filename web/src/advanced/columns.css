@@ -1,0 +1,630 @@
+/* Advanced mode: columns side by side, each with a page of one account. The
+   document does not scroll here, but every column does by itself.
+
+   - Up to 699 pixels, one column at a time fills the screen. One swipes, or
+     uses the strip at the bottom. Stacks are taken apart.
+   - From there on, places stand side by side in their widths, and the columns
+     of a place share its height.
+
+   What a page looks like in a column cannot go by the width of the window. So
+   the rules for that ask how wide the column is. */
+.frame.advanced {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+}
+
+.frame.advanced > main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+.columns {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+}
+
+.place {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.column {
+  flex-basis: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 120px;
+  container: column / inline-size;
+}
+
+.column-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 2px;
+  background: var(--solid);
+  color: #fff;
+}
+
+.column-head .account {
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px;
+  line-height: 1.25;
+}
+
+.column-head .address {
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.column-head .account small {
+  display: block;
+  overflow: hidden;
+  color: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.column-head .plain {
+  flex: none;
+  width: 36px;
+  min-width: 36px;
+  color: inherit;
+}
+
+.column-head .plain:hover {
+  background: rgb(255 255 255 / 16%);
+}
+
+.column-head .plain:focus-visible {
+  outline-color: currentColor;
+  outline-offset: -3px;
+}
+
+/* A finger on it moves the column and not the page. */
+.column-head .handle {
+  width: 28px;
+  min-width: 28px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.column-head .unread {
+  background: #fff;
+  color: #1d1c21;
+}
+
+.column-room,
+.column-host {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.column-scroller {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+  padding: 0.6rem 12px 3rem;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+  /* What changes in one column costs the others no layout. */
+  contain: content;
+}
+
+.column-scroller:focus-visible {
+  outline-offset: -3px;
+}
+
+.column-content[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+/* The head has said so already. */
+.column-page:is(
+    .of-timeline,
+    .of-notifications,
+    .of-note,
+    .of-compose,
+    .of-scheduled
+  )
+  h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* A column is for one timeline; others have columns of their own. */
+.column-page.of-timeline > .tabs {
+  display: none;
+}
+
+.column-page .page-head {
+  min-height: 32px;
+  margin: 0;
+}
+
+/* It has a button of its own to look again. */
+.column-content.is-still .page-head {
+  display: none;
+}
+
+.column-still {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding-bottom: 0.4rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.column-page .new-above {
+  position: sticky;
+  top: 4px;
+  left: auto;
+  display: flex;
+  width: max-content;
+  max-width: 100%;
+  margin-inline: auto;
+  translate: none;
+}
+
+/* It is no wider than a small screen. */
+.column-page .narrow-only {
+  display: flex;
+}
+
+@container column (max-width: 420px) {
+  .column-page .notes .note {
+    --picture: 36px;
+  }
+}
+
+.divider {
+  flex: none;
+  position: relative;
+  background: var(--border);
+  touch-action: none;
+}
+
+.divider.of-width {
+  width: 7px;
+  cursor: col-resize;
+}
+
+.divider.of-height {
+  height: 7px;
+  cursor: row-resize;
+}
+
+/* More than one sees can be taken hold of. */
+.divider::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0 -6px;
+}
+
+.divider.of-height::before {
+  inset: -6px 0;
+}
+
+.divider::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 18px) 2px auto;
+  height: 36px;
+  border-radius: 2px;
+  background: var(--control);
+}
+
+.divider.of-height::after {
+  inset: 2px auto auto calc(50% - 18px);
+  width: 36px;
+  height: 3px;
+}
+
+.divider:is(:hover, :focus-visible) {
+  background: var(--control);
+}
+
+.divider:is(:hover, :focus-visible)::after {
+  background: var(--background);
+}
+
+.columns-end {
+  flex: 1 0 200px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space);
+  padding: var(--space);
+  text-align: center;
+}
+
+.columns-problem {
+  flex: none;
+  margin: 0;
+  border-radius: 0;
+}
+
+/* Where a column goes that is being moved. */
+.column.is-moving {
+  opacity: 0.5;
+}
+
+.column:is(.is-left, .is-right, .is-above, .is-below)::after {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  background: var(--accent);
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.column.is-left::after {
+  right: 75%;
+}
+
+.column.is-right::after {
+  left: 75%;
+}
+
+.column.is-above::after {
+  bottom: 50%;
+}
+
+.column.is-below::after {
+  top: 50%;
+}
+
+.column-menu .menu-item small {
+  display: block;
+  color: var(--muted);
+}
+
+.column-menu .switch > span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.column-width {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  padding: 0.4rem 0.8rem;
+  white-space: nowrap;
+}
+
+.column-width legend {
+  margin-bottom: 0.3rem;
+  font-size: 0.925rem;
+}
+
+.column-strip {
+  display: none;
+}
+
+@media (max-width: 699px) {
+  .columns {
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .place {
+    display: contents;
+  }
+
+  .column,
+  .columns-end {
+    flex: none;
+    width: 100vw;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+
+  .divider,
+  .column-head .handle,
+  .column-menu .wide-only {
+    display: none;
+  }
+
+  .column-head .plain {
+    width: 44px;
+  }
+
+  .column-strip {
+    flex: none;
+    display: flex;
+    height: 60px;
+    overflow-x: auto;
+    border-top: 1px solid var(--border);
+    scrollbar-width: none;
+  }
+
+  .column-strip button {
+    flex: 1 0 64px;
+    position: relative;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    max-width: 110px;
+    height: 100%;
+    margin-inline: auto;
+    padding: 4px 2px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--muted);
+    font-size: 0.6875rem;
+  }
+
+  .column-strip .account-avatar {
+    width: 26px;
+    height: 26px;
+    box-shadow: 0 0 0 2px var(--solid);
+  }
+
+  .column-strip .label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .column-strip [aria-current] {
+    background: var(--tint-strong);
+    color: var(--accent);
+  }
+
+  .column-strip .unread {
+    position: absolute;
+    top: 2px;
+    left: calc(50% + 6px);
+  }
+}
+
+@media (min-width: 700px) {
+  .sheet.column-menu {
+    width: 320px;
+  }
+}
+
+/* The accounts and what is left of the bar stand at the left side. */
+@media (min-width: 1080px) {
+  .frame.advanced {
+    grid-template-rows: 100dvh;
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+
+  .frame.advanced > .bar {
+    --left: 0px;
+    grid-column: 1;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    padding: 0 0 10px;
+    gap: 6px;
+    background: var(--tint);
+  }
+
+  .frame.advanced > .bar > .who {
+    display: none;
+  }
+
+  .frame.advanced > .bar > .accounts:not(:popover-open) {
+    flex: 1;
+    align-self: center;
+    margin: 0;
+    background: none;
+  }
+
+  .frame.advanced > .bar > :is(.open-menu, .open-add) {
+    align-self: center;
+    width: 48px;
+    margin: 0;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .frame.advanced > .bar > .open-menu .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .frame.advanced > main {
+    grid-column: 2;
+    height: 100dvh;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .frame.advanced .sheet.menu,
+  #add-column {
+    inset: auto auto 14px 84px;
+  }
+}
+
+/* Classes, as documents may have no styles of their own. layout.ts has the
+   limits. */
+@media (min-width: 700px) {
+  .w-280 {
+    width: 280px;
+  }
+
+  .w-300 {
+    width: 300px;
+  }
+
+  .w-320 {
+    width: 320px;
+  }
+
+  .w-340 {
+    width: 340px;
+  }
+
+  .w-360 {
+    width: 360px;
+  }
+
+  .w-380 {
+    width: 380px;
+  }
+
+  .w-400 {
+    width: 400px;
+  }
+
+  .w-420 {
+    width: 420px;
+  }
+
+  .w-440 {
+    width: 440px;
+  }
+
+  .w-460 {
+    width: 460px;
+  }
+
+  .w-480 {
+    width: 480px;
+  }
+
+  .w-500 {
+    width: 500px;
+  }
+
+  .w-520 {
+    width: 520px;
+  }
+
+  .w-540 {
+    width: 540px;
+  }
+
+  .w-560 {
+    width: 560px;
+  }
+
+  .w-580 {
+    width: 580px;
+  }
+
+  .w-600 {
+    width: 600px;
+  }
+
+  .w-620 {
+    width: 620px;
+  }
+
+  .w-640 {
+    width: 640px;
+  }
+
+  .w-660 {
+    width: 660px;
+  }
+
+  .w-680 {
+    width: 680px;
+  }
+
+  .w-700 {
+    width: 700px;
+  }
+
+  .w-720 {
+    width: 720px;
+  }
+
+  .w-740 {
+    width: 740px;
+  }
+
+  .w-760 {
+    width: 760px;
+  }
+
+  .w-780 {
+    width: 780px;
+  }
+
+  .w-800 {
+    width: 800px;
+  }
+}
+
+.share-1 {
+  flex-grow: 1;
+}
+
+.share-2 {
+  flex-grow: 2;
+}
+
+.share-3 {
+  flex-grow: 3;
+}
+
+.share-4 {
+  flex-grow: 4;
+}
+
+.share-5 {
+  flex-grow: 5;
+}
+
+.share-6 {
+  flex-grow: 6;
+}
+
+.share-7 {
+  flex-grow: 7;
+}
+
+.share-8 {
+  flex-grow: 8;
+}
+
+.share-9 {
+  flex-grow: 9;
+}
+
+.share-10 {
+  flex-grow: 10;
+}
+
+.share-11 {
+  flex-grow: 11;
+}
+
+.share-12 {
+  flex-grow: 12;
+}

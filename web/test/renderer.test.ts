@@ -32,7 +32,7 @@ test.each(pages)("renders $name", async (page) => {
   );
   expect(response.status).toBe(200);
   const { html, head } = (await response.json()) as Rendered;
-  expect(html).toContain("<h1>");
+  expect(html).toMatch(/<h1[ >]/);
   expect(/<input[^>]*value="dark"[^>]*>/.exec(html)?.[0]).toContain(
     'checked=""',
   );

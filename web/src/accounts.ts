@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 
+import { tell } from "./happened";
 import type { Account, ConnectionState, Party, View } from "./pagedata.gen";
 
 /** The accounts of the reader. */
@@ -67,6 +68,32 @@ const isStillReader = () =>
   (reader !== null && localStorage.getItem(readerKey) === reader);
 
 /**
+ * Whether the browser still names the reader of this document. It does not
+ * after a logout in any tab, once somebody else has logged in, or if it keeps
+ * nothing at all.
+ */
+export function isReader(): boolean {
+  try {
+    return (
+      typeof reader === "string" && localStorage.getItem(readerKey) === reader
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Tells when another tab has changed that. Returns the end of it. */
+export function watchReader(): () => void {
+  const look = ({ key }: StorageEvent) => {
+    if ((key === null || key === readerKey) && !isReader()) {
+      tell({ what: "forgotten" });
+    }
+  };
+  addEventListener("storage", look);
+  return () => removeEventListener("storage", look);
+}
+
+/**
  * Must be told of every view. If nobody is logged in any more, or somebody
  * else, it removes all that was kept for accounts: others may use the
  * browser. It does not matter where the session has ended.
@@ -96,6 +123,7 @@ export function forgetAccounts() {
   } catch {
     // Then there is nothing.
   }
+  tell({ what: "forgotten" });
 }
 
 /** Whether something is kept for any account, which a logout would lose. */

@@ -11,7 +11,7 @@ import {
   UserRoundPlus,
   UsersRound,
 } from "lucide-react";
-import { useContext, useId, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 
 import { accountPath, hueOf, useAccounts } from "../accounts";
 import { Name } from "../frame/AccountSwitcher";
@@ -46,7 +46,13 @@ export function useProfile(loaded: Profile) {
   // It begins again if the page was loaded again.
   const [kept, setKept] = useKept("profile", { loaded, now: loaded });
   const profile = kept.loaded === loaded ? kept.now : loaded;
-  return [profile, (now: Profile) => setKept({ loaded, now })] as const;
+  // The page may be told anew what it had before, while something is changed.
+  const latest = useRef(loaded);
+  useEffect(() => {
+    latest.current = loaded;
+  });
+  const changed = (now: Profile) => setKept({ loaded: latest.current, now });
+  return [profile, changed] as const;
 }
 
 interface Props {

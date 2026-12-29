@@ -60,9 +60,8 @@ the client of `internal/misskey` with some methods of its own, and
   much of the thread they return, depends on the server.
 - `Limits` says what a note may have. Misskey tells the length of a text and
   the size of a file; the rest are constants. The composer gets them all.
-  `Post.Check` has the same constants, as it runs before a server is asked. A
-  server that allows less needs a check in `newNote`, where the length of
-  the text is checked.
+  `Connection.CheckPost` knows what holds for all servers of a kind, as it runs
+  before one is asked, and `newNote` checks a note against `Limits`.
 - `LocalNotes` says whether the server can keep a note to itself.
 - `MarkNotificationsRead`, `Waiting` and `HeldBack` are about notifications,
   which servers mark, count and hold back in different ways.
@@ -336,12 +335,56 @@ Misskey, if it is a matter of two seconds; otherwise the reader is told when to
 come back. An account can begin to follow 400 users a day. With more, it is told
 to come back after midnight, UTC.
 
-No page is told by the server what happens, so nothing appears by itself. While a
-page is open, the numbers of unread notifications are asked for once a minute, as
-for accounts without a stream. That takes two calls for each account, for all
-tabs together: `unread_count`, which counts up to 100, and
-`verify_credentials` for the follow requests. These are 10 of the 300 calls in 5
-minutes, and none of the 300 that name a place in a list.
+No page is told by the server what happens, so it asks. While a page is open, the
+numbers of unread notifications are asked for once a minute, as for accounts
+without a stream. That takes two calls for each account, for all tabs together:
+`unread_count`, which counts up to 100, and `verify_credentials` for the follow
+requests. A page that shows a timeline, the notes of a user or notifications also
+asks once a minute what is new, which takes one call, and another one if there are
+replies. Together these are at most 20 of the 300 calls in 5 minutes, and 15 of the
+300 in 15 minutes that name a place in a list. Each further tab on the screen adds
+half of that.
+
+### Writing with Mastodon accounts
+
+`mastodon_writes.go` does it. Posting once and who sees a post hold as below;
+this is what is different:
+
+- **Names.** Only those whom the text names are told of a post, so `Prepare`
+  writes the recipients in front of it
+  ([decision](decisions/2026-12-29-names-and-defaults.md)). `ReadComposer` gives
+  the author of the other post and up to 20 whom it names. A private mention
+  whose text names somebody else is refused.
+- **Settings of the account** for new posts are read with the composer. The
+  visibility, the language and whether files are sensitive are sent with every
+  post. Who may quote it is not, so there the setting counts.
+- **Quotes** need the leave of the author, which `quote_approval` of a post
+  tells; `Note.quotable` has it. The author is told of a quote and can read it,
+  also if it is for followers only. A private mention that quotes has to go to
+  that author.
+- **Files** have to be processed before a post can have them. An upload waits up
+  to a minute for that and a post up to 10 seconds; then nothing is posted,
+  and a scheduled post is tried again. The server deletes a file after a day if
+  no post has it
+  ([decision](decisions/2026-12-29-files-of-scheduled-posts.md)). They are
+  sensitive or not all together.
+- **Counting** follows the server: what looks like one character is one, an
+  address has a fixed length, a name counts without its host, and the
+  content warning counts too. `internal/mastodon/length.go` and
+  `web/src/notes/length.ts` do the same and share their samples. For rare
+  addresses the releases differ, and the server has the last word.
+- **Favourites** are the only reaction, and an account has one boost of a post. A
+  boost can be taken back by the id of the post, for `renoted` does not say
+  which boost it is.
+- **Votes** are cast once, for all choices together, and not in one's own polls.
+- **The answer** to a favourite, or to taking it or a boost back, is shown as
+  it is. The server may show the old state for a moment if it is asked again.
+- **Refusals** come in the language of the account. If a post is refused, mikao
+  goes by `unexpected_accounts` and by whether the files still exist.
+- **`Idempotency-Key`** is sent as a second line of defence. The server remembers
+  it for an hour, but only once the post is made, so the table `submissions`
+  decides. The client writes the header in small letters: with the usual
+  spelling, Go repeats a request by itself if the connection breaks.
 
 ## What a look costs
 
@@ -352,7 +395,7 @@ minutes, and none of the 300 that name a place in a list.
 | a thread                              | 2, or 3 if the note is a reply |
 | the replies to its replies            | 1 for each of up to 5 replies that have any |
 | more replies                          | 1                             |
-| going back to a page                  | 0                             |
+| going to a page that was shown before | the same as for that page; 1 more for each part of a list further down that one looks at |
 | a profile with notes                  | 2, or 1 if the profile is cached; 1 more if the user has moved |
 | more notes of a user                  | as for a timeline             |
 | followers, or followed users          | the same as for a profile     |
@@ -364,9 +407,14 @@ minutes, and none of the 300 that name a place in a list.
 | the first page of notifications       | 1 for the list, and 1 to `i`; 2 more for the list and 1 to mark, if any are unread |
 | older notifications                   | 1                             |
 | an open page, for all tabs of an account together | 1 WebSocket, and 1 to `i` when it opens and every 5 minutes |
+| a list of notes or notifications on the screen that no stream tells of, such as on a profile | 1 in a minute |
 | each time the stream becomes live     | 1 for each tab that shows a timeline or notifications, and up to 2 more after a gap |
 | a new note that replies to another one, or passes on one that may be hidden | 1 |
 | other reactions to a note, or votes   | 1, at most once in 10 seconds for a note |
+
+The columns of advanced mode cost what their pages would, each once when it is
+first on the screen, and four at a time. All columns of an account that are
+live count as one tab for the WebSocket and as one each for catching up.
 
 The list of emoji comes on top, once in 15 minutes for each server.
 
@@ -382,10 +430,19 @@ For an account on a Mastodon server:
 | the first page of notifications       | 4, and 1 if there are replies; 4 more to mark, if any are unread |
 | older notifications                   | 1, and 1 if there are replies |
 | an open page                          | 2 in a minute for each account |
+| a list of posts or notifications on the screen | 1 in a minute, and 1 if there are replies |
 | the requests to follow the account    | 1                             |
 | following, unfollowing                | 3; up to 2 more if it is refused |
 | withdrawing a request                 | 4                             |
 | accepting or rejecting a request      | 1                             |
+| the composer                          | 1, and 1 for a reply or a quote |
+| posting                               | 1; 1 more if there are recipients, for the post it replies to or quotes, for each file, for each other name in a private mention, and if it comes without a language |
+| a file                                | 1, 1 more a second while the server works on it, and 1 if it is described later |
+| boosting                              | 2                             |
+| taking a boost back                   | 1 by the post, 2 by the boost |
+| making a favourite, taking it back    | 1                             |
+| voting                                | 3                             |
+| deleting a post                       | 2                             |
 
 The details of the server come on top, once in 15 minutes at most.
 
@@ -545,7 +602,8 @@ A renote is taken back by deleting it by its own id. Misskey's
 `notes/unrenote` would delete the account's quotes of the note too.
 
 After a reaction or a vote the note is read again, since Misskey takes a
-heart for a reaction that it does not accept.
+heart for a reaction that it does not accept. A Mastodon server gives the post
+in its answer to a favourite.
 
 What a list of notes says of one's own votes may not have been put together
 for this reader; what `notes/show` says is. Where that can be so, mikao
@@ -559,7 +617,8 @@ A file is passed on while it is read and never kept, neither in memory nor
 on disk. Its size must be known in advance. It is limited to what the
 server says, and to 1 GiB. A user uploads three files at once; further
 ones wait for up to 30 seconds. Misskey accepts 120 files an hour. A file
-that is not used in the end stays in the account's drive.
+that is not used in the end stays in the account's drive. Mastodon has none:
+the server deletes such a file after a day.
 
 A server may take a file for one that it has got a moment ago, and answer
 with that. Then the file gets the description that was given last, also in
@@ -721,7 +780,10 @@ one every 10 seconds. A note that was deleted needs no call.
 ### Limits
 
 - A user has at most 20 open streams, and a process 2000. There are never
-  more WebSockets to servers than that.
+  more WebSockets to servers than that. A tab in advanced mode has one for each
+  account that it shows, 8 at most.
+- A stream can follow all timelines of its account at once. The server is asked
+  for each only once, however many streams follow it.
 - The WebSocket goes through `internal/netguard`. A message may have
   1 MiB. A server that sends more than about 100 messages or 1 MiB in a
   second, after a burst, is read more slowly.
@@ -731,7 +793,7 @@ one every 10 seconds. A note that was deleted needs no call.
   Beyond that the reader is dropped, and nobody else waits. They come back
   and catch up.
 - A stream watches 700 notes at most, and a connection 1500. Changes of
-  further ones do not show.
+  further ones do not show. Several columns of one account share this limit.
 
 ### Breaking off
 
@@ -757,3 +819,7 @@ account looks online to others while its owner has one of its pages on the
 screen, and while `--follow` runs, as with Misskey's own client. It does
 not if the account hides its online status in the settings of Misskey. The
 page of connections tells so.
+
+Advanced mode makes several accounts live at the same moments, by which others
+could find out that they belong together. So the menu of a column can keep an
+account from being live in columns. Its pages in simple mode still make it so.

@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 
+import { ColumnsPage } from "./advanced/ColumnsPage";
 import { acct } from "./notes/account";
 import type { Page, View } from "./pagedata.gen";
 import { AccountSettings } from "./pages/AccountSettings";
@@ -55,6 +56,10 @@ const definitions: { [N in Page["name"]]: Definition<DataOf<N>> } = {
   start: {
     Component: Start,
     head: () => ({ title: "Your accounts - mikao" }),
+  },
+  columns: {
+    Component: ColumnsPage,
+    head: () => ({ title: "Columns - mikao" }),
   },
   login: {
     Component: Login,
@@ -172,6 +177,12 @@ export function headOf({ page, account }: View): Head {
   if (account === null) return head;
   return { ...head, title: `${account.address}: ${head.title}` };
 }
+
+/** The title of a page without what all have in common. */
+export const titleOfView = ({ page, account }: View) =>
+  definitionOf(page.name)
+    .head(page.data, wordsOf(account))
+    .title.replace(/ - mikao$/, "");
 
 export function PageContent({ page }: { page: Page }) {
   const { Component } = definitionOf(page.name);

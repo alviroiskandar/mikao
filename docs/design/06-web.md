@@ -4,7 +4,9 @@
 
 | URL                              | Page                                  |
 |----------------------------------|---------------------------------------|
-| `/`                              | public front page, or one's accounts  |
+| `/`                              | public front page, or one's accounts; in advanced mode it leads to `/columns` |
+| `/accounts`                      | one's accounts, in both modes         |
+| `/columns`                       | [advanced mode](#advanced-mode): several accounts side by side |
 | `/login`                         | login                                 |
 | `/a/<user>@<host>/home`          | home timeline; `local`, `social` and `global` likewise. `?until=<id>` and `?since=<id>` show the notes before and after one |
 | `/a/<user>@<host>/notifications` | notifications                         |
@@ -96,23 +98,63 @@ A component starts afresh on every page that is visited, also if the page
 before had the same one. It keeps its state while the page is only
 reloaded, as after a change.
 
-### Going back
+### Going back, and there again
 
-The place on the page is restored on every page. It goes by the first
-element with `data-anchor` on the screen, since the height of what comes
-before may have changed.
+Pages of accounts stay in the memory of the document
+([decision](decisions/2026-12-29-pages-in-memory.md)). One that was shown
+before shows at once, by a link as well as by going back, at the place where
+the reader left it. While it does, it is asked for again and goes on with the
+answer. `PageCache` in `web/src/cache.ts` keeps them, and `useNavigation` in
+`web/src/navigation.ts` shows them.
 
-A page of an account can also keep state, with `useKept` in place of
-`useState`. When the reader comes back to it, the component starts with
-that state and with the data it had then. The state belongs to the entry
-of the history, so following a link to the same page begins anew.
+- **Which**: timelines, notifications, threads, profiles and their lists, follow
+  requests and scheduled posts. Not the composer, and nothing without an account: settings and
+  the administration ask no server, and mostly have what the reader is about to
+  change. At most 20 pages, for 3 hours. The key is the id of the
+  connection with the path and query, so several places in the history that
+  lead to one page share it. Each entry of the history also has its place on
+  the page, for pages that are not kept.
+- **What**: the data of the page and what its components keep with `useKept` in
+  place of `useState`. Not what surrounds it, such as the list of accounts,
+  which is always as it was heard last.
+- **Who may see it**: it shows at once only if the browser still names the same
+  reader, which every logout and login in any tab changes, and mikao has proved
+  the session within 75 seconds. An answer with a page proves it, the numbers of
+  unread notifications do once a minute, and so does everything that a stream
+  sends. Otherwise `GET /api/v1/accounts/<user>@<host>` is asked first. In any
+  case it is asked while the page shows, which is quick, as it is only a query of
+  the database. If the answer is no, the page is taken away and everything is
+  forgotten. If there is none, it is asked for again every 10 seconds.
+- **Failures**: if the server is down or limits calls, or mikao cannot be reached,
+  the page stays. If the server says that there is nothing to show, for example as
+  a note was deleted, the page says that instead.
+- **Changes**: `send` and `sendAs` tell of everything that is changed
+  (`web/src/happened.ts`), and a table in `cache.ts` says which pages that makes
+  wrong. They are forgotten. An operation that is not in the table makes all pages
+  of the account wrong, so a new one needs an entry only if it changes less. An
+  answer that was asked for before a change does not count, and is asked for again.
 
-It is kept in the memory of the document, for ten pages
-([decision](decisions/2026-12-28-going-back.md)). Before such a page is
-shown, `GET /api/v1/accounts/<user>@<host>` has to confirm that the
-session and the connection are still good. Otherwise the page is loaded
-as usual. Nothing of this is stored in the browser, and a document that
-it had put aside is loaded again.
+A list goes on with the answer (`goesOn` of `useLoaded`) instead of beginning
+again: its beginning becomes what the server has now, and the parts that were
+loaded after it stay. New notes go above what one reads, or to the top of the
+screen if that is where one was. If the answer does not reach the list, as after
+hours, it takes its place at the top; further down, the list catches up like after
+any gap ("Live updates"). `useOldNotes` knows of which notes nothing new was
+heard, and asks for the part of the list with those that come onto the screen.
+
+Every page that is kept has a small button at its top, `Refresh`, which loads it
+anew. It turns while mikao is being asked, also without a click. If that fails, it
+says that the page may be old, and the page stays.
+
+A click on a link to the page that shows leads to its top. Links with `anew`, such
+as "Go to the newest", show a page as if it had never been there.
+
+The place on the page is restored on every page. It goes by the first element
+with `data-anchor` on the screen, or the next one that is still there, since the
+height of what comes before may have changed.
+
+Nothing of this is stored in the browser, and a document that it had put aside is
+loaded again.
 
 They use classes instead of `style`. The content security policy blocks
 style attributes in documents, and React does not repeat them when it
@@ -198,7 +240,75 @@ can be opened in tabs. The switcher and the menu are `Popover`s, which open
 without the script.
 
 The document scrolls, and no element inside it does instead: going back, new
-notes above and marking notifications as read go by what is on the screen.
+notes above and marking notifications as read go by what is on the screen. The
+exception are the columns of advanced mode, and `ScrollerContext` in
+`web/src/position.ts` tells components what scrolls.
+
+### Advanced mode
+
+`/columns` shows pages of several accounts side by side, as Misskey's deck
+does. One can add, move, stack, resize and remove the columns. Its parts are in
+`web/src/advanced/`, which browsers load only for this page
+(`ColumnsPage.tsx`); `lazyPages` in `internal/web/assets.go` has the document
+name its styles.
+
+**Mode.** The menu has the switch. It is a cookie like the theme, so a phone
+can stay simple while a large screen is not. All that it changes is what `/`
+leads to and what the menu offers: the pages of accounts are the same in both
+modes, with the same addresses.
+
+**Accounts.** A column belongs to one account for good. Its head has the
+colour, and always the full address. `ColumnBody` gives the page in it an
+`AccountsContext`, `AccountPath`, stream and so on of its own, so every
+component finds the account of its column, and `sendAs` names that connection.
+There is no button to write without a column, which would need an account that
+is chosen elsewhere. What comes for another user or connection than the column
+has is not shown; the document is loaded instead.
+
+**Contents.** A column shows any page of its account, by `fetchView`, and the
+components are those of simple mode. The document has only the heads, with a
+link to each page for those without the script. The browser asks for what the
+columns show, once a column is on the screen, for four at a time and two of each
+account: ten columns would otherwise ask ten times at once. A server that does not
+answer thus holds up the columns of its own account only.
+
+**Links.** Those to pages of the same account open in the column, all others as
+a page of mikao. The address stays `/columns`; where one has gone is in the
+state of the history ([decision](decisions/2026-12-29-links-in-columns.md)).
+
+**Live updates.** All columns of an account share one stream, which follows
+several timelines. At most 8 accounts are live in a tab, those on the screen
+first, as a user may have 20 streams. The menu of a column keeps an account
+from being live, for its server shows it as online meanwhile, and several
+accounts that come and go together can be linked by that. Columns that are not
+live say so and have a button to look again; so do those of accounts on
+Mastodon servers.
+
+**Notifications.** A column is on the screen while the reader looks at another
+one. So its notifications are marked as read only after they have clicked,
+scrolled or pressed a key there.
+
+**Sizes.** Widths go in steps of 20 pixels and heights in twelfths, and
+`columns.css` has a class for each. So the document comes in the right sizes
+without inline styles, and nothing moves when the script takes over.
+
+**Moving.** What a column shows is in an element that moves along with it, so
+that texts, uploads and lists survive. Everything that dragging does can also be
+done with the menu of the column or with keys: the arrows on the handle move a
+column, and on a divider they resize.
+
+**Small screens** show one column at a time, over the whole width. One swipes,
+or uses the strip at the bottom. Stacks are taken apart and nothing is resized.
+
+**Layout.** `layout.ts` has every change as a function from one layout to the
+next. The server stores the result
+([decision](decisions/2026-12-29-columns-on-the-server.md)); if another tab was
+faster, `useLayout` applies the change to what is there now. What was not
+stored stays on the screen, with a button to try again.
+
+A column has the width of a small screen on a large one. So styles inside pages
+of accounts must not ask for the width of the window; `columns.css` has what
+differs, and container queries for `column`.
 
 ### Looks
 
@@ -228,8 +338,10 @@ list of emoji.
 Whatever shows notes on a page uses `NoteItem`. It adds the buttons,
 which are all in `NoteActions` and offer only what the note allows, and
 shows the note as it is now: what `useReportNote` was told of a change
-or a deletion applies to every place where the page has the note, also
-inside others.
+or a deletion applies wherever the account has the note, also inside
+others and on its other pages. `web/src/notes/memory.ts` keeps the last 500
+changes of each account in the memory of the document. A note that was
+asked for after a change was made shows as it came.
 
 `PagedNotes` shows any list of notes that goes on in both directions. It
 takes the first part from the page's data, and more from an operation
@@ -351,7 +463,19 @@ it above everything, and closes the topmost one with the escape key.
 replies and quotes, in an overlay with the other note. Its data comes from `ReadComposer`,
 which reads the other note again. Its heading and its button name the
 account that posts, and it says to whom a reply goes. It offers only the
-visibilities that the service allows, and begins with the widest of them.
+visibilities that the service allows, and begins with the widest of them, or
+with what the account has set on its server if that is narrower.
+
+With an account on a Mastodon server, by its `can`:
+
+- It lists whom mikao will name in a reply, whoever can see that, and to whom a
+  private mention goes. Each name can be removed. It says that the author of a
+  quoted post can read the quote.
+- It counts as the server does (`length.ts`), with the names in front.
+- It shows the language of the post, has one mark for all files, and offers for
+  polls only the ends that the server allows.
+- With files, it says until when the post can be scheduled. It names those of an
+  old draft that the server must have deleted by now.
 
 Each request that makes a note has the `key` of its draft
 ([section 5](05-misskey-access.md)).
@@ -515,10 +639,11 @@ once the reader has seen it. That is so when all of this holds:
   break, in a tab that shows. `whenSeen` waits for that. A tab in the
   background waits until the reader comes to it, and so does a page that
   the browser loads in advance.
-- The page was loaded for this visit. What the document has kept for going
-  back is as old as one left it, and has a button "Mark as read" instead.
-  If it is loaded again, as after more than ten pages, it shows the newest
-  and counts like any other.
+- The page is as mikao has just told it. One that comes from the memory of the
+  document shows at once, but marks nothing and tells no number until it was
+  asked for again. If that fails, it has a button "Mark as read" instead.
+- New ones that were added above what one reads thus wait until one goes up.
+  Whoever has left the page at its top sees them there.
 
 If there are newer ones by then, the answer has them. The page adds them
 above, and they have to be seen in the same way before it asks again. If
@@ -541,7 +666,8 @@ shows; its longest time stays. The navigation shows the number of the account, t
 those of the others. While somebody waits for an answer
 to a follow request, which the same request tells, the navigation has a
 link "Follow requests". A page that knows better calls `report`, and so
-does the stream. The answer for all accounts can be 50 seconds old, so for an
+does the stream. What was asked for before something else was told does not
+count. The answer for all accounts can be 50 seconds old, so for an
 account without a stream it does not replace what a page has told since. As
 long as the stream tells the numbers of the account whose page is shown, they
 are not asked for.
@@ -586,15 +712,16 @@ there is no gap, and nothing shows twice.
 - A list of notes holds 200. If one would have to go that is on the screen
   or above, no more are added, as after too large a gap. So it is with more
   than 200 notifications.
+- Without a stream, as for Mastodon accounts or while it is down, the list asks
+  for new ones once a minute as long as its tab shows. So do the notes of a
+  profile, which no stream tells of.
 - Only where new notes do not come by themselves is there a button to ask for
-  them: on other parts than the newest, after going back, for accounts without
-  a stream, after a gap, and if the stream takes longer than five seconds.
-  Another one, which is always on the newest part, loads the page again.
+  them: on other parts than the newest, after a gap, and if looking for them has
+  failed.
 - A late note from another server takes its place among the others.
 - Only the newest part of a timeline and of notifications gets new ones.
-  Pages that the document has kept for going back do not, until one asks
-  for newer notes there.
-- Threads and profiles get changes of their notes but no new ones.
+- Threads get changes of their notes, but new replies only when one goes there
+  again or asks for them.
 - The reader's own reactions and votes show at once. For two seconds after
   one, what the stream says of the note is ignored, as it may be older.
 

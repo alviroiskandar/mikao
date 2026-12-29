@@ -41,13 +41,6 @@ export function setUp() {
     "confirm",
     vi.fn(() => true),
   );
-  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
-    this.open = true;
-  };
-  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
-    this.open = false;
-    this.dispatchEvent(new Event("close"));
-  };
   history.replaceState(null, "", "/a/alice@misskey.example/compose");
   answers.clear();
   asked.length = 0;

@@ -17,13 +17,14 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 
 import { accountStorage, explain, problemOf, useAccounts } from "../accounts";
 import { ApiError, sendAs } from "../api";
 import { Together } from "../crosspost/Together";
 import { ActionButton, ConfirmButton, Problem } from "../Form";
 import { Link, useNavigate } from "../Link";
+import { Refresh } from "../live/PageHead";
 import { useAccountPages } from "../notes/account";
 import { audienceIcons } from "../notes/audience";
 import type {
@@ -42,6 +43,7 @@ import { useWords, type Vocabulary } from "../words";
 export function Scheduled({ data: { posts } }: { data: Data }) {
   const { current: account } = useAccounts();
   const pages = useAccountPages();
+  const id = useId();
   const [problem, setProblem] = useState("");
   const now = useNow();
   const { note } = useWords();
@@ -69,6 +71,7 @@ export function Scheduled({ data: { posts } }: { data: Data }) {
     <>
       <div className="page-head">
         <h1>Scheduled posts</h1>
+        <Refresh />
         {usable && (
           <Link className="button main-button" href={pages.write}>
             <SquarePen />
@@ -94,16 +97,16 @@ export function Scheduled({ data: { posts } }: { data: Data }) {
         </div>
       )}
       {open.length > 0 && (
-        <section aria-labelledby="open">
-          <h2 id="open">
+        <section aria-labelledby={`${id}open`}>
+          <h2 id={`${id}open`}>
             <TriangleAlert />
             Not posted as planned
           </h2>
           {list(open)}
         </section>
       )}
-      <section aria-labelledby="waiting">
-        <h2 id="waiting">
+      <section aria-labelledby={`${id}waiting`}>
+        <h2 id={`${id}waiting`}>
           <CalendarClock />
           Waiting for their time
         </h2>
@@ -111,8 +114,8 @@ export function Scheduled({ data: { posts } }: { data: Data }) {
         {list(waiting)}
       </section>
       {posts.posted.length > 0 && (
-        <section aria-labelledby="posted">
-          <h2 id="posted">
+        <section aria-labelledby={`${id}posted`}>
+          <h2 id={`${id}posted`}>
             <CircleCheck />
             Posted in the last days
           </h2>

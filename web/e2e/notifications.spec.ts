@@ -135,37 +135,47 @@ test("a tab in the background marks nothing", async ({
   expect(problems).toEqual([]);
 });
 
-test("going back marks nothing", async ({
+test("new ones count as seen only once they are on the screen", async ({
   page,
   misskeys: [server],
   problems,
 }) => {
-  const [account] = await start(page, [server], async () => {});
-  const [noteId = ""] = await server.addNotes({
-    // Other tests share the server, and look at all of a timeline.
-    onlyFor: account.username,
-    by: account.username,
-    text: "my note",
-  });
-  await server.notify({
-    for: account.username,
-    type: "reaction",
-    by: "uma",
-    noteId,
-    reaction: "\u{1f44d}",
+  const [account] = await start(page, [server], async (account) => {
+    for (let i = 0; i < 25; i++) await follow(account, `f${i}`);
   });
   await page.goto(`${account.base}/notifications`);
-  await expect(items(page)).toContainText("The uma reacted to your note");
+  await expect(items(page)).toHaveCount(25);
   await expect.poll(() => unread(account)).toBe(0);
-  await items(page).locator(".note a:has(time)").click();
-  await expect(page.locator(".thread-note")).toContainText("my note");
+  await page.evaluate(() => scrollTo(0, 900));
+  const link = (name: RegExp) =>
+    page.getByRole("navigation", { name: "This account" }).getByRole("link", {
+      name,
+    });
+  await link(/^Timelines/).click();
+  await expect(page.locator("h1")).toHaveText("Home");
   await follow(account, "vic");
-  await page.goBack();
-  await expect(items(page)).toHaveCount(1);
+
+  // The old list shows where one left it, with the new one above.
+  await link(/^Notifications/).click();
+  const above = page.getByRole("button", { name: "1 new notification above" });
+  await expect(above).toBeVisible();
+  await expect(items(page)).toHaveCount(26);
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(700);
   await page.waitForTimeout(aMoment);
   expect(await unread(account)).toBe(1);
-  await page.getByRole("link", { name: "Look for new ones" }).click();
-  await expect(items(page)).toHaveCount(2);
+  await expect(mine(page)).toHaveText("1 unread");
+  await above.click();
+  await expect(items(page).first()).toBeInViewport();
+  await expect.poll(() => unread(account)).toBe(0);
+  await expect(mine(page)).toHaveCount(0);
+
+  // Whoever left at the top sees what is new at once.
+  await link(/^Timelines/).click();
+  await expect(page.locator("h1")).toHaveText("Home");
+  await follow(account, "wim");
+  await page.goBack();
+  await expect(items(page).first()).toContainText("The wim followed you");
+  await expect(items(page).first()).toBeInViewport();
   await expect.poll(() => unread(account)).toBe(0);
   expect(problems).toEqual([]);
 });

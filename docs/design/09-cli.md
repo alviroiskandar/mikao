@@ -32,7 +32,8 @@ server does.
   the `--set` that a user has saved. They must belong to one user. Nobody sees
   a choice there before it is used, so a set that has lost accounts is refused.
 - Files are uploaded once nothing else is wrong, as they stay in the
-  drive if the note is not posted.
+  drive if the note is not posted. A Mastodon server deletes them after a
+  day.
 - A time without an offset is taken in the time zone of the system,
   which in a container is mostly UTC. The command therefore prints how
   it took the time, and refuses one that does not exist or exists twice.
@@ -61,12 +62,21 @@ arrive.
 
 ### Mastodon
 
-With an account on a Mastodon server, commands do not write notes so
-far, and nothing follows with `--follow`. These end with the exit code 4
-and ask the server nothing, as do those that need another approval.
+With an account on a Mastodon server, nothing follows with `--follow`
+yet. That ends with the exit code 4 and asks the server nothing, as do
+commands that need another approval.
 `account show` says what a connection lacks, and `account set-key` gets
 it.
 
+- A new post, a reply or a quote takes its visibility, its language and
+  the mark for its files from the settings of the account, unless the
+  command says otherwise
+  ([decision](decisions/2026-12-29-names-and-defaults.md)). The settings
+  are not shown beforehand, but what was posted is printed.
+- A reply names the author of the other post and those whom that one
+  names. Nobody would be told of it otherwise.
+- `vote` takes several choices, and `react` needs no reaction.
+- Results, and errors in mikao's own words, speak of posts and boosts.
 - `notifications` says on standard error how many the server holds back.
 - `mark-read` moves the marker of the account, which other programs
   share.

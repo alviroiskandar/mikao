@@ -12,12 +12,33 @@ import (
 // entry is the browser's entry point in Vite's manifest.
 const entry = "src/browser.tsx"
 
+// lazyPages has the entry points of the pages that the script loads when they
+// are shown. The document needs their styles from the start.
+var lazyPages = map[string]string{"columns": "src/advanced/Columns.tsx"}
+
 // assets serves the files built by Vite and knows their hashed names.
 type assets struct {
 	files  fs.FS
 	paths  []string
 	Script string
 	Styles []string
+	// scripts has the files that Script loads. The document names them, too, or
+	// the browser would learn of them only from Script.
+	scripts []string
+	// lazy has what the lazyPages need besides, by the names of the pages.
+	lazy map[string]lazyAssets
+}
+
+type lazyAssets struct{ scripts, styles []string }
+
+// stylesOf returns the styles for the document of a page.
+func (a assets) stylesOf(page string) []string {
+	return slices.Concat(a.Styles, a.lazy[page].styles)
+}
+
+// preloadsOf returns the scripts that a page needs besides Script.
+func (a assets) preloadsOf(page string) []string {
+	return slices.Concat(a.scripts, a.lazy[page].scripts)
 }
 
 // loadAssets reads the build in files. Without one (nil), pages have
@@ -44,24 +65,42 @@ func loadAssets(files fs.FS) (assets, error) {
 	}
 	a.Script = "/" + manifest[entry].File
 
-	// The script loads the chunks it imports, but not their styles.
-	var visited []string
-	var visit func(name string)
-	visit = func(name string) {
-		if slices.Contains(visited, name) {
-			return
-		}
-		visited = append(visited, name)
-		for _, dependency := range manifest[name].Imports {
-			visit(dependency)
-		}
-		for _, file := range manifest[name].CSS {
-			if !slices.Contains(a.Styles, "/"+file) {
-				a.Styles = append(a.Styles, "/"+file)
+	// The script loads the chunks it imports, but not their styles. Each file
+	// is returned once, and none of those that known has.
+	filesFrom := func(entry string, known lazyAssets) (found lazyAssets) {
+		add := func(to *[]string, file string, known []string) {
+			if path := "/" + file; !slices.Contains(known, path) && !slices.Contains(*to, path) {
+				*to = append(*to, path)
 			}
 		}
+		var visited []string
+		var visit func(name string)
+		visit = func(name string) {
+			if slices.Contains(visited, name) {
+				return
+			}
+			visited = append(visited, name)
+			for _, dependency := range manifest[name].Imports {
+				visit(dependency)
+			}
+			add(&found.scripts, manifest[name].File, known.scripts)
+			for _, file := range manifest[name].CSS {
+				add(&found.styles, file, known.styles)
+			}
+		}
+		visit(entry)
+		return found
 	}
-	visit(entry)
+	own := filesFrom(entry, lazyAssets{scripts: []string{a.Script}})
+	a.scripts, a.Styles = own.scripts, own.styles
+	own.scripts = append(slices.Clone(own.scripts), a.Script)
+	a.lazy = map[string]lazyAssets{}
+	for page, from := range lazyPages {
+		if manifest[from].File == "" {
+			return a, fmt.Errorf("asset manifest: no %s", from)
+		}
+		a.lazy[page] = filesFrom(from, own)
+	}
 
 	err = fs.WalkDir(files, ".", func(path string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() && !strings.HasPrefix(path, ".") {

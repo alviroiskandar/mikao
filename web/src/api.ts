@@ -1,4 +1,6 @@
 import { accountApi, forgetAccounts } from "./accounts";
+import { tell } from "./happened";
+import { noteAnswer } from "./notes/memory";
 import type { Account } from "./pagedata.gen";
 
 /** Why a request to the JSON API failed; docs/api/README.md. */
@@ -11,35 +13,20 @@ export class ApiError extends Error {
   }
 }
 
+type Method = "GET" | "POST" | "PUT" | "DELETE";
+
+/** The account that a page shows, whoever is logged in by now. */
+type Shown = Pick<Account, "id" | "address">;
+
 /**
  * Asks the JSON API for something, or to change it. Throws an ApiError,
  * whose message is meant for the reader. T is what the operation answers.
  */
-export async function send<T = void>(
-  method: "GET" | "POST" | "PUT" | "DELETE",
+export const send = <T = void>(
+  method: Method,
   path: string,
   body?: object,
-  headers?: Record<string, string>,
-): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(`/api/v1${path}`, {
-      method,
-      ...(headers && { headers }),
-      ...(body && {
-        headers: { "Content-Type": "application/json", ...headers },
-        body: JSON.stringify(body),
-      }),
-    });
-  } catch {
-    throw new ApiError("unreachable", "mikao cannot be reached.");
-  }
-  if (response.status === 204) return undefined as T;
-  return answerOf(response.status, await response.text().catch(() => ""));
-}
-
-/** The account that a page shows, whoever is logged in by now. */
-type Shown = Pick<Account, "id" | "address">;
+): Promise<T> => ask<T>(null, method, path, body);
 
 /**
  * Tells which connection a request is meant for. If somebody else has logged in
@@ -51,11 +38,48 @@ const connectionOf = ({ id }: Shown) => ({ "Mikao-Connection": id });
 /** Is send for an operation of an account; path is what follows it. */
 export const sendAs = <T = void>(
   account: Shown,
-  method: Parameters<typeof send>[0],
+  method: Method,
   path: string,
   body?: object,
-): Promise<T> =>
-  send(method, accountApi(account) + path, body, connectionOf(account));
+): Promise<T> => ask<T>(account, method, path, body);
+
+async function ask<T>(
+  account: Shown | null,
+  method: Method,
+  path: string,
+  body?: object,
+): Promise<T> {
+  const url = `/api/v1${account ? accountApi(account) : ""}${path}`;
+  const headers = {
+    ...(body && { "Content-Type": "application/json" }),
+    ...(account && connectionOf(account)),
+  };
+  // Those who keep something are told of every change, however it ends.
+  const tellThem = (what: "changing" | "changed") => {
+    if (method !== "GET") tell({ what, accountId: account?.id ?? null, path });
+  };
+  tellThem("changing");
+  const at = performance.now();
+  try {
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method,
+        ...(Object.keys(headers).length > 0 && { headers }),
+        ...(body && { body: JSON.stringify(body) }),
+      });
+    } catch {
+      throw new ApiError("unreachable", "mikao cannot be reached.");
+    }
+    if (response.status === 204) return undefined as T;
+    const text = await response.text().catch(() => "");
+    const answer = answerOf<T>(response.status, text);
+    noteAnswer(answer, at);
+    return answer;
+  } finally {
+    tellThem("changed");
+  }
+}
 
 function answerOf<T>(status: number, text: string): T {
   let error: { code: string; message: string };
