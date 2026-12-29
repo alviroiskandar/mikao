@@ -110,7 +110,8 @@ test("hidden media loads only when it is shown", async ({ page, samples }) => {
 
   // With the keyboard alone, and again until React listens.
   await expect(async () => {
-    await button.press("Enter", { timeout: 500 });
+    // Its name is another one once it has worked, also if that took longer.
+    if (await button.isVisible()) await button.press("Enter", { timeout: 500 });
     await expect(warned.getByText("Cake!")).toBeVisible({ timeout: 200 });
   }).toPass();
   await expect(warned.getByRole("img", { name: "Image" })).toBeVisible();
