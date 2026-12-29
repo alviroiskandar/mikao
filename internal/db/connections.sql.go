@@ -539,6 +539,58 @@ func (q *Queries) ListConnections(ctx context.Context, arg ListConnectionsParams
 	return items, nil
 }
 
+const listConnectionsAt = `-- name: ListConnectionsAt :many
+SELECT id, owner_id, origin, host, remote_id, username, display_name, avatar_url, encrypted_key, encryption_key_id, key_generation, permissions_granted, permissions_missing, permissions_unknown, disabled_by_owner, disabled_by_administrator, key_refused, created_at, checked_at, software, app_id FROM connections WHERE owner_id = $1 AND origin = $2 ORDER BY id
+`
+
+type ListConnectionsAtParams struct {
+	OwnerID uuid.UUID
+	Origin  string
+}
+
+// Those of an owner on one server.
+func (q *Queries) ListConnectionsAt(ctx context.Context, arg ListConnectionsAtParams) ([]Connection, error) {
+	rows, err := q.db.Query(ctx, listConnectionsAt, arg.OwnerID, arg.Origin)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Connection{}
+	for rows.Next() {
+		var i Connection
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerID,
+			&i.Origin,
+			&i.Host,
+			&i.RemoteID,
+			&i.Username,
+			&i.DisplayName,
+			&i.AvatarUrl,
+			&i.EncryptedKey,
+			&i.EncryptionKeyID,
+			&i.KeyGeneration,
+			&i.PermissionsGranted,
+			&i.PermissionsMissing,
+			&i.PermissionsUnknown,
+			&i.DisabledByOwner,
+			&i.DisabledByAdministrator,
+			&i.KeyRefused,
+			&i.CreatedAt,
+			&i.CheckedAt,
+			&i.Software,
+			&i.AppID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listConnectionsToEncrypt = `-- name: ListConnectionsToEncrypt :many
 SELECT id, encrypted_key, encryption_key_id FROM connections
 WHERE encryption_key_id <> $1
