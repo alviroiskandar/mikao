@@ -9,19 +9,21 @@ Many people have accounts on both, and want them side by side.
 ## Scope
 
 Each step is merged on its own. Accounts can be connected, and mikao reads with
-them ([section 5](../design/05-misskey-access.md#mastodon-servers)). What a step
+them, shows notifications and follows users
+([section 5](../design/05-misskey-access.md#mastodon-servers)). What a step
 makes possible goes into `Abilities` in `internal/service`, and takes the place
 of a method of `onlyReads`.
 
-1. Notifications, following and follow requests.
-2. Writing: posts, replies, direct posts, boosts, favourites, votes, deleting,
+1. Writing: posts, replies, direct posts, boosts, favourites, votes, deleting,
    files and quotes, now or at a later time.
-3. Live updates.
+2. Live updates.
 
-Each step that needs more scopes adds them to `mastodonScopes` and
-`mastodonPermissions`. mikao then registers another application, and
-connections from before show what they lack, once they are checked, until they
-are approved again.
+A step that needs more scopes adds them to `mastodonPermissions`, and what takes
+them to `permissionFor`. Connections from before then show what they lack until
+they are approved again
+([section 4](../design/04-misskey-accounts.md#when-mikao-comes-to-need-more)).
+Writing needs `write:media` and `write:favourites`; `write:statuses` is there for
+the marker of notifications already.
 
 Not planned: editing posts, bookmarks, lists, editing filters, Mastodon's own
 scheduled posts.
@@ -35,6 +37,8 @@ scheduled posts.
 - [One application for each owner and server
   ](../design/decisions/2026-12-29-mastodon-applications.md), and no pasted
   tokens
+- [Marking as read moves the marker of the account
+  ](../design/decisions/2026-12-29-mastodon-marker.md)
 - Other software with the same API is refused. GoToSocial, for one, ignores
   both the key that keeps a post from being made twice and the list of whom it
   may go to.
@@ -65,7 +69,9 @@ source:
 - An account may use 300 calls in 5 minutes for each token, and 300 that page
   through lists in 15 minutes with all its programs together.
 - The composer has to count and to offer what Mastodon does, and use its words
-  (`web/src/words.ts`), as do the sentences about notifications.
+  (`web/src/words.ts`).
+- A stream tells of new notifications, but not of their number or that they were
+  read elsewhere. `useNewest` then adds them by their ids, which get longer.
 
 ## Depends on
 

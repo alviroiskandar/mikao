@@ -101,8 +101,8 @@ before it looks at the permission.
 
 ### Mastodon servers
 
-Accounts on Mastodon servers are connected with the same form. mikao only reads
-with them so far, which pages and `mikao account add` say beforehand
+Accounts on Mastodon servers are connected with the same form. mikao does not
+post with them yet, which pages and `mikao account add` say beforehand
 ([section 5](05-misskey-access.md)).
 
 A server that does not answer like Misskey is asked whether it is Mastodon.
@@ -136,6 +136,37 @@ has ten at most. These are the ways to misuse one, and what is against them:
 | puts the code of another user or approval into their own | the application, which each user has for themselves, and the verifier |
 | runs a server and sends the browser on to another one, to be given its code | the parameter `app` of the address to come back to, which each application has for itself. mikao compares it with the approval before it sends the code |
 | uses a URL again, or two at once          | the approval, which is deleted by the first use, whatever comes of it |
+
+These are the scopes, and the permissions that they stand for:
+
+| Permission            | Scopes                                      | Used for |
+|-----------------------|---------------------------------------------|----------|
+| `read:account`        | `read:accounts`, `read:follows`, `read:search`, `read:statuses` | reading everything but notifications, also follow requests |
+| `read:notifications`  | `read:notifications`                        | notifications, how many are unread, and how many are held back |
+| `write:notifications` | `write:statuses`                            | marking notifications as read |
+| `write:following`     | `write:follows`                             | following, unfollowing, answering follow requests |
+
+`write:statuses` also allows posting, and there is nothing narrower
+([decision](decisions/2026-12-29-mastodon-marker.md)). Pages and commands say why
+the server asks for that.
+
+#### When mikao comes to need more
+
+An application cannot ask for more than it was registered for. So with more
+scopes, mikao registers another one, and connections from before have a token
+that lacks some:
+
+- They go on as they were. What a connection lacks follows from the permissions
+  that are stored with it, so its page says it at once, without a check, and
+  leads to a new approval. So do pages and commands that need what is missing.
+- `beginUse` refuses with `ErrApprovalNeeded` what the token does not allow,
+  before the server is asked, and the number of unread notifications is not
+  asked for.
+- A new approval replaces the token and nothing else: the connection keeps its
+  id, and with it everything that belongs to it. It must be by the same account.
+- The old token is then revoked with the secret of its own application, unless
+  another connection has it too (below). mikao forgets that application once no
+  connection and no approval that was begun needs it. The server keeps it.
 
 #### Names
 

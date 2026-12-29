@@ -184,6 +184,11 @@ database. So the way back is the backup, with the version from before:
 
 What was done in mikao after the backup is lost then.
 
+If mikao can do more with accounts on Mastodon servers after an upgrade, the
+servers may have to ask their users for that. These accounts go on working as
+before, and the page of connections says what is missing until its user has
+approved mikao there again.
+
 Upgrades of mikao bring newer images of PostgreSQL, Redis and Caddy. A new
 *major* version of PostgreSQL cannot read the files of the one before.
 Such an upgrade says so in its release, and needs these steps instead:

@@ -28,10 +28,12 @@ misskey.io runs. Other forks may work, but are not tested.
   of your account there say. If you have chosen nothing, only you find
   them.
 
-With accounts on Mastodon servers from release 4.7.0 on, mikao only reads so
-far: timelines, threads, profiles, followers and followed users. It does not
-post, react, vote, follow or show notifications with them yet. Other software
-with Mastodon's API, such as GoToSocial, is refused.
+With accounts on Mastodon servers from release 4.7.0 on, mikao reads
+timelines, threads and profiles, shows notifications, follows users and
+answers follow requests. It does not post, favourite or vote with them yet,
+and its pages do not update by themselves. Accounts that were connected when
+mikao only read there need another approval for the rest, on the page of your
+connections. Other software with Mastodon's API, such as GoToSocial, is refused.
 
 ## Documentation
 
