@@ -1,3 +1,4 @@
+import { SmilePlus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { accountApi } from "../accounts";
@@ -145,7 +146,10 @@ export function EmojiPicker({ account, accepts, pick }: Props) {
   const shown = rows.slice(first, first + Math.ceil(height / rowHeight) + 4);
   return (
     <fieldset className="emoji-picker">
-      <legend>Emoji</legend>
+      <legend className="box-title">
+        <SmilePlus />
+        Emoji
+      </legend>
       <div className="actions">
         <label className="field">
           <span>Search</span>

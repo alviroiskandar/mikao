@@ -1,3 +1,4 @@
+import { ChartColumn, Plus } from "lucide-react";
 import type { Composer } from "../pagedata.gen";
 import type { DraftPoll } from "./draft";
 
@@ -24,7 +25,10 @@ export function PollFields({ poll, limits, change }: Props) {
   const { choices, multiple, openFor } = poll;
   return (
     <fieldset className="attachment">
-      <legend>Poll</legend>
+      <legend className="box-title">
+        <ChartColumn />
+        Poll
+      </legend>
       {choices.map((choice, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: they are only added at the end
         <label key={index} className="field">
@@ -50,6 +54,7 @@ export function PollFields({ poll, limits, change }: Props) {
             type="button"
             onClick={() => change({ ...poll, choices: [...choices, ""] })}
           >
+            <Plus />
             Add a choice
           </button>
         )}

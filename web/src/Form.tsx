@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { KeyRound, Smartphone, X } from "lucide-react";
 import {
   type ChangeEvent,
   type ReactNode,
@@ -146,7 +146,12 @@ export function LoadLink({ href, load, children }: LoadLinkProps) {
   const { run, busy, error } = useAction(load);
   return (
     <>
-      <Link href={href} follow={() => void run()} aria-busy={busy}>
+      <Link
+        className="button"
+        href={href}
+        follow={() => void run()}
+        aria-busy={busy}
+      >
         {children}
       </Link>
       {error && <Problem text={error} />}
@@ -246,6 +251,7 @@ export function Confirmation({
 
 interface FieldProps {
   label: string;
+  icon?: ReactNode;
   name: string;
   type?: "text" | "password";
   autoComplete: string;
@@ -260,17 +266,20 @@ interface FieldProps {
 
 const focus = (element: HTMLElement | null) => element?.focus();
 
-export function Field({ label, hint, focused, ...input }: FieldProps) {
+export function Field({ label, icon, hint, focused, ...input }: FieldProps) {
   return (
     <label className="field">
       <span>{label}</span>
-      <input
-        {...input}
-        ref={focused ? focus : null}
-        required
-        autoCapitalize="none"
-        spellCheck={false}
-      />
+      <span className={icon ? "with-icon" : undefined}>
+        {icon}
+        <input
+          {...input}
+          ref={focused ? focus : null}
+          required
+          autoCapitalize="none"
+          spellCheck={false}
+        />
+      </span>
       {hint && <small>{hint}</small>}
     </label>
   );
@@ -306,6 +315,7 @@ export function CodeField({ focused = false }: { focused?: boolean }) {
           key="recovery"
           label="Recovery code"
           name="code"
+          icon={<KeyRound />}
           autoComplete="off"
           hint="One of those you got when you turned the second login step on. Each works once."
           focused
@@ -315,6 +325,7 @@ export function CodeField({ focused = false }: { focused?: boolean }) {
           key="app"
           label="Code from your authenticator app"
           name="code"
+          icon={<Smartphone />}
           autoComplete="one-time-code"
           inputMode="numeric"
           focused={focused || switched}
@@ -328,6 +339,7 @@ export function CodeField({ focused = false }: { focused?: boolean }) {
           setSwitched(true);
         }}
       >
+        {recovery ? <Smartphone /> : <KeyRound />}
         {recovery ? "Use a code from the app" : "Use a recovery code"}
       </button>
     </div>

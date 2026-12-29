@@ -29,7 +29,7 @@ test("login, the start page and logout", async ({
 }) => {
   const name = addUser(password);
   await page.goto("/");
-  await page.getByRole("link", { name: "Log in" }).click();
+  await page.getByRole("banner").getByRole("link", { name: "Log in" }).click();
   await expect(page).toHaveTitle("Log in - mikao");
 
   await logIn(page, name, "a wrong password");

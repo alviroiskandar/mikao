@@ -27,38 +27,40 @@ export function Timeline({ data: { name, notes, first } }: { data: Data }) {
   const base = useContext(AccountPath);
   const { current } = useAccounts();
   return (
-    <>
-      <h1>{words.timelines[name]}</h1>
-      {/* One that its server turns off is there, too, and its page says so: to
+    <PagedNotes
+      heading={<h1>{words.timelines[name]}</h1>}
+      navigation={
+        <>
+          {/* One that its server turns off is there, too, and its page says so: to
           know before would take another call for every page. */}
-      <nav className="tabs" aria-label="Timelines">
-        {current?.can.timelines.map((other) => {
-          const Icon = icons[other];
-          return (
-            <Link
-              key={other}
-              href={`${base}/${other}`}
-              aria-current={other === name ? "page" : undefined}
-            >
-              <Icon />
-              {words.timelines[other]}
-            </Link>
-          );
-        })}
-      </nav>
-      <PagedNotes
-        page={notes}
-        first={first}
-        path={`/${name}`}
-        source={`/timelines/${name}`}
-        empty={`There are no ${words.note}s yet.`}
-        end={
-          name === "home" && current?.can.homeEnds
-            ? "The server keeps only the newest posts of a home timeline. Older ones are on the pages of their authors."
-            : undefined
-        }
-        timeline={name}
-      />
-    </>
+          <nav className="tabs" aria-label="Timelines">
+            {current?.can.timelines.map((other) => {
+              const Icon = icons[other];
+              return (
+                <Link
+                  key={other}
+                  href={`${base}/${other}`}
+                  aria-current={other === name ? "page" : undefined}
+                >
+                  <Icon />
+                  {words.timelines[other]}
+                </Link>
+              );
+            })}
+          </nav>
+        </>
+      }
+      page={notes}
+      first={first}
+      path={`/${name}`}
+      source={`/timelines/${name}`}
+      empty={`There are no ${words.note}s yet.`}
+      end={
+        name === "home" && current?.can.homeEnds
+          ? "The server keeps only the newest posts of a home timeline. Older ones are on the pages of their authors."
+          : undefined
+      }
+      timeline={name}
+    />
   );
 }

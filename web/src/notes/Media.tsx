@@ -1,3 +1,4 @@
+import { EyeOff, FileText } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import type { NoteFile } from "../pagedata.gen";
@@ -6,6 +7,8 @@ import { webUrl } from "./url";
 
 /** As many as Misskey allows; other servers may send more. */
 const maxFiles = 16;
+/** With more files, their covers have only words: icons make a page large. */
+const maxSigns = 4;
 
 /** The files of a note. */
 export function Media({ files: given }: { files: NoteFile[] }) {
@@ -20,7 +23,7 @@ export function Media({ files: given }: { files: NoteFile[] }) {
         <ul className={images.length > 1 ? "media media-grid" : "media"}>
           {images.map((file) => (
             <li key={file.id}>
-              <Item file={file} />
+              <Item file={file} sign={given.length <= maxSigns} />
             </li>
           ))}
         </ul>
@@ -29,7 +32,7 @@ export function Media({ files: given }: { files: NoteFile[] }) {
         <ul className="media">
           {others.map((file) => (
             <li key={file.id}>
-              <Item file={file} />
+              <Item file={file} sign={given.length <= maxSigns} />
             </li>
           ))}
         </ul>
@@ -55,7 +58,7 @@ function kindOf({ type, thumbnailUrl }: NoteFile): Kind {
   return type.startsWith("image/") && shown ? "image" : "file";
 }
 
-function Item({ file }: { file: NoteFile }) {
+function Item({ file, sign }: { file: NoteFile; sign: boolean }) {
   const [shown, setShown] = useState(!file.sensitive);
   const kind = kindOf(file);
   if (!shown) {
@@ -66,7 +69,8 @@ function Item({ file }: { file: NoteFile }) {
         className="sensitive"
         onClick={() => setShown(true)}
       >
-        Sensitive {kind}, click to show
+        {sign && <EyeOff />}
+        <span>Sensitive {kind}, click to show</span>
       </button>
     );
   }
@@ -75,6 +79,7 @@ function Item({ file }: { file: NoteFile }) {
       <Content file={file} kind={kind} />
       {file.sensitive && (
         <button type="button" onClick={() => setShown(false)}>
+          <EyeOff />
           Hide
         </button>
       )}
@@ -136,7 +141,14 @@ function Content({ file, kind }: { file: NoteFile; kind: Kind }): ReactNode {
         </figure>
       );
     case "file":
-      return <Download file={file} url={url} />;
+      return (
+        <div className="with-sign notice">
+          <FileText />
+          <div>
+            <Download file={file} url={url} />
+          </div>
+        </div>
+      );
   }
 }
 

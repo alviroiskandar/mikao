@@ -211,7 +211,9 @@ test("a stream ends with the connection and with the session", async ({
   await other.goto("/");
   await openMenu(other);
   await other.getByRole("button", { name: "Log out" }).click();
-  await expect(other.getByRole("link", { name: "Log in" })).toBeVisible();
+  await expect(
+    other.getByRole("banner").getByRole("link", { name: "Log in" }),
+  ).toBeVisible();
   // mikao keeps it a little longer than its readers.
   await expect
     .poll(async () => (await server.streams()).open, { timeout: 30_000 })

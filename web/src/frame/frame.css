@@ -226,6 +226,10 @@
 }
 
 .outside > main {
+  max-width: 28rem;
+}
+
+.outside > main:has(.front) {
   max-width: 1080px;
 }
 
@@ -393,6 +397,10 @@
 }
 
 @media (min-width: 700px) {
+  .narrow-only {
+    display: none;
+  }
+
   .frame {
     --bottom: 0px;
   }

@@ -1,3 +1,4 @@
+import { Check, UserRoundMinus, UserRoundPlus, X } from "lucide-react";
 import { accountApi, useAccounts } from "../accounts";
 import { ApiError, send } from "../api";
 import { ActionButton, ConfirmButton } from "../Form";
@@ -41,6 +42,7 @@ export function FollowButton({ profile, changed }: FollowProps) {
       <ConfirmButton
         key="unfollow"
         label="Unfollow"
+        icon={<UserRoundMinus />}
         question={`Unfollow @${acct}?`}
         action={() => change("DELETE", "follow")}
       >
@@ -57,13 +59,19 @@ export function FollowButton({ profile, changed }: FollowProps) {
         key="cancel"
         action={() => change("DELETE", "follow-request")}
       >
+        <X />
         Cancel request
       </ActionButton>
     );
   }
   if (relation.blocking || relation.blocked) return null;
   return (
-    <ActionButton key="follow" action={() => change("POST", "follow")}>
+    <ActionButton
+      key="follow"
+      className="main-button"
+      action={() => change("POST", "follow")}
+    >
+      <UserRoundPlus />
       {locked ? "Ask to follow" : "Follow"}
     </ActionButton>
   );
@@ -88,11 +96,17 @@ export function AnswerButtons({ userId, acct, answered }: AnswerProps) {
   }
   return (
     <span className="actions">
-      <ActionButton action={() => answer("accept")} title={`Accept @${acct}`}>
+      <ActionButton
+        className="main-button"
+        action={() => answer("accept")}
+        title={`Accept @${acct}`}
+      >
+        <Check />
         Accept
       </ActionButton>
       <ConfirmButton
         label="Reject"
+        icon={<X />}
         question={`Reject the request of @${acct}?`}
         action={() => answer("reject")}
       >

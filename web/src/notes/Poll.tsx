@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import { useState } from "react";
 
 import { ConfirmButton } from "../Form";
@@ -50,19 +51,22 @@ export function Poll({ poll, emojis, vote }: Props) {
           ({ text, votes, mine }, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: votes name choices by index
             <li key={index}>
-              <span className="poll-choice">
-                <PlainMfm text={text} emojis={emojis} />
-                {mine && <strong> (your vote)</strong>}
-              </span>{" "}
-              {!votesHidden && (
-                <span className="muted">
-                  {count(votes, "vote")},{" "}
-                  {whole && Math.min(Math.round((votes / whole) * 100), 100)}%
-                </span>
-              )}
+              <span className="poll-text">
+                <span className="poll-choice">
+                  <PlainMfm text={text} emojis={emojis} />
+                  {mine && <strong> (your vote)</strong>}
+                </span>{" "}
+                {!votesHidden && (
+                  <span className="muted">
+                    {count(votes, "vote")},{" "}
+                    {whole && Math.min(Math.round((votes / whole) * 100), 100)}%
+                  </span>
+                )}
+              </span>
               {vote && open && !mine && (
                 <ConfirmButton
                   label="Vote"
+                  icon={<Check />}
                   title={`Vote for ${text}`}
                   question={`Vote as ${vote.as}?`}
                   action={() => vote.send(index)}

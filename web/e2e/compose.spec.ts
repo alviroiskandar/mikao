@@ -248,7 +248,9 @@ test("unsent text warns, and a logout deletes it", async ({
   await other.goto("/");
   await openMenu(other);
   await other.getByRole("button", { name: "Log out" }).click();
-  await expect(other.getByRole("link", { name: "Log in" })).toBeVisible();
+  await expect(
+    other.getByRole("banner").getByRole("link", { name: "Log in" }),
+  ).toBeVisible();
   const kept = () => other.evaluate(() => Object.keys(localStorage));
   expect(await kept()).toEqual([]);
   // The tab that still has the text does not write it down again.
@@ -384,7 +386,7 @@ test("renoting, taking it back, and deleting", async ({
   await post(page, account).click();
   await page.getByRole("link", { name: "Show it" }).click();
   await expect(page.locator(".thread-note")).toContainText("A quote");
-  await page.locator(".thread-note").getByText("More", { exact: true }).click();
+  await page.locator(".thread-note .more-menu summary").click();
   await page.getByRole("button", { name: "Delete" }).click();
   await dialog.getByRole("button", { name: "Delete" }).click();
   await expect(page.locator(".thread-note")).toHaveText("It was deleted.");

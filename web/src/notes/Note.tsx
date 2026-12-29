@@ -1,3 +1,13 @@
+import {
+  Bot,
+  Eye,
+  EyeOff,
+  Filter,
+  Hash,
+  MapPinHouse,
+  Repeat2,
+  Reply,
+} from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 
 import { Link } from "../Link";
@@ -8,14 +18,16 @@ import type {
   NoteRef,
   QuoteState,
 } from "../pagedata.gen";
+import { Acct } from "../users/Acct";
 import { useWords } from "../words";
-import { acct, useAccountPages } from "./account";
+import { useAccountPages } from "./account";
+import { audienceIcons } from "./audience";
 import { plainContent, Text } from "./Content";
-import { External } from "./External";
 import { Media } from "./Media";
 import { PlainMfm } from "./Mfm";
 import "./notes.css";
 import { Time } from "../Time";
+import { Counts } from "./Counts";
 import { count, OpenPoll, Poll } from "./Poll";
 import { Reactions } from "./Reactions";
 import { webUrl } from "./url";
@@ -44,8 +56,11 @@ export function Note({ note, ...props }: Props) {
   return (
     <div className="renote">
       <p className="note-context">
-        <Name user={note.author} /> {words.renoted}{" "}
-        <Time value={note.createdAt} /> <Markers note={note} />
+        <Repeat2 />
+        <span>
+          <Name user={note.author} /> {words.renoted}{" "}
+          <Time value={note.createdAt} /> <Markers note={note} />
+        </span>
       </p>
       {/* A renote of a mere renote does not exist in Misskey. */}
       {renote.note !== null && !isPureRenote(renote.note) ? (
@@ -96,7 +111,6 @@ function Unhidden({
 }: OriginalProps) {
   const label = useId();
   const words = useWords();
-  const original = webUrl(note.url);
   return (
     <article className="note" aria-labelledby={label}>
       {withReply && note.reply && (
@@ -114,21 +128,7 @@ function Unhidden({
       </Body>
       <Reactions reactions={note.reactions} />
       <footer>
-        {note.repliesCount > 0 && (
-          <span>
-            {note.repliesCount} {note.repliesCount === 1 ? "reply" : "replies"}
-          </span>
-        )}
-        {note.renotesCount > 0 && (
-          <span>
-            {count(note.renotesCount, words.renote)}
-            {note.renoted && " (one is yours)"}
-          </span>
-        )}
-        {original && (
-          <External url={original}>Open on {original.host}</External>
-        )}
-        {actions?.(note, renotedBy)}
+        {actions ? actions(note, renotedBy) : <Counts note={note} />}
       </footer>
     </article>
   );
@@ -153,8 +153,11 @@ function Unfiltered({
   if (filtered.hidden) {
     return (
       <p className="note-context filtered">
-        <Reason filtered={filtered} /> hides this {words.note}.{" "}
-        <Link href={pages.note(note.id)}>Go to it</Link>
+        <Filter />
+        <span>
+          <Reason filtered={filtered} /> hides this {words.note}.{" "}
+          <Link href={pages.note(note.id)}>Go to it</Link>
+        </span>
       </p>
     );
   }
@@ -162,12 +165,16 @@ function Unfiltered({
   return (
     <>
       <p className="note-context filtered">
-        This {words.note} matches <Reason filtered={filtered} />.{" "}
+        <Filter />
+        <span>
+          This {words.note} matches <Reason filtered={filtered} />.
+        </span>
         <button
           type="button"
           aria-expanded={shown}
           onClick={() => setShown(!shown)}
         >
+          {shown ? <EyeOff /> : <Eye />}
           {shown ? "Hide it" : "Show it"}
         </button>
       </p>
@@ -251,11 +258,14 @@ function Missing({ reference, what }: ReferenceProps) {
   const pages = useAccountPages();
   return (
     <p className="note-context">
-      {reference.deleted ? (
-        `The ${what} was deleted.`
-      ) : (
-        <Link href={pages.note(reference.id)}>Show the {what}</Link>
-      )}
+      <Reply />
+      <span>
+        {reference.deleted ? (
+          `The ${what} was deleted.`
+        ) : (
+          <Link href={pages.note(reference.id)}>Show the {what}</Link>
+        )}
+      </span>
     </p>
   );
 }
@@ -280,14 +290,20 @@ function Header({ note, label }: { note: NoteData; label: string }) {
       ) : (
         <span className="avatar" />
       )}
-      <div>
+      <div className="note-author">
         <span id={label}>
           <Name user={author} />
         </span>{" "}
-        <bdi className="muted">@{acct(author.username, author.host)}</bdi>
-        {author.isBot && <span className="marker">Bot</span>}
+        <Acct user={author} />
+        {author.isBot && (
+          <span className="marker">
+            <Bot />
+            Bot
+          </span>
+        )}
       </div>
-      <div className="muted">
+      <div className="note-facts">
+        <Markers note={note} />
         <Link href={pages.note(note.id)}>
           <Time value={note.createdAt} />
         </Link>{" "}
@@ -296,7 +312,6 @@ function Header({ note, label }: { note: NoteData; label: string }) {
             (edited <Time value={note.editedAt} />){" "}
           </span>
         )}
-        <Markers note={note} />
       </div>
     </header>
   );
@@ -314,15 +329,37 @@ export function Name({ user }: { user: MisskeyUser }) {
 
 function Markers({ note }: { note: NoteData }) {
   const { visibilities } = useWords();
+  const { visibility } = note;
+  const Icon = audienceIcons[visibility];
+  const audience = visibilities[visibility];
   return (
     <>
-      <span className="marker">{visibilities[note.visibility]}</span>
-      {note.localOnly && <span className="marker">Local only</span>}
+      {visibility === "public" ? (
+        // Most are, so a sign is enough.
+        <span className="audience" title={audience}>
+          <Icon />
+          <span className="visually-hidden">{audience}</span>
+        </span>
+      ) : (
+        <span className="marker">
+          <Icon />
+          {audience}
+        </span>
+      )}{" "}
+      {note.localOnly && (
+        <span className="marker">
+          <MapPinHouse />
+          Local only
+        </span>
+      )}{" "}
       {note.channel && (
         <span className="marker">
-          Channel: <bdi lang="">{note.channel}</bdi>
+          <Hash />
+          <span>
+            Channel: <bdi lang="">{note.channel}</bdi>
+          </span>
         </span>
-      )}
+      )}{" "}
     </>
   );
 }
@@ -366,19 +403,25 @@ function Body({ note, length, open, votes, children }: BodyProps) {
   // What is hidden is not rendered, so that nothing of it is loaded.
   return (
     <>
-      {cw === "" ? (
-        <p>Content warning</p>
-      ) : (
-        // Of a text without Misskey's markup, the warning has none either.
-        <Text text={cw} content={tree && plainContent(cw)} {...markup} />
-      )}
-      <button
-        type="button"
-        aria-expanded={shown}
-        onClick={() => setShown(!shown)}
-      >
-        {shown ? "Hide content" : `Show content (${summary(note)})`}
-      </button>
+      <div className="warning-line">
+        <EyeOff />
+        <div>
+          {cw === "" ? (
+            <p>Content warning</p>
+          ) : (
+            // Of a text without Misskey's markup, the warning has none either.
+            <Text text={cw} content={tree && plainContent(cw)} {...markup} />
+          )}
+        </div>
+        <button
+          type="button"
+          aria-expanded={shown}
+          onClick={() => setShown(!shown)}
+        >
+          {shown ? <EyeOff /> : <Eye />}
+          {shown ? "Hide content" : `Show content (${summary(note)})`}
+        </button>
+      </div>
       {shown && content()}
     </>
   );

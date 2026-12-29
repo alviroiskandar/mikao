@@ -1,45 +1,42 @@
 .composer {
   grid-template-columns: minmax(0, 1fr);
+  gap: 0;
   max-width: none;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.composer:focus-within:has(.composer-text:focus-visible) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.composer > .acting {
+  border-radius: 17px 17px 0 0;
 }
 
 .composer > fieldset {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.8rem;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.composer textarea,
-.composer input[type="text"] {
-  width: 100%;
-}
-
-.composer input[type="file"],
-.composer select {
-  max-width: 100%;
-}
-
-.composer .actions > * {
-  max-width: 100%;
-}
-
-/* A long name of a file or a wide input must not widen the page. */
-.composer .field,
-.composer .attachment {
-  grid-template-columns: minmax(0, 1fr);
+  padding: 0.9rem;
 }
 
 .composer p {
   margin: 0;
 }
 
-.composer-text {
+.composer .composer-text {
   min-height: 7rem;
-  resize: vertical;
+  padding: 0.2rem;
+  border: 0;
+  font-size: 1.1rem;
+}
+
+/* The box around it shows the focus. */
+.composer .composer-text:focus-visible {
+  outline: none;
 }
 
 .composer .too-long {
@@ -60,13 +57,92 @@
   flex-wrap: wrap;
 }
 
-.composer .attachment {
-  display: grid;
+.composer .recipients:empty {
+  display: none;
+}
+
+/* What can be added to the text. */
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.tools > small {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.tool {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   gap: 0.4rem;
+  min-height: 44px;
+  padding: 0 0.7rem;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tool > .lucide {
+  color: var(--accent);
+}
+
+.tool:is(:hover, :has(:checked), [aria-expanded="true"]) {
+  background: var(--tint-strong);
+}
+
+.tool:is(:has(:checked), [aria-expanded="true"]) {
+  color: var(--accent);
+}
+
+.tool:has(:focus-visible) {
+  outline: 3px solid var(--accent);
+}
+
+/* It takes the clicks, but what shows is the rest of the label. */
+.tool > input[type] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-height: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.composer .attachment,
+.emoji-picker,
+.composer .twice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.7rem;
   margin: 0;
-  padding: 0.6rem;
-  border: 1px solid var(--border);
+  padding: 0.8rem;
   border-radius: var(--radius);
+  background: var(--tint);
+}
+
+.box-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  /* Without it, it would stand on the edge of the box. */
+  float: left;
+  width: 100%;
+  font-weight: 700;
+}
+
+.box-title + * {
+  clear: both;
 }
 
 .composer progress {
@@ -74,18 +150,18 @@
   accent-color: var(--accent);
 }
 
-.emoji-picker {
-  min-width: 0;
-  margin: 0;
-  padding: 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+.composer .send .main-button {
+  flex: 1 1 15rem;
+  min-height: 48px;
+}
+
+.main-button .address {
+  font-weight: inherit;
 }
 
 /* EmojiPicker.tsx knows these heights. */
 .emoji-list {
   height: 280px;
-  margin-top: 0.6rem;
   overflow-y: auto;
 }
 
@@ -106,11 +182,13 @@
   height: 40px;
 }
 
-.emoji-picker .emoji-row button {
+.emoji-row button {
+  min-height: 40px;
   height: 40px;
   padding: 0;
   overflow: hidden;
   border: 0;
+  border-radius: 10px;
   background: none;
   font-size: 1.4rem;
   line-height: 1;
@@ -120,13 +198,4 @@
   max-width: 100%;
   height: 1.8rem;
   object-fit: contain;
-}
-
-.note footer .composer,
-.note footer .emoji-picker,
-.note footer .composer-place {
-  flex-basis: 100%;
-  min-width: 0;
-  color: var(--text);
-  font-size: 1rem;
 }

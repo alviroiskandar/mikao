@@ -1,3 +1,11 @@
+import {
+  ArrowUp,
+  Bell,
+  CheckCheck,
+  ChevronDown,
+  UserRoundCheck,
+  UserRoundPlus,
+} from "lucide-react";
 import { useContext, useEffect, useRef, useState } from "react";
 
 import { accountApi, useAccounts } from "../accounts";
@@ -6,6 +14,7 @@ import { ActionButton, LoadLink } from "../Form";
 import { useKept } from "../kept";
 import { Link, useNavigate } from "../Link";
 import { NewAbove, useAbove } from "../live/NewAbove";
+import { LookLink, PageHead } from "../live/PageHead";
 import { useNewest } from "../live/useNewest";
 import { AccountPath } from "../notes/account";
 import {
@@ -40,8 +49,9 @@ const maxItems = 200;
 export function Notifications({ data }: { data: Data }) {
   const { current } = useAccounts();
   const { reload, leave } = useNavigate();
-  const { report } = useUnread();
-  const href = `${useContext(AccountPath)}/notifications`;
+  const { counts, report } = useUnread();
+  const base = useContext(AccountPath);
+  const href = `${base}/notifications`;
   // It begins again if the page was loaded again.
   const [kept, setKept] = useKept("notifications", listOf(data));
   const list = kept.data === data ? kept : listOf(data);
@@ -178,25 +188,47 @@ export function Notifications({ data }: { data: Data }) {
   const next = older && `${href}?until=${encodeURIComponent(older)}`;
   return (
     <>
-      <h1>Notifications</h1>
-      <div className="pager">
-        {first ? (
-          <Link href={href} follow={reload}>
+      <PageHead
+        heading={<h1>Notifications</h1>}
+        live={live.state === "live"}
+        what="ones"
+      >
+        {first && (
+          <LookLink href={href} follow={reload}>
             Look for new ones
+          </LookLink>
+        )}
+      </PageHead>
+      <div className="pager">
+        {!first && (
+          <Link className="button" href={href}>
+            <ArrowUp />
+            Go to the newest
           </Link>
-        ) : (
-          <Link href={href}>Go to the newest</Link>
         )}
         {first && unread && !marksItself && (
-          <ActionButton action={mark}>Mark as read</ActionButton>
+          <ActionButton action={mark}>
+            <CheckCheck />
+            Mark as read
+          </ActionButton>
         )}
         <span role="status" className="muted">
           {news}
         </span>
-        {live.state === "live" && (
-          <span className="muted">New ones appear by themselves.</span>
-        )}
       </div>
+      {/* Small screens have no room for it in the navigation. */}
+      {current !== null && counts[current.id]?.followRequests && (
+        <div className="notice with-sign narrow-only">
+          <UserRoundPlus />
+          <div>
+            <p>Somebody asks to follow this account.</p>
+            <Link className="button" href={`${base}/follow-requests`}>
+              <UserRoundCheck />
+              Answer follow requests
+            </Link>
+          </div>
+        </div>
+      )}
       {live.state === "behind" && (
         <p className="notice">
           There are more new notifications than mikao adds by itself, so none
@@ -211,11 +243,14 @@ export function Notifications({ data }: { data: Data }) {
       )}
       <div ref={newest} />
       {items.length === 0 ? (
-        <p>
-          {first && older === null
-            ? "There are no notifications yet."
-            : "There are no notifications in this part."}
-        </p>
+        <div className="nothing">
+          <Bell />
+          <p>
+            {first && older === null
+              ? "There are no notifications yet."
+              : "There are no notifications in this part."}
+          </p>
+        </div>
       ) : (
         <ol className="notes">
           {items.map((item) => (
@@ -229,10 +264,14 @@ export function Notifications({ data }: { data: Data }) {
         {older !== null && next !== null ? (
           items.length < maxItems ? (
             <LoadLink href={next} load={() => load(older)}>
+              <ChevronDown />
               Show older ones
             </LoadLink>
           ) : (
-            <Link href={next}>Show older ones</Link>
+            <Link className="button" href={next}>
+              <ChevronDown />
+              Show older ones
+            </Link>
           )
         ) : (
           items.length > 0 && (

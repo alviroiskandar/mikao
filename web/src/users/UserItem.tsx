@@ -1,9 +1,19 @@
+import {
+  Ban,
+  BellOff,
+  Bot,
+  Clock,
+  Heart,
+  type LucideIcon,
+  UserRoundCheck,
+  UserRoundPlus,
+} from "lucide-react";
 import type { ReactNode } from "react";
 
-import { acct } from "../notes/account";
 import { Name } from "../notes/Note";
 import { webUrl } from "../notes/url";
 import type { MisskeyUser, Relation } from "../pagedata.gen";
+import { Acct } from "./Acct";
 import "./users.css";
 
 interface Props {
@@ -18,14 +28,19 @@ export function UserItem({ user, relation = null, children }: Props) {
     <div className="user-item">
       <UserAvatar url={user.avatarUrl} className="avatar" />
       <div>
-        <Name user={user} />{" "}
-        <bdi className="muted">@{acct(user.username, user.host)}</bdi>
-        {user.isBot && <span className="marker">Bot</span>}
+        <Name user={user} /> <Acct user={user} />
+        {user.isBot && (
+          <span className="marker">
+            <Bot />
+            Bot
+          </span>
+        )}
         {relation !== null &&
           marks
             .filter(([of]) => relation[of])
-            .map(([of, text]) => (
+            .map(([of, text, Icon]) => (
               <span key={of} className="marker">
+                <Icon />
                 {text}
               </span>
             ))}
@@ -35,14 +50,14 @@ export function UserItem({ user, relation = null, children }: Props) {
   );
 }
 
-const marks: [keyof Relation, string][] = [
-  ["following", "Followed by this account"],
-  ["requested", "Asked to be followed"],
-  ["followed", "Follows this account"],
-  ["requests", "Asks to follow this account"],
-  ["blocking", "Blocked by this account"],
-  ["blocked", "Blocks this account"],
-  ["muted", "Muted by this account"],
+const marks: [keyof Relation, string, LucideIcon][] = [
+  ["following", "Followed by this account", UserRoundCheck],
+  ["requested", "Asked to be followed", Clock],
+  ["followed", "Follows this account", Heart],
+  ["requests", "Asks to follow this account", UserRoundPlus],
+  ["blocking", "Blocked by this account", Ban],
+  ["blocked", "Blocks this account", Ban],
+  ["muted", "Muted by this account", BellOff],
 ];
 
 /** The picture of a user, which any server can have, or a blank disc. */

@@ -1,10 +1,9 @@
-.content p {
+:is(.note, .profile) .content p {
   margin: 0;
 }
 
-.content > * + *,
-.content blockquote > * + *,
-.content li > * + * {
+:is(.note, .profile) .content > * + *,
+:is(.note, .profile) .content :is(blockquote, li) > * + * {
   margin-top: 0.6rem;
 }
 

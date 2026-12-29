@@ -1,12 +1,18 @@
-.user-item {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0 0.7rem;
-  align-items: start;
+.acct {
+  overflow-wrap: anywhere;
 }
 
-.user-item > div {
-  min-width: 0;
+.acct + .marker {
+  margin-left: 0.4rem;
+}
+
+.user-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 12px;
+  align-items: start;
+  padding-bottom: 0.6rem;
+  line-height: 1.5;
 }
 
 .user-item .name {
@@ -16,6 +22,19 @@
 
 .user-item .name:hover {
   text-decoration: underline;
+}
+
+.user-item .marker {
+  margin-top: 0.2rem;
+  margin-right: 0.4rem;
+}
+
+.user-item p:empty {
+  display: none;
+}
+
+.user-item .actions {
+  margin-top: 0.5rem;
 }
 
 .profile {
@@ -29,7 +48,7 @@
 .banner {
   display: block;
   width: 100%;
-  aspect-ratio: 3 / 1;
+  height: clamp(120px, 30vw, 210px);
   border-radius: var(--radius);
   background: var(--border);
   object-fit: cover;
@@ -38,11 +57,22 @@
 .profile-title {
   display: flex;
   gap: var(--space);
-  align-items: center;
+  align-items: end;
+}
+
+/* The picture covers the edge of the one behind it. */
+.banner + .profile-title {
+  margin-top: -36px;
+  padding-left: 12px;
 }
 
 .profile-title > div {
   min-width: 0;
+  padding-top: 40px;
+}
+
+.profile-title p {
+  margin: 0;
 }
 
 /* Combining characters can be stacked without end. */
@@ -53,22 +83,38 @@
 
 .profile-avatar {
   flex: none;
-  width: 5rem;
-  height: 5rem;
+  width: 88px;
+  height: 88px;
   border-radius: 50%;
   background: var(--border);
   object-fit: cover;
+  box-shadow: 0 0 0 4px var(--background);
 }
 
 .profile-fields {
   display: block;
+  border-radius: var(--radius);
+  background: var(--tint);
 }
 
 .profile-fields > div {
-  padding: 0.4rem 0;
-  border-bottom: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
+  gap: 0.8rem;
+  padding: 0.5rem 0.9rem;
+  border-top: 1px solid var(--border);
+}
+
+.profile-fields > div:first-child {
+  border-top: 0;
 }
 
 .profile-fields dt {
   overflow: clip;
+}
+
+.profile-facts dt {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
 }

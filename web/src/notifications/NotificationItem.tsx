@@ -1,6 +1,29 @@
+import {
+  AtSign,
+  Bell,
+  CalendarClock,
+  ChartColumn,
+  Download,
+  FlaskConical,
+  KeyRound,
+  LogIn,
+  type LucideIcon,
+  MessagesSquare,
+  Plug,
+  Quote,
+  Repeat2,
+  Reply,
+  Shield,
+  SmilePlus,
+  TriangleAlert,
+  Trophy,
+  UserRoundCheck,
+  UserRoundPlus,
+} from "lucide-react";
 import { type ReactNode, useContext } from "react";
 
 import { Avatar } from "../Avatar";
+import { useAccounts } from "../accounts";
 import { Link } from "../Link";
 import { AccountPath } from "../notes/account";
 import { Name } from "../notes/Note";
@@ -17,11 +40,19 @@ import "./notifications.css";
 /** A notification, or several similar ones. */
 export function NotificationItem({ about }: { about: Notification }) {
   const base = useContext(AccountPath);
+  const { current } = useAccounts();
   const { type, by, note, text } = about;
+  const Icon = icons[type];
   return (
     <article className="notification">
       <p className="notification-what">
-        {by[0] && <Avatar url={by[0].user.avatarUrl} />}
+        <span className="notification-sign">
+          {/* What has no other cause is about the account itself. */}
+          <Avatar url={by[0]?.user.avatarUrl ?? current?.avatarUrl ?? ""} />
+          <span className="notification-type">
+            <Icon />
+          </span>
+        </span>
         <span>
           {sentences[type](about)}{" "}
           <span className="muted">
@@ -29,19 +60,48 @@ export function NotificationItem({ about }: { about: Notification }) {
           </span>
         </span>
       </p>
-      {/* Strangers write it, so it is no markup. */}
-      {text !== "" && (
-        <blockquote className="notification-text">{text}</blockquote>
-      )}
-      {type === "receiveFollowRequest" && (
-        <p>
-          <Link href={`${base}/follow-requests`}>Answer follow requests</Link>
-        </p>
-      )}
-      {note && <NoteItem note={note} />}
+      <div className="notification-about">
+        {/* Strangers write it, so it is no markup. */}
+        {text !== "" && (
+          <blockquote className="notification-text">{text}</blockquote>
+        )}
+        {type === "receiveFollowRequest" && (
+          <p>
+            <Link className="button" href={`${base}/follow-requests`}>
+              <UserRoundCheck />
+              Answer follow requests
+            </Link>
+          </p>
+        )}
+        {note && <NoteItem note={note} />}
+      </div>
     </article>
   );
 }
+
+const icons: Record<NotificationType, LucideIcon> = {
+  note: Bell,
+  follow: UserRoundPlus,
+  mention: AtSign,
+  reply: Reply,
+  renote: Repeat2,
+  quote: Quote,
+  reaction: SmilePlus,
+  pollEnded: ChartColumn,
+  scheduledNotePosted: CalendarClock,
+  scheduledNotePostFailed: TriangleAlert,
+  receiveFollowRequest: UserRoundPlus,
+  followRequestAccepted: UserRoundCheck,
+  roleAssigned: Shield,
+  chatRoomInvitationReceived: MessagesSquare,
+  achievementEarned: Trophy,
+  exportCompleted: Download,
+  login: LogIn,
+  createToken: KeyRound,
+  app: Plug,
+  test: FlaskConical,
+  other: Bell,
+};
 
 /** What happened, in words. The type check fails if a type has none. */
 const sentences: Record<NotificationType, (about: Notification) => ReactNode> =

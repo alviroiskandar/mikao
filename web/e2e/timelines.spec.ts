@@ -215,7 +215,9 @@ test("going back finds the timeline as it was", async ({
   // Nothing is left after a logout.
   await openMenu(page);
   await page.getByRole("button", { name: "Log out" }).click();
-  await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
+  await expect(
+    page.getByRole("banner").getByRole("link", { name: "Log in" }),
+  ).toBeVisible();
   await page.goBack();
   await expect(page).toHaveTitle("Log in - mikao");
   await expect(notes(page)).toHaveCount(0);

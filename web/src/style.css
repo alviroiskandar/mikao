@@ -383,6 +383,15 @@ legend {
   margin: 0;
 }
 
+.page-head:not(:has(h1)) {
+  justify-content: flex-end;
+  margin: 0;
+}
+
+.page-head:empty {
+  display: none;
+}
+
 .pager {
   display: flex;
   flex-wrap: wrap;
@@ -392,9 +401,20 @@ legend {
   margin: var(--space) 0;
 }
 
+/* Often it only waits for something to say. */
+.pager:not(:has(> :not(:empty))) {
+  margin: 0;
+}
+
 /* Scrolls by itself where the screen is too narrow. */
 .table {
   overflow-x: auto;
+  /* Not anywhere, which would squeeze short words, too. */
+  overflow-wrap: break-word;
+}
+
+.table time {
+  white-space: nowrap;
 }
 
 table {
@@ -416,7 +436,7 @@ th {
 }
 
 /* Small screens show each row as a list. The labels are for the eye; the
-   roles of the table are given in Table.tsx, as this would remove them. */
+   roles are given in Table.tsx, as some browsers would forget them here. */
 @media (max-width: 699px) {
   table,
   tbody {
@@ -451,8 +471,7 @@ th {
     content: attr(data-label);
   }
 
-  td:first-child,
-  td.whole-line {
+  td:first-child {
     grid-column: 1 / -1;
   }
 
@@ -598,6 +617,13 @@ dialog .acting {
   color: var(--good);
 }
 
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
 /* What there is instead of a list or a page. */
 .nothing {
   display: grid;
@@ -670,6 +696,62 @@ dialog .acting {
   display: block;
   overflow: hidden;
   overflow-wrap: anywhere;
+}
+
+/* An account in the settings, in its colour. */
+.connection {
+  margin: var(--space) 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+}
+
+.connection h2 {
+  margin: 0;
+  padding: 0.7rem var(--space);
+  background: var(--solid);
+  color: #fff;
+  font-size: 1rem;
+}
+
+.connection h2 :is(a, small) {
+  color: inherit;
+}
+
+.connection h2 .account-avatar {
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.connection-body {
+  padding: 0.9rem var(--space);
+}
+
+.connection-body > :first-child {
+  margin-top: 0;
+}
+
+.sessions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sessions li {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 0;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.sessions li > .lucide {
+  color: var(--muted);
+}
+
+.sessions li > div {
+  flex: 1;
+  min-width: 0;
 }
 
 /* How many notifications are unread. */
