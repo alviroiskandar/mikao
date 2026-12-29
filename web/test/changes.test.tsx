@@ -52,6 +52,41 @@ test("a change keeps what the note refers to", () => {
   });
 });
 
+test("a post that was read again stays covered or blurred as it is", () => {
+  const file = {
+    id: "f1",
+    name: "a.png",
+    type: "image/png",
+    size: 0,
+    url: "",
+    thumbnailUrl: "",
+    description: "",
+    sensitive: true,
+    width: 0,
+    height: 0,
+  };
+  const post = noteWith({
+    id: "9",
+    content: [],
+    filtered: { by: ["Spoilers"], hidden: false },
+    files: [file],
+  });
+  const { filtered: _, ...open } = post;
+  const seen = { ...file, sensitive: false };
+  const now = { ...open, repliesCount: 3, files: [seen] };
+  expect(changed(post, to("9", now))).toEqual({ ...post, repliesCount: 3 });
+  const edited = { ...now, editedAt: "2026-12-30T00:00:00Z" };
+  expect(changed(post, to("9", edited))).toEqual({
+    ...edited,
+    filtered: post.filtered,
+  });
+  // Elsewhere nothing depends on the place.
+  const note = { ...original, files: [file] };
+  expect(changed(note, to("n1", { ...note, files: [seen] }))?.files).toEqual([
+    seen,
+  ]);
+});
+
 test("notes show a change unless they were asked for later", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   document.body.innerHTML = "<div></div>";

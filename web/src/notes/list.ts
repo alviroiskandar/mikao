@@ -71,12 +71,13 @@ export function withArrived(
   const last = list.notes.at(-1);
   // What is older than the list is in the part that follows.
   const fitting = arrived.filter(
-    ({ id }) => last === undefined || list.older === null || id > last.id,
+    ({ id }) =>
+      last === undefined || list.older === null || isAfter(id, last.id),
   );
   const { fresh, notes } = merge(list, { items: fitting });
   if (fresh.length === 0) return { ...list, notes, cut: false };
   const all = [...fresh, ...notes].sort((a, b) =>
-    a.id < b.id ? 1 : a.id > b.id ? -1 : 0,
+    a.id === b.id ? 0 : isAfter(a.id, b.id) ? -1 : 1,
   );
   const kept = all.slice(0, maxNotes);
   if (all.slice(maxNotes).some(({ id }) => isNeeded(id))) return null;
@@ -85,7 +86,7 @@ export function withArrived(
     notes: kept,
     older: kept.length < all.length ? (kept.at(-1)?.id ?? null) : list.older,
     newer:
-      list.newer !== null && newest !== null && newest < list.newer
+      list.newer !== null && newest !== null && isAfter(list.newer, newest)
         ? list.newer
         : newest,
     cut: false,
