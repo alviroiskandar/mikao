@@ -50,6 +50,13 @@ test.each([
   const both = withNewer(arrived, pageOf([third]), second);
   expect(ids(both)).toEqual([fourth, third, second, first]);
   expect(both.newest).toBe(fourth);
+  // One can come after another that has a later id.
+  const late = withArrived(withArrived(list, [item(fourth)]), [item(third)]);
+  expect(ids(late)).toEqual([fourth, third, second, first]);
+  expect(late.newest).toBe(fourth);
+  // The page may have it in a group.
+  const reaction: Notification = { ...item(third), type: "reaction" };
+  expect(withArrived(both, [reaction])).toBe(both);
   // What is there already does not come twice.
   expect(ids(withArrived(both, [item(second)]))).toEqual(ids(both));
 });

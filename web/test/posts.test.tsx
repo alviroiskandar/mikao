@@ -30,14 +30,14 @@ import {
   relation,
 } from "./pages";
 
-// Pages of an account with which mikao cannot write, and which has the words
-// of another server.
+// Pages of an account with which mikao cannot write and that has no stream, with
+// the words of another server.
 
 const base = "/a/alice@social.example";
 const alice = {
   ...(accounts[0] as View["accounts"][0]),
   address: "alice@social.example",
-  can: noWriting,
+  can: { ...noWriting, live: false },
 };
 const viewOf = (page: Page): View => ({
   theme: "system",

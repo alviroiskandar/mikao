@@ -38,6 +38,13 @@ type Abilities struct {
 	FollowsMoved bool `json:"followsMoved"`
 	// Live means that an open page is told what happens.
 	Live bool `json:"live"`
+	// TellsAll means that a stream also tells of reactions, renotes and votes,
+	// and of what was read elsewhere. Without it, mikao asks for these from time
+	// to time.
+	TellsAll bool `json:"tellsAll"`
+	// ShowsOnline means that others can see the account as online while there is
+	// a stream.
+	ShowsOnline bool `json:"showsOnline"`
 	// HomeEnds means that the server keeps only the newest part of a home
 	// timeline.
 	HomeEnds bool `json:"homeEnds"`
@@ -63,12 +70,12 @@ func (c Connection) Abilities() Abilities { return c.Software.abilities() }
 func (s Software) abilities() Abilities {
 	if s == SoftwareMastodon {
 		return Abilities{
-			Timelines: []TimelineName{TimelineHome, TimelineLocal, TimelineGlobal}, Write: true, Follow: true, Notifications: true, HomeEnds: true,
+			Timelines: []TimelineName{TimelineHome, TimelineLocal, TimelineGlobal}, Write: true, Follow: true, Notifications: true, Live: true, HomeEnds: true,
 			NamesRecipients: true, VotesTogether: true, SensitiveNotes: true, Words: WordsPosts,
 		}
 	}
 	return Abilities{
-		Timelines: Timelines, Write: true, Follow: true, Notifications: true, FollowsMoved: true, Live: true,
+		Timelines: Timelines, Write: true, Follow: true, Notifications: true, FollowsMoved: true, Live: true, TellsAll: true, ShowsOnline: true,
 		Reactions: true, KeepsFiles: true, Markup: true, Words: WordsNotes,
 	}
 }

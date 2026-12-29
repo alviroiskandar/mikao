@@ -1,6 +1,7 @@
 package mastodontest
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"html"
@@ -65,6 +66,7 @@ func defaultLimits() object {
 func (f *Fake) configuration() object {
 	all := maps.Clone(f.writes.limits)
 	all["timelines_access"] = object{"live_feeds": f.reads.feeds}
+	all["urls"] = object{"streaming": cmp.Or(f.streams.address, "ws://"+f.Host)}
 	return all
 }
 

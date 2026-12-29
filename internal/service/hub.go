@@ -233,6 +233,12 @@ func (h *hub) watch(st *Stream, ids []string) {
 		}
 		st.watched[id] = true
 		h.notes[id]++
+		if h.up != nil {
+			delete(h.up.told, id) // They may have an older one than the others.
+		}
+		if h.up != nil {
+			delete(h.up.told, id) // They may have an older one than the others.
+		}
 	}
 	h.wake()
 }
@@ -317,6 +323,7 @@ type upstream struct {
 	made      int                 // counts the ids of channels
 	waiting   waiting
 	changes   int // counts those of waiting
+	looks
 
 	// changed has the notes to read again, and when.
 	changedMu sync.Mutex
@@ -346,6 +353,7 @@ func (h *hub) serve(ctx context.Context, a *activeAccount, ws serverStream) erro
 		received:  newQueue[misskey.StreamMessage](serverMessages, serverBytes),
 		connected: map[string]*channel{},
 		changed:   map[string]time.Time{}, readAt: map[string]time.Time{}, news: make(chan struct{}, 1),
+		looks: newLooks(),
 	}
 	h.mu.Lock()
 	h.up = up
@@ -387,6 +395,7 @@ func (h *hub) serve(ctx context.Context, a *activeAccount, ws serverStream) erro
 	group.Go(func() error { return up.stayAlive(ctx) })
 	group.Go(func() error { return up.readChanged(ctx) })
 	group.Go(func() error { return up.countUnread(ctx) })
+	group.Go(func() error { return up.lookAgain(ctx) })
 	return group.Wait()
 }
 
@@ -505,6 +514,12 @@ func (up *upstream) pass(ctx context.Context, m misskey.StreamMessage) error {
 	case misskey.StreamNote:
 		return up.passNote(ctx, m)
 	case misskey.StreamNotification:
+		if note := m.Notification.Note; note != nil {
+			// It is told in any case, as it counts as unread.
+			if _, err := up.account.FinishStreamed(ctx, "", note, up.mayAsk); err != nil {
+				return err
+			}
+		}
 		page, err := up.account.notificationPage(ctx, []misskey.Notification{*m.Notification})
 		if err != nil {
 			return err
@@ -606,6 +621,9 @@ func (up *upstream) passNote(ctx context.Context, m misskey.StreamMessage) error
 			note = note.WithoutUnchecked()
 		}
 	}
+	if shows, err := up.account.FinishStreamed(ctx, timeline, &note, up.mayAsk); err != nil || !shows {
+		return err
+	}
 	notes := []misskey.Note{note}
 	if err := up.account.complete(ctx, notes); err != nil {
 		return err
@@ -657,6 +675,9 @@ func (up *upstream) countUnread(ctx context.Context) error {
 		// If it fails for the first time, browsers ask for the numbers as
 		// they do without a stream.
 		wait := h.streams.times.Recount
+		if !up.account.can().TellsAll {
+			wait = h.streams.times.Look
+		}
 		if err == nil && found.Known && !up.count(found, before) {
 			// It is not clear whether what came meanwhile was counted.
 			wait = h.streams.times.Settle

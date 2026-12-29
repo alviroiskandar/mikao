@@ -192,8 +192,8 @@ does not work.
 A Mastodon server needs none. The command prints the address of a page of the
 server on which the user approves mikao, and asks for the code that it shows.
 
-With accounts on Mastodon servers, mikao can do nearly all that it can do with
-Misskey accounts, but notes and notifications cannot be followed as they come.
+With accounts on Mastodon servers, mikao can do all that it can do with Misskey
+accounts, as far as Mastodon has it.
 
 Usage:
   mikao account add <server> --owner <user> [flags]
@@ -1254,7 +1254,8 @@ Show the notifications of an account, the newest first. They stay unread;
 With --follow, only new notifications are printed, the oldest first, as they arrive;
 with --json too, each is an object on a line of its own. If the server cannot be
 reached, mikao tries again and then prints what it has missed. Ctrl-C ends it with
-the exit code 0. Meanwhile, others can see the account as online.
+the exit code 0. On Misskey servers,
+others can see the account as online meanwhile.
 
 Usage:
   mikao notifications --account <account> [flags]
@@ -1794,7 +1795,8 @@ that a filter hides are left out. Mastodon servers have no social timeline.
 With --follow, only new notes are printed, the oldest first, as they arrive;
 with --json too, each is an object on a line of its own. If the server cannot be
 reached, mikao tries again and then prints what it has missed. Ctrl-C ends it with
-the exit code 0. Meanwhile, others can see the account as online.
+the exit code 0. On Misskey servers,
+others can see the account as online meanwhile.
 
 Usage:
   mikao timeline <name> --account <account> [flags]

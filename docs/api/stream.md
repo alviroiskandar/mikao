@@ -2,7 +2,6 @@
 
 A WebSocket that tells an open page what happens in one account: new
 notes of a timeline, changes of notes, notifications and their number.
-Accounts on Mastodon servers have none.
 
 It tells only what is new while it is open. Everything else, and what
 was missed, has to be [read](reading.md).
@@ -50,7 +49,7 @@ closes it at once with one of the [codes below](#how-it-ends).
 
 A user can have 20 open streams. All that watch the same connection
 share one WebSocket to its server. While it is open, and for some
-minutes more, the server may show the account as online.
+minutes more, a Misskey server may show the account as online.
 
 ## What the client sends
 
@@ -70,7 +69,8 @@ come from the beginning.
   told.
 - A message may have 64 KiB. mikao reads at most 50 in a second.
 
-A message that is no such JSON, names an unknown timeline or has a
+A message that is no such JSON, names a timeline that the server does not
+have (`timelines` in [`can`](pages.md#abilities)) or has a
 malformed id ends the stream with the code 1000. One that is too large
 ends it with 1009. These are mistakes of the client, so do not repeat
 them.
@@ -101,6 +101,14 @@ all fields. Those that do not belong to the type are null.
 
 Changes of a note come some seconds late and not each by itself. mikao
 reads the note again, at most every 10 seconds.
+
+Mastodon servers tell of edited and deleted posts only, not of
+favourites, boosts, votes and replies. So mikao asks once a minute for up
+to 100 of the watched notes, those first that it has not asked for the
+longest, and sends `changed` for those that are not as before. It asks
+for the number of unread notifications as often. If such a server has no
+working stream, `live` does not come, and the client has to
+[ask](reading.md) as it does after `down`.
 
 This is the beginning of a stream, for the request above:
 

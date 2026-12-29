@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -31,6 +32,8 @@ type mastodonServer struct {
 	// instance describes the server, mostly from the cache; see
 	// misskeyServer.details.
 	instance func(context.Context) (mastodon.Instance, error)
+	// confirm is StreamTimes.Confirm.
+	confirm time.Duration
 }
 
 func (m mastodonServer) reader(where string) mastodonReader {
@@ -166,16 +169,22 @@ func (m mastodonServer) Note(ctx context.Context, id string) (misskey.Note, erro
 	if err != nil {
 		return misskey.Note{}, fromMastodon(err)
 	}
+	n, ok := m.asked(s)
+	if !ok {
+		return misskey.Note{}, errStrangeUser
+	}
+	return n, nil
+}
+
+// asked returns a post that was asked for by its id, or false if its author has
+// no proper name.
+func (m mastodonServer) asked(s mastodon.Status) (misskey.Note, bool) {
 	for i := range s.Filtered {
 		if f := &s.Filtered[i].Filter; f.Action == "hide" {
 			f.Action = "warn"
 		}
 	}
-	n, ok := m.reader("thread").note(s)
-	if !ok {
-		return misskey.Note{}, errStrangeUser
-	}
-	return n, nil
+	return m.reader("thread").note(s)
 }
 
 // errStrangeUser is an ErrNotMisskey, which does not speak of Misskey.
@@ -310,6 +319,19 @@ func (all mastodonReplies) nest(items []Reply) {
 		items[i].Replies = &nested
 	}
 }
+
+// laterID returns the later one of two ids of notes or of notifications.
+// Those of Misskey are in the order of the alphabet.
+func laterID(a, b string) string {
+	if isNumber(a) && isNumber(b) && compareIDs(a, b) > 0 {
+		return a
+	} else if isNumber(a) && isNumber(b) {
+		return b
+	}
+	return max(a, b)
+}
+
+func isNumber(id string) bool { return strings.Trim(id, "0123456789") == "" }
 
 // compareIDs compares ids of Mastodon, which are numbers.
 func compareIDs(a, b string) int { return cmp.Or(cmp.Compare(len(a), len(b)), cmp.Compare(a, b)) }
@@ -450,7 +472,3 @@ func withCode(err error, code string) error {
 	}
 	return err
 }
-
-// OpenStream is what mikao cannot do yet with accounts on these servers.
-// Abilities say so before anything gets here.
-func (mastodonServer) OpenStream(context.Context) (serverStream, error) { return nil, ErrNotSupported }

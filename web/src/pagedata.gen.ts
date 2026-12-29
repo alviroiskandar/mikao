@@ -643,6 +643,8 @@ export interface Abilities {
   notifications: boolean;
   followsMoved: boolean;
   live: boolean;
+  tellsAll: boolean;
+  showsOnline: boolean;
   homeEnds: boolean;
   words: Words;
 }

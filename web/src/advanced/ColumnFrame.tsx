@@ -321,7 +321,12 @@ function Menu(props: Props & { title: string; ready: boolean }) {
             <Radio />
             <span>
               Live updates of {account.address}
-              <small> Its server shows the account as online meanwhile.</small>
+              {account.can.showsOnline && (
+                <small>
+                  {" "}
+                  Its server shows the account as online meanwhile.
+                </small>
+              )}
             </span>
             <input
               type="checkbox"

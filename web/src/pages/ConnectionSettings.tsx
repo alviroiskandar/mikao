@@ -55,7 +55,7 @@ export function ConnectionSettings({ data }: { data: Data }) {
       {data.connections.map((connection) => (
         <Item key={connection.id} connection={connection} tell={tell} />
       ))}
-      {all.some(({ can }) => can.live) && (
+      {all.some(({ can }) => can.showsOnline) && (
         <p className="muted">
           While you look at a page of an account on a Misskey server, others can
           see it as online, unless you hide that in the settings of its server.
@@ -363,9 +363,6 @@ function Connect({ tell }: { tell: Tell }) {
           hint="The address of its web pages, such as misskey.example or mastodon.example. The names of its users can end in another one."
         />
       </Form>
-      <p className="muted">
-        With accounts on Mastodon servers, nothing new appears by itself yet.
-      </p>
       <details className="fold">
         <summary>
           <KeyRound />

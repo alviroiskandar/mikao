@@ -26,7 +26,7 @@ import (
 // longTimes are so long that only messages can end a stream in time.
 var longTimes = service.StreamTimes{
 	Check: time.Hour, Linger: 20 * time.Millisecond, Retry: 20 * time.Millisecond, RetryMax: 100 * time.Millisecond, Stable: time.Hour,
-	Ping: time.Hour, Answer: time.Hour, Settle: 10 * time.Millisecond, Pace: time.Millisecond, Again: 10 * time.Millisecond, Recount: time.Hour,
+	Ping: time.Hour, Answer: time.Hour, Settle: 10 * time.Millisecond, Pace: time.Millisecond, Again: 10 * time.Millisecond, Recount: time.Hour, Look: time.Hour, Confirm: 10 * time.Millisecond,
 }
 
 // streamingSite is a site whose servers stream, on a port of its own.

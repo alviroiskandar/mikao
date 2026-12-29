@@ -199,6 +199,9 @@ func (s *Service) MarkNotificationsRead(ctx context.Context, actor Actor, id uui
 			return err
 		}
 		mark.Marked = true
+		if !a.can().TellsAll {
+			s.streams.recount(id) // The next one would be added to the old number.
+		}
 		if exact {
 			return nil // What has arrived since stays unread.
 		}

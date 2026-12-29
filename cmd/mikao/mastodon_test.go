@@ -92,7 +92,7 @@ func TestAccountOnMastodon(t *testing.T) {
 
 	out, errOut := approving(t, exitOK, approve, "account", "add", server.URL, "--owner", "alice", "--json")
 	seen.WriteString(out + errOut)
-	if !strings.Contains(errOut, "nearly all that it can do") {
+	if !strings.Contains(errOut, "as far as Mastodon has it") {
 		t.Errorf("got %q", errOut)
 	}
 	made := decode[api.Connection](t, out)
@@ -238,18 +238,42 @@ Replies:
 			t.Errorf("the profile lacks %q:\n%s", line, out)
 		}
 	}
-	run(exitRefused, "timeline", "local", "--follow")
 	run(exitRefused, "timeline", "social")
+	run(exitRefused, "timeline", "social", "--follow")
+}
 
-	// What is not possible yet, in one sentence and without asking.
+func TestFollowOnMastodon(t *testing.T) {
+	c := newCLI(t)
+	server := mastodontest.NewFake(t)
+	server.SetStreaming(true)
+	t.Setenv("MIKAO_DEV_MISSKEY_HOSTS", server.Host)
+	c.add("alice", authz.User)
+	out, _ := approving(t, exitOK, func(page string) string { return server.Approve(t, "ali", page).Get("code") },
+		"account", "add", server.URL, "--owner", "alice", "--json")
+	account := decode[api.Connection](t, out).Account
 	server.Calls()
-	out, errOut = run(exitRefused, "notifications", "--follow")
-	if out != "" || !strings.Contains(errOut, "mikao cannot do this yet with accounts on this server") {
-		t.Errorf("got %q and %q", out, errOut)
+	home := c.begin("timeline", "home", "--account", account)
+	notifications := c.begin("notifications", "--account", account, "--json")
+	looked := map[string]int{}
+	c.wait("both know what was there before", func() bool {
+		for _, call := range server.Calls() {
+			looked[call]++
+		}
+		return looked["/api/v1/timelines/home"] >= 2 && looked["/api/v1/notifications"] >= 2
+	})
+	post := server.AddStatuses(mastodontest.FakeStatus{By: "bob", HTML: "<p>Hello</p>"})[0]
+	server.TellStatus("user", "update", post)
+	heard := server.Notify(mastodontest.FakeNotification{Type: "favourite", By: "bob", Status: post})[0]
+	server.TellNotification(heard)
+	c.wait("a post", func() bool { return strings.Contains(home.out.String(), post) })
+	c.wait("a notification", func() bool { return strings.HasSuffix(notifications.out.String(), "}\n") })
+	if n := decode[api.Notification](t, notifications.out.String()); n.ID != heard || !strings.Contains(home.errOut.String(), "Waiting for new posts.") {
+		t.Errorf("got %+v and %s", n, home.errOut.String())
 	}
-	if calls := server.Calls(); len(calls) > 0 {
-		t.Errorf("the server was asked %v", calls)
-	}
+	home.interrupt()
+	home.wantEnd(exitOK)
+	server.Revoke(server.Tokens()[0])
+	notifications.wantEnd(exitRefused)
 }
 
 func TestWritingOnMastodon(t *testing.T) {

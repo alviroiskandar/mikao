@@ -63,14 +63,14 @@ export function useUnreadCounts(
   /** The accounts whose numbers a stream tells. */
   const [streamed, setStreamed] = useState<ReadonlySet<string>>(new Set());
   const isStreamed = useRef(streamed);
-  // What a stream tells replaces an old number at once. Without one, it would
-  // stay for a minute.
-  const withoutStream = useRef<string[]>([]);
+  // What a stream tells replaces an old number at once. Where it does not tell
+  // what was read, the number would stay for a minute.
+  const untold = useRef<string[]>([]);
   const all = useRef<string[]>([]);
   useEffect(() => {
     all.current = accounts.map(({ id }) => id);
-    withoutStream.current = accounts
-      .filter(({ can }) => !can.live)
+    untold.current = accounts
+      .filter(({ can }) => !can.tellsAll)
       .map(({ id }) => id);
   });
   const wanted =
@@ -105,7 +105,7 @@ export function useUnreadCounts(
         }
         if (ended) return;
         const wasReported = (id: string) => {
-          const age = withoutStream.current.includes(id) ? keptByMikao : 0;
+          const age = untold.current.includes(id) ? keptByMikao : 0;
           const at = reported.current.get(id);
           return at !== undefined && at > now - age;
         };

@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/coder/websocket"
 	"github.com/go-chi/chi/v5"
 
 	apitypes "mikao/internal/api"
@@ -24,7 +26,7 @@ import (
 
 // newMastodonSite is a site on which alice has connected ali on a Mastodon
 // server.
-func newMastodonSite(t *testing.T) (*site, *mastodontest.Fake, service.Connection) {
+func newMastodonSite(t *testing.T, options ...service.Option) (*site, *mastodontest.Fake, service.Connection) {
 	t.Helper()
 	server := mastodontest.NewFake(t)
 	guard, err := netguard.New(server.Host)
@@ -35,7 +37,8 @@ func newMastodonSite(t *testing.T) (*site, *mastodontest.Fake, service.Connectio
 	if _, err := secret.CreateFile(keyFile); err != nil {
 		t.Fatal(err)
 	}
-	s := newSite(t, nil, service.WithMisskey(guard, secret.NewKeyring(keyFile)))
+	s := newSite(t, nil, append(options, service.WithMisskey(guard, secret.NewKeyring(keyFile)))...)
+	t.Cleanup(s.service.CloseStreams)
 	owner := service.AsUser(s.alice.ID)
 	page, err := s.service.BeginMiAuth(t.Context(), owner, server.URL, "https://mikao.example"+miAuthReturnPath)
 	if err != nil {
@@ -136,13 +139,13 @@ func TestAbilitiesInViews(t *testing.T) {
 	s, _, c := newMastodonSite(t)
 	view := s.browser().login().view("/a/"+c.Address()+"/home", http.StatusOK)
 	can := view.Account.Can
-	if !can.Write || can.Reactions || !can.NamesRecipients || !can.VotesTogether || !can.SensitiveNotes || can.KeepsFiles || !can.Follow || can.FollowsMoved || !can.Notifications || can.Live || !can.HomeEnds || can.Words != service.WordsPosts || slices.Contains(can.Timelines, service.TimelineSocial) {
+	if !can.Write || can.Reactions || !can.NamesRecipients || !can.VotesTogether || !can.SensitiveNotes || can.KeepsFiles || !can.Follow || can.FollowsMoved || !can.Notifications || !can.Live || can.TellsAll || can.ShowsOnline || !can.HomeEnds || can.Words != service.WordsPosts || slices.Contains(can.Timelines, service.TimelineSocial) {
 		t.Errorf("got %+v", can)
 	}
 	if view.Account.Lacks == nil || len(view.Account.Lacks) != 0 {
 		t.Errorf("lacks %v", view.Account.Lacks)
 	}
-	if view.Accounts[0].Can.Live {
+	if !view.Accounts[0].Can.Live {
 		t.Error("the list of accounts says something else")
 	}
 }
@@ -160,11 +163,35 @@ func TestTreeInViews(t *testing.T) {
 	}
 }
 
-// A browser must not come back again and again.
-func TestStreamOfAnAccountThatHasNone(t *testing.T) {
-	s, _, c := newMastodonSite(t)
+func TestStreamOfAMastodonAccount(t *testing.T) {
+	s, server, c := newMastodonSite(t, service.WithStreams(slog.New(slog.DiscardHandler), longTimes))
 	listening := httptest.NewServer(s)
 	defer listening.Close()
 	streaming := &streamingSite{&connectedSite{site: s}, listening.URL}
-	streaming.open(s.browser().login(), c).wantClose("a stream", closeUnusable)
+	b := s.browser().login()
+	// As long as the server has no stream, nothing is said to be live.
+	open := streaming.open(b, c)
+	open.ask(service.TimelineHome)
+	time.Sleep(100 * time.Millisecond)
+	server.SetStreaming(true)
+	for {
+		m, err := open.read()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m.Type == apitypes.StreamLive && m.Timeline != nil {
+			break
+		}
+	}
+	if _, opened, _ := server.Streams(); opened != 1 {
+		t.Errorf("%d streams were opened", opened)
+	}
+	id := server.AddStatuses(mastodontest.FakeStatus{By: "bob", HTML: "<p>Hello</p>"})[0]
+	server.TellStatus("user", "update", id)
+	if m := open.next(apitypes.StreamNote); m.Note.ID != id || m.Note.Text != "Hello" || len(m.Note.Content) != 1 {
+		t.Errorf("got %+v", m.Note)
+	}
+	// A page asks for no timeline that the server has not.
+	open.ask(service.TimelineSocial)
+	open.wantClose("a timeline that is not there", websocket.StatusNormalClosure)
 }

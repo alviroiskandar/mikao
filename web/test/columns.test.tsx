@@ -221,8 +221,8 @@ test("each column has the page, the address and the stream of its account", asyn
   }
   expect(at("a").className).toContain("hue-0");
   expect(at("c").className).toContain("hue-1");
-  // One stream for both columns of alice, and none for a Mastodon account.
-  expect(open()).toEqual(["1", "7"]);
+  // One stream for both columns of alice.
+  expect(open()).toEqual(["1", "7", "8"]);
   await act(async () => sockets[0]?.onopen?.());
   expect(sockets[0]?.sent[0]?.timelines.sort()).toEqual(["home", "local"]);
   await click(button("d", "Look for posts"));

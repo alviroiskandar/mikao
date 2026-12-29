@@ -110,6 +110,15 @@ type remoteServer interface {
 	DescribeFile(ctx context.Context, id, comment string, sensitive bool) (misskey.DriveFile, error)
 
 	OpenStream(context.Context) (serverStream, error)
+	// FinishStreamed completes a note that came through a stream, in a timeline
+	// or, if that is empty, with a notification. If it takes a call to the
+	// server, it makes one at most, and none unless mayAsk returns true. It
+	// returns false if the note must not show. The only error is that the key was
+	// refused.
+	FinishStreamed(ctx context.Context, timeline TimelineName, n *misskey.Note, mayAsk func() bool) (bool, error)
+	// NotesNow returns those of up to notesAtOnce notes that the account may
+	// read, by their ids. Only servers without Abilities.TellsAll have it.
+	NotesNow(ctx context.Context, ids []string) ([]misskey.Note, error)
 }
 
 // serverStream is an open stream of a server; see misskey.Stream.
@@ -233,6 +242,17 @@ func (m misskeyServer) Vote(ctx context.Context, id string, choices []int) error
 
 // KeptUntil is nil: files stay in the drive.
 func (misskeyServer) KeptUntil(string) *time.Time { return nil }
+
+// FinishStreamed has nothing to do: Misskey sends all, and the hub looks into
+// what was not checked; see misskey.Note.IsUnchecked.
+func (misskeyServer) FinishStreamed(context.Context, TimelineName, *misskey.Note, func() bool) (bool, error) {
+	return true, nil
+}
+
+// NotesNow is not needed, as Misskey tells of changes.
+func (misskeyServer) NotesNow(context.Context, []string) ([]misskey.Note, error) {
+	return nil, ErrNotSupported
+}
 
 // OpenStream is that of the client.
 func (m misskeyServer) OpenStream(ctx context.Context) (serverStream, error) {

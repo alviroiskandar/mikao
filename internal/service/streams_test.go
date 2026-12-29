@@ -27,7 +27,7 @@ import (
 // them, but for what has to happen at once.
 var patient = service.StreamTimes{
 	Check: time.Hour, Linger: time.Hour, Retry: 20 * time.Millisecond, RetryMax: 100 * time.Millisecond, Stable: time.Hour,
-	Ping: time.Hour, Answer: time.Hour, Settle: 10 * time.Millisecond, Pace: time.Millisecond, Again: 20 * time.Millisecond, Recount: time.Hour,
+	Ping: time.Hour, Answer: time.Hour, Settle: 10 * time.Millisecond, Pace: time.Millisecond, Again: 20 * time.Millisecond, Recount: time.Hour, Look: time.Hour, Confirm: 10 * time.Millisecond,
 }
 
 const forLong = 10 * time.Second

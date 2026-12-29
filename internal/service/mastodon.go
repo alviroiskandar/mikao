@@ -212,6 +212,7 @@ func (s *Service) mastodonServer(c db.Connection) (remoteServer, error) {
 	return mastodonServer{
 		mastodonKey: key, origin: origin, self: c.RemoteID,
 		instance: func(ctx context.Context) (mastodon.Instance, error) { return s.instances.Get(ctx, c.OwnerID, origin) },
+		confirm:  s.streams.times.Confirm,
 	}, nil
 }
 
@@ -229,13 +230,19 @@ func (s *Service) loadInstance(ctx context.Context, server netguard.Origin) (mas
 	kept.Configuration.Statuses, kept.Configuration.Polls = found.Configuration.Statuses, found.Configuration.Polls
 	kept.Configuration.MediaAttachments = found.Configuration.MediaAttachments
 	kept.Configuration.MediaAttachments.SupportedTypes = nil
+	if streaming := found.Configuration.URLs.Streaming; len(streaming) <= maxStreamAddress {
+		kept.Configuration.URLs.Streaming = streaming
+	}
 	return kept, nil
 }
 
 func instanceSize(i mastodon.Instance) int {
 	feeds := i.Configuration.TimelinesAccess.LiveFeeds
-	return len(i.AccountDomain) + len(feeds.Local) + len(feeds.Remote)
+	return len(i.AccountDomain) + len(feeds.Local) + len(feeds.Remote) + len(i.Configuration.URLs.Streaming)
 }
+
+// maxStreamAddress is how long the address of a server's streams may be.
+const maxStreamAddress = 300
 
 func (s *Service) mastodonKey(c db.Connection, app *db.OauthApp) (mastodonKey, error) {
 	origin, err := s.origin(c)

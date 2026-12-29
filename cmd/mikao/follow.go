@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/spf13/cobra"
 
@@ -25,14 +26,17 @@ func followHelp(what string) string {
 	return "With --follow, only new " + what + " are printed, the oldest first, as they arrive;\n" +
 		"with --json too, each is an object on a line of its own. If the server cannot be\n" +
 		"reached, mikao tries again and then prints what it has missed. Ctrl-C ends it with\n" +
-		"the exit code 0. Meanwhile, others can see the account as online."
+		"the exit code 0. On Misskey servers,\nothers can see the account as online meanwhile."
 }
 
 func followTimeline(cmd *cobra.Command, s session, c service.Connection, name service.TimelineName, since string) error {
 	if !c.Abilities().Live {
 		return service.ErrNotSupported // Before it says that it waits.
 	}
-	p := newFollowPrinter(cmd, "notes")
+	if !slices.Contains(c.Abilities().Timelines, name) {
+		return service.ErrNoTimeline
+	}
+	p := newFollowPrinter(cmd, c.Abilities().Words.Say("notes"))
 	err := s.FollowTimeline(cmd.Context(), s.actor, c.ID, name, since, func(arrived service.Followed[misskey.Note]) error {
 		return printFollowed(p, arrived, api.NewNote, func(t *noteText, n api.Note) { t.note(n, false) })
 	})
