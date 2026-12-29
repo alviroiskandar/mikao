@@ -11,10 +11,11 @@ import { sendAs } from "../api";
 import { LoadLink } from "../Form";
 import { useKept } from "../kept";
 import { Link, useNavigate } from "../Link";
-import { isNeeded, NewAbove, useAbove } from "../live/NewAbove";
+import { NewAbove, useAbove } from "../live/NewAbove";
 import { LookLink, PageHead } from "../live/PageHead";
 import { useNewest } from "../live/useNewest";
 import type { Note, NotePage, TimelineName } from "../pagedata.gen";
+import { isNeeded, useScroller } from "../position";
 import { useStill } from "../useStill";
 import { useWords } from "../words";
 import { AccountPath } from "./account";
@@ -72,6 +73,8 @@ export function PagedNotes({
   const list = kept.page === page ? kept.list : listOf(page);
   const [news, setNews] = useState("");
   const holdStill = useStill();
+  const scroller = useScroller();
+  const isUsed = (id: string) => isNeeded(id, scroller.current);
 
   // The list with all changes, also those that do not show yet.
   const latest = useRef({ page, list });
@@ -120,14 +123,14 @@ export function PagedNotes({
       const fits = addNew((last) => {
         const next = withNewer(last, found, asked);
         const left = new Set(next.notes.map(({ id }) => id));
-        const isLost = ({ id }: Note) => !left.has(id) && isNeeded(id);
+        const isLost = ({ id }: Note) => !left.has(id) && isUsed(id);
         return last.notes.some(isLost) ? null : next;
       });
       if (!fits) return "no room";
       return asked === null ? "all" : found.items.map(({ id }) => id);
     },
     add: (arrived, caughtUp) =>
-      addNew((last) => withArrived(last, arrived, isNeeded, caughtUp)),
+      addNew((last) => withArrived(last, arrived, isUsed, caughtUp)),
     beforeChange: holdStill,
   });
   /** Is change for what comes by itself. */
