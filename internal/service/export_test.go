@@ -2,8 +2,10 @@ package service
 
 import (
 	"context"
+	"time"
 	"uuid"
 
+	"mikao/internal/db"
 	"mikao/internal/misskey"
 )
 
@@ -43,4 +45,15 @@ func (a *activeAccount) Server(ctx context.Context) (misskey.Meta, error) {
 
 func (a *activeAccount) EmojiURLs(ctx context.Context, names ...string) map[string]string {
 	return a.emojiURLs(ctx, names)
+}
+
+// EarlierSchedule asks through queries whether a request to schedule something was
+// made before.
+func EarlierSchedule(ctx context.Context, queries *db.Queries, id uuid.UUID, key string, at time.Time, content ScheduledContent) (bool, error) {
+	encoded, err := content.check()
+	if err != nil {
+		return false, err
+	}
+	_, found, err := newScheduleRequest(id, key, at.Truncate(time.Microsecond), encoded).earlier(ctx, queries)
+	return found, err
 }

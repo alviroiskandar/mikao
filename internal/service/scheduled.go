@@ -207,12 +207,7 @@ func (s *Service) Schedule(ctx context.Context, actor Actor, id uuid.UUID, key s
 		return ScheduledPost{}, err
 	}
 	at = at.Truncate(time.Microsecond) // as PostgreSQL has it
-	request := scheduleRequest{id, hashToken(config.NewSecret(key)), nil}
-	// Not the hash that Post makes of the same content.
-	mac := hmac.New(sha256.New, []byte(key))
-	_, _ = fmt.Fprintf(mac, "at %d ", at.UnixMicro())
-	mac.Write(encoded)
-	request.contentHash = mac.Sum(nil)
+	request := newScheduleRequest(id, key, at, encoded)
 
 	var row db.ScheduledPost
 	err = s.useConnection(ctx, actor, id, ActionConnectionSchedule, func(ctx context.Context, a *activeAccount) (err error) {
@@ -281,17 +276,32 @@ type scheduleRequest struct {
 	keyHash, contentHash []byte
 }
 
+func newScheduleRequest(connectionID uuid.UUID, key string, at time.Time, encoded []byte) scheduleRequest {
+	// Not the hash that Post makes of the same content.
+	mac := hmac.New(sha256.New, []byte(key))
+	_, _ = fmt.Fprintf(mac, "at %d ", at.UnixMicro())
+	mac.Write(encoded)
+	return scheduleRequest{connectionID, hashToken(config.NewSecret(key)), mac.Sum(nil)}
+}
+
 // earlier returns the post that the same request has scheduled before, or
 // an error if the key was used for something else.
 func (r scheduleRequest) earlier(ctx context.Context, q *db.Queries) (row db.ScheduledPost, found bool, err error) {
-	submission, err := q.GetSubmission(ctx, db.GetSubmissionParams{
-		ConnectionID: r.connectionID, KeyHash: r.keyHash, Sending: sendingKnown,
-	})
+	params := db.GetSubmissionParams{ConnectionID: r.connectionID, KeyHash: r.keyHash, Sending: sendingKnown}
+	submission, err := q.GetSubmission(ctx, params)
 	known := !errors.Is(err, pgx.ErrNoRows)
 	if known && err != nil {
 		return row, false, fmt.Errorf("look for an earlier request: %w", err)
 	}
 	row, err = q.FindScheduledPostByKey(ctx, db.FindScheduledPostByKeyParams{ConnectionID: r.connectionID, KeyHash: r.keyHash})
+	if err == nil && !known {
+		// Both were written between the two questions, most likely by the same
+		// request at the same time.
+		if submission, err = q.GetSubmission(ctx, params); err != nil {
+			return row, false, fmt.Errorf("look for an earlier request: %w", err)
+		}
+		known = true
+	}
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		if !known {
