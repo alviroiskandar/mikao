@@ -1,7 +1,8 @@
 // Package api defines how mikao presents its data to programs: what
-// "mikao --json" prints and the JSON API returns. The names of the fields
-// are a promise to scripts, so a change may add some but not rename or
-// remove any.
+// "mikao --json" prints and the JSON API returns. For the first, the names
+// of the fields are a promise to scripts, so a change may add some but not
+// rename or remove any. The JSON API itself is private and promises nothing;
+// docs/api describes it.
 //
 // Everything here may be shown to whoever may run the operation behind
 // it. Times are in UTC, ids are strings, and lists and maps are never

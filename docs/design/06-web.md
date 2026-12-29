@@ -21,8 +21,8 @@
 | `/admin/connections`             | connections of the users one may manage, or with `?owner=<id>` of one user |
 | `/admin/settings`                | system settings, for superadmins      |
 | `/admin/...`                     | further parts of the administration   |
-| `/api/v1/pages/<path>`           | the view of the page at `/<path>`, as JSON |
-| `/api/v1/accounts/<user>@<host>/...` | JSON API; `.../stream` is a WebSocket |
+| `/api/v1/pages/<path>`           | the view of the page at `/<path>`, as [JSON](../api/pages.md) |
+| `/api/v1/accounts/<user>@<host>/...` | [JSON API](../api/README.md); `.../stream` is a [WebSocket](../api/stream.md) |
 | `/api/v1/login`, `/api/v1/logout` | begin and end a session              |
 | `/api/v1/me/...`                 | JSON API for one's own user           |
 | `/api/v1/admin/...`              | JSON API for the administration       |
@@ -285,22 +285,17 @@ can copy it.
 
 ### Uploads
 
-`POST /api/v1/accounts/<user>@<host>/files` takes a file as its body, with
-the type `application/octet-stream`, a `Content-Length` and the name in
-`Content-Disposition` ([decision](decisions/2026-12-28-uploads.md)). It is
+A file is sent as the body of a request, and nothing else is in it
+([decision](decisions/2026-12-28-uploads.md)). The
+[reference](../api/uploads.md) has the headers and limits. The operation is
 registered with `upload` of `accounts`, so it belongs to an account like
-every operation. The limits of the JSON API do not apply:
+every other. The limits of the JSON API do not apply: each read has a
+deadline of its own, and the size is limited as in
+[section 5](05-misskey-access.md).
 
-- An upload may take 30 minutes. The browser may not pause for longer than
-  30 seconds; each read has a deadline of its own.
-- The size is limited as in [section 5](05-misskey-access.md).
-- If a file is refused, up to 16 MiB of the rest are read for up to 10
-  seconds. Many browsers look at the answer only after that.
-
-`PUT .../files/<id>` sets the description and the sensitive mark. The
-composer sends them right before the note. It uploads one file after
-another with `sendFile`, which tells how far it is. Leaving the page
-cancels what is on its way.
+The composer sends the description and the sensitive mark right before the
+note. It uploads one file after another with `sendFile`, which tells how
+far it is. Leaving the page cancels what is on its way.
 
 A reverse proxy must allow bodies as large as the files, and should pass
 them on without storing them first: otherwise the progress is that of the
@@ -398,23 +393,17 @@ work as if there were none.
   refuses it if that is not the one of the URL, as somebody else may have
   logged in since.
 - A browser does not tell scripts why a WebSocket was refused. So mikao
-  accepts it and then closes it, with one of these codes:
-
-| Code | Meaning                                | The browser              |
-|------|----------------------------------------|--------------------------|
-| 4401 | the session has ended                  | tries once more, as a change of the password in another tab gives it a new one; then it deletes what is kept for accounts |
-| 4403 | the connection cannot be used, or is not the one of the page | gives up |
-| 4429 | too many streams                       | comes back after minutes |
-| 4503 | the reader was too slow, the key was replaced, or mikao ends | comes back soon |
-
+  accepts it and then closes it, with a code that says what to do. The
+  [reference](../api/stream.md) has the codes and messages. If the session
+  has ended for good, the browser deletes what is kept for accounts.
 - It comes back after a random time between 1.5 and 3 seconds, which
   doubles each time up to 2 minutes, so that a restart of mikao does not
   bring all at once.
 - A tab that has been in the background for a minute closes its stream, and
   opens another one when it shows again
   ([decision](decisions/2026-12-28-background-tabs.md)).
-- mikao sends a ping and a message every 25 seconds. They tell both sides
-  that the other one is there, and keep proxies from closing the connection.
+- Regular pings and messages tell both sides that the other one is there,
+  and keep proxies from closing the connection.
 
 `useNewest` in `web/src/live/useNewest.ts` adds to a list what is new. When
 the stream becomes live, also for the first time, it first asks for what
@@ -441,23 +430,18 @@ there is no gap, and nothing shows twice.
 The script sends all changes to the JSON API, and `send` in
 `web/src/api.ts` does that. Register the operation in `internal/web`
 with the `handle` of the API, which passes on the user as for pages, and
-read the body with `decode`, but for files: JSON of at most 64 KiB with the type
-`application/json`. The service decides what is allowed. A successful
-change without a result answers 204.
+read the body with `decode`, but for files. The service decides what is
+allowed. A successful change without a result answers 204.
 
-Every error has a status that fits and this body:
-
-    {"error": {"code": "invalid", "message": "The name ...", "field": "name"}}
-
-- `code` is for programs and stays the same.
-- `message` is a sentence to show to the reader.
-- `field` is the input to blame, and missing if there is none.
+Describe the operation in [the reference](../api/README.md), which has all
+that clients need to know: requests, limits, answers and errors. A test
+fails until it is there.
 
 `apiErrors` in `internal/web/api.go` maps all errors, those of the
-service included; whatever it lacks becomes a 500 without details and is
-logged. The status 401 always means that there is no session, never a
-wrong password. The script then loads the document, which leads to the
-login. 429 has a `Retry-After`.
+service included, to a status, a code and a sentence to show to the reader.
+Whatever it lacks becomes a 500 without details and is logged. The status
+401 always means that there is no session, never a wrong password. The
+script then loads the document, which leads to the login.
 
 What a Misskey server answers is untrusted, so the message is mikao's own
 for each kind of error of `internal/misskey` and `internal/netguard`. The
@@ -473,10 +457,9 @@ browser loads a document, so that nothing private stays in memory.
 
 ### Logins and secrets
 
-If `POST /api/v1/login` answers 403 with `code_required`, the password was
-right, and the same request is sent again with a `code`: from the app or a
-recovery code, with spaces and hyphens or without. It answers 204, or 200
-with `recoveryCodesLeft` if it took a recovery code.
+If the user has a second login step, the first request to log in is refused,
+and the same one is sent again with a code
+([reference](../api/me.md#post-apiv1login)).
 
 What is shown only once, such as a password that mikao made up, the secret
 for an app or recovery codes, is in the answer of an operation and never in
@@ -502,9 +485,8 @@ The operations decide again when they are called.
 - `Administration` in `web/src` is the frame of the pages.
 - Whatever ends sessions or cannot be undone uses `ConfirmButton`, which
   asks in a modal dialog.
-- Deleting a user answers 204, or 200 with `unrevokedAccounts`: Misskey
-  accounts whose access token could not be revoked. The page then shows
-  them, as their user has to do it.
+- Deleting a user answers with the accounts whose access token could not be
+  revoked. The page then shows them, as their user has to do it.
 - What administrators do to themselves may end their session: changing
   their role, disabling and deleting. The dialog says so, and afterwards
   the browser loads the front page. The page doesn't say in advance that
