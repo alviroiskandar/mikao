@@ -159,6 +159,7 @@ func newAccount(c service.Connection) pagedata.Account {
 		AvatarURL:   c.AvatarURL,
 		State:       c.State,
 		Can:         c.Abilities(),
+		Lacks:       c.Lacks(),
 	}
 }
 

@@ -325,6 +325,41 @@ test("no access token can be entered for a Mastodon server", async () => {
   expect(text()).not.toContain("another access token of this account");
 });
 
+test("a token of before leads to a new approval", async () => {
+  const ofMastodon: Connection = {
+    ...connection,
+    software: "mastodon",
+    permissions: {
+      granted: ["read:account"],
+      missing: ["read:notifications", "write:notifications", "write:following"],
+      unknown: [],
+    },
+  };
+  const isOpen = () =>
+    document.querySelector<HTMLDetailsElement>(".connection details")?.open;
+  await show(settings(ofMastodon));
+  expect(text()).toContain("see notifications");
+  expect(text()).toContain("follow, unfollow and answer follow requests");
+  expect(text()).toContain("The connection stays as it is");
+  expect(text()).toContain("write access to posts");
+  expect(isOpen()).toBe(true);
+
+  // It does not work as before then.
+  await act(async () => root.unmount());
+  root = createRoot(document.body.firstElementChild as Element);
+  await show(settings({ ...ofMastodon, state: "invalid" }));
+  expect(text()).toContain("see notifications");
+  expect(text()).not.toContain("works as before");
+
+  // A key that somebody has pasted lacks what they chose.
+  await act(async () => root.unmount());
+  root = createRoot(document.body.firstElementChild as Element);
+  await show(settings({ ...ofMastodon, software: "misskey" }));
+  expect(text()).toContain("follow and unfollow (write:following)");
+  expect(text()).not.toContain("The connection stays as it is");
+  expect(isOpen()).toBe(false);
+});
+
 test("what administrators can do to the connections of others", async () => {
   const view = (...connections: ManagedConnection[]) =>
     viewOf({

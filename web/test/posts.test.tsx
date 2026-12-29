@@ -10,24 +10,34 @@ import { App } from "../src/App";
 import { Content } from "../src/notes/Content";
 import type {
   ContentNode,
+  HeldBack,
   Note,
   NoteThread,
+  Notification,
   Page,
+  Permission,
   Profile,
   Replies,
   View,
 } from "../src/pagedata.gen";
 import { render } from "../src/renderer/render";
-import { accounts, onlyReading, profileWith, reader, relation } from "./pages";
+import {
+  accounts,
+  bobOf,
+  noWriting,
+  profileWith,
+  reader,
+  relation,
+} from "./pages";
 
-// Pages of an account with which mikao only reads, and which has the words of
-// another server.
+// Pages of an account with which mikao cannot write, and which has the words
+// of another server.
 
 const base = "/a/alice@social.example";
 const alice = {
   ...(accounts[0] as View["accounts"][0]),
   address: "alice@social.example",
-  can: onlyReading,
+  can: noWriting,
 };
 const viewOf = (page: Page): View => ({
   theme: "system",
@@ -86,7 +96,10 @@ async function click(name: string) {
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("fetch", asked);
+  vi.stubGlobal("fetch", async (url: string) => {
+    asked(url);
+    return Response.json({ accounts: [] });
+  });
   vi.stubGlobal(
     "WebSocket",
     class {
@@ -95,12 +108,18 @@ beforeEach(() => {
       }
     },
   );
+  // jsdom has no dialogs.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
   document.body.innerHTML = "<div></div>";
 });
 afterEach(async () => {
   await act(async () => root?.unmount());
-  // Neither the numbers of notifications nor a stream.
-  expect(asked).not.toHaveBeenCalled();
+  // The numbers of notifications, but no stream.
+  for (const [url] of asked.mock.calls) {
+    expect(url).toBe("/api/v1/me/unread-notifications");
+  }
   vi.unstubAllGlobals();
   asked.mockReset();
 });
@@ -123,10 +142,11 @@ test("offers nothing that is not possible yet", async () => {
     ]),
   );
   const links = [...document.querySelectorAll("nav.sections a")];
-  expect(links.map((link) => link.textContent)).toEqual([
+  expect(links.map((link) => link.textContent?.trim())).toEqual([
     "Home",
     "Local",
     "Federated",
+    "Notifications",
     "Profile",
   ]);
   expect(buttons()).toEqual([]);
@@ -135,7 +155,7 @@ test("offers nothing that is not possible yet", async () => {
   expect(text()).toContain("The server keeps only the newest posts");
 });
 
-test("a profile has no buttons to follow or to answer", async () => {
+test("a profile shows its texts, and who asks to follow the account", async () => {
   const profile: Profile = profileWith({
     relation: { ...relation, requests: true },
     address: "bob@example.com",
@@ -157,7 +177,7 @@ test("a profile has no buttons to follow or to answer", async () => {
     first: true,
   };
   await open({ name: "user-profile", data });
-  expect(buttons()).toEqual([]);
+  expect(buttons()).toEqual(["Accept", "Reject", "Follow"]);
   expect(text()).toContain("On other servers: @bob@example.com");
   expect(text()).toContain("**Web**");
   expect(text()).toContain("The page names this user, too, says the server");
@@ -167,8 +187,177 @@ test("a profile has no buttons to follow or to answer", async () => {
     name: "user-profile",
     data: { ...data, profile: { ...profile, self: true, relation: null } },
   });
-  expect(text()).not.toContain("Requests to follow");
+  expect(text()).toContain("Requests to follow this account");
 });
+
+const profileOf = (changes: Partial<Profile>): Page => ({
+  name: "user-profile",
+  data: {
+    profile: profileWith(changes),
+    notes: { items: [], next: null, newer: null },
+    withReplies: false,
+    first: true,
+  },
+});
+
+test("nothing is offered that the server refuses in any case", async () => {
+  for (const [changes, says] of [
+    [{ moved: true }, "has moved to another account"],
+    [
+      {
+        user: bobOf("bad.example"),
+        relation: { ...relation, serverBlocked: true },
+      },
+      "This account blocks all of bad.example.",
+    ],
+    [{ relation: { ...relation, blocked: true } }, "They block this account."],
+  ] as [Partial<Profile>, string][]) {
+    await open(profileOf(changes));
+    expect(text()).toContain(says);
+    expect(buttons()).toEqual([]);
+    await act(async () => root.unmount());
+    document.body.innerHTML = "<div></div>";
+  }
+  // One can still stop to follow somebody who has moved.
+  await open(
+    profileOf({ moved: true, relation: { ...relation, following: true } }),
+  );
+  expect(buttons()).toEqual(["Unfollow"]);
+  await click("Unfollow");
+  expect(document.body.textContent).toContain("no longer gets their posts");
+});
+
+test("what a token of before does not allow leads to a new approval", async () => {
+  const old = {
+    ...alice,
+    lacks: ["read:notifications", "write:following"] as Permission[],
+  };
+  const leads = () =>
+    [...document.querySelectorAll("main .notice a, main p a")].filter(
+      (a) => a.getAttribute("href") === "/settings/connections",
+    ).length;
+  const requests = { items: [{ user: bobOf() }], next: null };
+  for (const [page, says] of [
+    [profileOf({}), "To follow or unfollow, mikao needs your approval"],
+    [
+      { name: "follow-requests", data: { requests, first: true } },
+      "To answer, mikao needs your approval",
+    ],
+    [
+      {
+        name: "server-problem",
+        data: { code: "approval_needed", message: "Ask.", retryAt: null },
+      },
+      "Your approval is neededAsk.",
+    ],
+  ] as [Page, string][]) {
+    root = createRoot(document.body.firstElementChild as Element);
+    await act(async () =>
+      root.render(
+        <App
+          view={{ ...viewOf(page), account: old, accounts: [old] }}
+          leave={() => {}}
+          counts
+          live
+        />,
+      ),
+    );
+    expect(text()).toContain(says);
+    expect(text()).not.toContain("mikao itself works");
+    expect(leads()).toBe(1);
+    expect(buttons()).toEqual([]);
+    await act(async () => root.unmount());
+    document.body.innerHTML = "<div></div>";
+  }
+  // mikao knows that there is no number.
+  expect(asked).not.toHaveBeenCalled();
+});
+
+const notificationsWith = (
+  items: Notification[],
+  heldBack: HeldBack | undefined,
+): Page => ({
+  name: "notifications",
+  data: {
+    first: true,
+    notifications: {
+      items,
+      next: null,
+      newest: items[0]?.id ?? null,
+      unread: 0,
+      followRequests: false,
+      ...(heldBack && { heldBack }),
+    },
+  },
+});
+const happened = (
+  type: Notification["type"],
+  more: Partial<Notification>,
+): Notification => ({
+  id: type,
+  createdAt: "2026-12-28T08:00:00Z",
+  type,
+  misskeyType: type,
+  by: [{ user: bobOf(), reaction: "", reactionUrl: "" }],
+  note: null,
+  subject: "",
+  text: "",
+  ...more,
+});
+
+test("notifications have the words of the server", async () => {
+  const heart = { user: bobOf(), reaction: "\u2764", reactionUrl: "" };
+  await open(
+    notificationsWith(
+      [
+        happened("reaction", { by: [heart] }),
+        happened("renote", {}),
+        happened("note", {}),
+        happened("moderationWarning", {
+          by: [],
+          // A name that every object has.
+          subject: "constructor",
+          text: "<b>Stop</b>",
+          url: "javascript:alert(1)",
+        }),
+        happened("collected", { subject: "C", url: "https://x.example/c" }),
+        happened("mention", {
+          id: "hidden",
+          note: noteWith({
+            id: "2",
+            content: [],
+            filtered: { by: ["No"], hidden: true },
+          }),
+        }),
+      ],
+      undefined,
+    ),
+  );
+  expect(text()).toContain("Bob  favourited your post");
+  expect(text()).not.toContain("\u2764");
+  expect(text()).toContain("Bob  boosted your post");
+  expect(text()).toContain("Bob  posted ");
+  expect(text()).toContain("given you a warning.");
+  expect(text()).toContain("<b>Stop</b>");
+  expect(text()).toContain("your filter No hides this post.");
+  expect(document.querySelector('main [href^="javascript"]')).toBeNull();
+  expect(text()).toContain("Open on x.example");
+  expect(text()).not.toContain("hold");
+});
+
+test.each([
+  [2, 5, "holds back 5 notifications from 2 users"],
+  [1, 1, "holds back 1 notification from 1 user,"],
+  [null, null, "did not say whether it holds notifications back"],
+])(
+  "says that the server holds back what %s users did",
+  async (users, notifications, says) => {
+    const url = "https://social.example/notifications/requests";
+    await open(notificationsWith([], { users, notifications, url }));
+    expect(text()).toContain(says);
+    expect(document.querySelector(`main a[href="${url}"]`)).not.toBeNull();
+  },
+);
 
 test("a filtered post shows on request, and nothing of it before", async () => {
   const secret = post({

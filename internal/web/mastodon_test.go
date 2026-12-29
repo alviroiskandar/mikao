@@ -112,6 +112,9 @@ func TestAbilitiesInViews(t *testing.T) {
 	if can.Write || !can.Follow || can.FollowsMoved || !can.Notifications || can.Live || !can.HomeEnds || can.Words != service.WordsPosts || slices.Contains(can.Timelines, service.TimelineSocial) {
 		t.Errorf("got %+v", can)
 	}
+	if view.Account.Lacks == nil || len(view.Account.Lacks) != 0 {
+		t.Errorf("lacks %v", view.Account.Lacks)
+	}
 	if view.Accounts[0].Can.Live {
 		t.Error("the list of accounts says something else")
 	}

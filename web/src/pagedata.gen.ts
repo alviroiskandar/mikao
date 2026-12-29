@@ -586,6 +586,7 @@ export interface Account {
   avatarUrl: string;
   scheduledProblems: number;
   can: Abilities;
+  lacks: Array<Permission>;
   state: ConnectionState;
 }
 

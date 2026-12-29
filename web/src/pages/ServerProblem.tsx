@@ -10,10 +10,14 @@ const titles: Record<string, string> = {
   no_timeline: "There is no such timeline",
   not_supported: "Not possible yet",
   permission_missing: "Not allowed",
+  approval_needed: "Your approval is needed",
   rate_limited: "Too many requests",
   note_hidden: "Not allowed",
   not_to_pass_on: "Not allowed",
 };
+
+/** These are nothing that the server has said. */
+const ofMikao = ["not_supported", "approval_needed"];
 
 export const titleOf = ({ code }: Data) =>
   titles[code] ?? "A problem with the server";
@@ -31,7 +35,7 @@ export function ServerProblem({ data }: { data: Data }) {
           It may have been deleted or suspended, or this account may not see it.
         </p>
       )}
-      {code === "permission_missing" && (
+      {["permission_missing", "approval_needed"].includes(code) && (
         <p>
           <Link href="/settings/connections">Go to your connections</Link>
         </p>
@@ -41,7 +45,7 @@ export function ServerProblem({ data }: { data: Data }) {
           You can try again at this time: <Time value={retryAt} exact />
         </p>
       )}
-      {current && code !== "not_supported" && (
+      {current && !ofMikao.includes(code) && (
         <p className="muted">
           This is about {current.address.replace(/.*@/, "")}. mikao itself
           works.

@@ -55,8 +55,11 @@ export function useUnreadCounts(
     asks &&
     user !== null &&
     accounts.some(
-      ({ id, state, can }) =>
-        state === "active" && can.notifications && id !== streamed,
+      ({ id, state, can, lacks }) =>
+        state === "active" &&
+        can.notifications &&
+        !lacks.includes("read:notifications") &&
+        id !== streamed,
     );
 
   useEffect(() => {

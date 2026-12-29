@@ -16,6 +16,7 @@ import (
 
 	"mikao/internal/api"
 	"mikao/internal/authz"
+	"mikao/internal/misskey"
 	"mikao/internal/service"
 )
 
@@ -413,7 +414,10 @@ type Account struct {
 	ScheduledProblems int `json:"scheduledProblems"`
 	// Can says what mikao can do with the account. Pages go by it, and do not
 	// know what the server runs.
-	Can   service.Abilities       `json:"can"`
+	Can service.Abilities `json:"can"`
+	// Lacks has the permissions for which the server has to be asked for
+	// another approval first. If mikao cannot know that, it is empty.
+	Lacks []misskey.Permission    `json:"lacks"`
 	State service.ConnectionState `json:"state"`
 }
 
