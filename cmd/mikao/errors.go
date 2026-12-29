@@ -9,7 +9,7 @@ import (
 	"mikao/internal/service"
 )
 
-// The exit codes. Scripts rely on them; docs/design/09-cli.md lists them.
+// The exit codes. Scripts rely on them; docs/cli/scripts.md explains them.
 const (
 	exitOK          = 0
 	exitFailure     = 1
