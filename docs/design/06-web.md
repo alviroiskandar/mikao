@@ -879,6 +879,10 @@ Everything from Misskey is written by strangers.
   the same way. The policy allows `https` only, and the
   hosts in `MIKAO_DEV_MISSKEY_HOSTS`. Without its image, a custom emoji
   shows as its name.
+- An image shows by the preview that the server has made. If there is none or
+  it does not load, as of kinds that the server cannot read, the original
+  shows. GIF and APNG images of up to 10 MB always do, since previews do not
+  move, except for readers who want no motion.
 
 The frontend of Misskey is licensed under the AGPL. No code is copied
 from it. `misskey-js` and `mfm-js` are separate MIT-licensed libraries.

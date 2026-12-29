@@ -231,6 +231,42 @@ test("files show by their type", async () => {
   expect(container.innerHTML).not.toContain("data:");
 });
 
+test("the original shows if the preview of an image is broken", async () => {
+  const container = await showNote({
+    files: [file({ type: "image/avif", thumbnailUrl: "https://t.example/" })],
+  });
+  const image = container.querySelector("img") as HTMLImageElement;
+  const fail = () => act(async () => image.dispatchEvent(new Event("error")));
+  expect(image.src).toBe("https://t.example/");
+  await fail();
+  expect(image.src).toBe("https://media.example/a.png");
+  // If that fails too, it stays, with its description.
+  await fail();
+  expect(image.src).toBe("https://media.example/a.png");
+});
+
+test("what browsers cannot show has only its preview", async () => {
+  const container = await showNote({
+    files: [file({ type: "image/heic", thumbnailUrl: "https://t.example/" })],
+  });
+  const image = container.querySelector("img") as HTMLImageElement;
+  await act(async () => image.dispatchEvent(new Event("error")));
+  expect(image.src).toBe("https://t.example/");
+});
+
+test("animated images play, but for large ones and without motion", async () => {
+  const gif = { type: "image/gif", thumbnailUrl: "https://t.example/" };
+  let container = await showNote({ files: [file(gif)] });
+  expect(container.querySelector("img")?.src).toBe(
+    "https://media.example/a.png",
+  );
+  const still = container.querySelector("source");
+  expect(still?.media).toBe("(prefers-reduced-motion: reduce)");
+  expect(still?.srcset).toBe("https://t.example/");
+  container = await showNote({ files: [file({ ...gif, size: 20_000_000 })] });
+  expect(container.querySelector("img")?.src).toBe("https://t.example/");
+});
+
 test("reactions show their emoji or name, and one's own", async () => {
   const container = await showNote({
     reactions: [

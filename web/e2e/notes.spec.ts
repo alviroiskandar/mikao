@@ -149,6 +149,21 @@ test("images keep their place before they load", async ({ page, samples }) => {
   expect((box?.width ?? 0) / (box?.height ?? 1)).toBeCloseTo(1.5, 1);
 });
 
+test("the original shows if the preview of an image is broken", async ({
+  page,
+  samples,
+}) => {
+  await page.goto(samples);
+  const image = sample(page, "An image whose preview is broken").getByRole(
+    "img",
+    { name: "Hills again" },
+  );
+  await image.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => image.evaluate((one: HTMLImageElement) => one.naturalWidth))
+    .toBeGreaterThan(0);
+});
+
 for (const reducedMotion of ["reduce", "no-preference"] as const) {
   test(`effects with reduced motion: ${reducedMotion}`, async ({
     page,
