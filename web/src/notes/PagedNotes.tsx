@@ -118,12 +118,14 @@ export function PagedNotes({
 
   const top = useRef<HTMLDivElement>(null);
   const { above, addAbove } = useAbove(top);
+  const lacksSome = useRef(false);
   const newest = useNewest<Note>({
     // What came meanwhile is about to be there.
     on: first && current !== null && !loaded.isAsking,
     streams: timeline !== undefined && current?.can.live === true,
     timeline: timeline ?? null,
     data: page,
+    lacksSome: () => lacksSome.current,
     pick: (message) =>
       message.type === "note" && message.timeline === timeline
         ? message.note
@@ -186,13 +188,14 @@ export function PagedNotes({
     const last = kept.list;
     const isTop = first && isAtTop(scroller.current);
     let next = withAnswer(last, page, null, renewing);
+    lacksSome.current = false;
     if (next === null) {
       // There is more between. Whoever reads further down goes on there.
       const isFree = !last.notes.some(({ id }) => renewing.isInUse(id));
-      next =
-        isTop && isFree
-          ? { list: listOf(page), old: [] }
-          : { list: last, old: last.notes.map(({ id }) => id) };
+      lacksSome.current = !(isTop && isFree);
+      next = lacksSome.current
+        ? { list: last, old: last.notes.map(({ id }) => id) }
+        : { list: listOf(page), old: [] };
     }
     if (!isTop) {
       const known = new Set(last.notes.map(({ id }) => id));
@@ -210,6 +213,7 @@ export function PagedNotes({
       goOn();
       return;
     }
+    lacksSome.current = false;
     if (old.size > 0) setOld(new Set());
     if (kept.page !== page) setKept({ page, list: listOf(page) });
   }, [page]);

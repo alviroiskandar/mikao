@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { App } from "../src/App";
+import { pace } from "../src/live/useNewest";
 import { seenAfter } from "../src/notifications/seen";
 import type {
   Account,
@@ -14,7 +15,7 @@ import type {
   View,
 } from "../src/pagedata.gen";
 import { checkConnection } from "./connection";
-import { accounts, bobOf, reader } from "./pages";
+import { accounts, bobOf, connection, reader } from "./pages";
 
 const alice = accounts[0] as Account;
 const base = "/a/alice@misskey.example";
@@ -275,30 +276,119 @@ test("newer ones show, and have to be seen too", async () => {
   expect(asked).toHaveLength(3);
 });
 
-test("going back loads them again, and they have to be seen", async () => {
-  await open(view(pageOf(["m1"], { unread: 1 })));
+/** Leaves the notifications for the home timeline. */
+async function leaveThem() {
   answers[`/api/v1/pages${base}/home`] = json(home);
-  // It leaves before they count as seen.
   await act(async () =>
     document.querySelector<HTMLElement>(`nav a[href="${base}/home"]`)?.click(),
   );
-  await wait(60_000);
   expect(document.querySelector("h1")?.textContent).toBe("Home");
-  answers[`/api/v1/pages${page}`] = json(
-    view(pageOf(["m2", "m1"], { unread: 2 })),
-  );
-  await act(async () => {
-    const popped = new Promise((done) =>
-      addEventListener("popstate", done, { once: true }),
-    );
-    history.back();
-    await vi.advanceTimersByTimeAsync(100);
-    await popped;
+}
+
+/** Goes there again. The page is told how it is now once the result is called. */
+async function comeBack(now: View | null) {
+  answers[api] = json({ ...connection, id: alice.id, state: "active" });
+  let give = (_: Response) => {};
+  const given = new Promise<Response>((done) => {
+    give = done;
   });
+  answers[`/api/v1/pages${page}`] = () => given as unknown as Response;
+  asked = [];
+  await act(async () =>
+    document
+      .querySelector<HTMLElement>(`nav.navigation a[href="${page}"]`)
+      ?.click(),
+  );
+  return () =>
+    act(async () =>
+      give(now ? Response.json(now) : new Response("{}", { status: 500 })),
+    );
+}
+const markings = () => asked.filter((what) => what.startsWith(read));
+
+test("kept ones show at once, but count as seen only when they are current", async () => {
+  await open(view(pageOf(["m1"], { unread: 1 })));
+  // It leaves before they count as seen.
+  await leaveThem();
+  const tellIt = await comeBack(view(pageOf(["m2", "m1"], { unread: 2 })));
+  expect(shown()).toEqual(["m1"]);
+  // The number is that of the first look, not of this one.
+  expect(marks()).toEqual(["1", "1"]);
+  await wait(10 * seenAfter);
+  expect(markings()).toEqual([]);
+  expect(find("Mark as read")).toBeUndefined();
+
+  await tellIt();
   expect(shown()).toEqual(["m2", "m1"]);
-  expect(asked).not.toContain(seen("m2"));
+  expect(marks()).toEqual(["2", "2"]);
+  await wait(seenAfter - 1);
+  expect(markings()).toEqual([]);
+  await wait(1);
+  expect(markings()).toEqual([seen("m2")]);
+  expect(marks()).toEqual([]);
+});
+
+test("new ones above the screen are not marked", async () => {
+  await open(view(pageOf(["m2", "m1"], { unread: 0 })));
+  vi.spyOn(window, "scrollY", "get").mockReturnValue(500);
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(0, 10, 300, 50),
+  );
+  await leaveThem();
+  onScreen = false;
+  const tellIt = await comeBack(
+    view(pageOf(["m3", "m2", "m1"], { unread: 1 })),
+  );
+  await tellIt();
+  expect(shown()).toEqual(["m3", "m2", "m1"]);
+  expect(document.querySelector(".new-above")?.textContent).toBe(
+    "1 new notification above",
+  );
+  await wait(30_000);
+  expect(markings()).toEqual([]);
+  await act(async () => scroll(true));
   await wait(seenAfter);
-  expect(asked.at(-1)).toBe(seen("m2"));
+  expect(markings()).toEqual([seen("m3")]);
+});
+
+test("who reads far down keeps the list, and gets what follows it", async () => {
+  await open(view(pageOf(["m2", "m1"], { unread: 0 })));
+  vi.spyOn(window, "scrollY", "get").mockReturnValue(5_000);
+  await leaveThem();
+  onScreen = false;
+  answers[`${api}/notifications?since=m2`] = json(pageOf(["m9", "m3"]));
+  answers[`${api}/notifications?since=m9`] = json(pageOf([]));
+  const tellIt = await comeBack(view(pageOf(["m9", "m8"], { unread: 2 })));
+  await tellIt();
+  // There is no stream here, which would catch up sooner.
+  await wait(pace.step);
+  expect(shown()).toEqual(["m9", "m3", "m2", "m1"]);
+  await wait(30_000);
+  expect(markings()).toEqual([]);
+});
+
+test("if it is not known what is new, one can mark them oneself", async () => {
+  await open(view(pageOf(["m1"], { unread: 1 })));
+  await leaveThem();
+  const tellIt = await comeBack(null);
+  await tellIt();
+  await wait(30_000);
+  expect(shown()).toEqual(["m1"]);
+  expect(markings()).toEqual([]);
+  await click("Mark as read");
+  expect(markings()).toEqual([seen("m1")]);
+});
+
+test("a number that was told since the page was asked for stays", async () => {
+  answers[counts] = unread(0, 0);
+  await open(view(pageOf(["m1"], { unread: 0 })), true);
+  await leaveThem();
+  const tellIt = await comeBack(view(pageOf(["m1"], { unread: 0 })));
+  answers[counts] = unread(4, 0);
+  await wait(65_000);
+  expect(marks()).toEqual(["4", "4"]);
+  await tellIt();
+  expect(marks()).toEqual(["4", "4"]);
 });
 
 test("a failure is told once and can be tried again", async () => {

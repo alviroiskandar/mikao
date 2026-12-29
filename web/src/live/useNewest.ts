@@ -39,6 +39,8 @@ interface Options<T> {
   timeline: TimelineName | null;
   /** Everything begins anew with other data. */
   data: unknown;
+  /** Whether the list is known to lack some, and has just been loaded. */
+  lacksSome: () => boolean;
   /** Returns what a message brings for the list, if anything. */
   pick: (message: StreamMessage) => T | null;
   idOf: (item: T) => string;
@@ -90,7 +92,9 @@ export function useNewest<T>(options: Options<T>) {
     let arrived: T[] = [];
     let timer: ReturnType<typeof setTimeout> | undefined;
     // The list has just been loaded.
-    let lookedAt = performance.now();
+    let lookedAt = latest.current.lacksSome()
+      ? Number.NEGATIVE_INFINITY
+      : performance.now();
     let isLooking = false;
 
     function become(now: Newest) {
@@ -226,6 +230,7 @@ export function useNewest<T>(options: Options<T>) {
     const unfollow =
       streams && timeline !== null ? stream.follow(timeline) : () => {};
     start.current();
+    if (!streams) void look();
     return () => {
       ended = true;
       clearTimeout(timer);

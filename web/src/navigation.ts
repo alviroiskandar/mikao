@@ -114,7 +114,7 @@ function failureOf({ page }: View): string {
 }
 
 export type Answer =
-  | { is: "page"; view: View; moment: number }
+  | { is: "page"; view: View; moment: number; askedAt: number }
   /** The page that is there stays. */
   | { is: "failed"; problem: string }
   | { is: "elsewhere"; to: string | null };
@@ -133,13 +133,14 @@ export async function askAgain(
 ): Promise<Answer> {
   for (let tries = 1; ; tries++) {
     const { moment } = cache;
+    const askedAt = performance.now();
     try {
       const view = await fetchView(href, signal);
       const problem = failureOf(view);
       if (problem !== "") return { is: "failed", problem };
       // Otherwise the reader has changed something meanwhile, which it may lack.
       if (tries === maxTries || cache.isRight(account, page, moment)) {
-        return { is: "page", view, moment };
+        return { is: "page", view, moment, askedAt };
       }
     } catch (error) {
       if (signal.aborted) throw error;
@@ -270,7 +271,7 @@ export function useNavigation(
   function enter(
     href: string,
     how: "follow" | "back" | "reload",
-    { view, moment }: Pick<Shown, "view" | "moment">,
+    { view, moment, askedAt }: Omit<Extract<Answer, { is: "page" }>, "is">,
     left?: Left,
   ) {
     if (how === "follow") {
@@ -297,7 +298,7 @@ export function useNavigation(
             isAsking: true,
             pause: Date.now() - left.at,
           }
-        : loadedNow,
+        : { ...loadedNow, askedAt },
       ...(another
         ? {
             visit: visit + 1,
@@ -338,7 +339,7 @@ export function useNavigation(
           if (signal.aborted) return;
           // All else is as it was heard last, not as it was then.
           const view = { ...now.current.view, account, page: left.page };
-          enter(href, how, { view, moment: left.moment }, left);
+          enter(href, how, { view, moment: left.moment, askedAt: 0 }, left);
           goOn(account, left, asksFirst);
           return;
         }
@@ -346,10 +347,11 @@ export function useNavigation(
       }
       setLoading(true);
       const { moment } = cache;
+      const askedAt = performance.now();
       const view = await fetchView(href, signal);
       if (signal.aborted) return;
       notice(view);
-      enter(href, how, { view, moment });
+      enter(href, how, { view, moment, askedAt });
     } catch {
       if (!signal.aborted) leave(href);
     }
@@ -394,7 +396,8 @@ export function useNavigation(
         if (answer.to === null) expire();
         else leave(location.href);
       } else {
-        const { view, moment } = answer;
+        const { view, moment, askedAt } = answer;
+        const { pause } = loaded;
         const isSame =
           view.page.name === page.name && view.account?.id === account.id;
         notice(view);
@@ -403,9 +406,9 @@ export function useNavigation(
           view,
           moment,
           ...(isSame
-            ? { loaded: { ...loadedNow, goesOn: true, pause: loaded.pause } }
+            ? { loaded: { ...loadedNow, goesOn: true, askedAt, pause } }
             : {
-                loaded: loadedNow,
+                loaded: { ...loadedNow, askedAt },
                 visit: visit + 1,
                 turn: turn + 1,
                 kept: new Map(),

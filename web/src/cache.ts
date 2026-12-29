@@ -18,6 +18,7 @@ const kept: ReadonlySet<PageName> = new Set<PageName>([
   "user-profile",
   "user-list",
   "follow-requests",
+  "notifications",
   "scheduled",
 ]);
 export const isKept = ({ name }: Page) => kept.has(name);

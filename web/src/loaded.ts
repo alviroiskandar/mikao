@@ -13,6 +13,8 @@ export interface Loaded {
    * at. Lists go on with it and do not begin again.
    */
   goesOn: boolean;
+  /** When it was asked for; null if it came with the document. */
+  askedAt: number | null;
   /** Milliseconds between leaving the page and asking for it again. */
   pause: number;
 }
@@ -22,6 +24,7 @@ export const loadedNow: Loaded = {
   isAsking: false,
   problem: "",
   goesOn: false,
+  askedAt: null,
   pause: 0,
 };
 

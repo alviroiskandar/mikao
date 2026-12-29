@@ -105,8 +105,8 @@ the reader left it. While it does, it is asked for again and goes on with the
 answer. `PageCache` in `web/src/cache.ts` keeps them, and `useNavigation` in
 `web/src/navigation.ts` shows them.
 
-- **Which**: timelines, threads, profiles and their lists, follow requests and
-  scheduled posts. Not the composer, and nothing without an account: settings and
+- **Which**: timelines, notifications, threads, profiles and their lists, follow
+  requests and scheduled posts. Not the composer, and nothing without an account: settings and
   the administration ask no server, and mostly have what the reader is about to
   change. At most 20 pages, for 3 hours. The key is the id of the
   connection with the path and query, so several places in the history that
@@ -429,10 +429,11 @@ once the reader has seen it. That is so when all of this holds:
   break, in a tab that shows. `whenSeen` waits for that. A tab in the
   background waits until the reader comes to it, and so does a page that
   the browser loads in advance.
-- The page was loaded for this visit. What the document has kept for going
-  back is as old as one left it, and has a button "Mark as read" instead.
-  If it is loaded again, as after more than ten pages, it shows the newest
-  and counts like any other.
+- The page is as mikao has just told it. One that comes from the memory of the
+  document shows at once, but marks nothing and tells no number until it was
+  asked for again. If that fails, it has a button "Mark as read" instead.
+- New ones that were added above what one reads thus wait until one goes up.
+  Whoever has left the page at its top sees them there.
 
 If there are newer ones by then, the answer has them. The page adds them
 above, and they have to be seen in the same way before it asks again. If
@@ -455,7 +456,8 @@ shows; its longest time stays. The navigation shows the number of the account, t
 those of the others. While somebody waits for an answer
 to a follow request, which the same request tells, the navigation has a
 link "Follow requests". A page that knows better calls `report`, and so
-does the stream. The answer for all accounts can be 50 seconds old, so for an
+does the stream. What was asked for before something else was told does not
+count. The answer for all accounts can be 50 seconds old, so for an
 account without a stream it does not replace what a page has told since. As
 long as the stream tells the numbers of the account whose page is shown, they
 are not asked for.
