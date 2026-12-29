@@ -1,5 +1,6 @@
 import { noteWith } from "../samples/notes";
 import type {
+  Abilities,
   Account,
   Connection,
   ManagedConnection,
@@ -31,6 +32,26 @@ const someone: User = {
   totp: false,
 };
 
+/** What mikao can do with an account on a Misskey server. */
+export const everything: Abilities = {
+  timelines: ["home", "local", "social", "global"],
+  write: true,
+  follow: true,
+  notifications: true,
+  live: true,
+  homeEnds: false,
+  words: "notes",
+};
+/** And with one on a Mastodon server. */
+export const onlyReading: Abilities = {
+  timelines: ["home", "local", "global"],
+  write: false,
+  follow: false,
+  notifications: false,
+  live: false,
+  homeEnds: true,
+  words: "posts",
+};
 export const accounts: Account[] = [
   {
     id: "1",
@@ -39,6 +60,7 @@ export const accounts: Account[] = [
     avatarUrl: "https://media.example/alice.png",
     state: "active",
     scheduledProblems: 0,
+    can: everything,
   },
   {
     id: "2",
@@ -47,6 +69,7 @@ export const accounts: Account[] = [
     avatarUrl: "http://localhost:3000/bob.png",
     state: "invalid",
     scheduledProblems: 2,
+    can: everything,
   },
 ];
 /** What Misskey allows in a note, but for what each server says itself. */

@@ -101,11 +101,9 @@ before it looks at the permission.
 
 ### Mastodon servers
 
-mikao cannot use accounts on Mastodon servers yet
-([`mastodon`](../todo/mastodon.md)), but it can connect them. A normal mikao
-refuses their servers like any that is not Misskey. Only `WithMastodon` in
-`internal/service` allows them, which tests pass. No setting does: a program
-that has it must be built with the tag `mastodon`.
+Accounts on Mastodon servers are connected with the same form. mikao only reads
+with them so far, which pages and `mikao account add` say beforehand
+([section 5](05-misskey-access.md)).
 
 A server that does not answer like Misskey is asked whether it is Mastodon.
 Both the name of its software and the number of its API must say so. One that
@@ -149,8 +147,10 @@ URLs and commands have it too, and `allowed-servers` means this host.
 
 People on the fediverse may know the account by another name: a server can
 have its accounts under `example.com` and its pages under
-`social.example.com`. That domain is only what the server says, and mikao does
-not use it. If pages ever show it, then as a claim of the server.
+`social.example.com`. That domain is only what the server says. The profile of
+a user of the account's server shows this name too, as the one on other
+servers, and nothing else uses it. The form for connecting says that the
+address of the pages is wanted.
 
 #### One token, several approvals
 
@@ -172,7 +172,7 @@ during that time.
 Three system settings ([section 8](08-data.md)) limit what may be
 connected:
 
-- `allowed-servers` lists the servers. By default any is allowed.
+- `allowed-servers` lists the servers, of any kind. By default any is allowed.
 - `new-connections` can be switched off, so that no further account can
   be connected.
 - `connections-per-user` is how many connections a user may have.

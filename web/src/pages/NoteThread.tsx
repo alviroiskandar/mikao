@@ -1,9 +1,12 @@
 import { Link } from "../Link";
 import { useAccountPages } from "../notes/account";
+import { External } from "../notes/External";
 import { NoteItem } from "../notes/NoteItem";
 import { count } from "../notes/Poll";
 import { ReplyList } from "../notes/ReplyList";
+import { webUrl } from "../notes/url";
 import type { NoteThread as Data, Note as NoteData } from "../pagedata.gen";
+import { useWords } from "../words";
 
 /** How many of the notes that the note replies to show without asking. */
 const maxBefore = 3;
@@ -11,13 +14,15 @@ const maxBefore = 3;
 export function NoteThread({ data: { thread, first } }: { data: Data }) {
   const { note, ancestors, replies } = thread;
   const pages = useAccountPages();
+  const words = useWords();
+  const original = webUrl(note.url);
   const far = ancestors.slice(0, -maxBefore);
   return (
     <>
-      <h1>Note</h1>
+      <h1>{words.Note}</h1>
       {far.length > 0 && (
         <details>
-          <summary>Show {count(far.length, "earlier note")}</summary>
+          <summary>Show {count(far.length, `earlier ${words.note}`)}</summary>
           <Conversation notes={far} begins />
         </details>
       )}
@@ -34,7 +39,16 @@ export function NoteThread({ data: { thread, first } }: { data: Data }) {
           <Link href={pages.note(note.id)}>Show the first replies</Link>
         </p>
       )}
-      <ReplyList to={note} given={replies} depth={0} />
+      {thread.tooLong ? (
+        <p>
+          This thread is too long for mikao to read it.{" "}
+          {original && (
+            <External url={original}>Open it on {original.host}</External>
+          )}
+        </p>
+      ) : (
+        <ReplyList to={note} given={replies} depth={0} />
+      )}
     </>
   );
 }

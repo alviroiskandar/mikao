@@ -1,0 +1,75 @@
+package service
+
+import "slices"
+
+// Abilities say what mikao can do with the accounts on a server. Pages and
+// commands go by this, and never ask what a server runs.
+type Abilities struct {
+	// Timelines are those that the server has, in the order to show them in.
+	Timelines []TimelineName `json:"timelines"`
+	// Write is posting, now or later, reacting, voting and deleting.
+	Write bool `json:"write"`
+	// Follow is following users and answering requests to follow the account.
+	Follow        bool `json:"follow"`
+	Notifications bool `json:"notifications"`
+	// Live means that an open page is told what happens.
+	Live bool `json:"live"`
+	// HomeEnds means that the server keeps only the newest part of a home
+	// timeline.
+	HomeEnds bool `json:"homeEnds"`
+	// Words says whose words the users of the server know.
+	Words Words `json:"words"`
+}
+
+// Words names a set of words for the same things.
+type Words string
+
+// The sets.
+const (
+	WordsNotes Words = "notes" // notes, renotes and reactions
+	WordsPosts Words = "posts" // posts, boosts and favourites
+)
+
+// Values returns the sets as text, for the TypeScript of the pages.
+func (Words) Values() []string { return []string{string(WordsNotes), string(WordsPosts)} }
+
+// Abilities returns what mikao can do with the account.
+func (c Connection) Abilities() Abilities { return c.Software.abilities() }
+
+func (s Software) abilities() Abilities {
+	if s == SoftwareMastodon {
+		return Abilities{Timelines: []TimelineName{TimelineHome, TimelineLocal, TimelineGlobal}, HomeEnds: true, Words: WordsPosts}
+	}
+	return Abilities{Timelines: Timelines, Write: true, Follow: true, Notifications: true, Live: true, Words: WordsNotes}
+}
+
+// What the actions on connections need. One that is in no list needs Write, so
+// nothing new is possible by mistake where mikao only reads.
+var (
+	toRead = []Action{
+		ActionConnectionCheck, ActionConnectionReadTimeline, ActionConnectionReadNote, ActionConnectionReadProfile,
+	}
+	toFollow = []Action{
+		ActionConnectionFollow, ActionConnectionUnfollow, ActionConnectionCancelFollowRequest,
+		ActionConnectionReadFollowRequests, ActionConnectionAcceptFollowRequest, ActionConnectionRejectFollowRequest,
+	}
+	toBeNotified = []Action{ActionConnectionReadNotifications, ActionConnectionMarkNotificationsRead}
+)
+
+// allow returns ErrNotSupported if mikao cannot do something with the accounts
+// on a server.
+func (can Abilities) allow(action Action) error {
+	able := can.Write
+	switch {
+	case slices.Contains(toRead, action):
+		able = true
+	case slices.Contains(toFollow, action):
+		able = can.Follow
+	case slices.Contains(toBeNotified, action):
+		able = can.Notifications
+	}
+	if !able {
+		return ErrNotSupported
+	}
+	return nil
+}

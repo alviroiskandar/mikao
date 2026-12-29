@@ -62,11 +62,10 @@ test-mastodon: mastodon-forget-limits | $(CACHE)
 		scripts/with-test-servers.sh $(MASTODON_RUN) -- $(GO_IMAGE) \
 		go test -race -count=1 -timeout 5m -tags mastodon -run '^TestMastodon' ./internal/mastodon ./internal/service ./cmd/mikao
 
-# Connects accounts on the pages of the instances, in a browser. It takes a
-# mikao that is built for this test, as a normal one refuses Mastodon.
+# Connects accounts on the pages of the instances and reads with them, in a
+# browser.
 test-mastodon-web: build mastodon-forget-limits
-	$(RUN) --env CGO_ENABLED=0 $(GO_IMAGE) go build -tags webassets,mastodon -o bin/mikao-with-mastodon ./cmd/mikao
 	$(RUN) --env CGO_ENABLED=0 $(GO_IMAGE) go build -o bin/ ./internal/dbtest/... ./internal/misskeytest/fakeserver
 	POSTGRES_IMAGE=$(POSTGRES_IMAGE) REDIS_IMAGE=$(REDIS_IMAGE) TEST_NETWORK=mikao-mastodon \
-		scripts/with-test-servers.sh $(MASTODON_RUN) --env MIKAO_BINARY=../bin/mikao-with-mastodon --workdir /src/web -- $(PLAYWRIGHT_IMAGE) \
+		scripts/with-test-servers.sh $(MASTODON_RUN) --workdir /src/web -- $(PLAYWRIGHT_IMAGE) \
 		npx playwright test mastodon.spec.ts --project "with renderer"

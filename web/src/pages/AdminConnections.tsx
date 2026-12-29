@@ -34,8 +34,8 @@ export function AdminConnections({ data }: { data: Data }) {
     <Administration section="/admin/connections">
       <h1>{owner ? `Connections of ${owner.name}` : "Connections"}</h1>
       <p>
-        These Misskey accounts are connected to mikao. You can neither read nor
-        post with them.
+        These accounts are connected to mikao. You can neither read nor post
+        with them.
       </p>
       {owner && (
         <p>

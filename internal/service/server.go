@@ -22,11 +22,13 @@ type keyClient interface {
 // software that runs. The words and the types are Misskey's;
 // docs/design/05-misskey-access.md says what they mean for other servers.
 //
-// Each method asks the server, but for Limits, LocalNotes and Quotes. Methods without a
+// Each method asks the server, but for Limits, LocalNotes, SendsEmojis and Quotes. Methods without a
 // comment are those of misskey.Client.
 type remoteServer interface {
 	keyClient
 
+	// The timelines and UserNotes answer what follows a note with the same
+	// notes that the newest part of the list has.
 	HomeTimeline(context.Context, misskey.Paging) (misskey.Page[misskey.Note], error)
 	LocalTimeline(context.Context, misskey.Paging) (misskey.Page[misskey.Note], error)
 	SocialTimeline(context.Context, misskey.Paging) (misskey.Page[misskey.Note], error)
@@ -44,6 +46,7 @@ type remoteServer interface {
 
 	UserByID(ctx context.Context, id string) (misskey.UserDetail, error)
 	UserByName(ctx context.Context, username, host string) (misskey.UserDetail, error)
+	// UserNotes without withReplies leaves out replies to others.
 	UserNotes(ctx context.Context, id string, withReplies bool, p misskey.Paging) (misskey.Page[misskey.Note], error)
 	Followers(ctx context.Context, id string, p misskey.Paging) (misskey.Page[misskey.Following], error)
 	Following(ctx context.Context, id string, p misskey.Paging) (misskey.Page[misskey.Following], error)
@@ -61,6 +64,9 @@ type remoteServer interface {
 	// Searchability says who may find the account's next note by searching,
 	// for CreateNote. It is empty where the server does not ask for that.
 	Searchability(context.Context) misskey.Searchability
+	// SendsEmojis reports whether notes and users come with their own URLs and
+	// those of all their custom emoji, so that nothing has to be filled in.
+	SendsEmojis() bool
 	// Limits says what a note may have. It waits a little for the server at
 	// most; what is not known then is zero.
 	Limits(context.Context) Limits
@@ -96,6 +102,9 @@ type misskeyServer struct {
 	// latest is true.
 	parameters func(ctx context.Context, latest bool) (misskey.NoteParameters, error)
 }
+
+// SendsEmojis is false: Misskey leaves out those of its own users.
+func (misskeyServer) SendsEmojis() bool { return false }
 
 // detailsWait limits how long somebody waits for the limits of a server. A
 // page should not wait long for details it can do without.

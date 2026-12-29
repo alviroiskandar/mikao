@@ -56,7 +56,7 @@ const server = {
   MIKAO_DATABASE_PASSWORD: process.env.MIKAO_TEST_DATABASE_PASSWORD ?? "",
 };
 
-const binary = process.env.MIKAO_BINARY ?? "../bin/mikao";
+const binary = "../bin/mikao";
 
 // Each worker has a database, since settings apply to all of a mikao.
 // Playwright gives every worker process a number of its own.

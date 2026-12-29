@@ -15,7 +15,7 @@ import (
 
 func accountCommand() *cobra.Command {
 	var owner string
-	cmd := group("account", "Manage the connected Misskey accounts",
+	cmd := group("account", "Manage the connected accounts",
 		accountListCommand(&owner),
 		accountShowCommand(&owner),
 		accountAddCommand(&owner),
@@ -25,7 +25,7 @@ func accountCommand() *cobra.Command {
 		changeAccountCommand(&owner, "enable <account>", "Let a disabled connection be used again", (*service.Service).EnableConnection),
 		accountRemoveCommand(&owner),
 	)
-	cmd.Long = `Manage the Misskey accounts that users have connected. <account> is
+	cmd.Long = `Manage the accounts that users have connected. <account> is
 <username>@<host>, with --owner if several users have connected it, or the
 id of the connection.`
 	cmd.PersistentFlags().StringVar(&owner, "owner", "", "the user whose connection it is, by name or id")
@@ -35,7 +35,10 @@ id of the connection.`
 
 const accessTokenHelp = `The access token is asked for on the terminal, or read from standard input if
 that is no terminal. Its user makes it in the settings of Misskey, under Service
-integration.`
+integration.
+
+A Mastodon server needs none. The command prints the address of a page of the
+server on which the user approves mikao, and asks for the code that it shows.`
 
 // findOwner returns the id of the user that --owner names, or nil.
 func (s session) findOwner(ctx context.Context, owner string) (*uuid.UUID, error) {
@@ -119,8 +122,10 @@ func accountAddCommand(owner *string) *cobra.Command {
 		Use:   "add <server> --owner <user>",
 		Short: "Connect an account to a user",
 		Long: "Connect the account that an access token belongs to. <server> is a host name\n" +
-			"or a URL. It says beforehand if the server does not let mikao revoke the token\n" +
-			"later.\n\n" + accessTokenHelp,
+			"or a URL: that of the web pages of the server, which can be another one than in\n" +
+			"the names of its users. The command says beforehand if the server does not let\n" +
+			"mikao revoke the token later.\n\n" + accessTokenHelp + "\n\n" +
+			"With accounts on Mastodon servers, mikao can only read so far.",
 		Args: cobra.ExactArgs(1),
 		RunE: withService(func(cmd *cobra.Command, s session, args []string) error {
 			ownerID, err := s.findOwner(cmd.Context(), *owner)
@@ -136,6 +141,7 @@ func accountAddCommand(owner *string) *cobra.Command {
 			}
 			warnKeyEnd(cmd, found.KeyEnd)
 			if found.Software == service.SoftwareMastodon {
+				_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "With accounts on Mastodon servers, mikao can only read so far.")
 				result, err := s.approveByCode(cmd, func() (service.CodeApproval, error) {
 					return s.BeginByCode(cmd.Context(), s.actor, *ownerID, args[0])
 				})

@@ -54,7 +54,10 @@ func (s *Service) ReadTimeline(ctx context.Context, actor Actor, id uuid.UUID, n
 	}
 	var page NotePage
 	err = s.useConnection(ctx, actor, id, ActionConnectionReadTimeline, func(ctx context.Context, a *activeAccount) (err error) {
-		page, err = a.notes(ctx, r, following(ask(a)))
+		if !slices.Contains(a.can().Timelines, name) {
+			return ErrNoTimeline
+		}
+		page, err = a.notes(ctx, r, ask(a))
 		return err
 	})
 	if err != nil {
@@ -84,38 +87,4 @@ func timelineError(err error) error {
 		return ErrTimelineOff
 	}
 	return err
-}
-
-// following makes a timeline answer what follows a note with the same
-// notes that its newest part has. Misskey itself answers that from its
-// database, where it leaves out replies that the newest part shows, and an
-// administrator can keep timelines from being read from there at all. So
-// the newest notes are asked for, and Misskey only if they do not reach
-// back to the note.
-func following(ask noteList) noteList {
-	return func(ctx context.Context, p misskey.Paging) (misskey.Page[misskey.Note], error) {
-		if p.SinceID == "" {
-			return ask(ctx, p)
-		}
-		recent, err := ask(ctx, misskey.Paging{Limit: MaxNotes})
-		if err != nil {
-			return recent, err
-		}
-		// Misskey itself orders ids as text.
-		if recent.Last > p.SinceID {
-			answer, err := ask(ctx, p)
-			if err != nil || answer.Last != "" {
-				return answer, err
-			}
-		}
-		var answer misskey.Page[misskey.Note]
-		slices.Reverse(recent.Items)
-		for _, n := range recent.Items {
-			if n.ID > p.SinceID && len(answer.Items) < p.Limit {
-				answer.Items = append(answer.Items, n)
-				answer.Last = n.ID
-			}
-		}
-		return answer, nil
-	}
 }

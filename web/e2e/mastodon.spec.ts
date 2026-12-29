@@ -2,13 +2,13 @@ import { lookup } from "node:dns/promises";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { expect } from "@playwright/test";
+import { type Browser, expect, type Page } from "@playwright/test";
 
 import { addUser } from "./servers";
 import { test } from "./test";
 
-// "make test-mastodon-web" runs this against the local Mastodon instances,
-// with a mikao that is built for it.
+// "make test-mastodon-web" runs this against the local Mastodon instances.
+// internal/mastodontest/seed.go has their posts and filters.
 
 interface Instance {
   name: string;
@@ -42,8 +42,9 @@ test.setTimeout(120_000);
 const password = "correct horse battery staple";
 const back = "/settings/connections/miauth";
 
-test("accounts on real Mastodon servers are connected and removed", async ({
+test("accounts on real Mastodon servers are connected, read and removed", async ({
   page,
+  browser,
   problems,
 }) => {
   expect(instances.length).toBeGreaterThan(0);
@@ -69,7 +70,7 @@ test("accounts on real Mastodon servers are connected and removed", async ({
   for (const { url } of instances) {
     const address = `alice@${new URL(url).host}`;
     const begin = async () => {
-      await page.getByLabel("Misskey server").first().fill(url);
+      await page.getByLabel(/^Server/).fill(url);
       await page
         .getByRole("button", { name: "Continue on the server" })
         .click();
@@ -103,6 +104,9 @@ test("accounts on real Mastodon servers are connected and removed", async ({
     await expect(page.getByRole("status").first()).toContainText(
       `The server accepts the access token of ${address}.`,
     );
+    await readAccount(page, address);
+    await readWithoutScript(browser, page, address);
+    await page.goto("/settings/connections");
     await item.getByText("Replace the access token").click();
     await item
       .getByRole("button", { name: `Approve mikao again for ${address}` })
@@ -123,5 +127,87 @@ test("accounts on real Mastodon servers are connected and removed", async ({
   for (const code of codes) {
     expect(told.filter((text) => text.includes(code))).toEqual([]);
   }
-  expect(problems.filter((text) => !text.includes("mastodon"))).toEqual([]);
+  // One page of each account is refused, which the browser tells, too.
+  const refused =
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)";
+  expect(problems.filter((text) => !text.includes("mastodon"))).toEqual(
+    instances.map(() => refused),
+  );
 });
+
+const post = (page: Page, text: string) =>
+  page.locator("article").filter({ hasText: text }).first();
+
+async function readAccount(page: Page, address: string) {
+  const main = page.getByRole("main");
+  await page.goto(`/a/${address}/home`);
+  await expect(main).toContainText("Hello from alice!");
+  await expect(
+    page.getByRole("navigation", { name: "This account" }),
+  ).toHaveText("HomeLocalFederatedProfile");
+  for (const name of ["Reply", "Boost", "Like", "Vote", "Follow"]) {
+    await expect(main.getByRole("button", { name, exact: true })).toHaveCount(
+      0,
+    );
+  }
+  // Of a filter that covers, and one that hides.
+  const covered = "This matches the sample filter that covers.";
+  await expect(main).not.toContainText("sample filter that");
+  const notice = main.getByText("This post matches your filter Sample cover");
+  await notice.first().getByRole("button", { name: "Show it" }).click();
+  await expect(main).toContainText(covered);
+  await expect(main).not.toContainText("Sample hiding");
+
+  // A thread, with a picture behind a warning. The policy lets it load.
+  // It shows inside the replies to it.
+  const top = page
+    .locator("article.embedded")
+    .filter({ hasText: "A sample picture inside" })
+    .first();
+  await expect(page.locator("img[alt='A sample picture']")).toHaveCount(0);
+  await top.locator("header a:has(time)").click();
+  await expect(page.locator("h1")).toHaveText("Post");
+  await main
+    .getByRole("button", { name: /^Show content/ })
+    .first()
+    .click();
+  await expect(main).toContainText("A thread with a picture.");
+  await main.getByRole("button", { name: "Sensitive image" }).click();
+  const image = page.getByRole("img", { name: "A sample picture" });
+  await expect
+    .poll(() => image.evaluate((i: HTMLImageElement) => i.naturalWidth))
+    .toBeGreaterThan(0);
+  await expect(main).toContainText("A reply in the sample thread.");
+  await expect(main).not.toContainText("sample filter that hides");
+
+  await page.goto(`/a/${address}/users/BOB`);
+  expect(page.url()).toMatch(/\/users\/bob$/);
+  await expect(main).toContainText("This account follows them.");
+  await page.getByRole("link", { name: /^Followers/ }).click();
+  await expect(main).toContainText("@alice");
+
+  await page.goto(`/a/${address}/compose`);
+  await expect(page.locator("h1")).toHaveText("Not possible yet");
+}
+
+/** Everything but what is covered shows without the script, too. */
+async function readWithoutScript(
+  browser: Browser,
+  reader: Page,
+  address: string,
+) {
+  const { origin } = new URL(reader.url());
+  const { cookies } = await reader.context().storageState();
+  const other = await browser.newContext({
+    javaScriptEnabled: false,
+    ignoreHTTPSErrors: true,
+    storageState: { cookies, origins: [] },
+  });
+  const page = await other.newPage();
+  await page.goto(`${origin}/a/${address}/home`);
+  await expect(post(page, "A tag and a link:")).toContainText("#mikao");
+  await expect(
+    page.getByRole("link", { name: "https://example.com/a/long/path" }),
+  ).toHaveAttribute("rel", /noreferrer/);
+  await other.close();
+}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"mikao/internal/api"
+	"mikao/internal/misskey"
 	"mikao/internal/service"
 )
 
@@ -25,7 +27,7 @@ func addAccountFlags(cmd *cobra.Command) *accountFlags {
 }
 
 func (f *accountFlags) add(cmd *cobra.Command) {
-	cmd.PersistentFlags().StringVar(&f.account, "account", "", "the Misskey account to use, as <user>@<host> or by the id of the connection")
+	cmd.PersistentFlags().StringVar(&f.account, "account", "", "the account to use, as <user>@<host> or by the id of the connection")
 	cmd.PersistentFlags().StringVar(&f.owner, "owner", "", "the user whose connection it is, by name or id, if several have connected the account")
 }
 
@@ -45,7 +47,8 @@ func timelineCommand() *cobra.Command {
 		Use:   "timeline <name> --account <account>",
 		Short: "Show a timeline, the newest notes first",
 		Long: "Show a timeline of an account, the newest notes first: home, local, social or\n" +
-			"global. What is behind a content warning is left out.\n\n" + followHelp("notes"),
+			"global. What is behind a content warning is left out, and so are notes that match\n" +
+			"filters of the account. Mastodon servers have no social timeline.\n\n" + followHelp("notes"),
 		Args:      cobra.ExactArgs(1),
 		ValidArgs: service.TimelineName("").Values(),
 	}
@@ -56,13 +59,19 @@ func timelineCommand() *cobra.Command {
 			return err
 		}
 		if follow {
-			return followTimeline(cmd, s, c.ID, service.TimelineName(args[0]), request.Since)
+			return followTimeline(cmd, s, c, service.TimelineName(args[0]), request.Since)
 		}
 		found, err := s.ReadTimeline(cmd.Context(), s.actor, c.ID, service.TimelineName(args[0]), request)
 		if err != nil {
 			return notesInputError(err)
 		}
-		return presentNotePage(cmd, api.NewNotePage(found), request)
+		if err := presentNotePage(cmd, c, api.NewNotePage(found), request); err != nil {
+			return err
+		}
+		if found.Older == "" && args[0] == string(service.TimelineHome) && c.Abilities().HomeEnds && !found.Preparing {
+			hint(cmd, "The server keeps only the newest posts of a home timeline.")
+		}
+		return nil
 	})
 	addNotesFlags(cmd, &request)
 	addJSONFlag(cmd)
@@ -90,11 +99,14 @@ func notesInputError(err error) error {
 }
 
 // presentNotePage prints a part of a list of notes, and how to continue it.
-func presentNotePage(cmd *cobra.Command, page api.NotePage, request service.NotesRequest) error {
-	var text noteText
+func presentNotePage(cmd *cobra.Command, c service.Connection, page api.NotePage, request service.NotesRequest) error {
+	text := noteText{words: c.Abilities().Words}
 	text.notes(page.Items, false)
 	if err := presentText(cmd, page, text.String()); err != nil {
 		return err
+	}
+	if page.Preparing {
+		hint(cmd, "The server is still putting this timeline together. Look again in a minute.")
 	}
 	if request.Since == "" {
 		presentNext(cmd, "--after", page.Next)
@@ -132,7 +144,7 @@ func noteShowCommand(flags *accountFlags) *cobra.Command {
 				return err
 			}
 			thread := api.NewThread(found)
-			var text noteText
+			text := noteText{words: c.Abilities().Words}
 			text.notes(append(slices.Clone(thread.Ancestors), thread.Note), true)
 			if len(thread.Replies.Items) > 0 {
 				text.line("")
@@ -141,6 +153,9 @@ func noteShowCommand(flags *accountFlags) *cobra.Command {
 			}
 			if err := presentText(cmd, thread, text.String()); err != nil {
 				return err
+			}
+			if thread.TooLong {
+				hint(cmd, "The thread is too long for mikao to read it, so there is only this post.")
 			}
 			presentNext(cmd, "--after", thread.Replies.Next)
 			return nil
@@ -172,12 +187,33 @@ func presentNext(cmd *cobra.Command, option string, next *string) {
 	}
 }
 
+// hint tells something about a result on standard error, but not with --json,
+// which has it as a field.
+func hint(cmd *cobra.Command, text string) {
+	if asJSON, _ := cmd.Flags().GetBool("json"); !asJSON {
+		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), text)
+	}
+}
+
 // noteText writes notes for people. Strangers write what is in them, so
 // each line is escaped, and all but the first of a note are indented: no
 // text can pass for another note.
 type noteText struct {
 	strings.Builder
 	indent int
+	// words are those that the users of the server know.
+	words service.Words
+}
+
+// word returns what the server calls something that is called one or many.
+func (t *noteText) word(note string) string {
+	if t.words != service.WordsPosts {
+		return note
+	}
+	return map[string]string{
+		"note": "post", "renote": "boost", "renotes": "boosts", "Notes": "Posts", "Renote of": "Boost of",
+		"home": "quiet public", "specified": "private mention",
+	}[note]
 }
 
 const noteIndent = 4
@@ -221,7 +257,15 @@ func (t *noteText) replies(r api.Replies) {
 }
 
 func (t *noteText) note(n api.Note, open bool) {
-	about := []string{formatTime(n.CreatedAt), string(n.Visibility)}
+	if n.Filtered != nil && n.Filtered.Hidden {
+		t.line("Your filter " + strings.Join(n.Filtered.By, ", ") + " hides this " + t.word("note") + ".")
+		t.indented(func() { t.line("ID: " + n.ID) })
+		return
+	}
+	about := []string{formatTime(n.CreatedAt), cmp.Or(t.word(string(n.Visibility)), string(n.Visibility))}
+	if n.EditedAt != nil {
+		about = append(about, "edited "+formatTime(*n.EditedAt))
+	}
 	if n.LocalOnly {
 		about = append(about, "local only")
 	}
@@ -238,7 +282,12 @@ func (t *noteText) note(n api.Note, open bool) {
 		if n.Reply != nil {
 			t.reference("Replies to", *n.Reply)
 		}
+		if n.Filtered != nil {
+			t.line("It matches your filter " + strings.Join(n.Filtered.By, ", ") + ".")
+		}
 		switch {
+		case n.Filtered != nil && !open:
+			t.line(`"mikao note show" shows the content.`)
 		case n.Hidden:
 			t.line("The author does not let this account see the note.")
 		case n.CW != nil:
@@ -274,7 +323,10 @@ func (t *noteText) content(n api.Note) {
 	}
 	if n.Poll != nil {
 		for i, c := range n.Poll.Choices {
-			text := fmt.Sprintf("Choice %d: %s (%s)", i+1, c.Text, count(c.Votes, "vote", "votes"))
+			text := fmt.Sprintf("Choice %d: %s", i+1, c.Text)
+			if !n.Poll.VotesHidden {
+				text += " (" + count(c.Votes, "vote", "votes") + ")"
+			}
 			if c.Mine {
 				text += ", chosen"
 			}
@@ -286,14 +338,27 @@ func (t *noteText) content(n api.Note) {
 	} else if n.HasPoll {
 		t.line("It has a poll.")
 	}
+	if n.QuoteState != "" {
+		t.line("It quotes a " + t.word("note") + ", which " + quoteStates[n.QuoteState] + ".")
+	}
 	if n.Renote != nil {
+		what := t.word("Renote of")
+		if n.Content != nil {
+			what = "Quotes"
+		}
 		if n.Renote.Note == nil {
-			t.reference("Renote of", *n.Renote)
+			t.reference(what, *n.Renote)
 			return
 		}
-		t.line("Renote of:")
+		t.line(what + ":")
 		t.indented(func() { t.note(*n.Renote.Note, false) })
 	}
+}
+
+var quoteStates = map[misskey.QuoteState]string{
+	misskey.QuotePending: "its author has not agreed to yet", misskey.QuoteRefused: "its author does not agree to",
+	misskey.QuoteDeleted: "was deleted", misskey.QuoteMuted: "is by somebody whom the account mutes or blocks",
+	misskey.QuoteUnavailable: "the account cannot see",
 }
 
 // reference writes a note that another one refers to on one line.
@@ -302,6 +367,8 @@ func (t *noteText) reference(what string, ref api.NoteRef) {
 	switch {
 	case ref.Deleted:
 		text += " (deleted)"
+	case ref.Note != nil && ref.Note.Filtered != nil:
+		text += " (your filter " + strings.Join(ref.Note.Filtered.By, ", ") + " covers it)"
 	case ref.Note != nil:
 		text += " by " + acct(ref.Note.Author)
 		if start := excerpt(*ref.Note); start != "" {
@@ -334,7 +401,7 @@ func (t *noteText) counts(n api.Note) {
 		parts = append(parts, count(n.RepliesCount, "reply", "replies"))
 	}
 	if n.RenotesCount > 0 {
-		parts = append(parts, count(n.RenotesCount, "renote", "renotes"))
+		parts = append(parts, count(n.RenotesCount, t.word("renote"), t.word("renotes")))
 	}
 	for i, r := range n.Reactions {
 		if i == 10 {

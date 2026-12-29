@@ -375,7 +375,7 @@ func (s *Service) BeginByCodeAgain(ctx context.Context, actor Actor, id uuid.UUI
 }
 
 func (s *Service) beginByCode(ctx context.Context, actor Actor, ownerID uuid.UUID, origin netguard.Origin, connection *uuid.UUID) (CodeApproval, error) {
-	if actor.kind != KindCommandLine || !s.mastodon {
+	if actor.kind != KindCommandLine {
 		return CodeApproval{}, ErrNotAllowed
 	}
 	app, approval, err := s.prepareApproval(ctx, actor, ownerID, origin, outOfBand)

@@ -56,7 +56,7 @@ var (
 			Kind:    SettingServers,
 			Title:   "Allowed servers",
 			Default: AnyServer,
-			Description: "The Misskey servers on which users may connect accounts. " +
+			Description: "The servers on which users may connect accounts. " +
 				"Accounts that are connected already stay connected.",
 		},
 		parse: parseServers,
@@ -68,7 +68,7 @@ var (
 			Kind:    SettingSwitch,
 			Title:   "New connections",
 			Default: "true",
-			Description: "Users may connect further Misskey accounts. " +
+			Description: "Users may connect further accounts. " +
 				"Accounts that are connected already stay connected.",
 		},
 		parse: parseSwitch,
@@ -81,7 +81,7 @@ var (
 		Name:    "connections-per-user",
 		Title:   "Connections per user",
 		Default: "20",
-		Description: "How many Misskey accounts a user may connect. " +
+		Description: "How many accounts a user may connect. " +
 			"Those who have more keep them.",
 	})
 

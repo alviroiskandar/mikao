@@ -216,32 +216,15 @@ func (s *Service) ReadUserNotes(ctx context.Context, actor Actor, id uuid.UUID, 
 		if err != nil {
 			return err
 		}
-		page, err = a.notes(ctx, r, following(func(ctx context.Context, p misskey.Paging) (misskey.Page[misskey.Note], error) {
-			answer, err := a.UserNotes(ctx, userID, withReplies, p)
-			if !withReplies {
-				answer.Items = withoutReplies(answer.Items)
-			}
-			return answer, err
-		}))
+		page, err = a.notes(ctx, r, func(ctx context.Context, p misskey.Paging) (misskey.Page[misskey.Note], error) {
+			return a.UserNotes(ctx, userID, withReplies, p)
+		})
 		return err
 	})
 	if err != nil {
 		return NotePage{}, err
 	}
 	return page, nil
-}
-
-// withoutReplies leaves out replies to others than the author. Misskey
-// does so only for the newest notes, which it does not read from its
-// database.
-func withoutReplies(notes []misskey.Note) []misskey.Note {
-	kept := []misskey.Note{}
-	for _, n := range notes {
-		if n.ReplyID == "" || n.Reply != nil && n.Reply.User.ID == n.User.ID {
-			kept = append(kept, n)
-		}
-	}
-	return kept
 }
 
 // FollowList names one of the two lists of users that a profile has.
@@ -324,9 +307,10 @@ func (s *Service) ReadFollows(ctx context.Context, actor Actor, id uuid.UUID, us
 }
 
 // nextOf returns what continues a list that Misskey does not shorten after
-// it has read it: a page that is not full is the last one.
+// it has read it: a page that is not full is the last one, unless the server
+// says otherwise.
 func nextOf[T any](answer misskey.Page[T], asked misskey.Paging) string {
-	if len(answer.Items)+answer.Dropped < asked.Limit {
+	if !answer.More && len(answer.Items)+answer.Dropped < asked.Limit {
 		return ""
 	}
 	return answer.Last

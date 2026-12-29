@@ -26,6 +26,7 @@ import (
 	"mikao/internal/cache"
 	"mikao/internal/db"
 	"mikao/internal/limiter"
+	"mikao/internal/mastodon"
 	"mikao/internal/misskey"
 	"mikao/internal/netguard"
 	"mikao/internal/password"
@@ -49,8 +50,8 @@ type Service struct {
 	emojis  *cache.Servers[emojiList]
 	// parameters are what servers take with a new note.
 	parameters *cache.Servers[misskey.NoteParameters]
-
-	mastodon bool // see WithMastodon
+	// Of Mastodon servers.
+	instances *cache.Servers[mastodon.Instance]
 
 	access  *access
 	streams *streams
@@ -74,6 +75,7 @@ func WithCache(client *redis.Client, log *slog.Logger) Option {
 		s.answers = cache.NewConnections(client, log)
 		calls := cache.NewCalls(serverCallsPerUser, serverCalls)
 		s.metas = cache.NewServers("meta", metaLimits, calls, log, s.loadMeta, metaSize)
+		s.instances = cache.NewServers("instance", metaLimits, calls, log, s.loadInstance, instanceSize)
 		s.emojis = cache.NewServers("emojis", emojiLimits, calls, log, s.loadEmojis, emojiSize)
 		s.parameters = cache.NewServers("parameters", metaLimits, calls, log, s.loadParameters, func(misskey.NoteParameters) int { return 0 })
 	}

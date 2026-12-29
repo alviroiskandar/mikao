@@ -68,17 +68,13 @@ func withService(run func(cmd *cobra.Command, s session, args []string) error) f
 	}
 }
 
-// moreOptions is empty in what "make build" and the images have; see
-// mastodon.go.
-var moreOptions []service.Option
-
 func newService(cfg config.Config, pool *pgxpool.Pool, guard *netguard.Guard, client *redis.Client, log, ofStreams *slog.Logger) *service.Service {
-	return service.New(pool, password.Default(), append([]service.Option{
+	return service.New(pool, password.Default(),
 		service.WithMisskey(guard, secret.NewKeyring(cfg.KeyFile)),
 		service.WithCache(client, log),
 		service.WithRedis(client, log),
 		service.WithStreams(ofStreams, service.DefaultStreamTimes),
-	}, moreOptions...)...)
+	)
 }
 
 // newGuard returns the guard for connections to Misskey.

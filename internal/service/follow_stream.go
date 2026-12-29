@@ -49,7 +49,7 @@ func (s *Service) FollowTimeline(ctx context.Context, actor Actor, id uuid.UUID,
 		service: s, actor: actor, connection: id, action: ActionConnectionReadTimeline,
 		timeline: name, newest: since, hasNewest: since != "", tell: tell,
 		read: func(ctx context.Context, a *activeAccount, since string) ([]misskey.Note, string, error) {
-			page, err := a.notes(ctx, NotesRequest{Since: since, Limit: MaxNotes}, following(ask(a)))
+			page, err := a.notes(ctx, NotesRequest{Since: since, Limit: MaxNotes}, ask(a))
 			slices.Reverse(page.Notes)
 			return page.Notes, page.Newer, timelineError(err)
 		},

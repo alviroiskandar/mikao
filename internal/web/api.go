@@ -153,6 +153,8 @@ var apiErrors = []struct {
 	{service.ErrKeyInvalid, http.StatusConflict, "key_refused", "The server no longer accepts the access token of this connection. It needs a new one."},
 	{service.ErrServerLacks, http.StatusUnprocessableEntity, "server_lacks", "This server lacks functions that mikao needs. It works with Misskey from 2026.9.0 on, Sharkey from 2025.4.7 on and yojo-art from 1.12.0 on."},
 	{service.ErrTimelineOff, http.StatusForbidden, "timeline_off", "The server, or a role that this account has there, turns this timeline off."},
+	{service.ErrNoTimeline, http.StatusNotFound, "no_timeline", "The server of this account has no such timeline."},
+	{service.ErrNotSupported, http.StatusForbidden, "not_supported", "mikao can only read with accounts on this server so far."},
 	{service.ErrUserUnresolved, http.StatusNotFound, "user_unresolved", "The server of this account does not know this user and could not find them on their own server."},
 	{service.ErrListHidden, http.StatusForbidden, "list_hidden", "This user does not let the account see this list."},
 	{service.ErrBlocked, http.StatusForbidden, "blocked", "This user blocks the account."},
@@ -204,7 +206,7 @@ var apiErrors = []struct {
 	{misskey.ErrNotFound, http.StatusNotFound, "not_found_on_server", "This does not exist on the server."},
 	{misskey.ErrRefused, http.StatusConflict, "server_refused", "The server refused this."},
 	{misskey.ErrTurnedAway, http.StatusServiceUnavailable, "server_blocks", "The server, or a service that protects it, refuses connections from mikao. Its administrators can allow them."},
-	{misskey.ErrNotMisskey, http.StatusServiceUnavailable, "not_misskey", "The server does not answer like a Misskey that mikao supports."},
+	{misskey.ErrNotMisskey, http.StatusServiceUnavailable, "not_misskey", "The server does not answer like a Misskey or Mastodon that mikao supports."},
 	{misskey.ErrUnavailable, http.StatusServiceUnavailable, "server_unavailable", "The server does not answer properly at the moment."},
 
 	{misskey.ErrBusy, http.StatusServiceUnavailable, "busy", "mikao is busy. Please try again in a moment."},

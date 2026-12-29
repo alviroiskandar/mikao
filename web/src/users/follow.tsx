@@ -15,7 +15,7 @@ export function FollowButton({ profile, changed }: FollowProps) {
   const { current } = useAccounts();
   const { reload } = useNavigate();
   const { user, acct, relation, locked } = profile;
-  if (current === null || relation === null) return null;
+  if (!current?.can.follow || relation === null) return null;
 
   const change = async (method: "POST" | "DELETE", what: string) => {
     const path = `/users/${encodeURIComponent(user.id)}/${what}`;

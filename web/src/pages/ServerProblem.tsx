@@ -7,6 +7,8 @@ const titles: Record<string, string> = {
   not_found_on_server: "Not found",
   user_unresolved: "Not found",
   timeline_off: "This timeline is turned off",
+  no_timeline: "There is no such timeline",
+  not_supported: "Not possible yet",
   permission_missing: "Not allowed",
   rate_limited: "Too many requests",
   note_hidden: "Not allowed",
@@ -39,7 +41,7 @@ export function ServerProblem({ data }: { data: Data }) {
           You can try again at this time: <Time value={retryAt} exact />
         </p>
       )}
-      {current && (
+      {current && code !== "not_supported" && (
         <p className="muted">
           This is about {current.address.replace(/.*@/, "")}. mikao itself
           works.

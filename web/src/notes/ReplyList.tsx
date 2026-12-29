@@ -66,7 +66,14 @@ export function ReplyList({ to, given, depth }: Props) {
           {replies.items.map((reply) => (
             <li key={reply.note.id}>
               <div data-anchor={reply.note.id}>
-                <NoteItem note={reply.note} withReply={false} />
+                <NoteItem
+                  note={reply.note}
+                  // Of a reply to something that is not to be seen here.
+                  withReply={
+                    reply.note.content !== undefined &&
+                    reply.note.reply?.id !== to.id
+                  }
+                />
               </div>
               <ReplyList
                 to={reply.note}

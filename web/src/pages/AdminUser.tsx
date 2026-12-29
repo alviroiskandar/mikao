@@ -43,7 +43,7 @@ export function AdminUser({ data }: { data: Data }) {
                 : `/admin/connections?owner=${user.id}`
             }
           >
-            Misskey accounts
+            Connected accounts
           </Link>
         </p>
       )}
@@ -205,9 +205,9 @@ function Unrevoked({ name, accounts }: { name: string; accounts: string[] }) {
       <section ref={focus} tabIndex={-1} aria-labelledby="unrevoked">
         <h1 id="unrevoked">{name} is deleted</h1>
         <p>
-          These Misskey accounts were connected, and mikao could not revoke
-          their access tokens. They may still be valid. Their user can revoke
-          them in Misskey's settings.
+          These accounts were connected, and mikao could not revoke their access
+          tokens. They may still be valid. Their user can revoke them in the
+          settings of the servers.
         </p>
         <ul>
           {accounts.map((account) => (
@@ -276,10 +276,10 @@ function Access({ data, left }: AccessProps) {
           }}
         >
           <p>
-            This cannot be undone. Connected Misskey accounts are removed as
-            well, with their scheduled posts. Access tokens that a server does
-            not let mikao revoke stay valid until {user.name} deletes them
-            there. The audit log keeps the name.
+            This cannot be undone. Connected accounts are removed as well, with
+            their scheduled posts. Access tokens that a server does not let
+            mikao revoke stay valid until {user.name} deletes them there. The
+            audit log keeps the name.
           </p>
           <OwnSession {...data} />
         </ConfirmButton>

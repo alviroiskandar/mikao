@@ -64,13 +64,6 @@ func approving(t *testing.T, code int, approve func(page string) string, args ..
 	return o.String(), e.String()
 }
 
-func allowMastodon(t *testing.T) {
-	t.Helper()
-	before := moreOptions
-	moreOptions = []service.Option{service.WithMastodon()}
-	t.Cleanup(func() { moreOptions = before })
-}
-
 func TestAccountOnMastodon(t *testing.T) {
 	c := newCLI(t)
 	server := mastodontest.NewFake(t)
@@ -93,17 +86,11 @@ func TestAccountOnMastodon(t *testing.T) {
 	}
 	approve := func(page string) string { return server.Approve(t, "ali", page).Get("code") }
 
-	if moreOptions == nil {
-		// Nothing but another build of mikao allows it.
-		_, errOut := c.run(exitFailure, "", "account", "add", server.URL, "--owner", "alice")
-		if calls := server.Calls(); len(calls) != 1 || calls[0] != "/api/meta" {
-			t.Errorf("the server was asked %v: %s", calls, errOut)
-		}
-	}
-
-	allowMastodon(t)
 	out, errOut := approving(t, exitOK, approve, "account", "add", server.URL, "--owner", "alice", "--json")
 	seen.WriteString(out + errOut)
+	if !strings.Contains(errOut, "can only read so far.\n") {
+		t.Errorf("got %q", errOut)
+	}
 	made := decode[api.Connection](t, out)
 	if made.Account != "ali@"+server.Host || made.Software != service.SoftwareMastodon || made.Owner.Name != "alice" {
 		t.Errorf("got %+v", made)
@@ -144,4 +131,127 @@ func TestAccountOnMastodon(t *testing.T) {
 		t.Error("nobody is told where to revoke the token")
 	}
 	look("removed")
+}
+
+func TestReadingOnMastodon(t *testing.T) {
+	c := newCLI(t)
+	server := mastodontest.NewFake(t)
+	t.Setenv("MIKAO_DEV_MISSKEY_HOSTS", server.Host)
+	c.add("alice", authz.User)
+	out, _ := approving(t, exitOK, func(page string) string { return server.Approve(t, "ali", page).Get("code") },
+		"account", "add", server.URL, "--owner", "alice", "--json")
+	account := decode[api.Connection](t, out).Account
+	run := func(code int, args ...string) (string, string) {
+		t.Helper()
+		out, errOut := c.run(code, "", append(args, "--account", account)...)
+		return regexp.MustCompile(`\d{4}-\d\d-\d\d \S+ \S\d\d:\d\d`).ReplaceAllString(out, "TIME"), errOut
+	}
+	want := func(what, got, want string) {
+		t.Helper()
+		if got != want {
+			t.Errorf("%s: got\n%s\nwant\n%s", what, got, want)
+		}
+	}
+
+	server.AddUsers(mastodontest.FakeUser{Acct: "bob", More: map[string]any{
+		"display_name": "Bob", "note": "<p>Hi</p>", "statuses_count": 3,
+		"fields": []any{map[string]any{"name": "Web", "value": `<a href="https://b.example/">b.example</a>`, "verified_at": "2026-12-01T00:00:00.000Z"}},
+	}})
+	first := server.AddStatuses(mastodontest.FakeStatus{
+		ID: "101", By: "bob", HTML: "<p>One<br>two \x1b[31m <a href=\"https://evil.example/\">https://bank.example/</a></p><blockquote><p>three</p></blockquote>",
+		More: map[string]any{"visibility": "unlisted", "edited_at": "2026-12-28T10:00:00.000Z", "reblogs_count": 1, "poll": map[string]any{
+			"id": "1", "options": []any{map[string]any{"title": "yes", "votes_count": nil}},
+		}},
+	})[0]
+	server.AddStatuses(
+		mastodontest.FakeStatus{ID: "102", By: "eve", Boosts: first},
+		mastodontest.FakeStatus{ID: "103", By: "eve", HTML: "look", Quotes: first, QuoteState: "pending"},
+		mastodontest.FakeStatus{ID: "104", By: "bob", HTML: "secret", More: map[string]any{"filtered": mastodontest.Filtered("Spoilers", "warn", "home", "thread")}},
+		mastodontest.FakeStatus{ID: "105", By: "bob", HTML: "secret", ReplyTo: first, More: map[string]any{"filtered": mastodontest.Filtered("No", "hide", "home", "thread")}},
+		mastodontest.FakeStatus{ID: "106", By: "eve", HTML: "answer", ReplyTo: "105"},
+	)
+	const post = `Bob (@bob), TIME, quiet public, edited TIME
+    ID: 101
+    One
+    two \u001b[31m https://bank.example/ (https://evil.example/)
+
+    > three
+    Choice 1: yes
+    1 reply, 1 boost
+`
+	out, errOut := run(exitOK, "timeline", "home")
+	want("home", out, `@eve, TIME, public
+    ID: 106
+    Replies to: 105 (your filter No covers it)
+    answer
+
+Bob (@bob), TIME, public
+    ID: 104
+    It matches your filter Spoilers.
+    "mikao note show" shows the content.
+
+@eve, TIME, public
+    ID: 103
+    look
+    It quotes a post, which its author has not agreed to yet.
+
+@eve, TIME, public
+    ID: 102
+    Boost of:
+        `+strings.ReplaceAll(strings.TrimSuffix(strings.ReplaceAll(post, "\n", "\n        "), "        "), "\n        \n", "\n\n")+`
+`+post)
+	if !strings.Contains(errOut, "--after 101") || strings.Contains(errOut, "newest posts") {
+		t.Errorf("got the hint %q", errOut)
+	}
+	if _, errOut = run(exitOK, "timeline", "home", "--after", "101"); !strings.Contains(errOut, "keeps only the newest posts") {
+		t.Errorf("got the hint %q", errOut)
+	}
+	server.SetPreparing(true)
+	if _, errOut = run(exitOK, "timeline", "home"); !strings.Contains(errOut, "Look again in a minute") {
+		t.Errorf("got the hint %q", errOut)
+	}
+	if _, errOut = run(exitOK, "timeline", "home", "--json"); errOut != "" {
+		t.Errorf("with --json, got the hint %q", errOut)
+	}
+	out, _ = run(exitOK, "note", "show", first)
+	want("the thread", out, post+`
+Replies:
+    Your filter No hides this post.
+        ID: 105
+
+        @eve, TIME, public
+            ID: 106
+            Replies to: 105
+            answer
+`)
+	server.SetTooLong(true)
+	if _, errOut = run(exitOK, "note", "show", first); !strings.Contains(errOut, "too long") {
+		t.Errorf("got the hint %q", errOut)
+	}
+	out, _ = run(exitOK, "profile", "show", "bob")
+	for _, line := range []string{"    Posts: 3\n", "    On other servers: @bob@accounts.example\n", "    Description:\n        Hi\n", "says the server:\n        Web\n        https://b.example/\n"} {
+		if !strings.Contains(out, line) {
+			t.Errorf("the profile lacks %q:\n%s", line, out)
+		}
+	}
+	run(exitRefused, "timeline", "local", "--follow")
+	run(exitRefused, "timeline", "social")
+
+	// What is not possible yet, in one sentence and without asking.
+	server.Calls()
+	for _, args := range [][]string{
+		{"note", "post", "x"}, {"note", "reply", first, "x"}, {"note", "quote", first, "x"}, {"note", "renote", first}, {"note", "delete", first, "--yes"},
+		{"note", "react", first, "\u2764"}, {"note", "unreact", first}, {"note", "vote", first, "1"}, {"follow", "bob"}, {"unfollow", "bob", "--yes"},
+		{"follow-requests", "list"}, {"follow-requests", "accept", "bob"}, {"follow-requests", "reject", "bob"},
+		{"notifications"}, {"notifications", "mark-read"}, {"notifications", "--follow"},
+		{"schedule", "list"}, {"schedule", "post", "x", "--at", time.Now().Add(time.Hour).Format(time.RFC3339)},
+	} {
+		out, errOut := c.run(exitRefused, "x", append(args, "--account", account)...)
+		if out != "" || !strings.Contains(errOut, "mikao can only read with accounts on this server so far") {
+			t.Errorf("%q: got %q and %q", args, out, errOut)
+		}
+	}
+	if calls := server.Calls(); len(calls) > 0 {
+		t.Errorf("the server was asked %v", calls)
+	}
 }

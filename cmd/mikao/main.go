@@ -1,4 +1,4 @@
-// Command mikao is a web client for Misskey and its administration tool.
+// Command mikao is a web client for Misskey and Mastodon and its administration tool.
 package main
 
 import (
@@ -61,8 +61,8 @@ func beforeRun(cmd *cobra.Command, call func()) {
 func rootCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:           "mikao",
-		Short:         "A web client for several Misskey accounts",
-		Long:          "A web client for several Misskey accounts, and its administration.\n\n" + exitCodesHelp,
+		Short:         "A web client for several Misskey and Mastodon accounts",
+		Long:          "A web client for several Misskey and Mastodon accounts, and its administration.\n\n" + exitCodesHelp,
 		SilenceErrors: true,
 		SilenceUsage:  true,
 	}

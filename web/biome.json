@@ -6,6 +6,6 @@
     "useIgnoreFile": true,
     "root": ".."
   },
-  "files": { "includes": ["**", "!package-lock.json", "!src/pagedata.gen.ts"] },
+  "files": { "includes": ["**", "!package-lock.json", "!**/*.gen.ts"] },
   "formatter": { "indentStyle": "space", "indentWidth": 2 }
 }

@@ -376,3 +376,46 @@ func recorder(t *testing.T, body *string) (*Client, *sent) {
 	})
 	return client, &last
 }
+
+func TestReadsWaitOutLimits(t *testing.T) {
+	t.Parallel()
+	place := func() func() { return func() {} }
+	for name, c := range map[string]struct {
+		times      int32
+		retryAfter time.Duration
+		wait       func() func()
+		call       func(*Client) error
+		calls      int32
+		kind       error
+	}{
+		"once":            {1, time.Second, place, readCall, 2, nil},
+		"no longer":       {3, time.Second, place, readCall, 3, ErrRateLimited},
+		"minutes":         {1, 5 * time.Minute, place, readCall, 1, ErrRateLimited},
+		"too many wait":   {1, time.Second, func() func() { return nil }, readCall, 1, ErrRateLimited},
+		"without waiting": {1, time.Second, nil, readCall, 1, ErrRateLimited},
+		"a change":        {1, time.Second, place, changeCall, 1, ErrRateLimited},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var asked atomic.Int32
+			client, calls := fakeServer(t, func(w http.ResponseWriter, r *http.Request) {
+				if asked.Add(1) > c.times {
+					answers(200, accountJSON)(w, r)
+					return
+				}
+				answers(429, `{"error":"x"}`, "X-RateLimit-Reset", time.Now().Add(c.retryAfter).Format(time.RFC3339Nano))(w, r)
+			})
+			if c.wait != nil {
+				client = client.WaitingOut(c.wait)
+			}
+			if err := c.call(client); c.kind != nil {
+				checkError(t, err, c.kind)
+			} else if err != nil {
+				t.Error(err)
+			}
+			if n := calls.Load(); n != c.calls {
+				t.Errorf("the server was asked %d times, want %d", n, c.calls)
+			}
+		})
+	}
+}

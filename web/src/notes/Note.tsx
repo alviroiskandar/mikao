@@ -2,13 +2,15 @@ import { type ReactNode, useId, useState } from "react";
 
 import { Link } from "../Link";
 import type {
+  Filtered,
   MisskeyUser,
   Note as NoteData,
   NoteRef,
-  Visibility,
+  QuoteState,
 } from "../pagedata.gen";
+import { useWords } from "../words";
 import { acct, useAccountPages } from "./account";
-import { Collapsible } from "./Collapsible";
+import { plainContent, Text } from "./Content";
 import { External } from "./External";
 import { Media } from "./Media";
 import { PlainMfm } from "./Mfm";
@@ -35,21 +37,22 @@ interface Props {
 /** A note, or a renote with its original. */
 export function Note({ note, ...props }: Props) {
   const { renote } = note;
+  const words = useWords();
   if (renote === null || !isPureRenote(note)) {
     return <Original note={note} {...props} />;
   }
   return (
     <div className="renote">
       <p className="note-context">
-        <Name user={note.author} /> renoted <Time value={note.createdAt} />{" "}
-        <Markers note={note} />
+        <Name user={note.author} /> {words.renoted}{" "}
+        <Time value={note.createdAt} /> <Markers note={note} />
       </p>
       {/* A renote of a mere renote does not exist in Misskey. */}
       {renote.note !== null && !isPureRenote(renote.note) ? (
         <Original note={renote.note} renotedBy={note} {...props} />
       ) : (
         <>
-          <Missing reference={renote} what="renoted note" />
+          <Missing reference={renote} what={`${words.renoted} ${words.note}`} />
           <footer>{props.actions?.(note, note)}</footer>
         </>
       )}
@@ -59,6 +62,7 @@ export function Note({ note, ...props }: Props) {
 
 const isPureRenote = (note: NoteData) =>
   note.renote !== null &&
+  note.content === undefined &&
   note.reply === null &&
   !note.hidden &&
   note.cw === null &&
@@ -75,7 +79,15 @@ interface OriginalProps extends Props {
   renotedBy?: NoteData;
 }
 
-function Original({
+function Original(props: OriginalProps) {
+  return (
+    <Unfiltered note={props.note}>
+      <Unhidden {...props} />
+    </Unfiltered>
+  );
+}
+
+function Unhidden({
   note,
   open = false,
   withReply = true,
@@ -83,17 +95,22 @@ function Original({
   renotedBy,
 }: OriginalProps) {
   const label = useId();
+  const words = useWords();
   const original = webUrl(note.url);
   return (
     <article className="note" aria-labelledby={label}>
       {withReply && note.reply && (
-        <Reference reference={note.reply} what="note this replies to" />
+        <Reference
+          reference={note.reply}
+          what={`${words.note} this replies to`}
+        />
       )}
       <Header note={note} label={label} />
       <Body note={note} length={startLength} open={open} votes>
         {note.renote && (
-          <Reference reference={note.renote} what="quoted note" />
+          <Reference reference={note.renote} what={`quoted ${words.note}`} />
         )}
+        {note.quoteState && <NoQuote state={note.quoteState} />}
       </Body>
       <Reactions reactions={note.reactions} />
       <footer>
@@ -103,7 +120,10 @@ function Original({
           </span>
         )}
         {note.renotesCount > 0 && (
-          <span>{count(note.renotesCount, "renote")}</span>
+          <span>
+            {count(note.renotesCount, words.renote)}
+            {note.renoted && " (one is yours)"}
+          </span>
         )}
         {original && (
           <External url={original}>Open on {original.host}</External>
@@ -114,22 +134,104 @@ function Original({
   );
 }
 
+/**
+ * Covers a note that matches filters of the account until the reader asks for
+ * it. Of one that they hide for good, there is only its place.
+ */
+function Unfiltered({
+  note,
+  children,
+}: {
+  note: NoteData;
+  children: ReactNode;
+}) {
+  const [shown, setShown] = useState(false);
+  const pages = useAccountPages();
+  const words = useWords();
+  const { filtered } = note;
+  if (!filtered) return children;
+  if (filtered.hidden) {
+    return (
+      <p className="note-context filtered">
+        <Reason filtered={filtered} /> hides this {words.note}.{" "}
+        <Link href={pages.note(note.id)}>Go to it</Link>
+      </p>
+    );
+  }
+  // Nothing of it is rendered before, so that nothing is loaded.
+  return (
+    <>
+      <p className="note-context filtered">
+        This {words.note} matches <Reason filtered={filtered} />.{" "}
+        <button
+          type="button"
+          aria-expanded={shown}
+          onClick={() => setShown(!shown)}
+        >
+          {shown ? "Hide it" : "Show it"}
+        </button>
+      </p>
+      {shown && children}
+    </>
+  );
+}
+
+function Reason({ filtered: { by } }: { filtered: Filtered }) {
+  return (
+    <>
+      your filter <bdi lang="">{by.join(", ")}</bdi>
+    </>
+  );
+}
+
+const quoteStates: Record<QuoteState, (note: string) => string> = {
+  pending: (note) =>
+    `It quotes a ${note} whose author has not agreed to that yet.`,
+  refused: (note) => `It quotes a ${note} whose author does not agree to that.`,
+  deleted: (note) => `It quotes a ${note} that was deleted.`,
+  muted: (note) =>
+    `It quotes a ${note} by somebody whom this account mutes or blocks.`,
+  unavailable: (note) => `It quotes a ${note} that this account cannot see.`,
+};
+
+function NoQuote({ state }: { state: QuoteState }) {
+  const { note } = useWords();
+  return <p className="note-context">{quoteStates[state]?.(note)}</p>;
+}
+
 interface ReferenceProps {
   reference: NoteRef;
   /** Names the note, such as "quoted note". */
   what: string;
 }
 
+interface EmbeddedProps {
+  note: NoteData;
+  what: string;
+}
+
 /** A note inside another one. What it refers to itself is only linked. */
-function Embedded({ note, what }: { note: NoteData; what: string }) {
+function Embedded(props: EmbeddedProps) {
+  return (
+    <Unfiltered note={props.note}>
+      <UnhiddenEmbedded {...props} />
+    </Unfiltered>
+  );
+}
+
+function UnhiddenEmbedded({ note, what }: EmbeddedProps) {
   const label = useId();
+  const words = useWords();
   const { reply, renote } = note;
   return (
     <article className="note embedded" aria-labelledby={label}>
       <Header note={note} label={label} />
-      {reply && <Missing reference={reply} what="note this replies to" />}
+      {reply && (
+        <Missing reference={reply} what={`${words.note} this replies to`} />
+      )}
       <Body note={note} length={embeddedStartLength} open={false}>
-        {renote && <Missing reference={renote} what="quoted note" />}
+        {renote && <Missing reference={renote} what={`quoted ${words.note}`} />}
+        {note.quoteState && <NoQuote state={note.quoteState} />}
       </Body>
       <span className="visually-hidden">End of the {what}</span>
     </article>
@@ -189,6 +291,11 @@ function Header({ note, label }: { note: NoteData; label: string }) {
         <Link href={pages.note(note.id)}>
           <Time value={note.createdAt} />
         </Link>{" "}
+        {note.editedAt && (
+          <span>
+            (edited <Time value={note.editedAt} />){" "}
+          </span>
+        )}
         <Markers note={note} />
       </div>
     </header>
@@ -205,14 +312,8 @@ export function Name({ user }: { user: MisskeyUser }) {
   );
 }
 
-const visibilities: Record<Visibility, string> = {
-  public: "Public",
-  home: "Home",
-  followers: "Followers",
-  specified: "Direct",
-};
-
 function Markers({ note }: { note: NoteData }) {
+  const { visibilities } = useWords();
   return (
     <>
       <span className="marker">{visibilities[note.visibility]}</span>
@@ -238,7 +339,7 @@ interface BodyProps {
 
 function Body({ note, length, open, votes, children }: BodyProps) {
   const [shown, setShown] = useState(false);
-  const { cw, text, emojis, files, poll, author } = note;
+  const { cw, text, content: tree, emojis, files, poll, author } = note;
   if (note.hidden) {
     return (
       <p className="muted">
@@ -249,7 +350,7 @@ function Body({ note, length, open, votes, children }: BodyProps) {
   const markup = { emojis, host: author.host, length, open };
   const content = () => (
     <>
-      {text !== "" && <Collapsible text={text} {...markup} />}
+      {text !== "" && <Text text={text} content={tree} {...markup} />}
       <Media files={files} />
       {poll &&
         (votes ? (
@@ -268,7 +369,8 @@ function Body({ note, length, open, votes, children }: BodyProps) {
       {cw === "" ? (
         <p>Content warning</p>
       ) : (
-        <Collapsible text={cw} {...markup} />
+        // Of a text without Misskey's markup, the warning has none either.
+        <Text text={cw} content={tree && plainContent(cw)} {...markup} />
       )}
       <button
         type="button"

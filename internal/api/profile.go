@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"mikao/internal/misskey"
+	"mikao/internal/richtext"
 	"mikao/internal/service"
 )
 
@@ -51,12 +52,24 @@ type Profile struct {
 	// SettingsURL is where the account edits its profile, or empty for
 	// others.
 	SettingsURL string `json:"settingsUrl"`
+
+	// Content is Description as a tree, like that of Note.
+	Content []richtext.ContentNode `json:"content,omitzero"`
+	// Address is the name by which other servers know a user of the account's
+	// server, if that has another host than its pages. Only the server says
+	// so.
+	Address string `json:"address,omitzero"`
 }
 
 // ProfileField is a row of the table in a profile.
 type ProfileField struct {
 	Name  string `json:"name"`
 	Value string `json:"value"` // in MFM
+	// Content is Value as a tree, like that of Note.
+	Content *[]richtext.ContentNode `json:"content,omitzero"`
+	// VerifiedAt is when the server saw that the page behind the link names
+	// the user, too.
+	VerifiedAt *time.Time `json:"verifiedAt,omitzero"`
 }
 
 // Relation is how an account and a user stand.
@@ -96,8 +109,16 @@ func NewProfile(p service.Profile) Profile {
 	if p.Self {
 		result.Relation = nil
 	}
-	for _, f := range u.Fields {
-		result.Fields = append(result.Fields, ProfileField(f))
+	for i, f := range u.Fields {
+		field := ProfileField{Name: f.Name, Value: f.Value}
+		if u.Extra != nil && i < len(u.Extra.Fields) {
+			field.Content = &u.Extra.Fields[i].Value
+			field.VerifiedAt = optionalTime(u.Extra.Fields[i].VerifiedAt)
+		}
+		result.Fields = append(result.Fields, field)
+	}
+	if u.Extra != nil {
+		result.Content, result.Address = u.Extra.Description, u.Extra.Address
 	}
 	if !u.CreatedAt.IsZero() {
 		at := u.CreatedAt.UTC()

@@ -181,7 +181,7 @@ func userDeleteCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "delete <user>",
 		Short: "Delete a user for good",
-		Long: "Delete a user for good, with their Misskey connections, whose keys are\n" +
+		Long: "Delete a user for good, with their connections, whose keys are\n" +
 			"revoked, and their scheduled posts. It asks first; without a terminal it needs --yes.\n" +
 			"Some servers do not let mikao revoke keys. These stay valid until their user\n" +
 			"deletes them there.\n" +

@@ -1,6 +1,5 @@
 import type { ComponentType } from "react";
 
-import { timelineLabels } from "./AccountNavigation";
 import { acct } from "./notes/account";
 import type { Page, View } from "./pagedata.gen";
 import { AccountSettings } from "./pages/AccountSettings";
@@ -28,6 +27,7 @@ import { SystemSettings } from "./pages/SystemSettings";
 import { Timeline } from "./pages/Timeline";
 import { listLabels, UserList } from "./pages/UserList";
 import { UserProfile } from "./pages/UserProfile";
+import { wordsOf } from "./words";
 
 export interface Head {
   title: string;
@@ -37,7 +37,7 @@ export interface Head {
 
 interface Definition<D> {
   Component: ComponentType<{ data: D }>;
-  head(data: D): Head;
+  head(data: D, words: ReturnType<typeof wordsOf>): Head;
 }
 
 type DataOf<N extends Page["name"]> = Extract<Page, { name: N }>["data"];
@@ -47,9 +47,9 @@ const definitions: { [N in Page["name"]]: Definition<DataOf<N>> } = {
   front: {
     Component: Front,
     head: () => ({
-      title: "mikao - a web client for several Misskey accounts",
+      title: "mikao - a web client for several Misskey and Mastodon accounts",
       description:
-        "mikao is a self-hosted web client for Misskey. Connect several accounts, on one server or many, and use them side by side.",
+        "mikao is a self-hosted web client for Misskey and Mastodon. Connect several accounts, on one server or many, and use them side by side.",
     }),
   },
   start: {
@@ -98,12 +98,14 @@ const definitions: { [N in Page["name"]]: Definition<DataOf<N>> } = {
   },
   timeline: {
     Component: Timeline,
-    head: ({ name }) => ({ title: `${timelineLabels[name]} - mikao` }),
+    head: ({ name }, { timelines }) => ({
+      title: `${timelines[name]} - mikao`,
+    }),
   },
   note: {
     Component: NoteThread,
-    head: ({ thread: { note } }) => ({
-      title: `Note by @${acct(note.author.username, note.author.host)} - mikao`,
+    head: ({ thread: { note } }, { Note }) => ({
+      title: `${Note} by @${acct(note.author.username, note.author.host)} - mikao`,
     }),
   },
   "user-profile": {
@@ -164,7 +166,7 @@ export function isKnown(page: Page): boolean {
 
 /** Tabs begin with the account, if the page belongs to one. */
 export function headOf({ page, account }: View): Head {
-  const head = definitionOf(page.name).head(page.data);
+  const head = definitionOf(page.name).head(page.data, wordsOf(account));
   if (account === null) return head;
   return { ...head, title: `${account.address}: ${head.title}` };
 }

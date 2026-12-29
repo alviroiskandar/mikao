@@ -23,7 +23,7 @@ func keyCommand() *cobra.Command {
 		keyListCommand(),
 		keyAbandonCommand(),
 	)
-	cmd.Long = `Manage the keys that encrypt the access tokens of Misskey accounts and the
+	cmd.Long = `Manage the keys that encrypt the access tokens of all accounts and the
 secrets of authenticator apps. They are in the file that MIKAO_KEY_FILE names,
 outside the database.
 

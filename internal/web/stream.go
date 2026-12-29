@@ -217,7 +217,7 @@ func (s *streams) closeCode(r *http.Request, err error) websocket.StatusCode {
 	switch {
 	case errors.Is(err, errNotLoggedIn), errors.Is(err, service.ErrNoSession), errors.Is(err, service.ErrNotAllowed):
 		return closeLoggedOut
-	case errors.Is(err, errNotFound), errors.Is(err, service.ErrNotFound), errors.Is(err, errOtherConnection), saysUnusable(err),
+	case errors.Is(err, errNotFound), errors.Is(err, service.ErrNotFound), errors.Is(err, errOtherConnection), saysUnusable(err), errors.Is(err, service.ErrNotSupported),
 		errors.Is(err, misskey.ErrPermissionMissing), errors.Is(err, misskey.ErrAccountSuspended), errors.Is(err, misskey.ErrAccountDeleted):
 		return closeUnusable
 	case errors.Is(err, service.ErrTooManyStreams):

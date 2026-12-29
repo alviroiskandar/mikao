@@ -8,7 +8,7 @@ export function Start({ data }: { data: Data }) {
   return (
     <>
       <h1>Your accounts</h1>
-      {all.length === 0 && <p>You have no Misskey accounts here yet.</p>}
+      {all.length === 0 && <p>You have no accounts here yet.</p>}
       <ul className="accounts">
         {all.map((account) => (
           <li key={account.id}>

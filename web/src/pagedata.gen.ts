@@ -246,6 +246,8 @@ export interface Poll {
   multiple: boolean;
   expiresAt: string | null;
   choices: Array<PollChoice>;
+  votesHidden?: boolean;
+  voters?: number | null;
 }
 
 export interface NoteRef {
@@ -262,6 +264,24 @@ export interface Reaction {
 }
 
 export type Accepts = "all" | "likes" | "nonSensitive";
+
+export type ContentKind = "paragraph" | "pre" | "quote" | "list" | "orderedList" | "item" | "cut" | "text" | "break" | "bold" | "italic" | "underline" | "strike" | "ruby" | "code" | "link" | "mention" | "tag";
+
+export interface ContentNode {
+  kind: ContentKind;
+  text?: string;
+  url?: string;
+  username?: string;
+  host?: string;
+  in?: Array<ContentNode>;
+}
+
+export type QuoteState = "pending" | "refused" | "deleted" | "muted" | "unavailable";
+
+export interface Filtered {
+  by: Array<string>;
+  hidden: boolean;
+}
 
 export interface Note {
   id: string;
@@ -284,12 +304,18 @@ export interface Note {
   renotesCount: number;
   reactions: Array<Reaction>;
   accepts: Accepts;
+  content?: Array<ContentNode>;
+  editedAt?: string | null;
+  quoteState?: QuoteState;
+  renoted?: boolean;
+  filtered?: Filtered | null;
 }
 
 export interface NotePage {
   items: Array<Note>;
   next: string | null;
   newer: string | null;
+  preparing?: boolean;
 }
 
 export interface Timeline {
@@ -312,6 +338,7 @@ export interface Thread {
   note: Note;
   ancestors: Array<Note>;
   replies: Replies;
+  tooLong?: boolean;
 }
 
 export interface NoteThread {
@@ -332,6 +359,8 @@ export interface Relation {
 export interface ProfileField {
   name: string;
   value: string;
+  content?: Array<ContentNode> | null;
+  verifiedAt?: string | null;
 }
 
 export interface Profile {
@@ -355,6 +384,8 @@ export interface Profile {
   followingCount: number | null;
   followRequests: boolean;
   settingsUrl: string;
+  content?: Array<ContentNode>;
+  address?: string;
 }
 
 export interface UserProfile {
@@ -526,12 +557,25 @@ export interface EditScheduled {
   gone: boolean;
 }
 
+export type Words = "notes" | "posts";
+
+export interface Abilities {
+  timelines: Array<TimelineName>;
+  write: boolean;
+  follow: boolean;
+  notifications: boolean;
+  live: boolean;
+  homeEnds: boolean;
+  words: Words;
+}
+
 export interface Account {
   id: string;
   address: string;
   displayName: string;
   avatarUrl: string;
   scheduledProblems: number;
+  can: Abilities;
   state: ConnectionState;
 }
 

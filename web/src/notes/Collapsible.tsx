@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 
 import { Mfm } from "./Mfm";
 
@@ -17,14 +17,29 @@ interface Props {
  * rendered, which also limits what a page full of long notes costs.
  */
 export function Collapsible({ text, length, open, ...rest }: Props) {
-  const [expanded, setExpanded] = useState(open);
   const start = useMemo(() => cut(text, length), [text, length]);
   const long = start.length < text.length || height(start) > maxHeight;
   if (!long) return <Mfm text={text} {...rest} />;
   return (
+    <Foldable open={open}>
+      {(expanded) => <Mfm text={expanded ? text : start} {...rest} />}
+    </Foldable>
+  );
+}
+
+interface FoldableProps {
+  open: boolean;
+  /** Renders all of something, or only its start. */
+  children: (expanded: boolean) => ReactNode;
+}
+
+/** Shows the start of something, and all of it on request. */
+export function Foldable({ open, children }: FoldableProps) {
+  const [expanded, setExpanded] = useState(open);
+  return (
     <>
       <div className={expanded ? undefined : "collapsed"}>
-        <Mfm text={expanded ? text : start} {...rest} />
+        {children(expanded)}
       </div>
       <button
         type="button"
@@ -36,6 +51,16 @@ export function Collapsible({ text, length, open, ...rest }: Props) {
     </>
   );
 }
+
+/** How much there is of a text without effects. */
+export interface Extent {
+  lines: number;
+  characters: number;
+}
+
+/** Guesses whether a text needs more room than it has at first. */
+export const isLong = ({ lines, characters }: Extent) =>
+  lines + characters / 80 > maxHeight;
 
 const maxLines = 40;
 /** In lines; .collapsed in notes.css has room for as many. */

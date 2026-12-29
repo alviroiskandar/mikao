@@ -6,7 +6,16 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
+)
+
+// The sample thread is by alice, with a picture behind a content warning. Two of
+// its replies match filters of alice: one covers, and one hides a post.
+const (
+	SampleThread = "A thread with a picture."
+	CoveredText  = "This matches the sample filter that covers."
+	HiddenText   = "This matches the sample filter that hides."
 )
 
 var userNames = []string{"alice", "bob"}
@@ -27,7 +36,11 @@ func (in *Instance) Seed(ctx context.Context, save func() error) error {
 		return err
 	}
 	in.Version, in.AccountDomain = about.Version, about.Domain
-	if in.App.ClientID == "" {
+	if in.App.ClientID == "" || in.Scopes != Scopes {
+		in.App, in.Scopes = App{}, Scopes
+		for i := range in.Users {
+			in.Users[i].Token = ""
+		}
 		params := map[string]string{"client_name": "mikao", "redirect_uris": outOfBand, "scopes": Scopes}
 		if err := in.Call(ctx, "", http.MethodPost, "/api/v1/apps", params, &in.App); err != nil {
 			return err
@@ -140,9 +153,56 @@ func (in *Instance) ensurePosts(ctx context.Context, alice, bob Account) error {
 			return err
 		}
 	}
+	if err := in.ensureFilters(ctx, alice); err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(existing[alice.ID], func(p post) bool { return strings.Contains(p.Content, SampleThread) }) {
+		picture, err := in.Upload(ctx, alice.Token, "A sample picture")
+		if err != nil {
+			return err
+		}
+		top, err := ensure(alice, SampleThread, map[string]any{"media_ids": []string{picture}, "sensitive": true, "spoiler_text": "A sample picture inside"})
+		if err != nil {
+			return err
+		}
+		for _, r := range []struct {
+			by   Account
+			text string
+		}{{bob, "A reply in the sample thread."}, {bob, CoveredText}, {bob, HiddenText}} {
+			if _, err := ensure(r.by, r.text, map[string]any{"in_reply_to_id": top}); err != nil {
+				return err
+			}
+		}
+	}
 	// Doing these twice changes nothing.
 	for _, action := range []string{"favourite", "reblog"} {
 		if err := in.Call(ctx, bob.Token, http.MethodPost, "/api/v1/statuses/"+hello+"/"+action, nil, nil); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ensureFilters makes the filters of an account that the samples match.
+func (in *Instance) ensureFilters(ctx context.Context, a Account) error {
+	type filter struct {
+		Title string `json:"title"`
+	}
+	var existing []filter
+	if err := in.Call(ctx, a.Token, http.MethodGet, "/api/v2/filters", nil, &existing); err != nil {
+		return err
+	}
+	for _, f := range []struct{ title, action, keyword string }{
+		{"Sample cover", "warn", "sample filter that covers"}, {"Sample hiding", "hide", "sample filter that hides"},
+	} {
+		if slices.ContainsFunc(existing, func(has filter) bool { return has.Title == f.title }) {
+			continue
+		}
+		err := in.Call(ctx, a.Token, http.MethodPost, "/api/v2/filters", map[string]any{
+			"title": f.title, "filter_action": f.action, "context": []string{"home", "public", "thread", "account"},
+			"keywords_attributes": []map[string]any{{"keyword": f.keyword, "whole_word": false}},
+		}, nil)
+		if err != nil {
 			return err
 		}
 	}

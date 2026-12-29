@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"mikao/internal/misskey"
+	"mikao/internal/richtext"
 	"mikao/internal/service"
 )
 
@@ -49,6 +50,35 @@ type Note struct {
 	Reactions []Reaction `json:"reactions"`
 	// Accepts says which reactions the account can add.
 	Accepts Accepts `json:"accepts"`
+
+	// What follows is left out where it does not apply, as for all notes of
+	// Misskey servers.
+
+	// Content is Text as a tree, if the server sends its texts as HTML. Text
+	// has no markup then, and neither has CW. It is left out for others, and
+	// for a mere renote.
+	Content []richtext.ContentNode `json:"content,omitzero"`
+	// EditedAt is when the note was changed last.
+	EditedAt *time.Time `json:"editedAt,omitzero"`
+	// QuoteState says why a note that this one quotes is not in Renote. It is
+	// left out if it is, or if this one quotes none.
+	QuoteState misskey.QuoteState `json:"quoteState,omitzero"`
+	// Renoted means that the account has renoted it, as far as its server
+	// tells: false can also mean that it does not.
+	Renoted bool `json:"renoted,omitzero"`
+	// Filtered is left out unless the note matches filters of the account.
+	Filtered *Filtered `json:"filtered,omitzero"`
+}
+
+// Filtered says what the account's own filters, which it has set on its server,
+// do with a note.
+type Filtered struct {
+	// By has the names of the filters.
+	By []string `json:"by"`
+	// Hidden means that they hide it for good. Nothing but ID and CreatedAt
+	// means anything then. Lists leave such notes out. Otherwise it is to be covered
+	// until the reader asks for it.
+	Hidden bool `json:"hidden"`
 }
 
 // Accepts limits the reactions to a note.
@@ -120,6 +150,11 @@ type Poll struct {
 	Multiple  bool         `json:"multiple"`
 	ExpiresAt *time.Time   `json:"expiresAt"` // nil if it does not end
 	Choices   []PollChoice `json:"choices"`
+	// VotesHidden means that the server tells the votes only at the end. They
+	// are 0 until then.
+	VotesHidden bool `json:"votesHidden,omitzero"`
+	// Voters is how many users have voted, if the server tells. With Multiple, that can be fewer than there are votes.
+	Voters *int `json:"voters,omitzero"`
 }
 
 // PollChoice is an answer to choose in a poll.
@@ -156,7 +191,18 @@ const maxNested = 4
 // newNote presents a note that is so many renotes away from the one that
 // was asked for, or detailedRenotes+1 if Misskey sends it without details.
 func newNote(n misskey.Note, depth int) Note {
-	detailed := depth <= detailedRenotes
+	extra := misskey.NoteExtra{}
+	if n.Extra != nil {
+		extra = *n.Extra
+	}
+	if extra.FilteredOut {
+		return Note{
+			ID: n.ID, CreatedAt: n.CreatedAt.UTC(), Author: NewMisskeyUser(misskey.User{}), Visibility: misskey.VisibilitySpecified,
+			Emojis: map[string]string{}, Files: []NoteFile{}, Reactions: []Reaction{}, Accepts: AcceptsLikes,
+			Content: []richtext.ContentNode{}, Filtered: &Filtered{By: notNull(extra.Filters), Hidden: true},
+		}
+	}
+	detailed := depth <= detailedRenotes && !extra.LeftOut
 	result := Note{
 		ID:           n.ID,
 		CreatedAt:    n.CreatedAt.UTC(),
@@ -173,6 +219,13 @@ func newNote(n misskey.Note, depth int) Note {
 		RenotesCount: max(n.RenoteCount, 0),
 		Reactions:    newReactions(n),
 		Accepts:      newAccepts(n.ReactionAcceptance),
+		Content:      extra.Content,
+		EditedAt:     optionalTime(extra.EditedAt),
+		QuoteState:   extra.QuoteState,
+		Renoted:      extra.Renoted,
+	}
+	if len(extra.Filters) > 0 {
+		result.Filtered = &Filtered{By: extra.Filters}
 	}
 	if !slices.Contains(misskey.VisibilityPublic.Values(), string(n.Visibility)) {
 		// Whatever it is, it may not be for everybody.
@@ -193,10 +246,13 @@ func newNote(n misskey.Note, depth int) Note {
 	}
 	result.HasPoll = n.HasPoll || n.Poll != nil
 	if n.Poll != nil {
-		result.Poll = &Poll{Multiple: n.Poll.Multiple, Choices: []PollChoice{}}
-		if n.Poll.ExpiresAt != nil {
-			end := n.Poll.ExpiresAt.UTC()
-			result.Poll.ExpiresAt = &end
+		result.Poll = &Poll{
+			Multiple: n.Poll.Multiple, ExpiresAt: optionalTime(n.Poll.ExpiresAt), Choices: []PollChoice{},
+			VotesHidden: extra.VotesHidden,
+		}
+		if extra.Voters != nil {
+			voters := max(*extra.Voters, 0)
+			result.Poll.Voters = &voters
 		}
 		for _, c := range n.Poll.Choices {
 			result.Poll.Choices = append(result.Poll.Choices, PollChoice{c.Text, max(c.Votes, 0), c.IsVoted})
@@ -260,11 +316,14 @@ type NotePage struct {
 	// Newer asks for the notes before these, which are newer. It is null
 	// if there is no note yet that they could follow.
 	Newer *string `json:"newer"`
+	// Preparing means that the server is still making the list. Asking again
+	// in a minute gives more.
+	Preparing bool `json:"preparing,omitzero"`
 }
 
 // NewNotePage presents a part of a list of notes.
 func NewNotePage(page service.NotePage) NotePage {
-	return NotePage{Items: newNotes(page.Notes), Next: optional(page.Older), Newer: optional(page.Newer)}
+	return NotePage{Items: newNotes(page.Notes), Next: optional(page.Older), Newer: optional(page.Newer), Preparing: page.Preparing}
 }
 
 // Thread is a note and what surrounds it.
@@ -275,6 +334,9 @@ type Thread struct {
 	// was left out or is gone.
 	Ancestors []Note  `json:"ancestors"`
 	Replies   Replies `json:"replies"`
+	// TooLong means that the thread is too long to be read from this server.
+	// Ancestors and Replies are empty then.
+	TooLong bool `json:"tooLong,omitzero"`
 }
 
 // Replies is a part of the replies to a note and its quotes, the oldest
@@ -294,7 +356,7 @@ type Reply struct {
 
 // NewThread presents a thread.
 func NewThread(t service.Thread) Thread {
-	return Thread{Note: NewNote(t.Note), Ancestors: newNotes(t.Ancestors), Replies: NewReplies(t.Replies)}
+	return Thread{Note: NewNote(t.Note), Ancestors: newNotes(t.Ancestors), Replies: NewReplies(t.Replies), TooLong: t.TooLong}
 }
 
 // NewReplies presents replies.
@@ -317,6 +379,14 @@ func newNotes(notes []misskey.Note) []Note {
 		result = append(result, NewNote(n))
 	}
 	return result
+}
+
+func optionalTime(at *time.Time) *time.Time {
+	if at == nil {
+		return nil
+	}
+	utc := at.UTC()
+	return &utc
 }
 
 func optional(text string) *string {

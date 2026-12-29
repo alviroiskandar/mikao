@@ -112,7 +112,7 @@ func (s *Service) keyEnd(ctx context.Context, ownerID uuid.UUID, origin netguard
 // what it has is not refused either.
 func (s *Service) checkNewServer(ctx context.Context, ownerID uuid.UUID, origin netguard.Origin) (Software, error) {
 	err := s.checkServer(ctx, ownerID, origin)
-	if s.mastodon && errors.Is(err, misskey.ErrNotMisskey) {
+	if errors.Is(err, misskey.ErrNotMisskey) {
 		// What answers like both is Misskey, or a fork of it.
 		return SoftwareMastodon, s.checkMastodon(ctx, ownerID, origin, err)
 	}

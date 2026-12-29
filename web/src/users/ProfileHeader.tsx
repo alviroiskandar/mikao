@@ -1,9 +1,10 @@
 import { useContext, useState } from "react";
 
+import { useAccounts } from "../accounts";
 import { useKept } from "../kept";
 import { Link } from "../Link";
 import { AccountPath, acct, useAccountPages } from "../notes/account";
-import { Collapsible } from "../notes/Collapsible";
+import { Text } from "../notes/Content";
 import { External } from "../notes/External";
 import { PlainMfm } from "../notes/Mfm";
 import { count } from "../notes/Poll";
@@ -41,6 +42,7 @@ interface Props {
 export function ProfileHeader({ profile, changed }: Props) {
   const { user, relation, description } = profile;
   const markup = { emojis: user.emojis, host: user.host, open: false };
+  const { current } = useAccounts();
   const banner = webUrl(profile.bannerUrl);
   const page = webUrl(profile.url);
 
@@ -73,6 +75,11 @@ export function ProfileHeader({ profile, changed }: Props) {
           <bdi className="muted">@{acct(user.username, user.host)}</bdi>
           {user.isBot && <span className="marker">Bot</span>}
           {profile.locked && <span className="marker">Approves followers</span>}
+          {profile.address && (
+            <p className="muted">
+              On other servers: <bdi>@{profile.address}</bdi>
+            </p>
+          )}
         </div>
       </div>
       {profile.suspended && (
@@ -80,7 +87,7 @@ export function ProfileHeader({ profile, changed }: Props) {
       )}
       {profile.moved && <Moved profile={profile} />}
       {relation && <Standing profile={profile} />}
-      {relation?.requests && (
+      {relation?.requests && current?.can.follow !== false && (
         <AnswerButtons
           userId={user.id}
           acct={profile.acct}
@@ -93,8 +100,9 @@ export function ProfileHeader({ profile, changed }: Props) {
         {page && <External url={page}>Open on {page.host}</External>}
       </div>
       {description !== "" && (
-        <Collapsible
+        <Text
           text={description}
+          content={profile.content}
           length={descriptionLength}
           {...markup}
         />
@@ -167,17 +175,20 @@ function Standing({ profile: { relation, user } }: { profile: Profile }) {
 
 function Own({ profile }: { profile: Profile }) {
   const base = useContext(AccountPath);
+  const { current } = useAccounts();
   const settings = webUrl(profile.settingsUrl);
   return (
     <>
       {settings && (
         <External url={settings}>Edit it on {settings.host}</External>
       )}
-      <Link href={`${base}/follow-requests`}>
-        {profile.followRequests
-          ? "Somebody asks to follow this account"
-          : "Requests to follow this account"}
-      </Link>
+      {current?.can.follow !== false && (
+        <Link href={`${base}/follow-requests`}>
+          {profile.followRequests
+            ? "Somebody asks to follow this account"
+            : "Requests to follow this account"}
+        </Link>
+      )}
     </>
   );
 }
@@ -190,14 +201,25 @@ function Fields({ profile: { fields, user } }: { profile: Profile }) {
   return (
     <>
       <dl className="profile-fields">
-        {shown.map(({ name, value }, index) => (
+        {shown.map(({ name, value, content, verifiedAt }, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: they never move
           <div key={index}>
             <dt>
               <PlainMfm text={name} emojis={user.emojis} />
             </dt>
             <dd>
-              <Collapsible text={value} length={fieldLength} {...markup} />
+              <Text
+                text={value}
+                content={content}
+                length={fieldLength}
+                {...markup}
+              />
+              {verifiedAt && (
+                <span className="muted">
+                  The page names this user, too, says the server (
+                  <Time value={verifiedAt} exact />)
+                </span>
+              )}
             </dd>
           </div>
         ))}

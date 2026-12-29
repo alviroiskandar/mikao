@@ -71,7 +71,7 @@ test("connecting the first account by approval", async ({
 }) => {
   await open(page, "/");
   await page.getByRole("link", { name: "Connect your first account" }).click();
-  await page.getByLabel("Misskey server").first().fill(server.url);
+  await page.getByLabel(/^Server/).fill(server.url);
   await page.getByRole("button", { name: "Continue on the server" }).click();
 
   await expect(page).toHaveTitle("Approval");
@@ -114,7 +114,7 @@ test("the session of mikao ends before the approval", async ({
   misskeys: [server],
 }) => {
   const name = await open(page, "/settings/connections");
-  await page.getByLabel("Misskey server").first().fill(server.url);
+  await page.getByLabel(/^Server/).fill(server.url);
   await page.getByRole("button", { name: "Continue on the server" }).click();
   await expect(page).toHaveTitle("Approval");
   await context.clearCookies();

@@ -15,7 +15,7 @@ sources in `~/mikao`, its data in `/srv/mikao` and its backups in
   certificate.
 - Ports 80 and 443, reachable from the internet. If a reverse proxy
   occupies them already, see [below](#behind-your-own-reverse-proxy).
-- A way out to the internet over HTTPS, for the Misskey servers.
+- A way out to the internet over HTTPS, for the servers of the accounts.
 
 Use the same user for all commands here. It may be root; the containers
 do not run as root in either case.
@@ -49,7 +49,7 @@ do not run as root in either case.
 6. Open `https://mikao.example` and log in. On the first start, the
    certificate may take a minute.
 
-7. Connect a Misskey account: open the settings, then the connections,
+7. Connect an account on a Misskey or Mastodon server: open the settings, then the connections,
    enter the address of its server and approve mikao there.
 
 A mikao password opens every connected account. In the settings of their
@@ -57,7 +57,7 @@ account, users can turn on a second login step, a code from an
 authenticator app. Superadmins should. The clock of the host has to be
 right for that, to within half a minute.
 
-Everybody can now connect accounts on any Misskey server. To restrict
+Everybody can now connect accounts on any Misskey or Mastodon server. To restrict
 that, see the system settings, or `mikao settings list`.
 
 ### What is where
@@ -113,10 +113,10 @@ in `.env` sets another port. Your proxy must:
 - let WebSockets through, or new notes appear only when a page is loaded;
 - allow bodies of 1 GiB, or no larger files can be attached to notes than
   it allows;
-- wait some minutes for an answer, as a Misskey server can take long to
+- wait some minutes for an answer, as a server can take long to
   store a large file;
 - leave the bodies of errors alone, above all with the status 503. mikao
-  says in them what went wrong with a Misskey server;
+  says in them what went wrong with a server;
 - keep the query of `/settings/connections/miauth` out of all its logs,
   and the `Referer` header as well. While an account is being connected,
   that query is as good as an access token.
@@ -148,10 +148,10 @@ session in the settings of your account.
 
 ## Servers that block yours
 
-Some Misskey servers, or the services that protect them, refuse the
+Some servers, or the services that protect them, refuse the
 addresses of hosting companies. mikao then says that the server refuses
 its connections. Ask its administrators first. If you have a SOCKS5 proxy
-elsewhere, mikao can use it for these servers. Write its URL,
+elsewhere, mikao can use it for these servers, whatever they run. Write its URL,
 `socks5://user:password@host:port`, into `/srv/mikao/secrets/proxy` with
 the mode 600, and add a Compose file of your own to `COMPOSE_FILE`:
 
@@ -278,7 +278,7 @@ A restore brings back what was true at the time of the backup:
   could be used once more, but only until it expires, after a minute or so.
 - Connections that were removed since are back. If the server let mikao
   revoke their access tokens, they become invalid when they are used.
-  Misskey allows that since 2026.9.0, and yojo-art does; Sharkey and
+  Mastodon and yojo-art allow that, and Misskey since 2026.9.0; Sharkey and
   misskey.io do not. There, and wherever revoking failed, a removed
   connection works again. The same goes for access tokens that were replaced.
   Tell your users to look through their connections, and to delete the tokens

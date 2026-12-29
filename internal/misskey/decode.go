@@ -27,6 +27,11 @@ type Page[T any] struct {
 	Last string
 	// Dropped counts elements that could not be understood.
 	Dropped int
+
+	// What follows is only for servers of other software. More means that the
+	// server says that the list goes on, however short the page is, and
+	// Preparing that it is still making the list.
+	More, Preparing bool
 }
 
 // element is what an answer consists of. It is valid if it has the

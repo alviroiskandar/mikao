@@ -9,6 +9,7 @@ import { isNeeded, NewAbove, useAbove } from "../live/NewAbove";
 import { useNewest } from "../live/useNewest";
 import type { Note, NotePage, TimelineName } from "../pagedata.gen";
 import { useStill } from "../useStill";
+import { useWords } from "../words";
 import { AccountPath } from "./account";
 import {
   listOf,
@@ -30,6 +31,8 @@ interface Props {
   source: string;
   /** Says that there are no notes at all. */
   empty: string;
+  /** Says why there are no older notes, if that needs saying. */
+  end?: string | undefined;
   /** The timeline that this is, if new notes shall appear by themselves. */
   timeline?: TimelineName;
 }
@@ -44,10 +47,12 @@ export function PagedNotes({
   path,
   source,
   empty,
+  end,
   timeline,
 }: Props) {
   const { current } = useAccounts();
   const { reload } = useNavigate();
+  const { note } = useWords();
   const href = useContext(AccountPath) + path;
   // It begins again if the page was loaded again.
   const [kept, setKept] = useKept("notes", { page, list: listOf(page) });
@@ -132,7 +137,7 @@ export function PagedNotes({
     setNews(
       added === 0
         ? "There is nothing newer."
-        : `${count(added, "newer note")} above.`,
+        : `${count(added, `newer ${note}`)} above.`,
     );
     setWantsMore(true);
     if (newest.state === "behind") newest.resume();
@@ -147,11 +152,11 @@ export function PagedNotes({
             href={`${href}?since=${encodeURIComponent(newer)}`}
             load={() => load("since", newer)}
           >
-            Show newer notes
+            {`Show newer ${note}s`}
           </LoadLink>
         ) : (
           <Link href={href} follow={reload}>
-            Look for notes
+            {`Look for ${note}s`}
           </Link>
         )}
         {!first && <Link href={href}>Go to the newest</Link>}
@@ -173,12 +178,22 @@ export function PagedNotes({
           now.
         </p>
       )}
+      {page.preparing && (
+        <p className="notice">
+          The server is still putting this timeline together, as it does for
+          accounts that were not used for long. Look again in a minute.
+        </p>
+      )}
       <NewAbove above={above} what="new note" />
       <div ref={top} />
       {list.notes.length === 0 ? (
-        <p>
-          {first && older === null ? empty : "There are no notes in this part."}
-        </p>
+        !page.preparing && (
+          <p>
+            {first && older === null
+              ? empty
+              : `There are no ${note}s in this part.`}
+          </p>
+        )
       ) : (
         <ol className="notes">
           {list.notes.map((note) => (
@@ -194,12 +209,15 @@ export function PagedNotes({
             href={`${href}?until=${encodeURIComponent(older)}`}
             load={() => load("until", older)}
           >
-            Show older notes
+            {`Show older ${note}s`}
           </LoadLink>
         ) : (
           list.notes.length > 0 && (
-            <span className="muted">There are no older notes.</span>
+            <span className="muted">{`There are no older ${note}s.`}</span>
           )
+        )}
+        {older === null && end && !page.preparing && (
+          <span className="muted">{end}</span>
         )}
       </div>
     </>

@@ -31,10 +31,11 @@ TLS is ended by a reverse proxy in front of `mikao serve`
     internal/totp       codes of authenticator apps
     internal/db         queries (sqlc), transactions, migrating
     internal/dbtest     a database of its own for each test
-    internal/mastodon   client for the Mastodon API; nothing uses it yet
+    internal/mastodon   client for the Mastodon API
     internal/misskey    client for the Misskey API and streaming
     internal/breaker    not asking a service that is down
     internal/cache      answers of Misskey, per connection or per server
+    internal/richtext   HTML of strangers as a small tree
     internal/redisconn  the client for Redis
     internal/redistest  the Redis of the tests, and ways for it to fail
     internal/netguard   outgoing connections to user-supplied hosts

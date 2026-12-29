@@ -15,7 +15,7 @@ import (
 	"testing"
 )
 
-// Fake answers like Mastodon for connecting accounts. As that does, it gives
+// Fake answers like Mastodon for connecting accounts and reading with them. As that does, it gives
 // an application the same token again for the same user and scopes, as long
 // as that is valid.
 type Fake struct {
@@ -34,6 +34,7 @@ type Fake struct {
 	before   map[string]func()
 	calls    []string
 	secrets  map[string]bool
+	reads    fakeReads
 }
 
 // FakeAccount is an account of a Fake.
@@ -62,6 +63,7 @@ func NewFake(t testing.TB) *Fake {
 	f := &Fake{
 		software: "mastodon", api: 12, accounts: map[string]FakeAccount{}, apps: map[string]*fakeApp{},
 		codes: map[string]*fakeGrant{}, tokens: map[string]*fakeGrant{}, failures: map[string]int{}, before: map[string]func(){}, secrets: map[string]bool{},
+		reads: fakeReads{users: map[string]*FakeUser{}, ids: map[string]string{}, feeds: object{"local": "public", "remote": "public"}},
 	}
 	server := httptest.NewServer(f)
 	t.Cleanup(server.Close)
@@ -206,7 +208,6 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(status)
 		_ = json.NewEncoder(w).Encode(value)
 	}
-	type object = map[string]any
 	var quoted []string
 	for _, name := range []string{"token", "client_secret", "code", "code_verifier"} {
 		if value := r.PostFormValue(name); value != "" && value != "none" {
@@ -225,7 +226,10 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/nodeinfo/2.0":
 		answer(200, object{"software": object{"name": f.software, "version": "5.0.4"}})
 	case "/api/v2/instance":
-		answer(200, object{"domain": "accounts.example", "version": "5.0.4", "api_versions": object{"mastodon": f.api}})
+		answer(200, object{
+			"domain": "accounts.example", "version": "5.0.4", "api_versions": object{"mastodon": f.api},
+			"configuration": object{"timelines_access": object{"live_feeds": f.reads.feeds}},
+		})
 	case "/.well-known/oauth-authorization-server":
 		answer(200, object{"issuer": f.issuer})
 	case "/api/v1/apps":
@@ -270,6 +274,12 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		answer(200, object{"id": a.ID, "username": a.Username, "acct": a.Username, "display_name": a.DisplayName})
 	default:
+		if isRead(r.URL.Path) {
+			if status, found := f.read(w, r); status != 0 {
+				answer(status, found)
+				return
+			}
+		}
 		w.WriteHeader(http.StatusNotFound)
 		_, _ = w.Write([]byte("<html>"))
 	}

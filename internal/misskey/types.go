@@ -104,6 +104,8 @@ type UserDetail struct {
 	// HasFollowRequests means that somebody waits for an answer. Misskey
 	// tells it only of the account itself.
 	HasFollowRequests bool `json:"hasPendingReceivedFollowRequest"`
+
+	Extra *UserExtra `json:"extra,omitempty"`
 }
 
 // ProfileField is a row of the table in a profile.
@@ -211,6 +213,8 @@ type Note struct {
 	// Emojis has the URLs of the custom emoji in the text of a remote
 	// note.
 	Emojis map[string]string `json:"emojis"`
+
+	Extra *NoteExtra `json:"extra,omitempty"`
 }
 
 func (n Note) valid() bool {

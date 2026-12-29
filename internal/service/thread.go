@@ -34,6 +34,9 @@ type Thread struct {
 	// farthest are missing: the first then replies to another one.
 	Ancestors []misskey.Note
 	Replies   Replies
+	// TooLong means that the server sends threads only as a whole, and this
+	// one is too long for that: there is nothing but the note.
+	TooLong bool
 }
 
 // Replies is a part of the replies to a note and its quotes, the oldest

@@ -1,6 +1,7 @@
 import { Link } from "../Link";
 import { useAccountPages } from "../notes/account";
 import type { Profile } from "../pagedata.gen";
+import { useWords } from "../words";
 
 export type Part = "notes" | "with-replies" | "followers" | "following";
 
@@ -12,9 +13,10 @@ interface Props {
 /** Leads to the parts of a user. */
 export function UserNavigation({ profile, shown }: Props) {
   const { user } = profile;
+  const words = useWords();
   const base = useAccountPages().user(user.username, user.host);
   const parts: [Part, string, string][] = [
-    ["notes", base, `Notes (${profile.notesCount})`],
+    ["notes", base, `${words.Note}s (${profile.notesCount})`],
     ["with-replies", `${base}/with-replies`, "With replies"],
     [
       "followers",
