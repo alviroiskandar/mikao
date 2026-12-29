@@ -4,7 +4,9 @@
 
 | URL                              | Page                                  |
 |----------------------------------|---------------------------------------|
-| `/`                              | public front page, or one's accounts  |
+| `/`                              | public front page, or one's accounts; in advanced mode it leads to `/columns` |
+| `/accounts`                      | one's accounts, in both modes         |
+| `/columns`                       | [advanced mode](#advanced-mode): several accounts side by side |
 | `/login`                         | login                                 |
 | `/a/<user>@<host>/home`          | home timeline; `local`, `social` and `global` likewise. `?until=<id>` and `?since=<id>` show the notes before and after one |
 | `/a/<user>@<host>/notifications` | notifications                         |
@@ -198,7 +200,75 @@ can be opened in tabs. The switcher and the menu are `Popover`s, which open
 without the script.
 
 The document scrolls, and no element inside it does instead: going back, new
-notes above and marking notifications as read go by what is on the screen.
+notes above and marking notifications as read go by what is on the screen. The
+exception are the columns of advanced mode, and `ScrollerContext` in
+`web/src/position.ts` tells components what scrolls.
+
+### Advanced mode
+
+`/columns` shows pages of several accounts side by side, as Misskey's deck
+does. One can add, move, stack, resize and remove the columns. Its parts are in
+`web/src/advanced/`, which browsers load only for this page
+(`ColumnsPage.tsx`); `lazyPages` in `internal/web/assets.go` has the document
+name its styles.
+
+**Mode.** The menu has the switch. It is a cookie like the theme, so a phone
+can stay simple while a large screen is not. All that it changes is what `/`
+leads to and what the menu offers: the pages of accounts are the same in both
+modes, with the same addresses.
+
+**Accounts.** A column belongs to one account for good. Its head has the
+colour, and always the full address. `ColumnBody` gives the page in it an
+`AccountsContext`, `AccountPath`, stream and so on of its own, so every
+component finds the account of its column, and `sendAs` names that connection.
+There is no button to write without a column, which would need an account that
+is chosen elsewhere. What comes for another user or connection than the column
+has is not shown; the document is loaded instead.
+
+**Contents.** A column shows any page of its account, by `fetchView`, and the
+components are those of simple mode. The document has only the heads, with a
+link to each page for those without the script. The browser asks for what the
+columns show, once a column is on the screen, for four at a time and two of each
+account: ten columns would otherwise ask ten times at once. A server that does not
+answer thus holds up the columns of its own account only.
+
+**Links.** Those to pages of the same account open in the column, all others as
+a page of mikao. The address stays `/columns`; where one has gone is in the
+state of the history ([decision](decisions/2026-12-29-links-in-columns.md)).
+
+**Live updates.** All columns of an account share one stream, which follows
+several timelines. At most 8 accounts are live in a tab, those on the screen
+first, as a user may have 20 streams. The menu of a column keeps an account
+from being live, for its server shows it as online meanwhile, and several
+accounts that come and go together can be linked by that. Columns that are not
+live say so and have a button to look again; so do those of accounts on
+Mastodon servers.
+
+**Notifications.** A column is on the screen while the reader looks at another
+one. So its notifications are marked as read only after they have clicked,
+scrolled or pressed a key there.
+
+**Sizes.** Widths go in steps of 20 pixels and heights in twelfths, and
+`columns.css` has a class for each. So the document comes in the right sizes
+without inline styles, and nothing moves when the script takes over.
+
+**Moving.** What a column shows is in an element that moves along with it, so
+that texts, uploads and lists survive. Everything that dragging does can also be
+done with the menu of the column or with keys: the arrows on the handle move a
+column, and on a divider they resize.
+
+**Small screens** show one column at a time, over the whole width. One swipes,
+or uses the strip at the bottom. Stacks are taken apart and nothing is resized.
+
+**Layout.** `layout.ts` has every change as a function from one layout to the
+next. The server stores the result
+([decision](decisions/2026-12-29-columns-on-the-server.md)); if another tab was
+faster, `useLayout` applies the change to what is there now. What was not
+stored stays on the screen, with a button to try again.
+
+A column has the width of a small screen on a large one. So styles inside pages
+of accounts must not ask for the width of the window; `columns.css` has what
+differs, and container queries for `column`.
 
 ### Looks
 

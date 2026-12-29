@@ -135,6 +135,7 @@ func (p *pages) load(r *http.Request, load publicLoader) (shown, error) {
 		found, status = page{data: pagedata.ServerError{}}, http.StatusInternalServerError
 	}
 	view := pagedata.NewView(theme(r), user, found.data)
+	view.Advanced = isAdvanced(r)
 	if account != nil {
 		current := newAccount(*account)
 		for _, other := range accounts {
@@ -230,6 +231,8 @@ func (p *pages) document(w http.ResponseWriter, r *http.Request, load publicLoad
 		"Head":      out.Head,
 		"Canonical": canonical,
 		"Assets":    p.assets,
+		"Styles":    p.assets.stylesOf(found.view.Page.Name),
+		"Preloads":  p.assets.preloadsOf(found.view.Page.Name),
 		"HTML":      template.HTML(out.HTML), //nolint:gosec // React escaped it.
 		"View":      template.JS(encoded),    //nolint:gosec // Marshal escaped it.
 	})
@@ -271,6 +274,14 @@ func theme(r *http.Request) pagedata.Theme {
 	return pagedata.Theme(cookie.Value)
 }
 
+// isAdvanced reports whether this browser shows advanced mode, which is chosen
+// in web/src/frame/ModePicker.tsx. A phone and a large screen of the same user
+// can differ.
+func isAdvanced(r *http.Request) bool {
+	cookie, err := r.Cookie("mode")
+	return err == nil && cookie.Value == "advanced"
+}
+
 // documentTemplate is every page's document. An empty root element tells
 // web/src/browser.tsx to render the page itself, so nothing else, not
 // even a space, may be in it.
@@ -288,8 +299,11 @@ var documentTemplate = template.Must(template.New("document").Parse(`<!DOCTYPE h
 {{- end}}
 {{- if .Assets.Script}}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-{{- range .Assets.Styles}}
+{{- range .Styles}}
 <link rel="stylesheet" href="{{.}}">
+{{- end}}
+{{- range .Preloads}}
+<link rel="modulepreload" href="{{.}}">
 {{- end}}
 <script type="module" src="{{.Assets.Script}}"></script>
 {{- end}}

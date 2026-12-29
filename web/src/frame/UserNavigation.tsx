@@ -58,12 +58,21 @@ export function AdministrationNavigation({
   );
 }
 
+/** Where the list of one's accounts is. In advanced mode "/" has the columns. */
+export const startPath = (advanced: boolean) => (advanced ? "/accounts" : "/");
+
 /** Leads to what belongs to the reader and to none of their accounts. */
-export function UserNavigation({ page: { name } }: { page: Page }) {
+export function UserNavigation({
+  page: { name },
+  advanced,
+}: {
+  page: Page;
+  advanced: boolean;
+}) {
   return (
     <nav className="navigation" aria-label="Your user">
       <NavigationLink
-        href="/"
+        href={startPath(advanced)}
         label="Accounts"
         icon={Layers}
         isShown={name === "start"}

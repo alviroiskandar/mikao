@@ -368,6 +368,10 @@ minutes, and none of the 300 that name a place in a list.
 | a new note that replies to another one, or passes on one that may be hidden | 1 |
 | other reactions to a note, or votes   | 1, at most once in 10 seconds for a note |
 
+The columns of advanced mode cost what their pages would, each once when it is
+first on the screen, and four at a time. All columns of an account that are
+live count as one tab for the WebSocket and as one each for catching up.
+
 The list of emoji comes on top, once in 15 minutes for each server.
 
 For an account on a Mastodon server:
@@ -671,7 +675,10 @@ one every 10 seconds. A note that was deleted needs no call.
 ### Limits
 
 - A user has at most 20 open streams, and a process 2000. There are never
-  more WebSockets to servers than that.
+  more WebSockets to servers than that. A tab in advanced mode has one for each
+  account that it shows, 8 at most.
+- A stream can follow all timelines of its account at once. The server is asked
+  for each only once, however many streams follow it.
 - The WebSocket goes through `internal/netguard`. A message may have
   1 MiB. A server that sends more than about 100 messages or 1 MiB in a
   second, after a burst, is read more slowly.
@@ -681,7 +688,7 @@ one every 10 seconds. A note that was deleted needs no call.
   Beyond that the reader is dropped, and nobody else waits. They come back
   and catch up.
 - A stream watches 700 notes at most, and a connection 1500. Changes of
-  further ones do not show.
+  further ones do not show. Several columns of one account share this limit.
 
 ### Breaking off
 
@@ -707,3 +714,7 @@ account looks online to others while its owner has one of its pages on the
 screen, and while `--follow` runs, as with Misskey's own client. It does
 not if the account hides its online status in the settings of Misskey. The
 page of connections tells so.
+
+Advanced mode makes several accounts live at the same moments, by which others
+could find out that they belong together. So the menu of a column can keep an
+account from being live in columns. Its pages in simple mode still make it so.
