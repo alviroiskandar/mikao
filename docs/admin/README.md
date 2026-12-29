@@ -461,6 +461,9 @@ elsewhere, mikao can use it for these servers, whatever they run.
            volumes:
              - ${MIKAO_DIR}/secrets/proxy:/run/secrets/proxy:ro
 
+   If you use the service [`cli`](../cli/README.md#in-a-container-of-its-own),
+   give it the same.
+
 3. Add `:/srv/mikao/proxy.yaml` to the line `COMPOSE_FILE` in `.env`,
    and run `docker compose up --detach --wait`.
 

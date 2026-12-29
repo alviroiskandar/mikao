@@ -397,6 +397,17 @@ def upload(client):
                            "Content-Disposition": "attachment; filename=zeros"})
 
 
+def check_cli():
+    """The service for commands that need more than the server's container."""
+    step("a command in a container of its own")
+    picture = work / "picture.png"
+    picture.write_bytes(b"a picture")
+    printed = compose("run", "--rm", "--no-deps", "-T", "--volume", f"{picture}:/files/picture.png:ro",
+                      "cli", "note", "post", "with a file", "--file", "/files/picture.png",
+                      "--account", "bob@misskey.example:3000", "--json", merge=False)
+    check(len(json.loads(printed)["note"]["files"]) == 1, "the note has no file:", printed)
+
+
 def check_stream(client, expected):
     """An open page gets live updates, or is told why it does not."""
     shown = json.loads(mikao("account", "show", "bob@misskey.example:3000", "--json"))
@@ -899,6 +910,7 @@ def test():
     backup = check_backup(client)
     client = restore_on_fresh_host(client, backup)
     check_new_secrets(client)
+    check_cli()  # Those before count what was posted.
     check_stub(client)
     app = APPS["alice"]
     check_logs([MARKER, session, *PASSWORDS.values(), app.secret, *app.recovery])
