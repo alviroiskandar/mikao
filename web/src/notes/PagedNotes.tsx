@@ -117,7 +117,7 @@ export function PagedNotes({
   }
 
   const top = useRef<HTMLDivElement>(null);
-  const { above, addAbove } = useAbove(top);
+  const { above, addAbove, clearAbove } = useAbove(top);
   const lacksSome = useRef(false);
   const newest = useNewest<Note>({
     // What came meanwhile is about to be there.
@@ -215,7 +215,10 @@ export function PagedNotes({
     }
     lacksSome.current = false;
     if (old.size > 0) setOld(new Set());
-    if (kept.page !== page) setKept({ page, list: listOf(page) });
+    if (kept.page !== page) {
+      setKept({ page, list: listOf(page) });
+      clearAbove();
+    }
   }, [page]);
 
   /** Loads a part and adds it; end is the end of the list it goes to. */

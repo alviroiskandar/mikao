@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
+import { arrange, column } from "./arrange";
 import { addUser, connect, type Misskey } from "./servers";
 import { openMenu, test } from "./test";
 
@@ -177,6 +178,71 @@ test("far down in a timeline, and there again by a link", async ({
   await expect(note(page, "new 5.")).toBeInViewport();
   expect(serious(problems)).toEqual([]);
 });
+
+for (const where of ["a page", "a column"]) {
+  test(`what is new above stays so until one has seen it, in ${where}`, async ({
+    page,
+    misskeys: [server],
+  }) => {
+    const account = await start(page, server);
+    await addNotes(account, ...numbered("old", 30));
+    const isColumn = where === "a column";
+    if (isColumn) await arrange(page, "a:0:home");
+    await page.goto(isColumn ? "/columns" : `${account.base}/home`);
+    const part = isColumn ? column(page, "a") : page.getByRole("main");
+    const scroller = isColumn ? part.locator(".column-scroller") : null;
+    const thread = async () => {
+      await part
+        .locator("[data-anchor]")
+        .filter({ hasText: "old 12." })
+        .locator("a:has(time)")
+        .click();
+      await expect(part.locator(".thread-note")).toBeVisible();
+    };
+    const above = (count: number) =>
+      page.getByRole("button", { name: `${count} new notes above` });
+    const any = page.getByRole("button", { name: /new notes? above/ });
+
+    await thread();
+    await addNotes(account, ...numbered("new", 3));
+    await page.goBack();
+    await expect(above(3)).toBeVisible();
+    await thread();
+    await page.goBack();
+    await expect(above(3)).toBeVisible();
+    // What comes while one is away counts, too.
+    await thread();
+    await addNotes(account, ...numbered("newer", 2));
+    await page.goBack();
+    await expect(above(5)).toBeVisible();
+
+    // Whoever has been led there has seen them.
+    await above(5).click();
+    await expect(part.getByText("newer 2.")).toBeInViewport();
+    await expect(any).toHaveCount(0);
+    await thread();
+    await page.goBack();
+    await expect(part.getByText("old 12.")).toBeInViewport();
+    await page.waitForTimeout(500);
+    await expect(any).toHaveCount(0);
+
+    // Loading the page anew brings another list, of which nothing is new.
+    await thread();
+    await addNotes(account, ...numbered("last", 3));
+    await page.goBack();
+    await expect(above(3)).toBeVisible();
+    await part
+      .getByRole("link", { name: "Look for notes" })
+      .evaluate((link: HTMLElement) => link.click());
+    await expect(any).toHaveCount(0);
+    await expect(part.getByText("last 3.")).toBeAttached();
+    const scrolled = () =>
+      scroller
+        ? scroller.evaluate((element) => element.scrollTop)
+        : page.evaluate(() => scrollY);
+    expect(await scrolled()).toBeGreaterThan(300);
+  });
+}
 
 test("a server that is down does not take the pages away", async ({
   page,
