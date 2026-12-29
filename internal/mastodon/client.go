@@ -1,9 +1,11 @@
 package mastodon
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"math/rand/v2"
 	"net/http"
@@ -13,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"mikao/internal/formfile"
 	"mikao/internal/netguard"
 )
 
@@ -35,18 +38,23 @@ type Client struct {
 	token  Secret
 	api    *http.Client
 	list   *http.Client
+	upload *http.Client
 	turn   func(context.Context) (leave func(), err error)
 	wait   func() (leave func())
 }
 
 // New returns a Client. With the zero Secret it makes anonymous calls.
 func New(g *netguard.Guard, origin netguard.Origin, token Secret) *Client {
-	return &Client{guard: g, origin: origin, token: token, api: g.Client(netguard.API), list: g.Client(netguard.List)}
+	return &Client{
+		guard: g, origin: origin, token: token,
+		api: g.Client(netguard.API), list: g.Client(netguard.List), upload: g.Client(uploadLimits),
+	}
 }
 
 // InTurn returns a Client that calls wait before each call, and leave when
 // the answer has been read and decoded. This limits how many answers are in
-// memory. RevokeToken does without, as it must not fail because of others.
+// memory. Two calls do without: uploads, which can take long and have short
+// answers, and RevokeToken, which must not fail because of others.
 func (c *Client) InTurn(wait func(context.Context) (leave func(), err error)) *Client {
 	limited := *c
 	limited.turn = wait
@@ -77,6 +85,9 @@ type request struct {
 	// form is sent as the body. Its secrets must be in secrets too, which
 	// keeps them out of errors.
 	form      url.Values
+	params    any            // sent as JSON, in place of form
+	file      *formfile.Body // sent in place of both
+	key       string         // see NewStatus.Key
 	secrets   []Secret
 	list      bool // allows a longer answer
 	urgent    bool // does not wait for its turn
@@ -171,7 +182,7 @@ func (c *Client) send(ctx context.Context, r request) error {
 	if err := ctx.Err(); err != nil {
 		return &Error{Call: r.call(), Kind: err}
 	}
-	if c.turn != nil && !r.urgent {
+	if c.turn != nil && r.file == nil && !r.urgent {
 		leave, err := c.turn(ctx)
 		if err != nil {
 			kind := ErrBusy
@@ -193,8 +204,17 @@ func (c *Client) send(ctx context.Context, r request) error {
 		return &Error{Call: r.call(), Kind: ErrRefused, Detail: clean(err.Error(), secrets)}
 	}
 
+	// mayHaveActed reports whether the server can have received enough to
+	// change something. It ignores a file that is cut short.
+	mayHaveActed := func() bool {
+		return r.change && connected.Load() && (r.file == nil || r.file.Complete())
+	}
+
 	client := c.api
-	if r.list {
+	switch {
+	case r.file != nil:
+		client = c.upload
+	case r.list:
 		client = c.list
 	}
 	var data []byte
@@ -207,16 +227,21 @@ func (c *Client) send(ctx context.Context, r request) error {
 		_ = resp.Body.Close()
 		if resp.StatusCode >= 400 {
 			// The status says enough if the explanation is cut off.
-			return refusal(r, resp, data, withToken, secrets)
+			return refusal(r, resp, data, withToken, mayHaveActed(), secrets)
 		}
 	}
 	if err != nil {
-		return transportError(ctx, r, err, connected.Load(), secrets)
+		if r.file != nil && !r.file.Complete() {
+			if cause := r.file.Err(); cause != nil {
+				return fmt.Errorf("%s: %w", r.call(), cause)
+			}
+		}
+		return transportError(ctx, r, err, connected.Load(), mayHaveActed(), secrets)
 	}
 
 	if err := read(r, answer{resp.StatusCode, resp.Header, data}); err != nil {
 		e := &Error{Call: r.call(), Kind: ErrNotMastodon, Status: resp.StatusCode, Detail: clean(err.Error(), secrets)}
-		if r.change {
+		if mayHaveActed() {
 			e.Kind = ErrOutcomeUnknown
 		}
 		return e
@@ -230,16 +255,36 @@ func (c *Client) newRequest(ctx context.Context, r request, withToken bool) (*ht
 		target += "?" + r.query.Encode()
 	}
 	var body io.Reader
-	if r.form != nil {
-		body = strings.NewReader(r.form.Encode())
+	var contentType string
+	switch {
+	case r.file != nil:
+		body, contentType = r.file, r.file.ContentType()
+	case r.params != nil:
+		data, err := json.Marshal(r.params)
+		if err != nil {
+			return nil, err
+		}
+		body, contentType = bytes.NewReader(data), "application/json"
+	case r.form != nil:
+		body, contentType = strings.NewReader(r.form.Encode()), "application/x-www-form-urlencoded"
 	}
 	// net/http repeats a POST by itself only if it wrote none of it.
 	req, err := http.NewRequestWithContext(ctx, r.httpMethod(), target, body)
 	if err != nil {
 		return nil, err
 	}
-	if r.form != nil {
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if r.file != nil {
+		req.ContentLength = r.file.Length()
+	}
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	if r.key != "" {
+		// In small letters: net/http takes the usual spelling for a promise
+		// that the request can be repeated, and does so if the connection
+		// breaks. But the server may have made the post and not have
+		// remembered the key.
+		req.Header["idempotency-key"] = []string{r.key}
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "mikao")
@@ -250,14 +295,15 @@ func (c *Client) newRequest(ctx context.Context, r request, withToken bool) (*ht
 }
 
 // refusal makes the error for an answer with status 400 or higher.
-func refusal(r request, resp *http.Response, data []byte, withToken bool, secrets []Secret) error {
+func refusal(r request, resp *http.Response, data []byte, withToken, mayHaveActed bool, secrets []Secret) error {
 	status := resp.StatusCode
 	e := &Error{Call: r.call(), Status: status}
 	var isMastodon bool
 	e.Code, e.Message, isMastodon = explanation(data, secrets)
+	e.Unexpected = unexpected(data, secrets)
 	e.Kind = kindOf(status, resp.Header.Get("WWW-Authenticate"), e.Code, isMastodon, withToken)
 	switch {
-	case r.change && errors.Is(e.Kind, ErrUnavailable):
+	case mayHaveActed && errors.Is(e.Kind, ErrUnavailable):
 		e.Kind = ErrOutcomeUnknown
 	case errors.Is(e.Kind, ErrRateLimited):
 		e.RetryAfter = retryAfter(resp.Header)
@@ -268,7 +314,7 @@ func refusal(r request, resp *http.Response, data []byte, withToken bool, secret
 }
 
 // transportError makes the error for a call without a complete answer.
-func transportError(ctx context.Context, r request, err error, connected bool, secrets []Secret) error {
+func transportError(ctx context.Context, r request, err error, connected, mayHaveActed bool, secrets []Secret) error {
 	// The text of url.Error has the URL.
 	var inURL *url.Error
 	if errors.As(err, &inURL) {
@@ -295,7 +341,7 @@ func transportError(ctx context.Context, r request, err error, connected bool, s
 	var timeout interface{ Timeout() bool }
 	timedOut := errors.As(err, &timeout) && timeout.Timeout()
 	switch {
-	case r.change && connected && !isDial:
+	case mayHaveActed && !isDial:
 		e.Kind = ErrOutcomeUnknown
 	case ctx.Err() != nil:
 		e.Kind, e.cause = ctx.Err(), nil

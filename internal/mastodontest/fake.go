@@ -16,7 +16,7 @@ import (
 )
 
 // Fake answers like Mastodon for connecting accounts, reading with them,
-// notifications and following. As that does, it gives an application the same
+// notifications, following and posting. As that does, it gives an application the same
 // token again for the same user and scopes, as long as that is valid, and
 // refuses what the scopes of a token do not allow.
 type Fake struct {
@@ -38,6 +38,9 @@ type Fake struct {
 	secrets  map[string]bool
 	reads    fakeReads
 	follows  fakeFollows
+	writes   fakeWrites
+	// viewer is the name of the account that asks.
+	viewer string
 }
 
 // FakeAccount is an account of a Fake.
@@ -68,6 +71,12 @@ func NewFake(t testing.TB) *Fake {
 		codes: map[string]*fakeGrant{}, tokens: map[string]*fakeGrant{}, failures: map[string]int{}, unclear: map[string]int{}, before: map[string]func(){}, secrets: map[string]bool{},
 		reads:   fakeReads{users: map[string]*FakeUser{}, ids: map[string]string{}, feeds: object{"local": "public", "remote": "public"}},
 		follows: fakeFollows{markers: map[string]int{}},
+		writes: fakeWrites{
+			keys: map[string]string{}, files: map[string]*FakeFile{}, favourites: map[string]bool{},
+			emojis:      []object{},
+			preferences: object{"posting:default:visibility": "public", "posting:default:sensitive": false, "posting:default:language": "en"},
+			limits:      defaultLimits(),
+		},
 	}
 	server := httptest.NewServer(f)
 	t.Cleanup(server.Close)
@@ -145,7 +154,7 @@ func (f *Fake) Revoke(token string) {
 	delete(f.tokens, token)
 }
 
-// Calls returns the paths asked for since the last time, with "POST " before
+// Calls returns the paths asked for since the last time, with the method before
 // them if that changes something for an account.
 func (f *Fake) Calls() []string {
 	f.mu.Lock()
@@ -208,8 +217,8 @@ func (f *Fake) Approve(t testing.TB, username, authorizeURL string) url.Values {
 func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	call := r.URL.Path
-	if r.Method == http.MethodPost && isRead(call) {
-		call = "POST " + call
+	if r.Method != http.MethodGet && isRead(call) {
+		call = r.Method + " " + call
 	}
 	f.calls = append(f.calls, call)
 	before := f.before[r.URL.Path]
@@ -245,8 +254,10 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/api/v2/instance":
 		answer(200, object{
 			"domain": "accounts.example", "version": "5.0.4", "api_versions": object{"mastodon": f.api},
-			"configuration": object{"timelines_access": object{"live_feeds": f.reads.feeds}},
+			"configuration": f.configuration(),
 		})
+	case "/api/v1/custom_emojis":
+		answer(200, f.writes.emojis)
 	case "/.well-known/oauth-authorization-server":
 		answer(200, object{"issuer": f.issuer})
 	case "/api/v1/apps":
