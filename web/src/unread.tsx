@@ -30,6 +30,8 @@ export const useUnread = () => useContext(UnreadContext);
 
 /** How long a number may be old before mikao is asked again. */
 const lifetime = 60_000;
+/** How old an answer of mikao may be; internal/service/notifications.go. */
+const keptByMikao = 50_000;
 /** How often to look whether that is so. */
 const step = 5_000;
 
@@ -51,6 +53,14 @@ export function useUnreadCounts(
   /** The account whose numbers the stream tells. */
   const [streamed, setStreamed] = useState<string | null>(null);
   const isStreamed = useRef(streamed);
+  // What a stream tells replaces an old number at once. Without one, it would
+  // stay for a minute.
+  const withoutStream = useRef<string[]>([]);
+  useEffect(() => {
+    withoutStream.current = accounts
+      .filter(({ can }) => !can.live)
+      .map(({ id }) => id);
+  });
   const wanted =
     asks &&
     user !== null &&
@@ -78,12 +88,17 @@ export function useUnreadCounts(
           "/me/unread-notifications",
         );
         if (ended) return;
+        const wasReported = (id: string) => {
+          const age = withoutStream.current.includes(id) ? keptByMikao : 0;
+          const at = reported.current.get(id);
+          return at !== undefined && at > now - age;
+        };
         const found = answer.accounts.flatMap(
           ({ id, unread, followRequests }) =>
             unread === null ||
             // It may be older than what the stream has told.
             id === isStreamed.current ||
-            (reported.current.get(id) ?? 0) > now
+            wasReported(id)
               ? []
               : [
                   [
