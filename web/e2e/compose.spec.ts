@@ -1,7 +1,14 @@
 import { expect, type Page } from "@playwright/test";
 
 import { openMenu, test } from "./test";
-import { type Account, postsBy, serious, start, text } from "./writing";
+import {
+  type Account,
+  postsBy,
+  serious,
+  start,
+  text,
+  thousandsOfEmoji,
+} from "./writing";
 
 const post = (page: Page, { address }: Account) =>
   page.getByRole("button", { name: `Post as ${address}` });
@@ -345,11 +352,7 @@ test("reacting with one of thousands of emoji", async ({
   misskeys: [, server],
   problems,
 }) => {
-  const emojis: Record<string, object> = {};
-  for (let i = 0; i < 6000; i++) {
-    emojis[`e${i}`] = { category: `Group ${i % 40}`, aliases: [`alias${i}`] };
-  }
-  await server.setEmojis(emojis);
+  await server.setEmojis(thousandsOfEmoji);
   const [account] = (await start(page, server)) as [Account];
   await server.addNotes({
     by: "uma",
@@ -362,16 +365,22 @@ test("reacting with one of thousands of emoji", async ({
     .locator("[data-anchor]")
     .filter({ hasText: "React to this" });
   await note.getByRole("button", { name: "React", exact: true }).click();
-  const picker = page.getByRole("group", { name: "Emoji" });
-  await picker.getByLabel("Category").selectOption("Group 7");
-  await expect(picker.getByRole("button", { name: ":e1007:" })).toBeVisible();
-  await picker.getByLabel("Category").selectOption("");
+  const picker = page.getByRole("dialog", { name: "Add a reaction" });
+  const group = (name: string) =>
+    picker.getByRole("button", { name: `${name} 150 emoji`, exact: true });
+  await expect(group("Group 1")).toHaveAttribute("aria-expanded", "false");
+  await expect(picker.getByRole("button", { name: /^:e/ })).toHaveCount(0);
+  await group("Group 1").click();
+  await expect(
+    picker.getByRole("button", { name: ":e1:", exact: true }),
+  ).toBeVisible();
+  // Much less than there is, also at the end of the list.
+  const list = picker.locator(".emoji-list");
+  await list.evaluate((list) => list.scrollTo(0, list.scrollHeight));
+  await expect(picker.getByRole("button", { name: /^Symbols/ })).toBeVisible();
   expect(await picker.getByRole("button").count()).toBeLessThan(150);
-  // The end of the list can be reached.
-  await picker
-    .locator(".emoji-list")
-    .evaluate((list) => list.scrollTo(0, list.scrollHeight));
-  await expect(picker.getByRole("button", { name: ":e5999:" })).toBeVisible();
+  await list.evaluate((list) => list.scrollTo(0, 0));
+  await expect(group("Group 1")).toHaveAttribute("aria-expanded", "true");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     320,
   );
@@ -446,9 +455,7 @@ test("the composer fits a small screen", async ({
     ]);
     await page.getByLabel("Description").fill("x");
     await page.getByRole("button", { name: "Emoji", exact: true }).click();
-    await expect(
-      page.getByRole("button", { name: /grin/ }).first(),
-    ).toBeVisible();
+    await expect(page.getByRole("button", { name: /thumbs up/ })).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(320);

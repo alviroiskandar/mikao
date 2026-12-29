@@ -143,14 +143,11 @@ test("the picker offers what the note accepts, and only renders what shows", asy
   await open(thread(theirs({ accepts: "nonSensitive" })));
   await click("React");
   const list = document.querySelector(".emoji-list") as HTMLElement;
-  expect(list.querySelectorAll("button").length).toBeLessThan(100);
+  expect(list.querySelectorAll("button").length).toBeLessThan(150);
   await type("Search", "RUDE");
   expect(text()).toContain("There is no such emoji.");
   await type("Search", ":her");
   expect(has(":here:")).toBe(true);
-  await type("Search", "");
-  await type("Category", "Animals");
-  expect(list.querySelectorAll("button")).toHaveLength(1);
 
   await open(thread(theirs({ author: { ...bob, host: "b.example" } })));
   await click("React");
@@ -158,6 +155,17 @@ test("the picker offers what the note accepts, and only renders what shows", asy
   expect(has(":here:")).toBe(false);
   await type("Search", "rude");
   expect(has(":rude:")).toBe(true);
+});
+
+test("the picker lies over the page until it is closed or used", async () => {
+  await open(thread(theirs()));
+  await click("React");
+  const picker = document.querySelector("dialog") as HTMLDialogElement;
+  expect(picker.open).toBe(true);
+  expect(picker.querySelector("h2")?.textContent).toBe("Add a reaction");
+  await click("Close");
+  expect(document.querySelector("dialog")).toBeNull();
+  expect(find("React").getAttribute("aria-expanded")).toBe("false");
 });
 
 test("closing a reply keeps the draft and says so", async () => {

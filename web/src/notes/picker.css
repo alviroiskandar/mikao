@@ -1,0 +1,124 @@
+/* The picker for emoji. EmojiPicker.tsx knows the heights of its lines and of
+   the list. */
+.emoji-list {
+  flex: 0 1 480px;
+  min-height: 0;
+  padding: 0 0.6rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.emoji-title {
+  height: 44px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 44px;
+}
+
+.emoji-folder {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  width: 100%;
+  height: 44px;
+  padding: 0 0.4rem;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font-weight: 500;
+}
+
+.emoji-folder:is(:hover, [aria-expanded="true"]) {
+  color: var(--accent);
+}
+
+.emoji-folder:hover {
+  background: var(--tint-strong);
+}
+
+.emoji-folder .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.emoji-folder small {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.2rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.emoji-folder small .lucide {
+  width: 14px;
+  height: 14px;
+}
+
+.depth-1 {
+  padding-left: 1.4rem;
+}
+
+.depth-2 {
+  padding-left: 2.4rem;
+}
+
+.depth-3 {
+  padding-left: 3.4rem;
+}
+
+.depth-4 {
+  padding-left: 4.4rem;
+}
+
+.emoji-row {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  height: 44px;
+}
+
+.emoji-row button {
+  /* Forms have theirs at the start. */
+  justify-self: stretch;
+  min-height: 44px;
+  height: 44px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.emoji-row button:hover {
+  background: var(--tint-strong);
+}
+
+.emoji-row .emoji {
+  max-width: 100%;
+  height: 1.8rem;
+}
+
+.emoji-search {
+  flex: none;
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.6rem;
+  border-top: 1px solid var(--border);
+}
+
+.emoji-search p {
+  margin: 0;
+}
+
+.emoji-search p:empty {
+  display: none;
+}
+
+.emoji-search input {
+  width: 100%;
+}

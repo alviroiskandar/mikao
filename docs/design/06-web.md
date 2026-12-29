@@ -266,14 +266,16 @@ servers begin with hostile HTML in `internal/richtext/samples_test.go`, and
 
 ### Overlays
 
-Replies and quotes lie over the page and move nothing in it. `Overlay` in `web/src/notes` is a modal `<dialog>`, like the questions
+The picker for emoji, replies and quotes lie over the page and move nothing in
+it. `Overlay` in `web/src/notes` is a modal `<dialog>`, like the questions
 before an action. So the browser keeps the focus in it and returns it, shows
 it above everything, and closes the topmost one with the escape key.
 
 - A click beside it closes it, but not if the pointer went down inside, as
   when text is selected.
 - Small screens have it as a sheet at the bottom, which stands on the keyboard
-  (`visualViewport`).
+  (`visualViewport`). On others, the picker is beside its button. The place
+  is set by the script, as only that knows it.
 - It is in the page where it was opened, so it gets the account from there.
 - Closing a reply keeps the draft and says so. While the reply is being sent,
   it does not close. It asks first if that would stop an upload, or if the
@@ -364,10 +366,19 @@ says so.
 
 ### Choosing emoji
 
-`EmojiPicker` offers common emoji and those of the account's server. A list
-can have thousands and take megabytes, so the browser asks for it when the
-picker is opened for the first time, and keeps it as long as the document.
-Only the rows on the screen are in the page.
+`EmojiPicker` offers the last 30 that were used, those of the account's server
+and common ones. A list can have thousands and take megabytes, so the browser
+asks for it when the picker is opened for the first time, and keeps it as long
+as the document. Only the rows on the screen are in the page.
+
+- Categories are closed at first, and a "/" in their names makes folders, as in
+  Misskey. Those that were opened stay open as long as the document.
+- A search looks through all. The enter key takes the first one found.
+- Without any used ones, there are a few usual ones. Those that the server has
+  removed are left out.
+- On screens for fingers the search does not take the focus, or the keyboard
+  would cover the emoji.
+- For a text, the picker stays open, so that several can be chosen.
 
 The view of every page also says who is logged in, as `user`, or `null`,
 and which parts of the administration they may use. The header shows it. It comes with each navigation, so the header is

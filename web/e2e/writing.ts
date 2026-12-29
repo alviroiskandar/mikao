@@ -25,6 +25,17 @@ export interface Account {
   base: string;
 }
 
+/**
+ * What every test uses that needs custom emoji, always on the second server:
+ * mikao remembers for 15 minutes which ones a server has.
+ */
+export const thousandsOfEmoji: Record<string, object> = Object.fromEntries(
+  Array.from({ length: 6000 }, (_, i) => [
+    `e${i}`,
+    { category: `Group ${i % 40}`, aliases: [`alias${i}`] },
+  ]),
+);
+
 let accounts = 0;
 
 /** Logs in a new user with an account on each of the servers. */

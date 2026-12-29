@@ -196,6 +196,7 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
           <button
             type="button"
             disabled={!ready}
+            aria-haspopup="dialog"
             aria-expanded={open === "react"}
             aria-busy={reacting.busy}
             onClick={() => toggle("react")}
@@ -271,6 +272,8 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
         {open === "react" && (
           <EmojiPicker
             account={account}
+            title="Add a reaction"
+            close={() => setOpen(null)}
             accepts={accepts}
             pick={(text, url) => react([text, url])}
           />

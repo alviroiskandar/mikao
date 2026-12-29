@@ -50,6 +50,7 @@ import {
 } from "./draft";
 import { EmojiPicker } from "./EmojiPicker";
 import { PollFields } from "./PollFields";
+import { reportUsed } from "./recent";
 import { useUploads } from "./uploads";
 
 const audiences: Record<Visibility, string> = {
@@ -397,8 +398,9 @@ function Fields({
           <button
             type="button"
             className="tool"
+            aria-haspopup="dialog"
             aria-expanded={picking}
-            onClick={() => setPicking(!picking)}
+            onClick={() => setPicking(true)}
           >
             <SmilePlus />
             Emoji
@@ -435,7 +437,18 @@ function Fields({
             <span className="visually-hidden"> characters</span>
           </small>
         </div>
-        {picking && <EmojiPicker account={account} pick={insert} />}
+        {picking && (
+          <EmojiPicker
+            account={account}
+            title="Emoji for the text"
+            pick={(emoji) => {
+              insert(emoji);
+              reportUsed(account, emoji);
+            }}
+            close={() => setPicking(false)}
+            next={textarea}
+          />
+        )}
         <label className="field">
           <span>Who can see it</span>
           <span className="with-icon">
