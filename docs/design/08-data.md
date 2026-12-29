@@ -12,6 +12,9 @@ secret does not turn the step off ([section 3](03-identity.md)).
 The keys of posted notes are there for a week
 ([section 5](05-misskey-access.md)), with hashes of what was posted.
 
+The last 30 emoji that were used with a connection are in `recent_emojis`
+([decision](decisions/2026-12-29-recent-emoji.md)).
+
 MiAuth requests that are not completed are there too, for half an hour:
 Redis may lose them, and the user would have to begin again.
 

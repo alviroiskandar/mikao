@@ -667,6 +667,10 @@ export interface EmojiList {
   items: Array<Emoji>;
 }
 
+export interface RecentEmojis {
+  items: Array<string>;
+}
+
 export type StreamMessageType = "live" | "down" | "note" | "changed" | "notification" | "unread" | "alive";
 
 export interface StreamMessage {

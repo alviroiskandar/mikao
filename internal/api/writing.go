@@ -119,6 +119,12 @@ type EmojiList struct {
 	Items []Emoji `json:"items"`
 }
 
+// RecentEmojis has the emoji that were last used with an account, the newest
+// first: emoji, and ":name:" for custom ones of its server.
+type RecentEmojis struct {
+	Items []string `json:"items"`
+}
+
 // NewEmojiList presents the custom emoji of a server.
 func NewEmojiList(emojis []service.Emoji) EmojiList {
 	list := EmojiList{Items: make([]Emoji, 0, len(emojis))}

@@ -180,6 +180,46 @@ GET /api/v1/accounts/alice@misskey.example/emojis
 }
 ```
 
+### `GET /api/v1/accounts/{account}/recent-emojis`
+
+The last 30 emoji that were used with the account through mikao, in
+reactions and in texts. Reacting adds the emoji, unless the note accepts
+only a heart.
+
+Answers `200` with [RecentEmojis](#recentemojis).
+
+```http
+GET /api/v1/accounts/alice@misskey.example/recent-emojis
+```
+
+```http
+200 OK
+
+{"items": [":tulip:", "🎉"]}
+```
+
+### `POST /api/v1/accounts/{account}/recent-emojis`
+
+Tells that an emoji was put into a text. It becomes the first of the
+recent ones.
+
+| Field   | Type   | Meaning                                        |
+|---------|--------|------------------------------------------------|
+| `emoji` | string | an emoji, or `:name:` for a custom one of the account's server |
+
+Answers `204`.
+
+```http
+POST /api/v1/accounts/alice@misskey.example/recent-emojis
+Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
+
+{"emoji": ":tulip:"}
+```
+
+```http
+204 No Content
+```
+
 ## Making notes
 
 ### `POST /api/v1/accounts/{account}/notes`
@@ -612,3 +652,9 @@ there, and `visibility` always.
 | `sensitive`  | boolean, optional | some notes do not accept it as a reaction |
 | `localOnly`  | boolean, optional | only for notes of the same server     |
 | `restricted` | boolean, optional | it takes a role to react with it      |
+
+### RecentEmojis
+
+| Field   | Type           | Meaning                                          |
+|---------|----------------|--------------------------------------------------|
+| `items` | list of string | the newest first: emoji, and `:name:` for custom ones. The server may have removed some of these since |

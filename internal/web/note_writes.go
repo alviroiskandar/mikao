@@ -38,6 +38,8 @@ func (n *noteWrites) register(r chi.Router, accounts *accounts) {
 	})
 	accounts.operation(r, http.MethodGet, "/recipients", n.recipient)
 	accounts.operation(r, http.MethodGet, "/emojis", n.emojis)
+	accounts.operation(r, http.MethodGet, "/recent-emojis", n.recentEmojis)
+	accounts.operation(r, http.MethodPost, "/recent-emojis", n.useEmoji)
 
 	accounts.operation(r, http.MethodPost, "/notes", n.post)
 	accounts.operation(r, http.MethodPost, "/notes/{id}/renotes", n.renote)
@@ -74,6 +76,28 @@ func (n *noteWrites) emojis(w http.ResponseWriter, r *http.Request, login servic
 		return err
 	}
 	return writeJSON(w, http.StatusOK, apitypes.NewEmojiList(found))
+}
+
+func (n *noteWrites) recentEmojis(w http.ResponseWriter, r *http.Request, login service.Login, c service.Connection) error {
+	found, err := n.service.RecentEmojis(r.Context(), login.Actor(), c.ID)
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, apitypes.RecentEmojis{Items: found})
+}
+
+func (n *noteWrites) useEmoji(w http.ResponseWriter, r *http.Request, login service.Login, c service.Connection) error {
+	var input struct {
+		Emoji string `json:"emoji"`
+	}
+	if err := decode(w, r, &input); err != nil {
+		return err
+	}
+	if err := n.service.UseEmoji(r.Context(), login.Actor(), c.ID, input.Emoji); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
 }
 
 // submission is what comes with everything that makes a note.

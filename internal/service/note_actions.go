@@ -96,7 +96,7 @@ func (s *Service) React(ctx context.Context, actor Actor, id uuid.UUID, noteID, 
 	if err != nil {
 		return nil, err
 	}
-	return s.changeNote(ctx, actor, id, ActionConnectionReact, noteID, func(ctx context.Context, a *activeAccount) error {
+	now, err := s.changeNote(ctx, actor, id, ActionConnectionReact, noteID, func(ctx context.Context, a *activeAccount) error {
 		if custom != "" && a.lacksEmoji(ctx, custom) {
 			return &InputError{"reaction", "is no emoji of this server"}
 		}
@@ -117,6 +117,10 @@ func (s *Service) React(ctx context.Context, actor Actor, id uuid.UUID, noteID, 
 			}
 		}
 	})
+	if err == nil {
+		s.rememberReaction(ctx, id, reaction, now)
+	}
+	return now, err
 }
 
 // Unreact takes back the reaction of the account to a note, if there is

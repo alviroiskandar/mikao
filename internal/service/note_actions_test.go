@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"uuid"
 
 	"mikao/internal/api"
 	"mikao/internal/authz"
@@ -198,4 +199,53 @@ func TestReactionsThatCanBeUsed(t *testing.T) {
 			t.Errorf("%s: got %q, want %q", test.what, got, test.want)
 		}
 	}
+}
+
+func TestRecentEmojis(t *testing.T) {
+	t.Parallel()
+	f := newCached(t, nil)
+	f.server.SetEmojis(map[string]string{"cat": "https://media.example/cat.png"})
+	alice, bob := f.add("alice", authz.User), f.add("bob", authz.User)
+	actor := service.AsUser(alice.ID)
+	c, _ := f.connect(alice, f.server, "ali")
+	other, _ := f.connect(alice, f.server, "ally")
+	want := func(what string, id uuid.UUID, emojis ...string) {
+		t.Helper()
+		got, err := f.RecentEmojis(t.Context(), actor, id)
+		if err != nil || got == nil || !slices.Equal(got, emojis) {
+			t.Errorf("%s: got %q, %v, want %q", what, got, err, emojis)
+		}
+	}
+	want("at first", c.ID)
+	ids := f.server.AddNotes(
+		misskeytest.FakeNote{By: "uma", Text: "x"},
+		misskeytest.FakeNote{By: "uma", Text: "x", More: map[string]any{"reactionAcceptance": "likeOnly"}},
+	)
+	react := func(note, reaction string) error {
+		_, err := f.React(t.Context(), actor, c.ID, note, reaction)
+		return err
+	}
+	must(t, react(ids[0], ":cat:"))
+	must(t, react(ids[0], "❤️"))
+	must(t, react(ids[1], "👍"))
+	wantInputError(t, "unknown", react(ids[0], ":dog:"), "reaction", "")
+	want("reactions, but not a like where nothing else is accepted", c.ID, "\u2764", ":cat:")
+	use := func(id uuid.UUID, emoji string) error { return f.UseEmoji(t.Context(), actor, id, emoji) }
+	must(t, use(c.ID, "👩\u200d❤️\u200d👩"))
+	must(t, use(c.ID, ":cat@.:"))
+	want("in texts, each once", c.ID, ":cat:", "👩\u200d❤️\u200d👩", "\u2764")
+	want("another account", other.ID)
+
+	for i := range 40 {
+		must(t, use(c.ID, string(rune(0x1f600+i))))
+	}
+	got, err := f.RecentEmojis(t.Context(), actor, c.ID)
+	must(t, err)
+	if len(got) != 30 || got[0] != string(rune(0x1f600+39)) {
+		t.Errorf("got %q", got)
+	}
+	wantInputError(t, "no emoji", use(c.ID, "good"), "emoji", "")
+	_, err = f.RecentEmojis(t.Context(), service.AsUser(bob.ID), c.ID)
+	wantError(t, "somebody else's", err, service.ErrNotFound)
+	wantError(t, "using somebody else's", f.UseEmoji(t.Context(), service.AsUser(bob.ID), c.ID, "👍"), service.ErrNotFound)
 }
