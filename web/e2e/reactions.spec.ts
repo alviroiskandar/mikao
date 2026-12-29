@@ -99,7 +99,14 @@ test("a finger that scrolls does not react", async ({
   for (let moved = 10; moved <= 150; moved += 10) {
     await touch("touchMove", y + moved);
   }
+  // The page glides on when the finger is gone, and a tap would only stop it.
+  const glide = await phone.evaluateHandle(() => ({
+    ended: new Promise<void>((done) => {
+      document.addEventListener("scrollend", () => done(), { once: true });
+    }),
+  }));
   await touch("touchEnd", 0);
+  await glide.evaluate(({ ended }) => ended);
   await expect
     .poll(() => phone.evaluate(() => scrollY))
     .toBeLessThan(before - 50);
