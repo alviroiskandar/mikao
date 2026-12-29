@@ -1265,8 +1265,8 @@ Show the notifications of an account, the newest first. They stay unread;
 With --follow, only new notifications are printed, the oldest first, as they arrive;
 with --json too, each is an object on a line of its own. If the server cannot be
 reached, mikao tries again and then prints what it has missed. Ctrl-C ends it with
-the exit code 0. On Misskey servers,
-others can see the account as online meanwhile.
+the exit code 0. On Misskey servers, others can see the account as online
+meanwhile.
 
 Usage:
   mikao notifications --account <account> [flags]
@@ -1806,8 +1806,8 @@ that a filter hides are left out. Mastodon servers have no social timeline.
 With --follow, only new notes are printed, the oldest first, as they arrive;
 with --json too, each is an object on a line of its own. If the server cannot be
 reached, mikao tries again and then prints what it has missed. Ctrl-C ends it with
-the exit code 0. On Misskey servers,
-others can see the account as online meanwhile.
+the exit code 0. On Misskey servers, others can see the account as online
+meanwhile.
 
 Usage:
   mikao timeline <name> --account <account> [flags]

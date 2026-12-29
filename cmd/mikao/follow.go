@@ -26,7 +26,8 @@ func followHelp(what string) string {
 	return "With --follow, only new " + what + " are printed, the oldest first, as they arrive;\n" +
 		"with --json too, each is an object on a line of its own. If the server cannot be\n" +
 		"reached, mikao tries again and then prints what it has missed. Ctrl-C ends it with\n" +
-		"the exit code 0. On Misskey servers,\nothers can see the account as online meanwhile."
+		"the exit code 0. On Misskey servers, others can see the account as online\n" +
+		"meanwhile."
 }
 
 func followTimeline(cmd *cobra.Command, s session, c service.Connection, name service.TimelineName, since string) error {

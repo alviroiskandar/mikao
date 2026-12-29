@@ -236,9 +236,6 @@ func (h *hub) watch(st *Stream, ids []string) {
 		if h.up != nil {
 			delete(h.up.told, id) // They may have an older one than the others.
 		}
-		if h.up != nil {
-			delete(h.up.told, id) // They may have an older one than the others.
-		}
 	}
 	h.wake()
 }
