@@ -1,13 +1,20 @@
 package service_test
 
 import (
+	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	"mikao/internal/authz"
+	"mikao/internal/db"
+	"mikao/internal/dbtest"
+	"mikao/internal/misskey"
 	"mikao/internal/misskeytest"
+	"mikao/internal/password"
 	"mikao/internal/service"
 )
 
@@ -155,5 +162,214 @@ func TestDeleteNotes(t *testing.T) {
 	} {
 		_, err := c.DeleteNotes(t.Context(), c.owner, notes)
 		wantInputError(t, what, err, "notes", what)
+	}
+}
+
+// wantCopies compares what FindCopies returns: the ids, and those that cannot be
+// read with a "!" before them.
+func (c *crossing) wantCopies(what string, of service.Connection, id string, want ...string) {
+	c.t.Helper()
+	var got []string
+	for _, one := range must1(c.FindCopies(c.t.Context(), c.actor, of.ID, id)) {
+		name := one.ID
+		if one.Err != nil {
+			name = "!" + name
+		} else if one.Note == nil || one.Note.User.Username != one.Connection.Username {
+			c.t.Errorf("%s: got %+v", what, one)
+		}
+		got = append(got, name)
+	}
+	slices.Sort(got[1:])
+	slices.Sort(want[1:])
+	if !slices.Equal(got, want) {
+		c.t.Errorf("%s: got %q, want %q", what, got, want)
+	}
+}
+
+func TestFindCopies(t *testing.T) {
+	t.Parallel()
+	c := newCrossing(t)
+	results := c.post(c.all(bothTimes))
+	wantOutcomes(t, "posted", results, posted, posted, posted)
+	one, two, three := results[0].Posted.ID, results[1].Posted.ID, results[2].Posted.ID
+	c.post(c.all("another one")) // Not a part of the first.
+	c.wantCopies("from the first", c.c, one, one, two, three)
+	c.wantCopies("from the last", c.far, three, three, one, two)
+	c.wantCopies("from the page of another account", c.same, one, one, two, three)
+	alone := must1(c.Post(t.Context(), c.actor, c.c.ID, service.NewSubmissionKey(), public("alone")))
+	c.wantCopies("posted alone", c.c, alone.ID, alone.ID)
+
+	c.other.Fail("notes/show", misskeytest.FakeFailure{Status: http.StatusBadGateway})
+	c.wantCopies("a server is down", c.c, one, one, two, "!"+three)
+	c.other.Fail("notes/show", misskeytest.FakeFailure{})
+
+	must(t, c.DeleteNote(t.Context(), c.actor, c.same.ID, two))
+	c.wantCopies("one is deleted", c.c, one, one, three)
+	if n := c.countCopies(c.same, two); n != 0 {
+		t.Errorf("%d rows are left of a deleted note", n)
+	}
+	// By another program: only its server knows.
+	c.other.DeleteNote(three)
+	c.wantCopies("one is gone", c.c, one, one)
+}
+
+// A Misskey and a Mastodon account have posted together. Each also has a copy of
+// what the other one has written.
+func TestCopiesOnMisskeyAndMastodon(t *testing.T) {
+	t.Parallel()
+	m := newMixed(t)
+	results := m.crossPost(m.cross(public("to both")))
+	wantOutcomes(t, "posted", results, posted, posted)
+	note, post := results[0].Posted.ID, results[1].Posted.ID
+	copyOfPost := m.server.AddNotes(foreignNote("ali", "short.example", "to both", m.mastodon.URL+"/users/ali/statuses/"+post))[0]
+	copyOfNote := m.mastodon.AddStatuses(status{By: "bo@" + m.server.Host, HTML: "<p>to both</p>", More: map[string]any{"uri": m.server.URL + "/notes/" + note}})[0]
+	for _, from := range []struct {
+		page     service.Connection
+		id       string
+		first    string
+		together string
+	}{{m.misskey, note, note, post}, {m.c, post, post, note}, {m.misskey, copyOfPost, post, note}, {m.c, copyOfNote, note, post}} {
+		got := must1(m.FindCopies(t.Context(), m.owner, from.page.ID, from.id))
+		if len(got) != 2 || got[0].ID != from.first || got[1].ID != from.together || got[1].Err != nil || got[1].Note == nil || *got[1].Note.Text != "to both" {
+			t.Errorf("from %s of %s: got %+v", from.id, from.page.Address(), got)
+		}
+	}
+	deleted := must1(m.DeleteNotes(t.Context(), m.owner, []service.OwnNote{{ConnectionID: m.misskey.ID, ID: note}, {ConnectionID: m.c.ID, ID: post}}))
+	wantDeletions(t, "both", deleted, service.NoteDeleted, service.NoteDeleted)
+	if m.mastodon.Exists(post) {
+		t.Error("the post is still there")
+	}
+	_, err := m.FindCopies(t.Context(), m.owner, m.misskey.ID, note)
+	wantError(t, "the note", err, misskey.ErrNotFound)
+	var rows int
+	must(t, m.pool.QueryRow(t.Context(), "SELECT count(*) FROM note_copies").Scan(&rows))
+	if rows != 0 {
+		t.Errorf("%d rows are left", rows)
+	}
+}
+
+// The rest can be deleted although one server does not answer.
+func TestFindCopiesOnASlowServer(t *testing.T) {
+	t.Parallel()
+	c := newCrossing(t)
+	results := c.post(c.all(bothTimes))
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	c.other.Before("notes/show", func() { <-release })
+	began := time.Now()
+	got := must1(c.FindCopies(t.Context(), c.actor, c.c.ID, results[0].Posted.ID))
+	if took := time.Since(began); took > 20*time.Second {
+		t.Errorf("it took %s", took)
+	}
+	if len(got) != 3 {
+		t.Fatalf("got %+v", got)
+	}
+	for _, one := range got[1:] {
+		var remote *misskey.Error
+		if one.Connection.ID == c.same.ID && one.Err != nil {
+			t.Errorf("the one that answers: %v", one.Err)
+		} else if one.Connection.ID == c.far.ID && !errors.As(one.Err, &remote) { // It is not mikao that is slow.
+			t.Errorf("the one that does not: %v", one.Err)
+		}
+	}
+}
+
+func (c *crossing) countCopies(of service.Connection, id string) (n int) {
+	c.t.Helper()
+	must(c.t, c.pool.QueryRow(c.t.Context(), "SELECT count(*) FROM note_copies WHERE connection_id = $1 AND note_id = $2", of.ID, id).Scan(&n))
+	return n
+}
+
+// Some of the accounts post later than the others, in a request of its own.
+func TestCopiesOfOneDraft(t *testing.T) {
+	t.Parallel()
+	c := newCrossing(t)
+	p := c.all(bothTimes)
+	p.Draft = service.NewSubmissionKey()
+	first, second := p, p
+	first.Targets, second.Targets = p.Targets[:1], p.Targets[1:]
+	one := c.post(first)[0].Posted.ID
+	rest := c.post(second)
+	c.wantCopies("in two requests", c.c, one, one, rest[0].Posted.ID, rest[1].Posted.ID)
+
+	p.Draft = "short"
+	_, err := c.CrossPost(t.Context(), c.actor, p)
+	wantInputError(t, "a short draft", err, "draft", "must have")
+
+	// Somebody else who names the same draft learns nothing, and joins nothing.
+	eve := c.add("eve", authz.User)
+	hers, _ := c.connect(eve, c.server, "cy")
+	theirs := cross(public("hers"), hers)
+	theirs.Draft = second.Draft
+	made := must1(c.CrossPost(t.Context(), service.AsUser(eve.ID), theirs))[0].Posted.ID
+	if got := must1(c.FindCopies(t.Context(), service.AsUser(eve.ID), hers.ID, made)); len(got) != 1 {
+		t.Errorf("got %+v", got)
+	}
+	c.wantCopies("after somebody else", c.c, one, one, rest[0].Posted.ID, rest[1].Posted.ID)
+}
+
+// The author has added accounts to a draft that one had posted already.
+func TestCopiesAfterPostingAlone(t *testing.T) {
+	t.Parallel()
+	c := newCrossing(t)
+	p := c.all(bothTimes)
+	alone := public(bothTimes)
+	alone.RecipientIDs, alone.FileIDs = []string{}, []string{}
+	one := must1(c.Post(t.Context(), c.actor, c.c.ID, p.Targets[0].Key, alone)).ID
+	results := c.post(p)
+	c.wantCopies("with the first", c.c, one, one, results[1].Posted.ID, results[2].Posted.ID)
+}
+
+func TestCopiesOfScheduledPosts(t *testing.T) {
+	t.Parallel()
+	c := newCrossing(t)
+	posts := c.plan(c.all(bothTimes))
+	for _, p := range posts {
+		c.moveTo(p, time.Minute)
+	}
+	runScheduler(t, c.another())
+	var ids []string
+	for _, p := range posts {
+		c.wait("posted", p, service.ScheduledPosted)
+		ids = append(ids, c.now(p).NoteID)
+	}
+	// The posts are forgotten after a while. This lasts.
+	c.exec("DELETE FROM scheduled_posts")
+	c.wantCopies("scheduled", c.c, ids[0], ids...)
+}
+
+// What was scheduled together before mikao wrote it down is still known.
+func TestUpgradeToCopies(t *testing.T) {
+	t.Parallel()
+	pool, err := db.Open(t.Context(), dbtest.Empty(t, ""))
+	must(t, err)
+	t.Cleanup(pool.Close)
+	migrateTo(t, pool, 13)
+	f := &fixture{service.New(pool, password.New(cheap, 1)), t, pool}
+	owner, together := uuid.NewV7(), uuid.NewV7()
+	f.exec("INSERT INTO users (id, name, role, password_hash) VALUES ($1, 'alice', 'user', 'x')", owner)
+	var connections []uuid.UUID
+	for _, name := range []string{"ali", "bo", "cy", "di"} {
+		id := uuid.NewV7()
+		f.exec(`INSERT INTO connections (id, owner_id, origin, remote_id, username, display_name, avatar_url,
+			encrypted_key, encryption_key_id, permissions_granted, permissions_missing, permissions_unknown)
+			VALUES ($1, $2, 'https://misskey.example', $3, $3, '', '', 'x', 'x', '{}', '{}', '{}')`, id, owner, name)
+		connections = append(connections, id)
+	}
+	scheduled := func(i int, state, note string, group *uuid.UUID) {
+		f.exec(`INSERT INTO scheduled_posts (id, connection_id, key_hash, content, state, note_id, crosspost_id, due_at, next_try_at)
+			VALUES ($1, $2, $3, CASE WHEN $4 = 'posted' THEN NULL ELSE '{}'::json END, $4, $5, $6, now(), now())`,
+			uuid.NewV7(), connections[i], []byte{byte(i)}, state, note, group)
+	}
+	scheduled(0, "posted", "n0", &together)
+	scheduled(1, "posted", "n1", &together)
+	scheduled(2, "unknown", "", &together)
+	scheduled(3, "posted", "n3", nil)
+	_, err = db.Migrate(t.Context(), pool)
+	must(t, err)
+	var got []string
+	must(t, pool.QueryRow(t.Context(), "SELECT array_agg(note_id ORDER BY note_id) FROM note_copies WHERE crosspost_id = $1", together).Scan(&got))
+	if !slices.Equal(got, []string{"n0", "n1"}) {
+		t.Errorf("got %q", got)
 	}
 }

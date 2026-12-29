@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"net/url"
@@ -23,6 +24,10 @@ import (
 // server gives an operation, so that there is an answer in any case.
 const deletingLimit = 25 * time.Second
 
+// copiesWait is how long the question what to delete waits for the servers of
+// the other accounts. One that is down must not keep the rest from going.
+const copiesWait = 8 * time.Second
+
 // NoteCopy is a note that an account of the user has written.
 type NoteCopy struct {
 	Connection Connection
@@ -30,6 +35,8 @@ type NoteCopy struct {
 	ID string
 	// Note is as that server has it, or nil if it cannot be shown.
 	Note *misskey.Note
+	// Err is why it could not be read, for one of FindCopies.
+	Err error
 }
 
 // noteAddress is what the ActivityPub ID of a note tells about it. Servers say
@@ -160,6 +167,93 @@ func (a *activeAccount) copyOf(ctx context.Context, n misskey.Note) *NoteCopy {
 	return &NoteCopy{Connection: newConnection(a.connection, ""), ID: n.ID, Note: a.presentable(ctx, n)}
 }
 
+// crossPostID returns what the notes of a cross post have in common. It is made
+// from the user too, so that nobody can name the posts of somebody else.
+func crossPostID(owner uuid.UUID, draft string) uuid.UUID {
+	if draft == "" {
+		return uuid.NewV7()
+	}
+	hash := sha256.New()
+	hash.Write(owner[:])
+	hash.Write([]byte(draft))
+	id := uuid.UUID(hash.Sum(nil)[:16])
+	id[6], id[8] = id[6]&0x0f|0x80, id[8]&0x3f|0x80 // version 8, of one's own making
+	return id
+}
+
+// recordCopy writes down that a note belongs to a cross post, if it was posted.
+// If that fails, it can only be deleted alone, which is no reason to say that
+// it was not posted.
+func (s *Service) recordCopy(ctx context.Context, group uuid.UUID, r CrossResult) {
+	if r.Outcome != CrossPosted || r.Posted.ID == "" {
+		return
+	}
+	ctx, cancel := detached(ctx)
+	defer cancel()
+	_ = db.New(s.pool).RecordNoteCopy(ctx, db.RecordNoteCopyParams{ConnectionID: r.Connection.ID, NoteID: r.Posted.ID, CrosspostID: group})
+}
+
+// forgetCopy is for a note that is gone. A row that stays does no harm: the note
+// is looked for before it is shown.
+func (s *Service) forgetCopy(ctx context.Context, id uuid.UUID, noteID string) {
+	ctx, cancel := detached(ctx)
+	defer cancel()
+	_ = db.New(s.pool).ForgetNoteCopy(ctx, db.ForgetNoteCopyParams{ConnectionID: id, NoteID: noteID})
+}
+
+// OtherCopies returns the notes of other accounts that were posted together with
+// one that an account has written, as far as mikao knows. No server is asked, so
+// Note is nil and they may be gone.
+func (s *Service) OtherCopies(ctx context.Context, actor Actor, id uuid.UUID, noteID string) ([]NoteCopy, error) {
+	asked, err := s.crossConnections(ctx, actor, []uuid.UUID{id})
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.New(s.pool).ListOtherCopies(ctx, db.ListOtherCopiesParams{ConnectionID: id, NoteID: noteID, OwnerID: asked[0].OwnerID})
+	if err != nil {
+		return nil, fmt.Errorf("list the copies of a note: %w", err)
+	}
+	rows = rows[:min(len(rows), MaxTargets-1)] // More cannot be deleted at once.
+	copies := make([]NoteCopy, len(rows))
+	for i, row := range rows {
+		copies[i] = NoteCopy{Connection: newConnection(row.Connection, ""), ID: row.NoteID}
+	}
+	return copies, nil
+}
+
+// FindCopies returns the original of a note, as FindOriginal does, and after it
+// the notes of other accounts that were posted together with it. Those that are
+// gone are left out. If one cannot be read, its Err says why, and it should
+// not be deleted: nobody can see what that would be.
+func (s *Service) FindCopies(ctx context.Context, actor Actor, id uuid.UUID, noteID string) ([]NoteCopy, error) {
+	original, err := s.FindOriginal(ctx, actor, id, noteID)
+	if err != nil {
+		return nil, err
+	}
+	others, err := s.OtherCopies(ctx, actor, original.Connection.ID, original.ID)
+	if err != nil {
+		return nil, err
+	}
+	reading, cancel := context.WithTimeout(ctx, copiesWait)
+	defer cancel()
+	gone := make([]bool, len(others))
+	each(len(others), func(i int) {
+		found, err := s.readOwn(reading, actor, others[i].Connection.ID, others[i].ID)
+		if err != nil {
+			others[i].Err, gone[i] = err, errors.Is(err, misskey.ErrNotFound)
+			return
+		}
+		others[i] = found
+	})
+	copies := []NoteCopy{original}
+	for i, other := range others {
+		if !gone[i] {
+			copies = append(copies, other)
+		}
+	}
+	return copies, nil
+}
+
 // OwnNote names a note of an account.
 type OwnNote struct {
 	ConnectionID uuid.UUID
@@ -232,6 +326,7 @@ func (s *Service) DeleteNotes(ctx context.Context, actor Actor, notes []OwnNote)
 			r.Outcome, r.Err = NoteUnknown, err
 		case errors.Is(err, misskey.ErrNotFound):
 			r.Outcome = NoteGone
+			s.forgetCopy(ctx, notes[i].ConnectionID, notes[i].ID)
 		default:
 			r.Outcome, r.Err = NoteStays, err
 		}

@@ -604,6 +604,11 @@ pages, commands and whatever comes later.
   only what this says is shown and deleted. Misskey's IDs are
   `/notes/<id>`. Mastodon's are `/users/<name>/statuses/<id>` or
   `/ap/users/<id of the account>/statuses/<id>`.
+- `FindCopies` adds the notes that other accounts posted together with it, by
+  the table `note_copies`
+  ([decision](decisions/2026-12-30-deleting-everywhere.md)). Each account reads
+  its own. That has eight seconds, so that a server which is down does not keep
+  the rest from being deleted.
 - Some servers delete the replies to a note and quotes of it along with it,
   and what replies to those, whoever wrote them. Nothing tells which servers
   do. So mikao warns of it on every server before it deletes a note.

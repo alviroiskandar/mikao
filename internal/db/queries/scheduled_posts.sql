@@ -103,13 +103,23 @@ SET state = 'sending', claimed_at = clock_timestamp(), changed_at = now()
 WHERE id = @id AND claim = @claim AND state = 'pending'
     AND due_at >= now() - @sent_within::interval;
 
--- name: FinishScheduledPost :execrows
--- Does nothing if the claim is lost.
-UPDATE scheduled_posts
-SET state = @state::text, note_id = @note_id, problem = @problem, problem_detail = @problem_detail,
-    content = CASE WHEN @state::text = 'posted' THEN NULL ELSE content END,
-    version = version + 1, changed_at = now()
-WHERE id = @id AND claim = @claim AND state = ANY(@from_states::text[]);
+-- name: FinishScheduledPost :one
+-- Does nothing if the claim is lost, and returns 0. It also writes down which
+-- notes belong together, as the posts are forgotten after a week.
+WITH finished AS (
+    UPDATE scheduled_posts
+    SET state = @state::text, note_id = @note_id, problem = @problem, problem_detail = @problem_detail,
+        content = CASE WHEN @state::text = 'posted' THEN NULL ELSE content END,
+        version = version + 1, changed_at = now()
+    WHERE id = @id AND claim = @claim AND state = ANY(@from_states::text[])
+    RETURNING connection_id, note_id, crosspost_id, state
+), recorded AS (
+    INSERT INTO note_copies (connection_id, note_id, crosspost_id)
+    SELECT connection_id, note_id, crosspost_id FROM finished
+    WHERE state = 'posted' AND note_id <> '' AND crosspost_id IS NOT NULL
+    ON CONFLICT DO NOTHING
+)
+SELECT count(*) FROM finished;
 
 -- name: PostponeScheduledPost :execrows
 -- For one that was not sent for certain. Does nothing if the claim is lost.
