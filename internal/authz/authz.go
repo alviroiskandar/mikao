@@ -32,7 +32,7 @@ func (Role) Values() []string {
 // Action is something that needs permission.
 type Action int
 
-// The rows of the role matrix in section 3 of the design.
+// The rows of the table of roles in docs/admin/README.md, in its order.
 const (
 	// UseOwnAccounts is anything done with one's own Misskey accounts.
 	UseOwnAccounts Action = iota + 1

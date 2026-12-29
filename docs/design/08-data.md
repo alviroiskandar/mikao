@@ -53,8 +53,9 @@ out the first two, and what is remembered for longer does no harm.
 
 A setting is defined in `internal/service/settings.go`, with its name,
 kind, default and description. The page and `mikao settings` show what is
-defined there. To add one, define it and list it in `definitions`; it
-needs no migration. A new kind also needs an input in
+defined there. To add one, define it, list it in `definitions` and
+describe it in [Configuration](../admin/configuration.md#system-settings);
+it needs no migration. A new kind also needs an input in
 `web/src/pages/SystemSettings.tsx` and a form in `internal/api`.
 
 - The table `settings` holds only values that differ from the default, as

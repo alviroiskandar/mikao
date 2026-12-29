@@ -2,15 +2,10 @@
 
 ## Roles
 
-| Action                                     | user | admin | superadmin |
-|--------------------------------------------|------|-------|------------|
-| Use one's own Misskey accounts             | yes  | yes   | yes        |
-| Create, edit, disable, delete `user` users | no   | yes   | yes        |
-| The same for `admin` and `superadmin` users| no   | no    | yes        |
-| Change a user's role                       | no   | no    | yes        |
-| View, disable, remove others' connections  | no   | of `user` users | yes |
-| Read and change system settings            | no   | no    | yes        |
-| Read the audit log                         | no   | no    | yes        |
+There are three: `user`, `admin` and `superadmin`. What each may do is
+in [the guide for administrators](../admin/README.md#roles), and in
+`internal/authz`; a test compares the two. The reasons, and what the
+table leaves out:
 
 - An administrator never reaches accounts of the same or a higher role.
   Otherwise an admin could reset a superadmin's password and take over

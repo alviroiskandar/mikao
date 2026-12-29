@@ -58,6 +58,8 @@ approval for the rest, on the page of your connections.
 
 - [Setup](docs/setup.md): installing mikao, upgrades, backups and
   troubleshooting.
+- [Administration](docs/admin/README.md): users, roles, connections and
+  encryption keys, and [every setting](docs/admin/configuration.md).
 - [JSON API](docs/api/README.md): what mikao's own pages use. It is
   private; scripts use the command line.
 - [Design](docs/design.md): how mikao works, its decisions and their
