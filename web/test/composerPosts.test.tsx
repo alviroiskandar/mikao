@@ -18,6 +18,7 @@ import {
   api,
   asked,
   click,
+  describeFile,
   field,
   find,
   has,
@@ -351,7 +352,9 @@ test("files have one mark for all, and a time that is not too late", async () =>
   await click("Remove a.png");
   await attach(new File(["small"], "a.png", { type: "image/png" }));
   expect(field("The files are sensitive").checked).toBe(true);
-  expect(document.querySelectorAll(".attachment .switch")).toHaveLength(0);
+  await click("Edit a.png");
+  expect(document.querySelectorAll("dialog .switch")).toHaveLength(0);
+  await click("Done");
   expect(find("Remove a.png").title).toContain("deletes it");
 
   await check("Post it later");
@@ -366,7 +369,7 @@ test("files have one mark for all, and a time that is not too late", async () =>
 
   await check("Post it later");
   answers.set(`PUT ${api}/files/f1`, json({ ...file(24), description: "x" }));
-  await type("Description", "x");
+  await describeFile("a.png", "x");
   await send();
   expect(sent()[0]).toMatchObject({ fileIds: ["f1"], sensitive: true });
 });
@@ -378,7 +381,7 @@ test("a file is described once, also if the server takes it otherwise", async ()
   await attach(new File(["a"], "a.png"));
   await type("Text", "hello");
   // mikao takes a blank description for none.
-  await type("Description", " ");
+  await describeFile("a.png", " ");
   const describing = `PUT ${api}/files/f1`;
   answers.set(describing, json(file(24)));
   const lost = { code: "unreachable", message: "No answer." };

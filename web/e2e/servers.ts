@@ -155,6 +155,7 @@ interface Written {
     comment: string;
     sensitive: boolean;
     size: number;
+    type: string;
   }[];
 }
 

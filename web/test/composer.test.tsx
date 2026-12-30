@@ -20,6 +20,7 @@ import {
   api,
   asked,
   click,
+  describeFile,
   field,
   find,
   has,
@@ -753,7 +754,7 @@ test("files are uploaded one by one, described, and posted by their ids", async 
   const second = FakeRequest.all[1] as FakeRequest;
   await click("Cancel b.png");
   expect(second.aborted).toBe(true);
-  await type("Description", "A sun");
+  await describeFile("a.png", "A sun");
   answers.set(`PUT ${api}/files/f1`, json({ ...stored, description: "A sun" }));
   answers.set(post, refusal("file_gone"));
   await click(button);
@@ -776,7 +777,7 @@ test("a description without an answer says nothing about the note", async () => 
   await open(compose());
   await choose(new File(["a"], "a.png"));
   await FakeRequest.all[0]?.answer(201, stored);
-  await type("Description", "A sun");
+  await describeFile("a.png", "A sun");
   answers.set(`PUT ${api}/files/f1`, refusal("outcome_unknown", 503));
   await click(button);
   expect(sent()).toEqual([]);

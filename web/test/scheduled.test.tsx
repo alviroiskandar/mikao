@@ -173,7 +173,9 @@ test("a scheduled post is changed in the composer", async () => {
   expect(field("Text").value).toBe("Happy\nnew <b>year</b>");
   expect(field("Time").value).toBe("2026-12-31T12:00");
   expect(text()).toContain("@vic@b.example");
-  expect(field("Description").value).toBe("A");
+  await click("Edit a.png");
+  expect(field("Alt text").value).toBe("A");
+  await click("Done");
   const leaving = () =>
     !dispatchEvent(new Event("beforeunload", { cancelable: true }));
   expect(leaving()).toBe(false);

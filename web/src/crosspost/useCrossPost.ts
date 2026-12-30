@@ -402,6 +402,10 @@ export function useCrossPost(
     forget,
     lookUp,
     chooseAgain: (id: string, source: File) => {
+      // What the author has is the whole photo, and not what is to be posted.
+      if (draft.files.some(({ file, cropped }) => file.id === id && cropped)) {
+        return;
+      }
       sources.current.set(id, source);
       setCross({ ...latest.current });
     },

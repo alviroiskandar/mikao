@@ -7,6 +7,7 @@ import { type BrowserContext, expect, type Page } from "@playwright/test";
 import { arrange, column } from "./arrange";
 import { addUser, connect } from "./servers";
 import { test } from "./test";
+import { attachCropped, croppedSize } from "./writing";
 
 // "make test-misskey-web" runs this against the local Misskey instances.
 
@@ -41,10 +42,6 @@ test.use({
   launchOptions: { args: [`--host-resolver-rules=${rules.join()}`] },
 });
 test.setTimeout(60_000 * Math.max(2, instances.length));
-
-/** A picture of one pixel. */
-const dot =
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
 /**
  * The photos of mentions are asked for with https, which these servers do not
@@ -258,12 +255,7 @@ test("approval on real servers, reading and writing with an account of each", as
       await expect(tab.getByLabel("Only on this server")).toHaveCount(
         (await keepsNotes(at)) ? 1 : 0,
       );
-      await tab.getByLabel("Attach files").setInputFiles({
-        name: "dot.png",
-        mimeType: "image/png",
-        buffer: Buffer.from(dot, "base64"),
-      });
-      await tab.getByLabel("Description").fill("A dot");
+      await attachCropped(tab, "dot.png", "A dot");
       await tab
         .getByRole("button", { name: `Post as ${addresses[i]}` })
         .click();
@@ -276,7 +268,7 @@ test("approval on real servers, reading and writing with an account of each", as
             .getByRole("img", { name: "A dot" })
             .evaluate((image: HTMLImageElement) => image.naturalWidth),
         )
-        .toBe(1);
+        .toBe(croppedSize);
       await written.getByRole("button", { name: "React", exact: true }).click();
       await tab.getByLabel("Search").fill("tada");
       await tab.getByRole("button", { name: /tada/ }).click();

@@ -16,7 +16,7 @@ import { accountPath, hueOf } from "../accounts";
 import { ActionButton } from "../Form";
 import { Address } from "../frame/AccountSwitcher";
 import { Link } from "../Link";
-import type { Draft } from "../notes/draft";
+import { type Draft, keyOfFile } from "../notes/draft";
 import { lengthOf } from "../notes/length";
 import type { Account } from "../pagedata.gen";
 import { Sets } from "./Sets";
@@ -411,15 +411,27 @@ function Shown({ target, base }: { target: Target; base: string }) {
 
 /** Asks for files again, which a browser forgets when the page is reloaded. */
 function Missing({ cross }: Pick<Props, "cross">) {
+  const parts = cross.missing.filter(({ cropped }) => cropped);
+  const files = cross.missing.filter(({ cropped }) => !cropped);
   if (cross.missing.length === 0) return null;
   return (
     <div className="notice">
-      <p>
-        The other accounts need a copy of these files. The browser has them no
-        more since the page was loaded again, so please choose them once more.
-      </p>
+      {parts.map((one) => (
+        // Whoever has only the whole photo must not give that away.
+        <p key={keyOfFile(one)}>
+          The other accounts need a copy of {one.file.name}, which was cropped
+          here. The browser no longer has it: remove it, then attach the photo
+          again and crop it.
+        </p>
+      ))}
+      {files.length > 0 && (
+        <p>
+          The other accounts need a copy of these files. The browser has them no
+          more since the page was loaded again, so please choose them once more.
+        </p>
+      )}
       <ul>
-        {cross.missing.map(({ file }) => (
+        {files.map(({ file }) => (
           <li key={file.id}>
             <label className="tool">
               <Paperclip />

@@ -7,6 +7,7 @@ import { type Browser, expect, type Page } from "@playwright/test";
 import { arrange, column } from "./arrange";
 import { addUser } from "./servers";
 import { test } from "./test";
+import { attachCropped, croppedSize } from "./writing";
 
 // "make test-mastodon-web" runs this against the local Mastodon instances.
 // internal/mastodontest/seed.go has their posts and filters.
@@ -287,7 +288,7 @@ async function attach(page: Page) {
       "base64",
     ),
   });
-  await expect(page.getByLabel("Description")).toBeVisible();
+  await expect(page.getByText("+ ALT")).toBeVisible();
 }
 
 async function writeNew(page: Page, address: string, mark: string) {
@@ -296,8 +297,7 @@ async function writeNew(page: Page, address: string, mark: string) {
   await expect(page.locator("h1")).toHaveText("New post");
   await expect(main).toContainText("Its language is given as English");
   await textOf(page).fill(`A dot ${mark}`);
-  await attach(page);
-  await page.getByLabel("Description").fill("One dot");
+  await attachCropped(page, "dot.png", "One dot");
   await page.getByLabel("The files are sensitive").check();
   await page.getByLabel("Who can see it").selectOption("home");
   await page.getByRole("button", { name: `Post as ${address}` }).click();
@@ -307,7 +307,11 @@ async function writeNew(page: Page, address: string, mark: string) {
   await expect(made).toContainText(`A dot ${mark}`);
   await expect(made).toContainText("Quiet public");
   await made.getByRole("button", { name: "Sensitive image" }).click();
-  await expect(page.getByRole("img", { name: "One dot" })).toBeVisible();
+  const image = page.getByRole("img", { name: "One dot" });
+  await expect(image).toBeVisible();
+  await expect
+    .poll(() => image.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBe(croppedSize);
   await made.locator(".note-actions summary").click();
   await made.getByRole("button", { name: "Delete" }).click();
   await confirm(page, "Delete");

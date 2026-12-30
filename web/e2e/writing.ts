@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import { addUser, connect, type Misskey } from "./servers";
 
@@ -64,3 +64,51 @@ export const postsBy = async ({ server, username }: Account) =>
   (await server.written()).posts.filter(({ by }) => by === username);
 
 export const text = (page: Page) => page.getByLabel("Text", { exact: true });
+
+/** Says what is on an attached file, in its dialog. */
+export async function describeFile(
+  page: Page,
+  name: string,
+  description: string,
+) {
+  const dialog = await openFile(page, name);
+  await dialog.getByLabel(/^(Alt text|Description)/).fill(description);
+  await dialog.getByRole("button", { name: "Done" }).click();
+}
+
+/** Opens the dialog of an attached file. */
+export async function openFile(page: Page, name: string) {
+  await page.getByRole("button", { name: `Edit ${name}` }).click();
+  return page.getByRole("dialog", { name: /^(Photo|Video|Sound|File)$/ });
+}
+
+/** The width and height of what attachCropped leaves of its photo. */
+export const croppedSize = 17;
+
+/** Attaches a photo with some name, crops it to a square and describes it. */
+export async function attachCropped(
+  page: Page,
+  name: string,
+  description: string,
+) {
+  const photo = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    Object.assign(canvas, { width: 40, height: 20 });
+    const context = canvas.getContext("2d");
+    if (context) context.fillStyle = "teal";
+    context?.fillRect(0, 0, 40, 20);
+    return canvas.toDataURL("image/png").split(",")[1] ?? "";
+  });
+  await page.getByLabel("Attach files").setInputFiles({
+    ...{ name, mimeType: "image/png", buffer: Buffer.from(photo, "base64") },
+  });
+  const dialog = await openFile(page, name);
+  await dialog.getByLabel("Alt text").fill(description);
+  await dialog.getByRole("button", { name: "Crop" }).click();
+  const view = page.getByRole("dialog", { name: "Crop the photo" });
+  await view.getByRole("button", { name: "Square" }).click();
+  await expect(view).toContainText(`${croppedSize} × ${croppedSize} pixels`);
+  await view.getByRole("button", { name: "Crop" }).click();
+  await expect(dialog.getByRole("button", { name: "Undo" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Done" }).click();
+}
