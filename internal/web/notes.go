@@ -39,6 +39,15 @@ func (n *notes) register(r chi.Router, accounts *accounts) {
 	}
 	accounts.page(r, "/notes/{id}", n.thread)
 	accounts.operation(r, http.MethodGet, "/notes/{id}/replies", n.replies)
+	accounts.operation(r, http.MethodGet, "/notes/{id}/reactions", n.reactions)
+}
+
+func (n *notes) reactions(w http.ResponseWriter, r *http.Request, login service.Login, c service.Connection) error {
+	found, err := n.service.ReadReactions(r.Context(), login.Actor(), c.ID, chi.URLParam(r, "id"), r.URL.Query().Get("reaction"), usersRequest(r))
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, apitypes.NewPage(found, apitypes.NewUserReaction))
 }
 
 // pageNotes is how many notes a page of a list has.

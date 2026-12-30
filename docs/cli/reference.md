@@ -50,6 +50,7 @@ use them.
     - [`mikao note post`](#mikao-note-post): Post a note
     - [`mikao note quote`](#mikao-note-quote): Quote a note
     - [`mikao note react`](#mikao-note-react): React to a note
+    - [`mikao note reactions`](#mikao-note-reactions): Show who reacted to a note, the latest first
     - [`mikao note renote`](#mikao-note-renote): Renote a note
     - [`mikao note reply`](#mikao-note-reply): Reply to a note
     - [`mikao note show`](#mikao-note-show): Show a note, what it replies to and the replies
@@ -996,6 +997,7 @@ Available Commands:
   post        Post a note
   quote       Quote a note
   react       React to a note
+  reactions   Show who reacted to a note, the latest first
   renote      Renote a note
   reply       Reply to a note
   show        Show a note, what it replies to and the replies
@@ -1133,6 +1135,29 @@ Usage:
 
 Flags:
   -h, --help   help for react
+
+Global Flags:
+      --account string   the account to use, as <user>@<host> or by the id of the connection
+      --json             print JSON for programs
+      --owner string     the user whose connection it is, by name or id, if several have connected the account
+```
+
+#### mikao note reactions
+
+```text
+Show who reacted to a note, the latest first.
+
+There can be fewer users than the note counts: a server names only those whom it
+knows, and some leave out whom the account mutes or blocks.
+
+Usage:
+  mikao note reactions <id> --account <account> [flags]
+
+Flags:
+      --after string      continue a list where the page before ended
+  -h, --help              help for reactions
+      --limit int         how many to print, up to 100 (default 20)
+      --reaction string   only those with this one, as the note names it, such as 👍 or :cat@.:
 
 Global Flags:
       --account string   the account to use, as <user>@<host> or by the id of the connection

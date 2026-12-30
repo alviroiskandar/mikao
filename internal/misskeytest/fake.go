@@ -238,7 +238,7 @@ func (f *Fake) parameters(body []byte) any {
 func (f *Fake) endpoints() []string {
 	list := []string{
 		"endpoint", "endpoints", "meta", "emojis", "i", "i/revoke-token", "users/notes", "notes/timeline", "notes/local-timeline", "notes/hybrid-timeline",
-		"notes/global-timeline", "notes/show", "notes/children", "notes/conversation",
+		"notes/global-timeline", "notes/show", "notes/reactions", "notes/children", "notes/conversation",
 	}
 	for _, more := range []map[string]string{probed, userEndpoints, notificationEndpoints, writePermissions} {
 		list = slices.AppendSeq(list, maps.Keys(more))
@@ -366,6 +366,13 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"unreadNotificationsCount":        f.unread(key.Username),
 			"hasPendingReceivedFollowRequest": key.FollowRequests || f.isAsked(key.ID),
 		})
+	case endpoint == "notes/reactions":
+		reactions, code := f.reactionsTo(body)
+		if code != "" {
+			fail(http.StatusBadRequest, code)
+			return
+		}
+		answer(reactions)
 	case endpoint == "users/notes":
 		notes, code, _ := f.answerNotes(endpoint, body, key)
 		if code != "" {
