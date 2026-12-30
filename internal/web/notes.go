@@ -39,7 +39,19 @@ func (n *notes) register(r chi.Router, accounts *accounts) {
 	}
 	accounts.page(r, "/notes/{id}", n.thread)
 	accounts.operation(r, http.MethodGet, "/notes/{id}/replies", n.replies)
+	accounts.page(r, "/notes/{id}/reactions", n.reactionsPage)
 	accounts.operation(r, http.MethodGet, "/notes/{id}/reactions", n.reactions)
+}
+
+func (n *notes) reactionsPage(r *http.Request, login service.Login, c service.Connection) (page, error) {
+	reaction, request := r.URL.Query().Get("reaction"), usersRequest(r)
+	found, err := n.service.ReadNoteReactions(r.Context(), login.Actor(), c.ID, chi.URLParam(r, "id"), reaction, request)
+	if err != nil {
+		return page{}, err
+	}
+	return page{data: pagedata.NoteReactions{
+		Note: apitypes.NewNote(found.Note), Reaction: reaction, Users: apitypes.NewPage(found.Users, apitypes.NewUserReaction), First: request.After == "",
+	}}, nil
 }
 
 func (n *notes) reactions(w http.ResponseWriter, r *http.Request, login service.Login, c service.Connection) error {

@@ -1,6 +1,7 @@
 import { Link } from "../Link";
 import { PageHead, Refresh } from "../live/PageHead";
 import { useAccountPages } from "../notes/account";
+import { useChanged } from "../notes/changes";
 import { External } from "../notes/External";
 import { NoteItem } from "../notes/NoteItem";
 import { count } from "../notes/Poll";
@@ -36,6 +37,7 @@ export function NoteThread({ data: { thread, first } }: { data: Data }) {
       <div className="thread-note" data-anchor={note.id}>
         <NoteItem note={note} open withReply={ancestors.length === 0} />
       </div>
+      <WhoReacted note={note} />
       <h2>Replies</h2>
       {!first && (
         <p>
@@ -53,6 +55,20 @@ export function NoteThread({ data: { thread, first } }: { data: Data }) {
         <ReplyList to={note} given={replies} depth={0} />
       )}
     </>
+  );
+}
+
+function WhoReacted({ note }: { note: NoteData }) {
+  const pages = useAccountPages();
+  const words = useWords();
+  const now = useChanged(note);
+  if (!now || now.hidden || now.reactions.length === 0) return null;
+  return (
+    <p>
+      <Link href={pages.reactions(note.id)}>
+        Who {words.reactedTo} this {words.note}
+      </Link>
+    </p>
   );
 }
 

@@ -21,15 +21,25 @@ interface Part<T> {
 /** Beyond it, the link leads to a page of its own. */
 const maxItems = 300;
 
+interface Options<T> {
+  /** Nobody leaves the list while it shows. */
+  staysPut?: boolean;
+  /** What tells the entries apart, if a user can have several. */
+  keyOf?: (item: T) => string;
+}
+
+/** Asks for the part of a list that begins after another one. */
+const after = (address: string, next: string) =>
+  `${address}${address.includes("?") ? "&" : "?"}after=${encodeURIComponent(next)}`;
+
 /**
  * A list of users that goes on in one direction. Its part in the page is
- * the first; source is where the JSON API of the account has the others. If
- * staysPut, nobody leaves the list while it shows.
+ * the first; source is where the JSON API of the account has the others.
  */
 export function usePaged<T extends { user: MisskeyUser }>(
   page: Part<T>,
   source: string,
-  staysPut = false,
+  { staysPut = false, keyOf = ({ user }) => user.id }: Options<T> = {},
 ) {
   const { current } = useAccounts();
   // It begins again if the page was loaded again.
@@ -45,21 +55,17 @@ export function usePaged<T extends { user: MisskeyUser }>(
     else if (staysPut) setKept({ page, list: kept.list });
     else {
       if (!isAtTop(scroller.current)) holdStill();
-      setKept({ page, list: renewed(kept.list, page) });
+      setKept({ page, list: renewed(kept.list, page, keyOf) });
     }
   }, [page]);
 
   async function load() {
     const asked = list.next;
     if (current === null || asked === null) return;
-    const found = await sendAs<Part<T>>(
-      current,
-      "GET",
-      `${source}?after=${encodeURIComponent(asked)}`,
-    );
+    const found = await sendAs<Part<T>>(current, "GET", after(source, asked));
     setKept((last) =>
       last.list.next === asked
-        ? { ...last, list: joined(last.list, found) }
+        ? { ...last, list: joined(last.list, found, keyOf) }
         : last,
     );
   }
@@ -70,9 +76,10 @@ export function usePaged<T extends { user: MisskeyUser }>(
 function joined<T extends { user: MisskeyUser }>(
   list: Part<T>,
   found: Part<T>,
+  keyOf: (item: T) => string,
 ): Part<T> {
-  const known = new Set(list.items.map(({ user }) => user.id));
-  const fresh = found.items.filter(({ user }) => !known.has(user.id));
+  const known = new Set(list.items.map(keyOf));
+  const fresh = found.items.filter((item) => !known.has(keyOf(item)));
   return { items: [...list.items, ...fresh], next: found.next };
 }
 
@@ -80,9 +87,10 @@ function joined<T extends { user: MisskeyUser }>(
 function renewed<T extends { user: MisskeyUser }>(
   list: Part<T>,
   page: Part<T>,
+  keyOf: (item: T) => string,
 ): Part<T> {
-  const known = new Set(page.items.map(({ user }) => user.id));
-  const last = list.items.findLastIndex(({ user }) => known.has(user.id));
+  const known = new Set(page.items.map(keyOf));
+  const last = list.items.findLastIndex((item) => known.has(keyOf(item)));
   const rest = list.items.slice(last + 1);
   return last < 0 || page.next === null || rest.length === 0
     ? page
@@ -99,7 +107,7 @@ interface MoreProps {
 export function More({ list, load, path }: MoreProps) {
   const base = useContext(AccountPath);
   if (list.next === null) return null;
-  const href = `${base}${path}?after=${encodeURIComponent(list.next)}`;
+  const href = after(`${base}${path}`, list.next);
   return (
     <div className="pager">
       {list.items.length < maxItems ? (

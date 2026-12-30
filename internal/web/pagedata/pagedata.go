@@ -39,6 +39,7 @@ var Pages = []Data{
 	NoteThread{},
 	UserProfile{},
 	UserList{},
+	NoteReactions{},
 	FollowRequests{},
 	Notifications{},
 	Compose{},
@@ -254,6 +255,17 @@ type UserProfile struct {
 	First bool `json:"first"`
 }
 
+// NoteReactions is a note with those who reacted to it.
+type NoteReactions struct {
+	Note api.Note `json:"note"`
+	// Reaction is the one with which they did, as the note names it, or empty
+	// for all.
+	Reaction string                     `json:"reaction"`
+	Users    api.Page[api.UserReaction] `json:"users"`
+	// First is whether the list begins with this part.
+	First bool `json:"first"`
+}
+
 // UserList is a part of the followers of a user, or of those the user
 // follows.
 type UserList struct {
@@ -376,6 +388,9 @@ func (NoteThread) PageName() string { return "note" }
 
 // PageName implements Data.
 func (UserProfile) PageName() string { return "user-profile" }
+
+// PageName implements Data.
+func (NoteReactions) PageName() string { return "note-reactions" }
 
 // PageName implements Data.
 func (UserList) PageName() string { return "user-list" }
