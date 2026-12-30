@@ -81,7 +81,7 @@ func TestMastodonStreams(t *testing.T) {
 		st, err := f.f.OpenStream(t.Context(), f.as, f.c.ID, service.ActionConnectionReadTimeline, nil)
 		must(t, err)
 		defer st.Close()
-		r := reader{st, t}
+		r := reader{Stream: st, t: t}
 		must(t, r.Follow(service.TimelineHome, service.TimelineLocal))
 		// about returns the next event of a kind about a post.
 		about := func(kind service.StreamEventKind, id string) service.StreamEvent {
@@ -315,7 +315,7 @@ func TestMastodonStreamsEndWithTheToken(t *testing.T) {
 		st, err := f.f.OpenStream(t.Context(), f.as, f.c.ID, service.ActionConnectionReadTimeline, nil)
 		must(t, err)
 		defer st.Close()
-		r := reader{st, t}
+		r := reader{Stream: st, t: t}
 		r.next(service.StreamLive)
 		must(t, in.Call(t.Context(), "", http.MethodPost, "/oauth/revoke", map[string]any{
 			"client_id": in.App.ClientID, "client_secret": in.App.ClientSecret, "token": token,

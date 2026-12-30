@@ -78,6 +78,18 @@ func newStreaming(t *testing.T, times service.StreamTimes) *streaming {
 type reader struct {
 	*service.Stream
 	t *testing.T
+	// early has what came while something else was waited for.
+	early *[]service.StreamEvent
+}
+
+// Next is that of the stream, but first returns what came early.
+func (r reader) Next(ctx context.Context) (service.StreamEvent, error) {
+	if r.early == nil || len(*r.early) == 0 {
+		return r.Stream.Next(ctx)
+	}
+	e := (*r.early)[0]
+	*r.early = (*r.early)[1:]
+	return e, nil
 }
 
 func (f *streaming) open(id uuid.UUID, check func(context.Context) error) reader {
@@ -85,7 +97,7 @@ func (f *streaming) open(id uuid.UUID, check func(context.Context) error) reader
 	st, err := f.OpenStream(f.t.Context(), f.as, id, service.ActionConnectionReadTimeline, check)
 	must(f.t, err)
 	f.t.Cleanup(st.Close)
-	return reader{st, f.t}
+	return reader{Stream: st, t: f.t}
 }
 
 // home opens a stream of the home timeline and waits until it is live.
