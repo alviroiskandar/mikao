@@ -106,13 +106,13 @@ POST /api/v1/me/crossposts
     {
       "connection": "01a2bfa9-ad18-7c19-a46f-a513978cf6ed",
       "account": "alice@misskey.example", "outcome": "posted",
-      "noteId": "n00001", "warning": "", "hints": [],
+      "noteId": "n00001", "warning": "", "hints": [], "signs": [],
       "scheduled": null, "problem": null
     },
     {
       "connection": "01a2bfa9-ad5b-7d0e-8b38-0d5f2f8c1b77",
       "account": "news@another.example", "outcome": "unknown",
-      "noteId": "", "warning": "", "hints": [], "scheduled": null,
+      "noteId": "", "warning": "", "hints": [], "signs": [], "scheduled": null,
       "problem": {
         "code": "outcome_unknown",
         "message": "The server gave no clear answer. This may have happened or not."
@@ -167,6 +167,7 @@ POST /api/v1/me/crossposts/check
       "hints": [
         "The server has no emoji :blobcat:, so the name shows as text."
       ],
+      "signs": ["1 emoji missing"],
       "scheduled": null, "problem": null
     }
   ]
@@ -207,7 +208,7 @@ POST /api/v1/me/crossposts/outcomes
     {
       "connection": "01a2bfa9-ad18-7c19-a46f-a513978cf6ed",
       "account": "alice@misskey.example", "outcome": "posted",
-      "noteId": "n00001", "warning": "", "hints": [],
+      "noteId": "n00001", "warning": "", "hints": [], "signs": [],
       "scheduled": null, "problem": null
     }
   ]
@@ -266,7 +267,7 @@ POST /api/v1/me/crossposts/scheduled
     {
       "connection": "01a2bfa9-ad18-7c19-a46f-a513978cf6ed",
       "account": "alice@misskey.example", "outcome": "scheduled",
-      "noteId": "", "warning": "", "hints": [],
+      "noteId": "", "warning": "", "hints": [], "signs": [],
       "scheduled": {
         "id": "01a2bfa9-c014-7081-9ad8-6ae28270d355",
         "account": "alice@misskey.example", "state": "pending",
@@ -331,7 +332,7 @@ PUT /api/v1/me/crossposts/scheduled
     {
       "connection": "01a2bfa9-ad18-7c19-a46f-a513978cf6ed",
       "account": "alice@misskey.example", "outcome": "refused",
-      "noteId": "", "warning": "", "hints": [], "scheduled": null,
+      "noteId": "", "warning": "", "hints": [], "signs": [], "scheduled": null,
       "problem": {
         "code": "scheduled_posted",
         "message": "It is too late: this post was posted already."
@@ -375,7 +376,7 @@ POST /api/v1/me/crossposts/scheduled/cancel
     {
       "connection": "01a2bfa9-ad18-7c19-a46f-a513978cf6ed",
       "account": "alice@misskey.example", "outcome": "refused",
-      "noteId": "", "warning": "", "hints": [], "scheduled": null,
+      "noteId": "", "warning": "", "hints": [], "signs": [], "scheduled": null,
       "problem": {
         "code": "scheduled_sending",
         "message": "It is too late: this post is being sent at this moment."
@@ -614,6 +615,7 @@ DELETE /api/v1/me/account-sets/01a2bfa9-d014-7081-9ad8-6ae28270d366
 | `noteId`     | string          | of a posted note, or empty          |
 | `warning`    | string          | as in [Posted](writing.md#posted)   |
 | `hints`      | list of string  | sentences about what the server would show in another way than its author may think |
+| `signs`      | list of string  | for each of the `hints`, two or three words for where there is little room, such as `1 emoji missing` |
 | `scheduled`  | [ScheduledPost](scheduled.md#scheduledpost) or null | the post that was scheduled, changed or canceled |
 | `problem`    | [CrossPostProblem](#crosspostproblem) or null | why it was not done, or why that is not known |
 

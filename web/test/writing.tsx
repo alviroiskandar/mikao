@@ -90,8 +90,9 @@ export const click = (name: string) => act(async () => find(name).click());
 
 /** Finds an input by the text of its label. */
 export function field(label: string) {
-  const found = [...document.querySelectorAll("label")].find((element) =>
-    element.textContent?.startsWith(label),
+  const found = [...document.querySelectorAll("label")].find(
+    ({ control, textContent }) =>
+      (control?.getAttribute("aria-label") ?? textContent)?.startsWith(label),
   )?.control;
   if (!found) throw new Error(`no field "${label}"`);
   return found as HTMLInputElement;

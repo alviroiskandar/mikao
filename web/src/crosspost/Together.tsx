@@ -13,6 +13,7 @@ import type {
   ScheduledTogether,
 } from "../pagedata.gen";
 import "./crosspost.css";
+import { Named } from "./Named";
 
 export const states: Record<ScheduledState, string> = {
   pending: "waits for its time",
@@ -77,10 +78,11 @@ export function Together({ post, usable, tell }: Props) {
           const base = accountPath({ address: one.account });
           return (
             <li key={one.id} className={account && hueOf(account, all)}>
-              <span className="crosspost-name">
-                <span className="crosspost-dot" />
+              {account ? (
+                <Named account={account} />
+              ) : (
                 <Address address={one.account} />
-              </span>
+              )}
               <span>
                 <small>
                   {states[one.state]}

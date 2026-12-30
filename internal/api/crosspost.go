@@ -17,7 +17,9 @@ type CrossPostResult struct {
 	Warning string `json:"warning"`
 	// Hints say for people what the server would show in another way than the
 	// author may think.
-	Hints     []string       `json:"hints"`
+	Hints []string `json:"hints"`
+	// Signs has two or three words for each of the hints, in their order.
+	Signs     []string       `json:"signs"`
 	Scheduled *ScheduledPost `json:"scheduled"`
 	// Problem is why it was not posted, or why that is not known, or null.
 	Problem *CrossPostProblem `json:"problem"`
@@ -41,7 +43,10 @@ func NewCrossPostResults(results []service.CrossResult, explain func(service.Con
 	for _, r := range results {
 		one := CrossPostResult{
 			Connection: r.Connection.ID.String(), Account: r.Connection.Address(), Outcome: r.Outcome,
-			NoteID: r.Posted.ID, Warning: r.Posted.Warning, Hints: notNull(r.Warnings),
+			NoteID: r.Posted.ID, Warning: r.Posted.Warning, Hints: []string{}, Signs: []string{},
+		}
+		for _, w := range r.Warnings {
+			one.Hints, one.Signs = append(one.Hints, w.Text), append(one.Signs, w.Sign)
 		}
 		if r.Scheduled != nil {
 			p := NewScheduledPost(r.Connection, *r.Scheduled)

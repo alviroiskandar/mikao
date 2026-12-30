@@ -99,34 +99,35 @@ func customEmojis(text string) []string {
 
 // warnings says what the account's server will not show as its author may
 // think. It waits a little for the server at most.
-func (a *activeAccount) warnings(ctx context.Context, p Post) []string {
-	var said []string
+func (a *activeAccount) warnings(ctx context.Context, p Post) []CrossWarning {
+	var said []CrossWarning
 	if !a.can().Markup && textMarkup.MatchString(p.CW+"\n"+p.Text) {
-		said = append(said, "The server shows Misskey's markup as it is written.")
+		said = append(said, CrossWarning{"markup shows", "The server shows Misskey's markup as it is written."})
 	}
-	if text := a.withoutEmojis(ctx, customEmojis(p.parts())); text != "" {
-		said = append(said, text)
+	if names := a.missingEmojis(ctx, customEmojis(p.parts())); len(names) > 0 {
+		said = append(said, CrossWarning{
+			Sign: fmt.Sprintf("%d emoji missing", len(names)),
+			Text: fmt.Sprintf("The server has no emoji :%s:, so the name shows as text.", strings.Join(names, ":, :")),
+		})
 	}
 	return said
 }
 
-func (a *activeAccount) withoutEmojis(ctx context.Context, names []string) string {
+// missingEmojis returns which of the names the server has no emoji for, as far as
+// one knows.
+func (a *activeAccount) missingEmojis(ctx context.Context, names []string) []string {
 	if len(names) == 0 {
-		return ""
+		return nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, emojiWait)
 	defer cancel()
 	list, err := a.service.emojisFor(Software(a.connection.Software)).Get(ctx, a.connection.OwnerID, a.origin)
 	// Some servers tell strangers nothing, which looks as if they had none.
 	if err != nil || list.cut || len(list.list) == 0 && a.SendsEmojis() {
-		return "" // Nobody knows.
+		return nil // Nobody knows.
 	}
-	names = slices.DeleteFunc(names, func(name string) bool {
+	return slices.DeleteFunc(names, func(name string) bool {
 		_, exists := list.byName[name]
 		return exists
 	})
-	if len(names) == 0 {
-		return ""
-	}
-	return fmt.Sprintf("The server has no emoji :%s:, so the name shows as text.", strings.Join(names, ":, :"))
 }

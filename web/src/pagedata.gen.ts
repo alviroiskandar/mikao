@@ -756,6 +756,7 @@ export interface CrossPostResult {
   noteId: string;
   warning: string;
   hints: Array<string>;
+  signs: Array<string>;
   scheduled: ScheduledPost | null;
   problem: CrossPostProblem | null;
 }

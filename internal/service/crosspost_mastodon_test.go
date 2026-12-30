@@ -112,7 +112,7 @@ func TestCrossPostChecksForMastodon(t *testing.T) {
 			t.Errorf("%q: got %q and %q", text, results[0].Warnings, results[1].Warnings)
 		}
 	}
-	if got := check(m.cross(public(":blob: :nope:")), nil)[1].Warnings; len(got) != 1 || !strings.Contains(got[0], ":nope:,") {
+	if got := check(m.cross(public(":blob: :nope:")), nil)[1].Warnings; len(got) != 1 || !strings.Contains(got[0].Text, ":nope:,") {
 		t.Errorf("got %q", got)
 	}
 

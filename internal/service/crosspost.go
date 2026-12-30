@@ -88,9 +88,16 @@ type CrossResult struct {
 	Posted     Posted         // for CrossPosted
 	Scheduled  *ScheduledPost // for CrossScheduled, or one that could not be changed
 	Err        error          // why, for the last four outcomes; it may be nil
-	// Warnings say in sentences what the account's server will show in
-	// another way than the author may think.
-	Warnings []string
+	// Warnings say what the account's server will show in another way than the
+	// author may think.
+	Warnings []CrossWarning
+}
+
+// CrossWarning is one thing that a server will show differently.
+type CrossWarning struct {
+	// Sign says it in two or three words, where there is no room for Text.
+	Sign string
+	Text string // a sentence
 }
 
 func (r *CrossResult) fails(err error) { r.Outcome, r.Err = CrossRefused, err }

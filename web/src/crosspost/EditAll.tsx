@@ -11,6 +11,7 @@ import type {
   ScheduledTogether,
 } from "../pagedata.gen";
 import "./crosspost.css";
+import { Named } from "./Named";
 import { commonOf } from "./state";
 import { states, stillWaits } from "./Together";
 
@@ -96,10 +97,11 @@ export function EditAll({
           const text = texts[one.id] ?? null;
           return (
             <li key={one.id} className={account && hueOf(account, all)}>
-              <span className="crosspost-name">
-                <span className="crosspost-dot" />
+              {account ? (
+                <Named account={account} />
+              ) : (
                 <Address address={one.account} />
-              </span>
+              )}
               {!stillWaits(one) ? (
                 <small>It {states[one.state]}, and stays as it is.</small>
               ) : text === null ? (
