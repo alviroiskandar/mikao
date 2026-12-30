@@ -394,6 +394,11 @@
   font-size: inherit;
 }
 
+/* The note whose page it is has the same ground. */
+.thread-note .reactions li > button {
+  background: var(--surface);
+}
+
 .reactions li > button:hover:enabled {
   background: var(--tint-strong);
 }
