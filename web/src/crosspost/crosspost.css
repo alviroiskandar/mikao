@@ -10,22 +10,201 @@
   list-style: none;
 }
 
+/* What there is to know, in a few words. */
+.sign {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.12rem 0.55rem;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.sign > .lucide {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.sign.bad {
+  background: var(--problem-ground);
+  color: var(--problem);
+}
+
+.sign.warning {
+  background: var(--warning-ground);
+  color: var(--warning);
+}
+
+.sign.good {
+  color: var(--good);
+}
+
+.sign.waiting {
+  color: var(--muted);
+}
+
 .crosspost-choice > summary {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   min-height: 44px;
   font-weight: 600;
+  list-style: none;
   cursor: pointer;
 }
 
-.crosspost-choice > summary > .lucide {
+.crosspost-choice > summary::-webkit-details-marker {
+  display: none;
+}
+
+.crosspost-choice > summary > .lucide:first-child {
   color: var(--accent);
 }
 
-.crosspost-choice > ul > li > small {
-  display: block;
-  margin-left: 2rem;
+.crosspost .chevron {
+  flex: none;
+  color: var(--muted);
+  transition: rotate 0.15s;
+}
+
+.crosspost-choice > summary > .chevron {
+  margin-left: auto;
+}
+
+.crosspost-choice > summary > .crosspost-faces ~ .chevron {
+  margin-left: 0;
+}
+
+:is(.crosspost-choice[open] > summary, [aria-expanded="true"]) > .chevron {
+  rotate: 180deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crosspost .chevron {
+    transition: none;
+  }
+}
+
+/* The photos of those who are chosen, while the list is closed. */
+.crosspost-faces {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-left: auto;
+  padding-left: 7px;
+}
+
+.crosspost-faces > .account-avatar {
+  width: 26px;
+  height: 26px;
+  margin-left: -7px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.crosspost-faces > small {
+  margin-left: 0.2rem;
+}
+
+.crosspost .crosspost-accounts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.45rem;
+  /* By its own width: the list can be in a narrow column. */
+  container-type: inline-size;
+}
+
+.crosspost-accounts > li {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+/* Each has the color of its account, not that of the page. */
+.crosspost-accounts > .chosen {
+  border-left: 5px solid var(--solid);
+  background: var(--tint);
+}
+
+.crosspost-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.2rem;
+  padding: 0 0.35rem 0 0.7rem;
+}
+
+.crosspost-pick {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  min-height: 58px;
+}
+
+label.crosspost-pick {
+  cursor: pointer;
+}
+
+.crosspost-pick > input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--solid);
+}
+
+.crosspost-signs > small {
+  color: var(--muted);
+}
+
+.crosspost-expand {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+
+@container (max-width: 480px) {
+  .crosspost-row > .crosspost-signs {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .crosspost-row > .crosspost-signs:not(:empty) {
+    margin: 0 0 0.6rem 2rem;
+  }
+}
+
+.crosspost-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+  padding: 0.1rem 0.9rem 0.85rem;
+}
+
+.crosspost-choice > .muted {
+  margin-top: 0.5rem;
+}
+
+.crosspost-problem:empty {
+  display: none;
+}
+
+.composer .text-button {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .crosspost-sets {
@@ -40,7 +219,7 @@
   gap: 0.6rem;
 }
 
-/* Each has the colour of its account, not that of the page. */
+/* The same for what is only shown. */
 .crosspost-targets > li {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -58,16 +237,27 @@
   min-width: 0;
 }
 
-.crosspost-name > .address {
-  min-width: 0;
+.crosspost-name > .account-avatar {
+  width: 38px;
+  height: 38px;
 }
 
-.crosspost-dot {
-  flex: none;
-  width: 0.9rem;
-  height: 0.9rem;
-  border-radius: 50%;
-  background: var(--solid);
+.crosspost-name > span:last-child {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.crosspost-name :is(strong, .address) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crosspost-name .address {
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 400;
 }
 
 .crosspost-targets .notice {

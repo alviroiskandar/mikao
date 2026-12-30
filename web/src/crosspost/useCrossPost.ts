@@ -42,6 +42,8 @@ const looks = 30;
 export interface Opinion {
   problem: string;
   hints: string[];
+  /** The hints in two or three words each. */
+  signs: string[];
 }
 
 /** When a draft is to be posted, or null for now or if that is not clear yet. */
@@ -161,9 +163,9 @@ export function useCrossPost(
         setObjection("");
         setOpinions(
           Object.fromEntries(
-            results.map(({ connection, problem, hints }) => [
+            results.map(({ connection, problem, hints, signs }) => [
               connection,
-              { problem: problem?.message ?? "", hints },
+              { problem: problem?.message ?? "", hints, signs },
             ]),
           ),
         );

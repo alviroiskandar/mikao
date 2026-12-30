@@ -112,9 +112,20 @@ async function write(words: string) {
   await act(async () => field(bob.address).click());
 }
 
+const rows = () => [
+  ...document.querySelectorAll<HTMLElement>(".crosspost-accounts > li"),
+];
+function row(address: string) {
+  const found = rows().find((one) => one.ariaLabel === address);
+  if (!found) throw new Error(`no row of ${address}`);
+  return found.querySelector(".crosspost-row") as HTMLElement;
+}
+
 test("the composer names all accounts before it sends", async () => {
   await write("hello");
-  expect(text()).toContain("These 2 accounts post it");
+  // One line for each account that can be chosen, and no details.
+  expect(rows()).toHaveLength(accounts.length - 1);
+  expect(row(bob.address).textContent).toBe(bob.displayName + bob.address);
   expect(text()).toContain("everybody can tell that they belong together");
   answers.set(send, results(result(alice, "posted"), result(bob, "posted")));
   await click(both);
@@ -146,17 +157,23 @@ test("only those that surely did not post are sent again", async () => {
     ),
   );
   await click(both);
-  expect(text()).toContain("Not posted. Because of rate_limited.");
-  // Also after a reload.
+  const said = async () => {
+    expect(row(alice.address).textContent).toContain("Posted");
+    expect(row(bob.address).textContent).toContain("Not posted");
+    await click(`Details of ${bob.address}`);
+    expect(text()).toContain("Not posted. Because of rate_limited.");
+  };
+  await said();
+  // Also after a reload, and without looking for it.
   await open(page);
-  expect(text()).toContain("Not posted. Because of rate_limited.");
+  await said();
   expect(field("Text").value).toBe("hello");
-  await type("Text", "hello again");
+  await type("Text", "again");
   answers.set(send, results(result(bob, "posted")));
   await click("Post as the account left");
   const [first, second] = bodies(send) as [Sent, Sent];
   expect(second.targets).toEqual([first.targets[1]]);
-  expect(second.post.text).toBe("hello again");
+  expect(second.post.text).toBe("again");
   expect(field("Text").value).toBe("");
 });
 
@@ -209,6 +226,9 @@ test("a slow server is looked at again until it has answered", async () => {
   await click(both);
   answers.set(outcomes, results(result(bob, "sending")));
   await wait(5_000);
+  expect(row(bob.address).textContent).toContain("On its way");
+  expect(field(bob.address)).toHaveProperty("disabled", true);
+  await click(`Details of ${bob.address}`);
   expect(text()).toContain("has not answered yet");
   answers.set(outcomes, results(result(bob, "posted")));
   await wait(5_000);
@@ -230,16 +250,32 @@ test("what does not fit shows before it is sent, and a text of its own", async (
     check,
     results(
       result(alice, "not_sent"),
-      result(bob, "refused", { ...because("invalid"), hints: ["No :cat:."] }),
+      result(bob, "refused", {
+        ...because("invalid"),
+        hints: ["No :cat:."],
+        signs: ["1 emoji missing"],
+      }),
     ),
   );
   await write("much too long");
+  // This needs no answer, and nothing can be sent like this.
+  expect(row(bob.address).textContent).toContain("3 too long");
+  expect(find(both)).toHaveProperty("disabled", true);
+  expect(text()).toContain("One account has a problem.");
   await wait(1_000);
-  expect(text()).toContain("Because of invalid.");
+  expect(row(bob.address).textContent).toContain(
+    "3 too long +1, 1 emoji missing",
+  );
+  expect(text()).not.toContain("No :cat:.");
+  await click(`Details of ${bob.address}`);
+  expect(text()).toContain("has 13 characters, and this server takes 10.");
   expect(text()).toContain("No :cat:.");
   await click(`Another text for ${bob.address}`);
   expect(text()).toContain("13 of 10 characters, the same as above");
   await type("Text for this account", "short");
+  // The answer is about the text before this, so one can try.
+  expect(row(bob.address).textContent).toContain("Cannot post");
+  expect(find(both)).toHaveProperty("disabled", false);
   answers.set(send, results(result(alice, "posted"), result(bob, "posted")));
   await click(both);
   expect(bodies(send)[0]?.targets.map((target) => target.text)).toEqual([
@@ -425,9 +461,21 @@ test("a saved choice says what has changed, and can be replaced", async () => {
   expect(text()).toContain("2 accounts were removed since you saved");
   expect(text()).toContain(`does not have ${alice.address}`);
   expect(has(both)).toBe(true);
+  // The field comes when somebody wants it, and the enter key posts nothing.
+  expect(text()).not.toContain("Save this choice as");
+  await click("Save this choice");
   await type("Save this choice as", "news");
+  expect(has("Replace")).toBe(true);
   answers.set("PUT /api/v1/me/account-sets/s1", json(saved({})));
-  await click("Replace");
+  await act(async () =>
+    field("Save this choice as").dispatchEvent(
+      new KeyboardEvent("keydown", {
+        ...{ key: "Enter", bubbles: true, cancelable: true },
+      }),
+    ),
+  );
+  expect(bodies(send)).toEqual([]);
+  expect(has("Save this choice")).toBe(true);
   expect(asked.find(({ what }) => what.startsWith("PUT"))?.body).toEqual({
     name: "news",
     connections: [alice.id, bob.id],
@@ -443,9 +491,52 @@ test("an account that cannot post keeps the others from posting", async () => {
   await type("Text", "x");
   expect(field(bob.address)).toHaveProperty("disabled", true);
   await click("News (2)");
+  expect(row(bob.address).textContent).toContain("Cannot post");
+  await click(`Details of ${bob.address}`);
   expect(text()).toContain("It cannot post: It needs a new access token.");
   expect(find(both)).toHaveProperty("disabled", true);
-  await click(`Leave out ${bob.address}`);
+  await act(async () => field(bob.address).click());
+  expect(has("Post as alice@misskey.example")).toBe(true);
+});
+
+test("a closed list still says who posts, and that something is wrong", async () => {
+  answers.set(
+    check,
+    results(
+      result(alice, "not_sent", { hints: ["Look."], signs: ["markup shows"] }),
+      result(bob, "not_sent"),
+    ),
+  );
+  await write("hello");
+  await wait(1_000);
+  // The account of the page has no box to uncheck.
+  expect(row(alice.address).textContent).toContain("markup shows");
+  expect(row(alice.address).querySelector("input")).toBeNull();
+  const details = document.querySelector<HTMLDetailsElement>(
+    ".crosspost-choice",
+  ) as HTMLDetailsElement;
+  await act(async () => {
+    details.open = false;
+    details.dispatchEvent(new Event("toggle"));
+  });
+  expect(details.textContent).toContain(
+    "1 chosen, 1 with something to look at",
+  );
+  expect(details.querySelector(".sign.warning")?.textContent).toBe("1");
+  expect(rows()).toEqual([]);
+  expect(find(both)).toHaveProperty("disabled", false);
+});
+
+test("an account that was removed since can only be left out", async () => {
+  await write("hello");
+  const stored = JSON.parse(accountStorage(alice).get("crosspost") ?? "");
+  stored.targets[1].id = "gone";
+  accountStorage(alice).set("crosspost", JSON.stringify(stored));
+  await open(page);
+  await openChoice();
+  expect(row("An account that was removed").textContent).toContain("Removed");
+  expect(find(both)).toHaveProperty("disabled", true);
+  await act(async () => field("An account that was removed").click());
   expect(has("Post as alice@misskey.example")).toBe(true);
 });
 

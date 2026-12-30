@@ -16,8 +16,14 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Acting } from "../Acting";
 import { useAccounts } from "../accounts";
 import { ApiError, sendAs } from "../api";
-import { CrossPost, CrossPosted, crossLabel } from "../crosspost/CrossPost";
+import {
+  CrossPost,
+  CrossPosted,
+  CrossProblem,
+  crossLabel,
+} from "../crosspost/CrossPost";
 import { EditAll, useEditAll } from "../crosspost/EditAll";
+import { isStopped } from "../crosspost/signs";
 import { useCrossPost } from "../crosspost/useCrossPost";
 import { ActionButton, Problem, useReady } from "../Form";
 import { Address } from "../frame/AccountSwitcher";
@@ -652,7 +658,7 @@ function Fields({
                   attachments.unfinished ||
                   tooLong ||
                   isEmpty(draft) ||
-                  (cross.active && cross.blocked)
+                  (cross.active && (cross.blocked || isStopped(cross, draft)))
                 }
               >
                 {edited ? <Save /> : schedule ? <CalendarClock /> : <Send />}
@@ -673,6 +679,7 @@ function Fields({
                 </button>
               )}
             </div>
+            <CrossProblem cross={cross} draft={draft} />
           </>
         )}
       </fieldset>

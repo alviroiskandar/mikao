@@ -561,10 +561,13 @@ else can be repeated without harm.
 The composer is still that of the account of its page, which always posts, and
 has a slot for each part. `useCrossPost` has the state:
 
-- The accounts that will post stand above the button, each with its color and
-  address, and nobody has to open anything to see them. The button says how many
-  they are. The accounts come from `useAccounts`, so it works wherever a composer
-  does.
+- All other accounts are in one list to choose from, each with its photo and
+  color. Those that will post have details, closed at first. `signsOf` says what
+  there is to know of each: a closed row shows the most serious sign, and the
+  closed list how many accounts have one
+  ([decision](decisions/2026-12-30-signs-of-accounts.md)). The button says how
+  many post. The accounts come from `useAccounts`, so it works wherever a
+  composer does.
 - An account that cannot post, because it is disabled or needs another key or
   approval, keeps all from posting until the reader leaves it out.
 - A moment after the last change, the service is asked what does not fit which

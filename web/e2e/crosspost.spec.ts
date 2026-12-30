@@ -14,7 +14,9 @@ const both = (page: Page) =>
   page.getByRole("button", { name: "Post as 2 accounts" });
 /** What the composer says about one of the accounts. */
 const about = (page: Page, { address }: Account) =>
-  page.locator(`.crosspost-targets > li[aria-label="${address}"]`);
+  page.locator(`.crosspost-accounts > li[aria-label="${address}"]`);
+const details = (page: Page, { address }: Account) =>
+  page.getByRole("button", { name: `Details of ${address}` });
 const done = (page: Page) => page.locator(".composer > .notice[role=status]");
 
 async function write(
@@ -27,8 +29,9 @@ async function write(
   await text(page).fill(what);
   await page.getByText("Post from other accounts too").click();
   await page.getByRole("checkbox", { name: other.address }).check();
-  await expect(about(page, account)).toBeVisible();
-  await expect(about(page, other)).toBeVisible();
+  await expect(about(page, other)).toContainText(other.address);
+  // That of the page has nothing to say, and always posts.
+  await expect(about(page, account)).toHaveCount(0);
 }
 
 test("two accounts post a note with a file, one in other words", async ({
@@ -39,6 +42,9 @@ test("two accounts post a note with a file, one in other words", async ({
   const [ali, bo] = (await start(page, ...misskeys)) as [Account, Account];
   await write(page, ali, bo, "ask @uma");
   // Somebody else on the other server, which shows before anything is sent.
+  await expect(about(page, bo)).toContainText("Cannot post");
+  await expect(about(page, bo)).not.toContainText("names @uma");
+  await details(page, bo).click();
   await expect(about(page, bo)).toContainText("names @uma");
   await page
     .getByRole("button", { name: `Another text for ${bo.address}` })
@@ -72,6 +78,49 @@ test("two accounts post a note with a file, one in other words", async ({
   expect(serious(problems)).toEqual([]);
 });
 
+test("the list of accounts fits on a phone, open and closed", async ({
+  page,
+  misskeys,
+  problems,
+}) => {
+  const [ali, bo] = (await start(page, ...misskeys)) as [Account, Account];
+  // mikao remembers the limits of a server, and other tests have asked before.
+  await page.route(
+    (url) => url.pathname.endsWith(`${bo.address}/composer`),
+    async (route) => {
+      const response = await route.fetch();
+      const json = { ...(await response.json()), textLimit: 3000 };
+      await route.fulfill({ response, json });
+    },
+  );
+  await page.setViewportSize({ width: 360, height: 740 });
+  await write(page, ali, bo, `:nope: ${"x".repeat(3100)}`);
+  const sign = about(page, bo).locator(".sign");
+  await expect(sign).toContainText("107 too long");
+  const row = await about(page, bo).boundingBox();
+  const name = await about(page, bo).getByText(bo.address).boundingBox();
+  const at = await sign.boundingBox();
+  // It stands below the name, and nothing sticks out.
+  expect(at?.y).toBeGreaterThan(name?.y ?? 0);
+  expect((at?.x ?? 0) + (at?.width ?? 0)).toBeLessThan(
+    (row?.x ?? 0) + (row?.width ?? 0),
+  );
+  await details(page, bo).click();
+  await expect(about(page, bo)).toContainText("this server takes 3000");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    360,
+  );
+  const button = page.getByRole("button", { name: "Post as 2 accounts" });
+  await expect(button).toBeDisabled();
+  await page.getByText("Post from other accounts too").click();
+  await expect(about(page, bo)).toHaveCount(0);
+  await expect(page.locator(".crosspost-faces")).toBeVisible();
+  await expect(page.getByRole("main")).toContainText("has a problem");
+  await text(page).fill("short");
+  await expect(button).toBeEnabled();
+  expect(serious(problems)).toEqual([]);
+});
+
 test("one server refuses, and is tried again after a reload", async ({
   page,
   misskeys,
@@ -81,14 +130,14 @@ test("one server refuses, and is tried again after a reload", async ({
   await bo.server.fail("notes/create", { status: 400, code: "NO_SUCH_THING" });
   try {
     await both(page).click();
-    await expect(about(page, bo)).toContainText("Not posted.");
+    await expect(about(page, bo)).toContainText("Not posted");
   } finally {
     await bo.server.fail("notes/create");
   }
-  await expect(about(page, ali)).toContainText("Posted.");
+  await expect(about(page, ali)).toContainText("Posted");
   page.on("dialog", (dialog) => dialog.accept());
   await page.reload();
-  await expect(about(page, ali)).toContainText("Posted.");
+  await expect(about(page, ali)).toContainText("Posted");
   await page.getByRole("button", { name: "Post as the account left" }).click();
   await expect(done(page)).toContainText(bo.address);
   expect(await postsBy(ali)).toHaveLength(1);
@@ -105,7 +154,7 @@ test("what two accounts posted is deleted together", async ({
   await bo.server.fail("notes/create", { status: 400, code: "NO_SUCH_THING" });
   try {
     await both(page).click();
-    await expect(about(page, bo)).toContainText("Not posted.");
+    await expect(about(page, bo)).toContainText("Not posted");
   } finally {
     await bo.server.fail("notes/create");
   }
@@ -169,6 +218,8 @@ test("a saved choice is there for every account in it", async ({
 }) => {
   const [ali, bo] = (await start(page, ...misskeys)) as [Account, Account];
   await write(page, ali, bo, "x");
+  await page.getByRole("button", { name: "Save this choice" }).click();
+  await expect(page.getByLabel("Save this choice as")).toBeFocused();
   await page.getByLabel("Save this choice as").fill("News");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: "News (2)" })).toBeVisible();

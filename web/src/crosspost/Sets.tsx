@@ -1,15 +1,14 @@
 import { Bookmark, Save, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ApiError, send } from "../api";
-import { ActionButton, ConfirmButton, Problem } from "../Form";
+import { ConfirmButton, Problem, useAction } from "../Form";
 import type { AccountSet, AccountSets } from "../pagedata.gen";
 import { type CrossPosting, mostTargets } from "./useCrossPost";
 
-/** The choices that the reader has saved. They are loaded when it shows. */
-export function Sets({ cross }: { cross: CrossPosting }) {
+/** The choices that the reader has saved, which are loaded once. */
+export function useSets() {
   const [sets, setSets] = useState<AccountSet[] | null>(null);
-  const [name, setName] = useState("");
   const [error, setError] = useState("");
   /** The set that was applied last, as long as something is to be said of it. */
   const [applied, setApplied] = useState<AccountSet | null>(null);
@@ -28,10 +27,17 @@ export function Sets({ cross }: { cross: CrossPosting }) {
     void load();
   }, []);
 
-  const targets = cross.cross.targets.map(({ id }) => id);
-  const same = sets?.find(
-    (set) => set.name.toLowerCase() === name.trim().toLowerCase(),
-  );
+  return { sets, error, load, applied, setApplied };
+}
+
+interface Props {
+  cross: CrossPosting;
+  saved: ReturnType<typeof useSets>;
+}
+
+/** Offers the choices that the reader has saved. */
+export function Sets({ cross, saved }: Props) {
+  const { sets, error, load, applied, setApplied } = saved;
 
   function apply(set: AccountSet) {
     cross.choose(
@@ -42,15 +48,6 @@ export function Sets({ cross }: { cross: CrossPosting }) {
         .slice(0, mostTargets - 1),
     );
     setApplied(set);
-  }
-  async function save() {
-    if (name.trim() === "") return;
-    const body = { name: name.trim(), connections: targets };
-    if (same) await send("PUT", `/me/account-sets/${same.id}`, body);
-    else await send("POST", "/me/account-sets", body);
-    setName("");
-    setApplied(null);
-    await load();
   }
   const includesPage = applied?.accounts.some(
     ({ connection }) => connection === cross.account.id,
@@ -101,28 +98,82 @@ export function Sets({ cross }: { cross: CrossPosting }) {
           </p>
         )}
       </div>
-      {targets.length > 1 && (
-        <div className="actions">
-          <label className="field">
-            <span>Save this choice as</span>
-            <input
-              type="text"
-              value={name}
-              maxLength={50}
-              autoComplete="off"
-              onChange={(event) => setName(event.target.value)}
-              onKeyDown={(event) => {
-                // It would send the draft.
-                if (event.key === "Enter") event.preventDefault();
-              }}
-            />
-          </label>
-          <ActionButton action={save}>
-            <Save />
-            {same ? "Replace" : "Save"}
-          </ActionButton>
-        </div>
-      )}
+    </div>
+  );
+}
+
+/** Saves the accounts that are chosen, once somebody wants that. */
+export function SaveChoice({ cross, saved }: Props) {
+  const { sets, load, setApplied } = saved;
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const button = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open) button.current?.focus();
+    wasOpen.current = open;
+  }, [open]);
+  const same = sets?.find(
+    (set) => set.name.toLowerCase() === name.trim().toLowerCase(),
+  );
+
+  const { run, busy, error } = useAction(async () => {
+    if (name.trim() === "") return;
+    const connections = cross.cross.targets.map(({ id }) => id);
+    const body = { name: name.trim(), connections };
+    if (same) await send("PUT", `/me/account-sets/${same.id}`, body);
+    else await send("POST", "/me/account-sets", body);
+    setName("");
+    setApplied(null);
+    setOpen(false);
+    await load();
+  });
+
+  if (!open) {
+    return (
+      <button
+        ref={button}
+        type="button"
+        className="text-button"
+        onClick={() => setOpen(true)}
+      >
+        <Bookmark />
+        Save this choice
+      </button>
+    );
+  }
+  return (
+    <div>
+      <div className="actions">
+        <label className="field">
+          <span>Save this choice as</span>
+          <input
+            type="text"
+            // biome-ignore lint/a11y/noAutofocus: the reader has just asked for it
+            autoFocus
+            value={name}
+            maxLength={50}
+            autoComplete="off"
+            onChange={(event) => setName(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.nativeEvent.isComposing) {
+                return;
+              }
+              // It would send the draft.
+              event.preventDefault();
+              void run();
+            }}
+          />
+        </label>
+        <button type="button" disabled={busy} onClick={() => void run()}>
+          <Save />
+          {same ? "Replace" : "Save"}
+        </button>
+        <button type="button" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
+      {error && <Problem text={error} />}
     </div>
   );
 }

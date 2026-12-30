@@ -242,10 +242,9 @@ test("a column posts with its own account first, and with others", async ({
     0,
   );
   await own.getByRole("checkbox", { name: far.address }).check();
-  const targets = own.locator(".crosspost-targets > li");
-  await expect(targets).toHaveCount(2);
-  await expect(targets.first()).toContainText(right.address);
-  await expect(targets.last()).toContainText(far.address);
+  const chosen = own.locator(".crosspost-accounts > .chosen");
+  await expect(chosen).toHaveCount(1);
+  await expect(chosen).toContainText(far.address);
   expect(await overflowing(page)).toBe(0);
   await own.getByRole("button", { name: "Post as 2 accounts" }).click();
   await expect(own.locator(".composer > .notice[role=status]")).toContainText(

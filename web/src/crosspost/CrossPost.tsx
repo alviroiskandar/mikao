@@ -1,34 +1,30 @@
 import {
+  ChevronDown,
   CircleAlert,
   CircleCheck,
   CircleHelp,
   Clock,
   Paperclip,
+  Pencil,
   RotateCcw,
   Trash2,
   TriangleAlert,
-  UserMinus,
   Users,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 
+import { Avatar } from "../Avatar";
 import { accountPath, hueOf } from "../accounts";
 import { ActionButton } from "../Form";
-import { Address } from "../frame/AccountSwitcher";
 import { Link } from "../Link";
 import { type Draft, keyOfFile } from "../notes/draft";
 import { lengthOf } from "../notes/length";
 import type { Account } from "../pagedata.gen";
-import { Sets } from "./Sets";
+import { Named } from "./Named";
+import { SaveChoice, Sets, useSets } from "./Sets";
 import "./crosspost.css";
-import {
-  canBeSent,
-  isDone,
-  isOnItsWay,
-  isUnknown,
-  type Target,
-  whyNot,
-} from "./state";
+import { type Sign, signsOf, standsInTheWay } from "./signs";
+import { canBeSent, isDone, isUnknown, type Target, whyNot } from "./state";
 import { type CrossPosting, mostTargets } from "./useCrossPost";
 
 interface Props {
@@ -42,35 +38,18 @@ interface SlotProps extends Props {
 }
 
 /**
- * Chooses which other accounts post the draft too, and shows all that will,
- * with what became of each. Everything is in the flow of the page, so that it
- * also fits into a narrow column.
+ * Chooses which other accounts post the draft too, and shows what there is to
+ * know of each. Everything is in the flow of the page, so that it also fits into
+ * a narrow column.
  */
 export function CrossPost({ cross, draft, discard }: SlotProps) {
   if (!cross.possible) return null;
   const { targets } = cross.cross;
   return (
     <section className="crosspost" aria-label="Other accounts">
-      <Choice cross={cross} />
+      <Choice cross={cross} draft={draft} />
       {cross.active && (
         <>
-          <p className="crosspost-title">
-            <strong>
-              {targets.every(isDone) || targets.some(({ outcome }) => outcome)
-                ? "What became of it"
-                : `These ${targets.length} accounts post it`}
-            </strong>
-          </p>
-          <ul className="crosspost-targets">
-            {targets.map((target) => (
-              <Row
-                key={target.id}
-                target={target}
-                cross={cross}
-                draft={draft}
-              />
-            ))}
-          </ul>
           {cross.objection && (
             <Says sign={<CircleAlert />} problem>
               {cross.objection}
@@ -89,12 +68,6 @@ export function CrossPost({ cross, draft, discard }: SlotProps) {
               </ActionButton>
             </div>
           )}
-          <p>
-            <small>
-              Who follows several of these accounts sees it several times, and
-              everybody can tell that they belong together.
-            </small>
-          </p>
           {targets.some(isDone) && !targets.every(isDone) && (
             <button type="button" onClick={discard}>
               <Trash2 />
@@ -109,129 +82,278 @@ export function CrossPost({ cross, draft, discard }: SlotProps) {
 }
 
 /** What is inside comes with the first look, as somebody can have many accounts. */
-function Choice({ cross }: Pick<Props, "cross">) {
+function Choice({ cross, draft }: Props) {
+  const { targets } = cross.cross;
+  const begun = targets.some(({ outcome }) => outcome !== null);
   const [open, setOpen] = useState(false);
+  // What became of it must not be out of sight, but its author can close it.
+  useEffect(() => {
+    if (begun) setOpen(true);
+  }, [begun]);
   return (
     <details
       className="crosspost-choice"
-      onToggle={(event) => setOpen(event.currentTarget.open)}
+      open={open}
+      onToggle={(event) => {
+        // Those of the dialogs inside come here, too.
+        if (event.target === event.currentTarget) {
+          setOpen(event.currentTarget.open);
+        }
+      }}
     >
       <summary>
         <Users />
-        Post from other accounts too
+        <span>Post from other accounts too</span>
+        {!open && cross.active && <Summary cross={cross} draft={draft} />}
+        <ChevronDown className="chevron" />
       </summary>
-      {open && <Accounts cross={cross} />}
+      {open && <Accounts cross={cross} draft={draft} />}
     </details>
   );
 }
 
-function Accounts({ cross }: Pick<Props, "cross">) {
-  const { account, all } = cross;
+/** Who posts it, and how many of them have something to say. */
+function Summary({ cross, draft }: Props) {
+  const { all } = cross;
   const { targets } = cross.cross;
-  const chosen = targets.slice(1).map(({ id }) => id);
-  const full = targets.length >= mostTargets;
+  const accountOf = ({ id }: Target) => all.find((one) => one.id === id);
+  const signs = targets
+    .map((target) => signsOf(target, accountOf(target), cross, draft)[0])
+    .filter((sign) => sign?.level === "bad" || sign?.level === "warning");
+  const most = signs.find((sign) => sign?.level === "bad") ?? signs[0];
   return (
     <>
-      <Sets cross={cross} />
-      <ul>
-        {all
-          .filter(({ id }) => id !== account.id)
-          .map((other) => {
-            const on = chosen.includes(other.id);
-            const target = targets.find(({ id }) => id === other.id);
-            const reason = whyNot(other);
-            return (
-              <li key={other.id} className={hueOf(other, all)}>
-                <label className="switch">
-                  <input
-                    type="checkbox"
-                    checked={on}
-                    disabled={
-                      on
-                        ? target !== undefined && !canBeSent(target)
-                        : reason !== "" || full
-                    }
-                    onChange={() =>
-                      cross.choose(
-                        on
-                          ? chosen.filter((id) => id !== other.id)
-                          : [...chosen, other.id],
-                      )
-                    }
-                  />
-                  <Named account={other} />
-                </label>
-                {reason && <small>{reason}</small>}
-              </li>
-            );
-          })}
-      </ul>
-      {full && <p>That is as many as can post together.</p>}
+      <span className="crosspost-faces">
+        {targets.slice(1, 1 + maxFaces).map((target) => (
+          <Avatar key={target.id} url={accountOf(target)?.avatarUrl ?? ""} />
+        ))}
+        {targets.length - 1 > maxFaces && (
+          <small>+{targets.length - 1 - maxFaces}</small>
+        )}
+        <span className="visually-hidden">
+          {targets.length - 1} chosen
+          {signs.length > 0 && `, ${signs.length} with something to look at`}
+        </span>
+      </span>
+      {most && (
+        <span className={`sign ${most.level}`} aria-hidden="true">
+          <SignIcon level={most.level} />
+          {signs.length}
+        </span>
+      )}
     </>
   );
 }
 
-/** An account by colour and address. The colour alone never says it. */
-function Named({ account }: { account: Account }) {
+/** How many photos fit beside the title on a phone. */
+const maxFaces = 3;
+
+function Accounts({ cross, draft }: Props) {
+  const { account, all } = cross;
+  const { targets } = cross.cross;
+  const saved = useSets();
+  const full = targets.length >= mostTargets;
+  const [first] = targets;
+  const others = all.filter(({ id }) => id !== account.id);
+  const targetOf = (id: string) => targets.find((target) => target.id === id);
   return (
-    <span className="crosspost-name">
-      <span className="crosspost-dot" />
-      <Address address={account.address} />
-    </span>
+    <>
+      <Sets cross={cross} saved={saved} />
+      <ul className="crosspost-accounts">
+        {/* It always posts, so it is here only if there is something to say. */}
+        {first &&
+          cross.active &&
+          signsOf(first, account, cross, draft).length > 0 && (
+            <Row account={account} target={first} cross={cross} draft={draft} />
+          )}
+        {others.map((other) => (
+          <Row
+            key={other.id}
+            account={other}
+            target={targetOf(other.id)}
+            full={full}
+            cross={cross}
+            draft={draft}
+          />
+        ))}
+        {targets
+          .filter(({ id }) => !all.some((one) => one.id === id))
+          .map((target) => (
+            <Row key={target.id} target={target} cross={cross} draft={draft} />
+          ))}
+      </ul>
+      {full && <p>That is as many as can post together.</p>}
+      {targets.length > 1 && (
+        <>
+          <SaveChoice cross={cross} saved={saved} />
+          <p className="muted">
+            <small>
+              Who follows several of these accounts sees it several times, and
+              everybody can tell that they belong together.
+            </small>
+          </p>
+        </>
+      )}
+    </>
   );
 }
 
 interface RowProps extends Props {
-  target: Target;
+  /** Undefined if it is not connected any more. */
+  account?: Account;
+  /** Undefined if it does not post the draft. */
+  target?: Target | undefined;
+  /** Whether no more accounts can be chosen. */
+  full?: boolean;
 }
 
-function Row({ target, cross, draft }: RowProps) {
-  const { all } = cross;
-  const account = all.find(({ id }) => id === target.id);
-  const leaveOut = () =>
+/** One account: chosen or not, what there is to know, and its details. */
+function Row({ account, target, full = false, cross, draft }: RowProps) {
+  const id = useId();
+  /** What the reader wants, as long as the outcome stays the same. */
+  const [wanted, setWanted] = useState<{
+    open: boolean;
+    outcome: Target["outcome"];
+  } | null>(null);
+  const isPage = account?.id === cross.account.id;
+  const name = account?.address ?? "An account that was removed";
+  const signs = target ? signsOf(target, account, cross, draft) : [];
+  const outcome = target?.outcome ?? null;
+  // It waits for a decision, which nobody should have to look for.
+  const open =
+    target !== undefined &&
+    (wanted?.outcome === outcome ? wanted.open : isUnknown(target));
+  const reason = target || !account ? "" : whyNot(account);
+  const chosen = cross.cross.targets.slice(1).map(({ id }) => id);
+  const choose = () => {
+    const mine = target?.id ?? account?.id ?? "";
     cross.choose(
-      cross.cross.targets
-        .slice(1)
-        .map(({ id }) => id)
-        .filter((id) => id !== target.id),
+      target ? chosen.filter((one) => one !== mine) : [...chosen, mine],
     );
-  const isFirst = target.id === cross.account.id;
-  if (!account) {
-    return (
-      <li>
-        <Says sign={<CircleAlert />} problem>
-          An account that is not connected any more.
-        </Says>
-        <button type="button" onClick={leaveOut}>
-          <UserMinus />
-          Leave it out
-        </button>
-      </li>
-    );
-  }
-  const reason = whyNot(account);
-  const opinion = cross.opinions[target.id];
+    setWanted(null);
+  };
+  const shown = account ? <Named account={account} /> : <span>{name}</span>;
   return (
-    <li className={hueOf(account, all)} aria-label={account.address}>
-      <Named account={account} />
-      <Outcome target={target} account={account} cross={cross} />
-      {canBeSent(target) && (
+    <li
+      className={`${account ? hueOf(account, cross.all) : ""} ${target ? "chosen" : ""}`}
+      aria-label={name}
+    >
+      <div className="crosspost-row">
+        {isPage ? (
+          <span className="crosspost-pick">{shown}</span>
+        ) : (
+          <label className="crosspost-pick">
+            <input
+              type="checkbox"
+              checked={target !== undefined}
+              disabled={target ? !canBeSent(target) : reason !== "" || full}
+              aria-label={name}
+              aria-describedby={id}
+              onChange={choose}
+            />
+            {shown}
+          </label>
+        )}
+        <span id={id} className="crosspost-signs">
+          {signs[0] && (
+            <span className={`sign ${signs[0].level}`}>
+              <SignIcon level={signs[0].level} />
+              {signs[0].short}
+              {signs.length > 1 && (
+                <>
+                  {" "}
+                  <span aria-hidden="true">+{signs.length - 1}</span>
+                  <span className="visually-hidden">
+                    ,{" "}
+                    {signs
+                      .slice(1)
+                      .map(({ short }) => short)
+                      .join(", ")}
+                  </span>
+                </>
+              )}
+            </span>
+          )}
+          {reason && <small>{reason}</small>}
+        </span>
+        {target && (
+          <button
+            type="button"
+            className="plain crosspost-expand"
+            aria-expanded={open}
+            aria-label={`Details of ${name}`}
+            onClick={() => setWanted({ open: !open, outcome })}
+          >
+            <ChevronDown className="chevron" />
+          </button>
+        )}
+      </div>
+      {target && open && (
+        <Details
+          target={target}
+          account={account}
+          signs={signs}
+          cross={cross}
+          draft={draft}
+        />
+      )}
+    </li>
+  );
+}
+
+function SignIcon({ level }: { level: Sign["level"] }) {
+  const icons = {
+    bad: CircleAlert,
+    warning: TriangleAlert,
+    waiting: Clock,
+    good: CircleCheck,
+  };
+  const Icon = icons[level];
+  return <Icon />;
+}
+
+interface DetailsProps extends Props {
+  target: Target;
+  account: Account | undefined;
+  signs: Sign[];
+}
+
+function Details({ target, account, signs, cross, draft }: DetailsProps) {
+  const isPage = target.id === cross.account.id;
+  return (
+    <div className="crosspost-details">
+      {signs
+        .filter(({ text }) => text !== "")
+        .map(({ level, text }) => (
+          <Says
+            key={text}
+            sign={<SignIcon level={level} />}
+            problem={level === "bad"}
+          >
+            {text}
+          </Says>
+        ))}
+      {account && isDone(target) && (
+        <p>
+          {target.outcome === "scheduled"
+            ? "It is scheduled."
+            : "It is posted."}{" "}
+          <Shown target={target} base={accountPath(account)} />
+        </p>
+      )}
+      {account && isUnknown(target) && (
+        <Unknown target={target} account={account} cross={cross} />
+      )}
+      {account && canBeSent(target) && (
         <>
-          {reason !== "" && (
-            <Says sign={<CircleAlert />} problem>
-              It cannot post: {reason}
-            </Says>
+          {!isPage && (
+            <OwnText
+              target={target}
+              account={account}
+              cross={cross}
+              draft={draft}
+            />
           )}
-          {reason === "" && opinion?.problem && !target.message && (
-            <Says sign={<CircleAlert />} problem>
-              {opinion.problem}
-            </Says>
-          )}
-          {opinion?.hints.map((hint) => (
-            <Says key={hint} sign={<TriangleAlert />}>
-              {hint}
-            </Says>
-          ))}
           {draft.files.length > 0 && cross.limits[target.id]?.sensitive && (
             <small>
               Its files are marked as sensitive, as the settings of the account
@@ -239,31 +361,9 @@ function Row({ target, cross, draft }: RowProps) {
             </small>
           )}
           <GivenLanguage target={target} cross={cross} draft={draft} />
-          {!isFirst && <OwnText target={target} cross={cross} draft={draft} />}
-          {!isFirst && (
-            <div className="actions">
-              {target.text === null && (
-                <button
-                  type="button"
-                  aria-label={`Another text for ${account.address}`}
-                  onClick={() => cross.write(target.id, draft.text)}
-                >
-                  Another text
-                </button>
-              )}
-              <button
-                type="button"
-                aria-label={`Leave out ${account.address}`}
-                onClick={leaveOut}
-              >
-                <UserMinus />
-                Leave it out
-              </button>
-            </div>
-          )}
         </>
       )}
-    </li>
+    </div>
   );
 }
 
@@ -283,7 +383,7 @@ function Says({ sign, problem = false, children }: SaysProps) {
 }
 
 /** The server gets a language with each note, which its author should know. */
-function GivenLanguage({ target, cross, draft }: RowProps) {
+function GivenLanguage({ target, cross, draft }: Props & { target: Target }) {
   const language = cross.limits[target.id]?.language;
   if (!language || draft.language) return null;
   return (
@@ -294,9 +394,27 @@ function GivenLanguage({ target, cross, draft }: RowProps) {
   );
 }
 
-function OwnText({ target, cross, draft }: RowProps) {
+interface OwnTextProps extends Props {
+  target: Target;
+  account: Account;
+}
+
+function OwnText({ target, account, cross, draft }: OwnTextProps) {
   const { text, id } = target;
-  if (text === null) return null;
+  if (text === null) {
+    return (
+      <div className="actions">
+        <button
+          type="button"
+          aria-label={`Another text for ${account.address}`}
+          onClick={() => cross.write(id, draft.text)}
+        >
+          <Pencil />
+          Write another text
+        </button>
+      </div>
+    );
+  }
   const rules = cross.limits[id];
   const limit = rules?.textLimit ?? 0;
   const length = lengthOf(text, draft.cw, rules ?? { urlLength: 0 });
@@ -325,75 +443,40 @@ function OwnText({ target, cross, draft }: RowProps) {
   );
 }
 
-interface OutcomeProps {
+interface UnknownProps {
   target: Target;
   account: Account;
   cross: CrossPosting;
 }
 
-function Outcome({ target, account, cross }: OutcomeProps) {
-  const { outcome, message } = target;
+/** Leaves it to the author to find out whether an account has posted. */
+function Unknown({ target, account, cross }: UnknownProps) {
   const base = accountPath(account);
-  if (outcome === null) return null;
-  if (isDone(target)) {
-    return (
-      <>
-        <Says sign={<CircleCheck />}>
-          {outcome === "scheduled" ? "Scheduled." : "Posted."}{" "}
-          <Shown target={target} base={base} />
-        </Says>
-        {message && (
-          <Says sign={<TriangleAlert />} problem>
-            {message}
-          </Says>
-        )}
-      </>
-    );
-  }
-  if (isOnItsWay(target)) {
-    return (
-      <Says sign={<Clock />}>
-        {outcome === "asked"
-          ? "It may be posted, or on its way."
-          : "Its server has not answered yet. mikao looks again."}
-      </Says>
-    );
-  }
-  if (isUnknown(target)) {
-    return (
-      <div className="notice">
-        <p>
-          <strong>It may have been posted or not.</strong> {message} mikao does
-          not send it again by itself. Please look first:{" "}
-          <a href={`${base}/home`} target="_blank" rel="noreferrer">
-            the home timeline
-          </a>{" "}
-          has the newest posts of this account, and{" "}
-          <a href={`${base}/scheduled`} target="_blank" rel="noreferrer">
-            its scheduled posts
-          </a>{" "}
-          what is still to come.
-        </p>
-        <div className="actions">
-          <button type="button" onClick={() => cross.resolve(target.id, true)}>
-            <CircleCheck />
-            It is there
-          </button>
-          <button type="button" onClick={() => cross.resolve(target.id, false)}>
-            <CircleHelp />
-            It is not there: let me send it again
-          </button>
-        </div>
-      </div>
-    );
-  }
   return (
-    <Says sign={<CircleAlert />} problem>
-      Not posted. {message}
-      {outcome === "not_sent" &&
-        !message &&
-        "Nothing is wrong with this account."}
-    </Says>
+    <div className="notice">
+      <p>
+        <strong>It may have been posted or not.</strong> {target.message} mikao
+        does not send it again by itself. Please look first:{" "}
+        <a href={`${base}/home`} target="_blank" rel="noreferrer">
+          the home timeline
+        </a>{" "}
+        has the newest posts of this account, and{" "}
+        <a href={`${base}/scheduled`} target="_blank" rel="noreferrer">
+          its scheduled posts
+        </a>{" "}
+        what is still to come.
+      </p>
+      <div className="actions">
+        <button type="button" onClick={() => cross.resolve(target.id, true)}>
+          <CircleCheck />
+          It is there
+        </button>
+        <button type="button" onClick={() => cross.resolve(target.id, false)}>
+          <CircleHelp />
+          It is not there: let me send it again
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -406,6 +489,20 @@ function Shown({ target, base }: { target: Target; base: string }) {
     <Link href={`${base}/notes/${encodeURIComponent(target.noteId)}`}>
       Show it
     </Link>
+  );
+}
+
+/** Says beside the button why nothing can be sent, or why that may fail. */
+export function CrossProblem({ cross, draft }: Props) {
+  const text = cross.active ? standsInTheWay(cross, draft) : "";
+  return (
+    <div className="crosspost-problem" role="status">
+      {text && (
+        <Says sign={<CircleAlert />} problem>
+          {text}
+        </Says>
+      )}
+    </div>
   );
 }
 
@@ -472,7 +569,15 @@ export function CrossPosted({ cross }: Pick<Props, "cross">) {
           return (
             <li key={target.id} className={hueOf(account, all)}>
               <Named account={account} />
-              <Outcome target={target} account={account} cross={cross} />
+              <Says sign={<CircleCheck />}>
+                {target.outcome === "scheduled" ? "Scheduled." : "Posted."}{" "}
+                <Shown target={target} base={accountPath(account)} />
+              </Says>
+              {target.message && (
+                <Says sign={<TriangleAlert />} problem>
+                  {target.message}
+                </Says>
+              )}
             </li>
           );
         })}
