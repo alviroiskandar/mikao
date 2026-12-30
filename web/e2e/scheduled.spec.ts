@@ -2,7 +2,15 @@ import { expect, type Page } from "@playwright/test";
 
 import { mikao } from "./servers";
 import { test } from "./test";
-import { type Account, postsBy, serious, start, text } from "./writing";
+import {
+  type Account,
+  describeFile,
+  openFile,
+  postsBy,
+  serious,
+  start,
+  text,
+} from "./writing";
 
 const zone = "Europe/Berlin";
 test.use({ timezoneId: zone });
@@ -48,7 +56,7 @@ test("a note is written, changed and posted later", async ({
     mimeType: "image/png",
     buffer: Buffer.alloc(10),
   });
-  await page.getByLabel("Description").fill("A sun");
+  await describeFile(page, "sun.png", "A sun");
   await schedule(page, account).dblclick();
   await expect(page.getByRole("main")).toContainText(
     `Scheduled as ${account.address} for`,
@@ -62,7 +70,9 @@ test("a note is written, changed and posted later", async ({
 
   await item(page, "for later").getByRole("link", { name: "Change" }).click();
   await expect(time(page)).toHaveValue(localTime(inTwoDays));
-  await expect(page.getByLabel("Description")).toHaveValue("A sun");
+  const dialog = await openFile(page, "sun.png");
+  await expect(dialog.getByLabel("Alt text")).toHaveValue("A sun");
+  await dialog.getByRole("button", { name: "Done" }).click();
   await text(page).fill("for now");
   await time(page).fill(thisMinute());
   await page

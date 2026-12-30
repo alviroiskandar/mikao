@@ -677,6 +677,21 @@ The composer sends the description and the sensitive mark right before the
 note. It uploads one file after another with `sendFile`, which tells how
 far it is. Leaving the page cancels what is on its way.
 
+`useAttachments` in `web/src/notes/` puts together what the draft, the uploads
+and the browser know of a file. A key names it, which stays the same from the
+moment it is chosen, also when a cropped photo takes its place. Photos show at
+once: `readPicture` draws the file itself, small, on a canvas, as the policy
+allows no other way. After a reload there is what the server has, and what nobody
+can show is a sign with its name. The dialog for one file writes everything into
+the draft at once, so it can be closed in any way.
+
+Photos are cropped in the browser
+([decision](decisions/2026-12-30-cropping-in-the-browser.md)). `cropping` in a
+draft says that its file is still the whole photo: whatever sends a draft must
+refuse it then. `stillOf` knows from the bytes what can be cropped. The new file
+is of the same kind if the browser can write that, and otherwise JPEG, or PNG if
+a part of it is transparent. Each crop is made of the whole photo.
+
 A reverse proxy must allow bodies as large as the files, and should pass
 them on without storing them first: otherwise the progress is that of the
 way to the proxy. Caddy does both by default, and the example for nginx

@@ -334,8 +334,13 @@ test.each([
   await open(page, reader("carol"), account);
   await type("Text", "x");
   await attach();
-  const mark = page0.sensitiveNotes ? "The files are sensitive" : "Sensitive";
-  await act(async () => field(mark).click());
+  if (page0.sensitiveNotes) {
+    await act(async () => field("The files are sensitive").click());
+  } else {
+    await click("Edit a.png");
+    await act(async () => field("Sensitive").click());
+    await click("Done");
+  }
   await openChoice();
   await act(async () => field(bob.address).click());
   const marked = { id: "f1", name: "a.png", description: "", sensitive: true };

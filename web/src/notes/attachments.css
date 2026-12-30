@@ -1,0 +1,244 @@
+/* The files of a note that is being written; Attachments.tsx. */
+.composer .thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.thumbs > li {
+  position: relative;
+  margin: 0;
+  width: 132px;
+  height: 132px;
+}
+
+.thumbs .thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--tint);
+}
+
+.thumb > :is(canvas, img) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.thumb.covered > :is(canvas, img) {
+  filter: blur(12px);
+}
+
+.thumb-sign {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.4rem;
+  height: 100%;
+  padding: 2.2rem 0.5rem 2rem;
+  font-size: 0.8rem;
+  line-height: 1.25;
+}
+
+.thumb-sign > bdi {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* The photo below takes the clicks. */
+.thumb-alt,
+.thumb-state {
+  position: absolute;
+  color: #fff;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.thumb-alt {
+  bottom: 7px;
+  left: 7px;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 9px;
+  background: rgb(0 0 0 / 72%);
+  font-size: 0.75rem;
+}
+
+.thumb-alt > .lucide {
+  width: 1em;
+  height: 1em;
+}
+
+.thumb-state {
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem;
+  border-radius: var(--radius);
+  background: rgb(0 0 0 / 60%);
+  font-size: 0.8rem;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.composer .thumb-state > progress {
+  width: 84px;
+  accent-color: #fff;
+}
+
+.thumbs .thumb-remove {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+}
+
+.thumb-remove > .lucide {
+  box-sizing: content-box;
+  width: 18px;
+  height: 18px;
+  padding: 7px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 65%);
+}
+
+/* The dialog about one of them. */
+.photo-large {
+  display: grid;
+  justify-items: center;
+}
+
+.photo-large > :is(canvas, img) {
+  max-width: 100%;
+  max-height: min(290px, calc(var(--visible) * 0.4));
+  border-radius: 12px;
+}
+
+.file-dialog > .actions:last-child,
+.crop > .actions:last-child {
+  justify-content: flex-end;
+}
+
+.crop > .crop-stage {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 0.5rem;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #0b0b0d;
+  user-select: none;
+}
+
+.crop-stage > canvas {
+  display: block;
+  max-width: 100%;
+  max-height: min(320px, calc(var(--visible) * 0.45));
+}
+
+.crop-frame {
+  position: absolute;
+  outline: 2px solid #fff;
+  box-shadow: 0 0 0 200vmax rgb(0 0 0 / 55%);
+}
+
+/* A page must not scroll when a finger moves these. */
+.crop .crop-frame > button {
+  position: absolute;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  touch-action: none;
+}
+
+.crop .crop-frame > .crop-move {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background:
+    linear-gradient(#fff6, #fff6) 33.3% 0 / 1px 100% no-repeat,
+    linear-gradient(#fff6, #fff6) 66.6% 0 / 1px 100% no-repeat,
+    linear-gradient(#fff6, #fff6) 0 33.3% / 100% 1px no-repeat,
+    linear-gradient(#fff6, #fff6) 0 66.6% / 100% 1px no-repeat;
+  cursor: move;
+}
+
+.crop .crop-frame > .crop-corner {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -22px;
+}
+
+.crop-corner::after {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 2px var(--solid);
+  content: "";
+}
+
+.crop .crop-frame > .topLeft {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+}
+
+.crop .crop-frame > .topRight {
+  top: 0;
+  left: 100%;
+  cursor: nesw-resize;
+}
+
+.crop .crop-frame > .bottomLeft {
+  top: 100%;
+  left: 0;
+  cursor: nesw-resize;
+}
+
+.crop .crop-frame > .bottomRight {
+  top: 100%;
+  left: 100%;
+  cursor: nwse-resize;
+}
+
+.crop > [role="group"] {
+  margin-block: 0.5rem 0.8rem;
+}
+
+.crop button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--tint-strong);
+  color: var(--accent);
+}
+
+.crop-size {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

@@ -55,14 +55,30 @@ export type Recipient = Pick<MisskeyUser, "id" | "username" | "host">;
 
 /** A file that was uploaded, with what is written about it since. */
 export interface DraftFile {
-  /** As the server has it. */
+  /**
+   * Names the attachment in this browser, and stays when a cropped photo takes
+   * the place of the whole one. Drafts of older versions lack it; keyOfFile.
+   */
+  key?: string;
+  /** As the server has it. Not all drafts know where it can be seen. */
   file: Pick<
     NoteFile,
     "id" | "name" | "description" | "sensitive" | "keptUntil"
-  >;
+  > &
+    Partial<Pick<NoteFile, "type" | "url" | "thumbnailUrl">>;
   description: string;
   sensitive: boolean;
+  /** The file is a part of the photo that the author has. */
+  cropped?: boolean;
+  /**
+   * The author has cropped the photo, and the file is still the one before that.
+   * Nothing may be posted with it until the other one has arrived, or the author
+   * has said that this one stays.
+   */
+  cropping?: boolean;
 }
+
+export const keyOfFile = ({ key, file }: DraftFile) => key ?? file.id;
 
 export interface DraftPoll {
   choices: string[];

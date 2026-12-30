@@ -112,4 +112,11 @@ export const type = (label: string, value: string) =>
     );
   });
 
+/** Says what is on an attached file, in its dialog. */
+export async function describeFile(name: string, description: string) {
+  await click(`Edit ${name}`);
+  await type(/\.png$/.test(name) ? "Alt text" : "Description", description);
+  await click("Done");
+}
+
 export const text = () => document.querySelector("main")?.textContent ?? "";

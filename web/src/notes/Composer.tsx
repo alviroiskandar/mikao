@@ -62,7 +62,7 @@ import { Named } from "./Named";
 import { withoutName } from "./names";
 import { newPoll, PollFields } from "./PollFields";
 import { reportUsed } from "./recent";
-import { useUploads } from "./uploads";
+import { useAttachments } from "./useAttachments";
 import { useSuggestions } from "./useSuggestions";
 import { isOwn } from "./writes";
 
@@ -176,25 +176,14 @@ function Fields({
     loaded.current = true;
   }, [draft]);
 
-  const {
-    uploads,
-    add,
-    remove,
-    busy: uploading,
-  } = useUploads(
+  const attachments = useAttachments(
     account,
+    draft,
+    setDraft,
     (file) => limitOf(file, composer),
-    (file: NoteFile, source) => {
-      cross.keep(file, source);
-      setDraft((last) => ({
-        ...last,
-        files: [
-          ...last.files,
-          { file, description: file.description, sensitive: file.sensitive },
-        ],
-      }));
-    },
+    cross.keep,
   );
+  const uploading = attachments.busy;
   useUnsent(uploading || changed);
   useEffect(() =>
     report?.({
@@ -209,9 +198,9 @@ function Fields({
   const latest = latestFor(draft.files);
 
   function attach(files: File[]) {
-    const room =
-      (maxFiles || files.length) - draft.files.length - uploads.length;
-    add(files.slice(0, Math.max(room, 0)));
+    const there = attachments.all.length;
+    const room = (maxFiles || there + files.length) - there;
+    attachments.add(files.slice(0, Math.max(room, 0)));
     setError(
       files.length > room
         ? `A ${words.note} can have ${maxFiles} files at most.`
@@ -262,12 +251,12 @@ function Fields({
   /** The server has to know what was written about the files since. */
   async function describeFiles() {
     const files: DraftFile[] = [];
-    for (const { file, description, sensitive } of draft.files) {
+    for (const one of draft.files) {
+      const { file, description, sensitive } = one;
       const same =
         file.description === description && file.sensitive === sensitive;
       files.push({
-        description,
-        sensitive,
+        ...one,
         file: same ? file : await describe(file, { description, sensitive }),
       });
     }
@@ -312,7 +301,8 @@ function Fields({
   }
 
   async function submit() {
-    if (running.current) return;
+    // A photo that was cropped must not go out as a whole.
+    if (running.current || uploading || attachments.unfinished) return;
     const time = draft.schedule && chosen(draft.schedule);
     if (time?.problem) {
       setError(time.problem);
@@ -465,15 +455,15 @@ function Fields({
             change={(poll) => change({ poll })}
           />
         )}
-        <AttachmentList
-          files={editing.active ? [] : draft.files}
-          uploads={uploads}
-          descriptionLimit={composer.descriptionLimit}
-          marksEach={!can.sensitiveNotes}
-          keeps={can.keepsFiles}
-          change={(files) => change({ files })}
-          remove={remove}
-        />
+        {!editing.active && (
+          <AttachmentList
+            attachments={attachments}
+            descriptionLimit={composer.descriptionLimit}
+            marksEach={!can.sensitiveNotes}
+            sensitive={draft.sensitive}
+            keeps={can.keepsFiles}
+          />
+        )}
         {can.sensitiveNotes && draft.files.length > 0 && (
           <Switch
             label="The files are sensitive"
@@ -659,6 +649,7 @@ function Fields({
                 className="main-button"
                 disabled={
                   uploading ||
+                  attachments.unfinished ||
                   tooLong ||
                   isEmpty(draft) ||
                   (cross.active && cross.blocked)

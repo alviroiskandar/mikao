@@ -3,6 +3,8 @@ import { expect, type Page } from "@playwright/test";
 import { openMenu, test } from "./test";
 import {
   type Account,
+  describeFile,
+  openFile,
   postsBy,
   serious,
   start,
@@ -40,8 +42,10 @@ test("a reply with an attachment", async ({
     mimeType: "image/png",
     buffer: Buffer.alloc(size, "a"),
   });
-  await page.getByLabel("Description").fill("A sun");
-  await page.getByLabel("Sensitive").check();
+  await describeFile(page, "太陽.png", "A sun");
+  const dialog = await openFile(page, "太陽.png");
+  await dialog.getByLabel(/^Sensitive/).check();
+  await dialog.getByRole("button", { name: "Done" }).click();
   await post(page, account).click();
   await expect(note.getByRole("status")).toContainText(
     `Posted as ${account.address}.`,
@@ -325,7 +329,8 @@ test("uploads show how far they are, and can be cancelled", async ({
   await expect(files).toContainText(/[1-9]\d?%/);
   await page.getByRole("button", { name: "Cancel slow.png" }).click();
   await slow(-1);
-  await expect(page.getByLabel("Description")).toHaveCount(1);
+  await expect(files.getByRole("listitem")).toHaveCount(1);
+  await expect(files).toContainText("+ ALT");
   await expect(files).toHaveText(/next\.png/);
   await server.fail("drive/files/create", {
     status: 400,
@@ -334,7 +339,9 @@ test("uploads show how far they are, and can be cancelled", async ({
   await page
     .getByLabel("Attach files")
     .setInputFiles([file("full.png", 6 << 20)]);
-  await expect(files).toContainText("The drive of this account is full.");
+  await expect(page.getByRole("main")).toContainText(
+    "full.png was not uploaded. The drive of this account is full.",
+  );
   await server.fail("drive/files/create");
   await page.getByRole("button", { name: "Remove full.png" }).click();
   await post(page, account).click();
@@ -453,7 +460,7 @@ test("the composer fits a small screen", async ({
         buffer: Buffer.alloc(10),
       },
     ]);
-    await page.getByLabel("Description").fill("x");
+    await describeFile(page, "long", "x");
     await page.getByRole("button", { name: "Emoji", exact: true }).click();
     await expect(page.getByRole("button", { name: /thumbs up/ })).toBeVisible();
     expect(

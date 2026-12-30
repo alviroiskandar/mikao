@@ -1,7 +1,14 @@
 import { expect, type Page } from "@playwright/test";
 
 import { test } from "./test";
-import { type Account, postsBy, serious, start, text } from "./writing";
+import {
+  type Account,
+  describeFile,
+  postsBy,
+  serious,
+  start,
+  text,
+} from "./writing";
 
 const both = (page: Page) =>
   page.getByRole("button", { name: "Post as 2 accounts" });
@@ -43,7 +50,7 @@ test("two accounts post a note with a file, one in other words", async ({
     mimeType: "image/png",
     buffer: Buffer.alloc(3 << 20, "a"),
   });
-  await page.getByLabel("Description").fill("A sun");
+  await describeFile(page, "sun.png", "A sun");
   await both(page).dblclick();
   await expect(done(page)).toContainText(ali.address);
   await expect(done(page)).toContainText(bo.address);
