@@ -186,6 +186,11 @@ func sameAcct(a, b string) bool {
 	return errA == nil && errB == nil && normalA == normalB
 }
 
+// FavouritedBy returns who made a post a favourite, the latest first.
+func (c *Client) FavouritedBy(ctx context.Context, id, before string, limit int) (Page[Account], error) {
+	return c.follows(ctx, "/api/v1/statuses/:id/favourited_by", id, before, limit)
+}
+
 // Relationships says how the account and the users stand.
 func (c *Client) Relationships(ctx context.Context, ids []string) ([]Relationship, error) {
 	if len(ids) == 0 {

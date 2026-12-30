@@ -22,6 +22,11 @@ export function useAccountPages() {
     home: `${base}/home`,
     scheduled: `${base}/scheduled`,
     note: (id: string) => `${base}/notes/${encode(id)}`,
+    /** Who reacted to a note, with a certain reaction or with any. */
+    reactions: (id: string, reaction = "") =>
+      `${base}/notes/${encode(id)}/reactions${
+        reaction && `?reaction=${encodeURIComponent(reaction)}`
+      }`,
     write: `${base}/compose`,
     /** For a note about another one. */
     compose: (what: "reply" | "quote", id: string) =>

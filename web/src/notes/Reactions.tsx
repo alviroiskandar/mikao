@@ -1,10 +1,11 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { Problem, useReady } from "../Form";
 import type { Note, Reaction } from "../pagedata.gen";
 import { useWords } from "../words";
 import { CustomEmoji } from "./Emoji";
 import { sameAs, useReacting } from "./reacting";
+import { useResting, WhoReacted } from "./WhoReacted";
 import { mineOf, useNoteWrites } from "./writes";
 
 /** A note can have thousands of different ones. */
@@ -26,6 +27,24 @@ export function Reactions({ note, usable }: Props) {
   const refocus = useFocusAfterRemoval();
   const reactions = useStableOrder(note.reactions);
   const mine = mineOf(note);
+  const { resting, on, ...popup } = useResting();
+
+  /** Says what a click on a reaction does, or nothing if it does nothing. */
+  function hintOf(given: Reaction): string {
+    const to = writes && sameAs(given, mine);
+    if (writes !== null && given.mine) return `Remove your ${words.reaction}`;
+    if (!to) return "";
+    if (!words.reactionsDiffer) return words.Like;
+    return `React with ${to.text}${given.ownUrl ? " of your server" : ""}`;
+  }
+  const rested = reactions.find(
+    ({ reaction }) => reaction === resting?.reaction,
+  );
+  const { close } = popup;
+  // Without a word of the pointer, as after a click that removes the last one.
+  useEffect(() => {
+    if (resting && !(rested && resting.at.isConnected)) close();
+  });
 
   const shown = all
     ? reactions
@@ -40,12 +59,16 @@ export function Reactions({ note, usable }: Props) {
             const to = writes && sameAs(given, mine);
             const what = (
               <>
-                <ReactionEmoji {...given} /> {count}
+                <ReactionEmoji {...given} titled={false} /> {count}
               </>
             );
             if (writes === null || (to === null && !given.mine)) {
               return (
-                <li key={reaction} className={given.mine ? "mine" : undefined}>
+                <li
+                  key={reaction}
+                  className={given.mine ? "mine" : undefined}
+                  {...on(reaction)}
+                >
                   {what}
                   {given.mine && (
                     <span className="visually-hidden"> (one is yours)</span>
@@ -54,19 +77,13 @@ export function Reactions({ note, usable }: Props) {
               );
             }
             return (
-              <li key={reaction}>
+              <li key={reaction} {...on(reaction)}>
                 <button
                   type="button"
                   disabled={!ready}
                   aria-pressed={given.mine}
                   aria-busy={busy}
-                  title={
-                    given.mine
-                      ? `Remove your ${words.reaction}`
-                      : words.reactionsDiffer
-                        ? `React with ${to?.text}${given.ownUrl ? " of your server" : ""}`
-                        : words.Like
-                  }
+                  aria-description={hintOf(given)}
                   onClick={(event) => {
                     refocus(event.currentTarget);
                     react(given.mine ? null : to);
@@ -85,6 +102,16 @@ export function Reactions({ note, usable }: Props) {
             </li>
           )}
         </ul>
+      )}
+      {resting && rested && !note.hidden && (
+        <WhoReacted
+          key={rested.reaction}
+          note={note}
+          given={rested}
+          at={resting.at}
+          hint={hintOf(rested)}
+          {...popup}
+        />
       )}
       {error && <Problem text={error} />}
       {said && <p role="status">{said}</p>}
@@ -130,14 +157,15 @@ function useFocusAfterRemoval() {
 export function ReactionEmoji({
   reaction,
   url,
-}: Pick<Reaction, "reaction" | "url">) {
+  titled,
+}: Pick<Reaction, "reaction" | "url"> & { titled?: boolean }) {
   const name = /^:([^:@]+)(@[^:]*)?:$/.exec(reaction)?.[1];
   return (
     <span className="reaction">
       {name === undefined ? (
         <span className="emoji-sign">{reaction}</span>
       ) : (
-        <CustomEmoji name={name} url={url} />
+        <CustomEmoji name={name} url={url} titled={titled} />
       )}
     </span>
   );

@@ -17,6 +17,7 @@ import { FollowRequests } from "./pages/FollowRequests";
 import { Front } from "./pages/Front";
 import { Login } from "./pages/Login";
 import { MiAuthReturn } from "./pages/MiAuthReturn";
+import { NoteReactions } from "./pages/NoteReactions";
 import { NoteThread } from "./pages/NoteThread";
 import { NotFound } from "./pages/NotFound";
 import { Notifications } from "./pages/Notifications";
@@ -111,6 +112,12 @@ const definitions: { [N in Page["name"]]: Definition<DataOf<N>> } = {
     Component: NoteThread,
     head: ({ thread: { note } }, { Note }) => ({
       title: `${Note} by @${acct(note.author.username, note.author.host)} - mikao`,
+    }),
+  },
+  "note-reactions": {
+    Component: NoteReactions,
+    head: ({ note }, { Reactions, note: word }) => ({
+      title: `${Reactions} to a ${word} by @${acct(note.author.username, note.author.host)} - mikao`,
     }),
   },
   "user-profile": {

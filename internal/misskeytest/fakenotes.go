@@ -1,6 +1,7 @@
 package misskeytest
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -28,11 +29,55 @@ type FakeNote struct {
 	ReplyID   string         `json:"replyId"`
 	RenoteID  string         `json:"renoteId"`
 	Reactions map[string]int `json:"reactions"`
+	// ReactedBy are users who have reacted, the latest first. Reactions has to
+	// count them too; whom it counts besides, the server does not name.
+	ReactedBy []FakeReaction `json:"reactedBy"`
 	// More has further fields, as Misskey calls them.
 	More map[string]any `json:"more"`
 
 	// posted means that By has posted it with a key.
 	posted bool
+}
+
+// FakeReaction is the reaction of a user, as a note names it.
+type FakeReaction struct {
+	By       string `json:"by"`
+	Host     string `json:"host"`
+	Reaction string `json:"reaction"`
+}
+
+// reactionsTo answers notes/reactions, for everybody who has the id like older
+// servers.
+func (f *Fake) reactionsTo(body []byte) (list []any, code string) {
+	var params struct {
+		NoteID, Type, UntilID string
+		Limit                 int
+	}
+	if json.Unmarshal(body, &params) != nil || params.Limit < 0 || params.Limit > 100 {
+		return nil, "INVALID_PARAM"
+	}
+	note, exists := f.find(params.NoteID)
+	if !exists {
+		return nil, "NO_SUCH_NOTE"
+	}
+	var all []FakeReaction
+	for _, name := range slices.Sorted(maps.Keys(f.reactions[note.ID])) {
+		all = append(all, FakeReaction{By: name, Reaction: f.reactions[note.ID][name]})
+	}
+	all = append(all, note.ReactedBy...)
+	list = []any{}
+	for i, r := range all {
+		id := fmt.Sprintf("r%05d", len(all)-i)
+		if params.Type != "" && r.Reaction != params.Type || params.UntilID != "" && id >= params.UntilID || len(list) == cmp.Or(params.Limit, 10) {
+			continue
+		}
+		user := f.user(r.By)
+		if r.Host != "" {
+			user["host"], user["emojis"] = r.Host, map[string]string{}
+		}
+		list = append(list, map[string]any{"id": id, "createdAt": time.Now().UTC(), "user": user, "type": r.Reaction})
+	}
+	return list, ""
 }
 
 // FakeFailure is how an endpoint fails.

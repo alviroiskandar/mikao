@@ -100,6 +100,27 @@ func (m mastodonServer) FollowRequests(ctx context.Context, p misskey.Paging) (m
 	return page, nil
 }
 
+// NoteReactions has the favourites of a post: there are no other reactions.
+func (m mastodonServer) NoteReactions(ctx context.Context, id, reaction string, p misskey.Paging) (misskey.Page[misskey.NoteReaction], error) {
+	if reaction != "" && reaction != heart {
+		return misskey.Page[misskey.NoteReaction]{}, nil
+	}
+	found, err := m.client.FavouritedBy(ctx, id, p.UntilID, min(p.Limit, mastodonUsers))
+	if err != nil {
+		return misskey.Page[misskey.NoteReaction]{}, fromMastodon(err)
+	}
+	page := misskey.Page[misskey.NoteReaction]{Last: found.Older, More: found.Older != "", Dropped: found.Dropped}
+	for _, a := range found.Items {
+		user, ok := m.reader("account").user(a)
+		if !ok {
+			page.Dropped++
+			continue
+		}
+		page.Items = append(page.Items, misskey.NoteReaction{ID: a.ID, User: user, Type: heart})
+	}
+	return page, nil
+}
+
 // AcceptFollowRequest makes one call to the server.
 func (m mastodonServer) AcceptFollowRequest(ctx context.Context, id string) error {
 	return asAnswered(m.client.AuthorizeFollowRequest(ctx, id))

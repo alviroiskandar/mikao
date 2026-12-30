@@ -174,6 +174,44 @@ GET /api/v1/accounts/alice@misskey.example/notes/n00001/replies
 }
 ```
 
+## Reactions to a note
+
+### `GET /api/v1/accounts/{account}/notes/{id}/reactions`
+
+Who reacted to a note, the latest first, 30 at once.
+
+| Parameter  | Meaning                                                   |
+|------------|-----------------------------------------------------------|
+| `reaction` | only those with this one, as the note names it            |
+| `after`    | what `next` of the part before says                       |
+
+Answers `200` with a page of [UserReaction](#userreaction). There can be
+fewer users than the note counts: a server names only those whom it knows,
+and some leave out whom the account mutes or blocks.
+
+```http
+GET /api/v1/accounts/alice@misskey.example/notes/n00001/reactions?reaction=:tulip@.:
+```
+
+```http
+200 OK
+
+{
+  "items": [
+    {
+      "id": "r00002",
+      "user": {
+        "id": "idbob", "username": "bob", "host": "", "name": "The bob",
+        "avatarUrl": "https://misskey.example/media/avatar.svg",
+        "isBot": false, "emojis": {}
+      },
+      "reaction": ":tulip@.:"
+    }
+  ],
+  "next": null
+}
+```
+
 ## Notes of a user
 
 The id is that of the user on the account's server. A
@@ -407,6 +445,14 @@ A user of a server, not of mikao.
 | `mine`     | boolean | the account has reacted with it                   |
 | `usable`   | boolean | the account can react with the same emoji, or with that of `ownUrl` |
 | `ownUrl`   | string, optional | of the custom emoji of the account's server with the same name as this one of another server, if the account can use it |
+
+### UserReaction
+
+| Field      | Type                        | Meaning                       |
+|------------|-----------------------------|-------------------------------|
+| `id`       | string                      | of the reaction. Some servers let a user have several |
+| `user`     | [MisskeyUser](#misskeyuser) |                               |
+| `reaction` | string                      | as in [Reaction](#reaction)   |
 
 ### ContentNode
 

@@ -686,6 +686,39 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
         first: true,
       },
     ],
+    "note-reactions": [
+      {
+        note: noteWith({
+          id: "n1",
+          text: "Popular",
+          reactions: [
+            { reaction: "👍", url: "", count: 5, mine: true, usable: true },
+            {
+              reaction: ":cat@.:",
+              url: "https://media.example/cat.png",
+              count: 1,
+              mine: false,
+              usable: true,
+            },
+          ],
+        }),
+        reaction: "",
+        users: {
+          items: [
+            { id: "r2", user: bobOf("", "u4"), reaction: ":cat@.:" },
+            { id: "r1", user: bobOf("remote.example", "u5"), reaction: "👍" },
+          ],
+          next: "r1",
+        },
+        first: true,
+      },
+      {
+        note: noteWith({ id: "n1" }),
+        reaction: ":gone@.:",
+        users: { items: [], next: null },
+        first: false,
+      },
+    ],
     "user-list": [
       {
         profile: profileWith(),

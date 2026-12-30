@@ -44,12 +44,22 @@ func (f *live) open(names ...service.TimelineName) reader {
 	st, err := f.OpenStream(f.t.Context(), f.owner, f.c.ID, service.ActionConnectionReadTimeline, nil)
 	must(f.t, err)
 	f.t.Cleanup(st.Close)
-	r := reader{st, f.t}
+	r := reader{Stream: st, t: f.t}
 	must(f.t, r.Follow(names...))
-	for range names {
-		r.next(service.StreamLive) // One of these can be for the notifications.
+	// One is for the notifications. The number of unread ones can come between.
+	var early []service.StreamEvent
+	for live := 0; live <= len(names); {
+		ctx, cancel := context.WithTimeout(f.t.Context(), forLong)
+		e, err := r.Next(ctx)
+		cancel()
+		must(f.t, err)
+		if e.Kind == service.StreamLive {
+			live++
+		} else {
+			early = append(early, e)
+		}
 	}
-	r.next(service.StreamLive)
+	r.early = &early
 	return r
 }
 
@@ -362,7 +372,7 @@ func TestMastodonWithoutStreams(t *testing.T) {
 	st, err := f.OpenStream(t.Context(), f.owner, f.c.ID, service.ActionConnectionReadTimeline, nil)
 	must(t, err)
 	defer st.Close()
-	r := reader{st, t}
+	r := reader{Stream: st, t: t}
 	must(t, r.Follow(service.TimelineHome))
 	r.nothing(service.StreamLive)
 
@@ -407,7 +417,7 @@ func TestMastodonStreamElsewhere(t *testing.T) {
 		}
 		return calls > 0
 	})
-	reader{st, t}.nothing(service.StreamLive)
+	reader{Stream: st, t: t}.nothing(service.StreamLive)
 	c, err := f.GetConnection(t.Context(), f.owner, f.c.ID)
 	if err != nil || c.State != service.StateActive {
 		t.Errorf("got %v, %v", c.State, err)

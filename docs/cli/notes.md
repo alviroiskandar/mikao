@@ -291,6 +291,16 @@ Reacted as alice@misskey.example:
         1 reply, ❤ 1 (one is yours)
 ```
 
+Show who reacted, the latest first. `--reaction` shows only those with one
+kind, as the note names it. There can be fewer than the note counts, as a
+server names only users whom it knows:
+
+```console
+$ mikao note reactions avbnrhdrhskc000m --account alice@misskey.example
+USER    NAME  REACTION
+@alice        ❤
+```
+
 ### With Mastodon accounts
 
 - A new post takes its visibility and its language from the settings of
