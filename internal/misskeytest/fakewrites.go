@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	_ "image/jpeg" // for DecodeConfig
+	_ "image/png"  // for DecodeConfig
 	"io"
 	"maps"
 	"mime"
@@ -56,6 +59,8 @@ type FakeFile struct {
 type fakeWrites struct {
 	posts []FakePost
 	files []FakeFile
+	// contents has what was uploaded, by the id of the file.
+	contents map[string][]byte
 	// reactions has the one of each account, by note and by name.
 	reactions map[string]map[string]string
 	// votes has the choices of each account, by note and by name.
@@ -78,6 +83,19 @@ func (f *Fake) Files() []FakeFile {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return slices.Clone(f.files)
+}
+
+// ServeFile answers with a picture that was uploaded.
+func (f *Fake) ServeFile(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	content, found := f.contents[r.PathValue("id")]
+	f.mu.Unlock()
+	if !found {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", http.DetectContentType(content))
+	_, _ = w.Write(content)
 }
 
 // SetEmojiDetails gives an emoji further fields, as Misskey calls them.
@@ -147,13 +165,17 @@ func (f *Fake) write(endpoint string, r *http.Request, body []byte, key *FakeKey
 		return nil, http.StatusForbidden, "PERMISSION_DENIED"
 	}
 	if endpoint == uploadEndpoint {
-		file, err := readUpload(r.Header.Get("Content-Type"), body)
+		file, content, err := readUpload(r.Header.Get("Content-Type"), body)
 		if err != nil {
 			f.problem("a broken upload: %v", err)
 			return refuse("")
 		}
 		file.ID, file.By = fmt.Sprintf("f%05d", len(f.files)+1), key.Username
 		f.files = append(f.files, file)
+		if f.contents == nil {
+			f.contents = map[string][]byte{}
+		}
+		f.contents[file.ID] = content
 		return f.file(file), http.StatusOK, ""
 	}
 	if endpoint == "notes/create" {
@@ -338,9 +360,13 @@ func (f *Fake) addWrites(answer map[string]any, n FakeNote, key *FakeKey) {
 }
 
 func (f *Fake) file(file FakeFile) map[string]any {
+	url := f.URL + "/media/avatar.svg"
+	if _, _, err := image.DecodeConfig(bytes.NewReader(f.contents[file.ID])); err == nil {
+		url = f.URL + "/media/files/" + file.ID
+	}
 	answer := map[string]any{
 		"id": file.ID, "name": file.Name, "type": file.Type, "size": file.Size, "isSensitive": file.Sensitive,
-		"url": f.URL + "/media/avatar.svg", "thumbnailUrl": f.URL + "/media/avatar.svg", "comment": nil,
+		"url": url, "thumbnailUrl": url, "comment": nil,
 	}
 	if file.Comment != "" {
 		answer["comment"] = file.Comment
@@ -348,24 +374,23 @@ func (f *Fake) file(file FakeFile) map[string]any {
 	return answer
 }
 
-func readUpload(contentType string, body []byte) (FakeFile, error) {
-	var file FakeFile
+func readUpload(contentType string, body []byte) (file FakeFile, uploaded []byte, err error) {
 	_, params, err := mime.ParseMediaType(contentType)
 	if err != nil {
-		return file, err
+		return file, nil, err
 	}
 	form := multipart.NewReader(bytes.NewReader(body), params["boundary"])
 	for {
 		part, err := form.NextPart()
 		if errors.Is(err, io.EOF) {
-			return file, nil
+			return file, uploaded, nil
 		}
 		if err != nil {
-			return file, err
+			return file, nil, err
 		}
 		content, err := io.ReadAll(part)
 		if err != nil {
-			return file, err
+			return file, nil, err
 		}
 		switch part.FormName() {
 		case "name":
@@ -376,6 +401,7 @@ func readUpload(contentType string, body []byte) (FakeFile, error) {
 			file.Sensitive, _ = strconv.ParseBool(string(content))
 		case "file":
 			file.Size, file.Type = len(content), http.DetectContentType(content)
+			uploaded = content
 		}
 	}
 }

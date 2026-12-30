@@ -86,6 +86,7 @@ func run(log *slog.Logger) error {
 		w.Header().Set("Content-Type", "image/svg+xml")
 		_, _ = w.Write([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="teal"/></svg>`))
 	})
+	mux.HandleFunc("GET /media/files/{id}", fake.ServeFile)
 	mux.HandleFunc("GET /media/photo.svg", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "image/svg+xml")
 		_, _ = w.Write([]byte(photo))
