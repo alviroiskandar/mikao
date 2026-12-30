@@ -13,8 +13,11 @@ import (
 	"golang.org/x/net/proxy"
 )
 
-// Proxy is a SOCKS5 proxy for servers that refuse mikao's own address.
+// Proxy is a proxy for servers that refuse mikao's own address.
 type Proxy struct {
+	// Scheme is how to speak to it: "socks5", or "http" or "https" for the
+	// method CONNECT, without or with TLS as far as the proxy.
+	Scheme   string
 	Address  string // host:port, which may be internal
 	Username string // empty if the proxy asks for none
 	Password string
@@ -47,20 +50,35 @@ func (g *Guard) UseProxy(p Proxy) error {
 	if len(proxied) == 0 {
 		return errors.New("no servers to use the proxy for")
 	}
+	through, err := g.dialerOf(p)
+	if err != nil {
+		return err
+	}
+	g.proxied, g.proxy = proxied, through
+	return nil
+}
+
+func (g *Guard) dialerOf(p Proxy) (proxy.ContextDialer, error) {
+	switch p.Scheme {
+	case "http", "https":
+		return newConnectDialer(p, &g.plain, g.transport.TLSClientConfig)
+	case "socks5":
+	default:
+		return nil, fmt.Errorf("unknown kind of proxy %q", p.Scheme)
+	}
 	var auth *proxy.Auth
 	if p.Username != "" {
 		auth = &proxy.Auth{User: p.Username, Password: p.Password}
 	}
 	dialer, err := proxy.SOCKS5("tcp", p.Address, auth, &g.plain)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	through, ok := dialer.(proxy.ContextDialer)
 	if !ok {
-		return errors.New("the proxy cannot be used with a time limit")
+		return nil, errors.New("the proxy cannot be used with a time limit")
 	}
-	g.proxied, g.proxy = proxied, through
-	return nil
+	return through, nil
 }
 
 type serverKey struct{}

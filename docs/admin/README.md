@@ -441,11 +441,13 @@ For a fresh host with a backup but without the key, see
 
 Some servers, or the services that protect them, refuse the addresses of
 hosting companies. mikao then says that the server refuses its
-connections. Ask its administrators first. If you have a SOCKS5 proxy
-elsewhere, mikao can use it for these servers, whatever they run.
+connections. Ask its administrators first. If you have a proxy
+elsewhere, mikao can use it for these servers, whatever they run. It can
+be a SOCKS5, HTTP or HTTPS proxy.
 
-1. Write its URL, `socks5://user:password@host:port`, into
-   `/srv/mikao/secrets/proxy` with an editor. Then make it readable for
+1. Write its URL, `socks5://user:password@host:port`, or with `http` or
+   `https` in place of `socks5`, into `/srv/mikao/secrets/proxy` with an
+   editor. Then make it readable for
    mikao alone, with the numbers of `MIKAO_USER` from `.env`:
 
        chmod 600 /srv/mikao/secrets/proxy

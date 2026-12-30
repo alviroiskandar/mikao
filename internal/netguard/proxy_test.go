@@ -87,7 +87,7 @@ func (p *fakeProxy) serve(c net.Conn, username, password string) {
 func TestProxy(t *testing.T) {
 	p := startProxy(t, "mikao", "hunter2")
 	f := newFixture(t, "")
-	err := f.UseProxy(Proxy{Address: p.address, Username: "mikao", Password: "hunter2", Hosts: "Blocked.example.com, inside.example.com"})
+	err := f.UseProxy(Proxy{Scheme: "socks5", Address: p.address, Username: "mikao", Password: "hunter2", Hosts: "Blocked.example.com, inside.example.com"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +152,7 @@ func TestProxyErrors(t *testing.T) {
 	} {
 		f := newFixture(t, "")
 		f.dns.set("blocked.example.com.", "8.8.8.8")
-		if err := f.UseProxy(Proxy{Address: c.address, Username: "mikao", Password: "wrong-secret", Hosts: c.host}); err != nil {
+		if err := f.UseProxy(Proxy{Scheme: "socks5", Address: c.address, Username: "mikao", Password: "wrong-secret", Hosts: c.host}); err != nil {
 			t.Fatal(err)
 		}
 		_, err := f.DialContext(t.Context(), "tcp", c.host+":443")
@@ -166,7 +166,7 @@ func TestProxyErrors(t *testing.T) {
 		}
 	}
 	for _, hosts := range []string{"", " , ", "postgres", "http://a.example.com", "10.0.0.1"} {
-		if err := newGuard(t, "").UseProxy(Proxy{Address: p.address, Hosts: hosts}); err == nil {
+		if err := newGuard(t, "").UseProxy(Proxy{Scheme: "socks5", Address: p.address, Hosts: hosts}); err == nil {
 			t.Errorf("%q: accepted", hosts)
 		}
 	}

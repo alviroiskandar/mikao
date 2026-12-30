@@ -84,7 +84,7 @@ func newGuard(cfg config.Config) (*netguard.Guard, error) {
 		return nil, fmt.Errorf("MIKAO_DEV_MISSKEY_HOSTS: %w", err)
 	}
 	if p := cfg.MisskeyProxy; p.Address != "" {
-		err := guard.UseProxy(netguard.Proxy{Address: p.Address, Username: p.Username, Password: p.Password.Reveal(), Hosts: p.Hosts})
+		err := guard.UseProxy(netguard.Proxy{Scheme: p.Scheme, Address: p.Address, Username: p.Username, Password: p.Password.Reveal(), Hosts: p.Hosts})
 		if err != nil {
 			return nil, fmt.Errorf("MIKAO_MISSKEY_PROXY_HOSTS: %w", err)
 		}

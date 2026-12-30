@@ -320,12 +320,23 @@ serve` logs. Commands do not use it.
 
 ### `MIKAO_MISSKEY_PROXY`
 
-Also `MIKAO_MISSKEY_PROXY_FILE`. The URL of a SOCKS5 proxy,
+Also `MIKAO_MISSKEY_PROXY_FILE`. The URL of a proxy,
 `socks5://<user>:<password>@<host>:<port>`, for servers that refuse
-yours; user and password can be left out. It is used for servers of any
-kind, not only Misskey. The URL has a password, so use the file. How to
-set it up is in
+yours; user and password can be left out, the port cannot. It is used
+for servers of any kind, not only Misskey. The URL has a password, so
+use the file. How to set it up is in
 [Servers that block yours](README.md#servers-that-block-yours).
+
+| Begins with | The proxy                                         |
+|-------------|---------------------------------------------------|
+| `socks5://` | speaks SOCKS5                                     |
+| `http://`   | is an HTTP proxy                                  |
+| `https://`  | is an HTTP proxy with TLS and a valid certificate |
+
+An HTTP proxy must allow the method `CONNECT` to IP addresses, as mikao
+looks up the names of the servers itself. What mikao sends to the servers
+is encrypted in any case. Only `https://` also encrypts the way to the
+proxy, and with it the password of the proxy.
 
 It needs `MIKAO_MISSKEY_PROXY_HOSTS`, and the other way around. The
 variables `HTTP_PROXY` and `HTTPS_PROXY` are ignored.

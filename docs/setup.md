@@ -153,8 +153,8 @@ session in the settings of your account.
 
 ## Servers that block yours
 
-mikao can use a SOCKS5 proxy for servers that refuse its connections:
-see [the guide](admin/README.md#servers-that-block-yours).
+mikao can use a SOCKS5, HTTP or HTTPS proxy for servers that refuse its
+connections: see [the guide](admin/README.md#servers-that-block-yours).
 
 ## Upgrading
 
