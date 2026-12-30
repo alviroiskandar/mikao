@@ -7,6 +7,7 @@ import {
   Reply,
   SmilePlus,
   Undo2,
+  UsersRound,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
@@ -210,9 +211,15 @@ function Buttons({ note, renote, writes }: Props & { writes: NoteWrites }) {
             <ReactionEmoji {...mine} />
           </button>
         )}
-        {(writer || note.url) && (
+        {(writer || note.url || note.reactions.length > 0) && (
           <More>
             <Original note={note} />
+            {note.reactions.length > 0 && (
+              <Link href={pages.reactions(note.id)}>
+                <UsersRound />
+                Who {words.reactedTo} it
+              </Link>
+            )}
             {note.url && (
               <ActionButton
                 action={async () => {

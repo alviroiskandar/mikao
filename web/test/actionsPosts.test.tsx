@@ -80,14 +80,16 @@ test("a click on the hearts of others favorites a post, too", async () => {
   await open({ reactions: heart(2) });
   const hearts = () =>
     document.querySelector(".reactions button") as HTMLButtonElement;
-  expect(hearts().title).toBe("Favorite");
+  expect(hearts().getAttribute("aria-description")).toBe("Favorite");
   answers.set(
     `PUT ${api}/notes/1/reaction`,
     changed({ reactions: heart(3, true) }),
   );
   await act(async () => hearts().click());
   expect(asked[0]?.body).toEqual({ reaction: "\u2764" });
-  expect(hearts().title).toBe("Remove your favorite");
+  expect(hearts().getAttribute("aria-description")).toBe(
+    "Remove your favorite",
+  );
 });
 
 test("a boost of before is taken back by the id of the post", async () => {

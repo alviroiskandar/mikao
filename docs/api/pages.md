@@ -88,6 +88,7 @@ for everybody who is logged in.
 | `/a/{account}/notes/{id}`        | `note`                | `after`, for more replies |
 | `/a/{account}/users/{acct}`      | `user-profile`        | `until`, `since` |
 | `/a/{account}/users/{acct}/with-replies` | `user-profile` | `until`, `since` |
+| `/a/{account}/notes/{id}/reactions` | `note-reactions` | `reaction`, `after` |
 | `/a/{account}/users/{acct}/followers` | `user-list`      | `after`    |
 | `/a/{account}/users/{acct}/following` | `user-list`      | `after`    |
 | `/a/{account}/follow-requests`   | `follow-requests`     | `after`    |
@@ -121,6 +122,7 @@ The fields of `data`, by the name of the page:
 | `timeline`            | `name` (string), `notes` ([NotePage](reading.md#notepage)), `first` |
 | `note`                | `thread` ([Thread](reading.md#thread)), `first` |
 | `user-profile`        | `profile` ([Profile](following.md#profile)), `notes` ([NotePage](reading.md#notepage)), `withReplies` (boolean), `first` |
+| `note-reactions`      | `note` ([Note](reading.md#note)), `reaction` (string): that of the users, or empty for all, `users` (page of [UserReaction](reading.md#userreaction)), `first` |
 | `user-list`           | `profile` ([Profile](following.md#profile)), `list` (string, followers or following), `users` (page of [ListedUser](following.md#listeduser)), `hidden` (boolean): the user hides the list, `first` |
 | `follow-requests`     | `requests` (page of [FollowRequest](following.md#followrequest)), `first` |
 | `notifications`       | `notifications` ([NotificationPage](notifications.md#notificationpage)), `first` |

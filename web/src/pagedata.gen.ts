@@ -27,6 +27,7 @@ export type Page =
   | { name: "note"; data: NoteThread }
   | { name: "user-profile"; data: UserProfile }
   | { name: "user-list"; data: UserList }
+  | { name: "note-reactions"; data: NoteReactions }
   | { name: "follow-requests"; data: FollowRequests }
   | { name: "notifications"; data: Notifications }
   | { name: "compose"; data: Compose }
@@ -449,6 +450,24 @@ export interface UserList {
   list: FollowList;
   users: ListedUserPage;
   hidden: boolean;
+  first: boolean;
+}
+
+export interface UserReaction {
+  id: string;
+  user: MisskeyUser;
+  reaction: string;
+}
+
+export interface UserReactionPage {
+  items: Array<UserReaction>;
+  next: string | null;
+}
+
+export interface NoteReactions {
+  note: Note;
+  reaction: string;
+  users: UserReactionPage;
   first: boolean;
 }
 

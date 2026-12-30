@@ -17,6 +17,7 @@ const kept: ReadonlySet<PageName> = new Set<PageName>([
   "note",
   "user-profile",
   "user-list",
+  "note-reactions",
   "follow-requests",
   "notifications",
   "scheduled",
@@ -54,6 +55,7 @@ export interface Left {
  * makes all pages wrong.
  */
 const wrongAfter: [path: RegExp, pages: PageName[]][] = [
+  [/^\/notes\/[^/]+\/reaction$/, ["note-reactions"]],
   // Reactions, votes and deletions are in notes/memory.ts.
   [/^\/notes(\/|$)/, []],
   [/^\/renotes\//, []],

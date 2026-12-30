@@ -56,6 +56,9 @@ type remoteServer interface {
 	Thread(ctx context.Context, noteID, after string) (Thread, error)
 	Replies(ctx context.Context, noteID, after string) (Replies, error)
 
+	// NoteReactions returns who reacted to a note, with a certain reaction or, if
+	// that is empty, with any. The cursors need not be ids of anything.
+	NoteReactions(ctx context.Context, id, reaction string, p misskey.Paging) (misskey.Page[misskey.NoteReaction], error)
 	UserByID(ctx context.Context, id string) (misskey.UserDetail, error)
 	UserByName(ctx context.Context, username, host string) (misskey.UserDetail, error)
 	// SearchUsers finds users whose names begin with username, and whose host

@@ -111,6 +111,18 @@ func (c *Client) NoteConversation(ctx context.Context, id string, limit, offset 
 	}{noteID{id}, limit, offset})
 }
 
+// NoteReactions returns who reacted to a note, the latest first, with a certain
+// reaction or, if that is empty, with any. Users are missing whom the server
+// does not know, and on some servers those whom the account mutes or blocks.
+// Older servers do not look whether the account may see the note.
+func (c *Client) NoteReactions(ctx context.Context, id, reaction string, p Paging) (Page[NoteReaction], error) {
+	return readPage[NoteReaction](ctx, c, "notes/reactions", struct {
+		noteID
+		Type string `json:"type,omitempty"`
+		Paging
+	}{noteID{id}, reaction, p})
+}
+
 // UserByID returns a user's profile.
 func (c *Client) UserByID(ctx context.Context, id string) (UserDetail, error) {
 	return readOne[UserDetail](ctx, c, "users/show", userID{id})

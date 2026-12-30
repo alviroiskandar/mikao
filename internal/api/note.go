@@ -455,3 +455,17 @@ func pixels(n float64) int {
 	}
 	return 0
 }
+
+// UserReaction is a user who reacted to a note.
+type UserReaction struct {
+	// ID is that of the reaction. Some servers let a user have several.
+	ID   string      `json:"id"`
+	User MisskeyUser `json:"user"`
+	// Reaction is as in Reaction.
+	Reaction string `json:"reaction"`
+}
+
+// NewUserReaction presents a user who reacted to a note.
+func NewUserReaction(r misskey.NoteReaction) UserReaction {
+	return UserReaction{ID: r.ID, User: NewMisskeyUser(r.User), Reaction: r.Type}
+}

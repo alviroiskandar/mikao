@@ -28,6 +28,9 @@ type FakeStatus struct {
 	// QuoteState is "accepted" if it is empty. The post comes along whatever
 	// it is, which a client must not rely on being right.
 	QuoteState string `json:"quoteState"`
+	// FavouritedBy are users besides those who do so through the API, who come
+	// before them: the latest first.
+	FavouritedBy []string `json:"favouritedBy"`
 	// OnlyFor is the name of the only user who may read it, or empty.
 	OnlyFor string `json:"onlyFor"`
 	// More has further fields, as Mastodon calls them.
@@ -163,7 +166,7 @@ func (f *Fake) statusObject(s FakeStatus) object {
 		"url": f.URL + "/@" + s.By + "/" + s.ID, "uri": f.URL + "/users/" + s.By + "/statuses/" + s.ID, "in_reply_to_id": nil,
 		"visibility": "public", "content": s.HTML, "spoiler_text": "", "sensitive": false, "media_attachments": []any{},
 		"mentions": []any{}, "tags": []any{}, "emojis": []any{}, "poll": nil, "reblog": nil, "quote": nil, "filtered": []any{},
-		"replies_count": replies, "reblogs_count": 0, "favourites_count": 0, "favourited": false, "reblogged": false,
+		"replies_count": replies, "reblogs_count": 0, "favourites_count": len(s.FavouritedBy), "favourited": false, "reblogged": false,
 	}
 	if s.ReplyTo != "" {
 		o["in_reply_to_id"] = s.ReplyTo
@@ -242,6 +245,15 @@ func (f *Fake) read(w http.ResponseWriter, r *http.Request) (int, any) {
 		s := f.status(parts[1])
 		if s == nil || !sees(*s) {
 			return http.StatusNotFound, notFound
+		}
+		if last == "favourited_by" {
+			names := []string{}
+			for _, name := range slices.Sorted(maps.Keys(f.writes.favourites)) {
+				if by, id, _ := strings.Cut(name, " "); id == s.ID {
+					names = append(names, by)
+				}
+			}
+			return http.StatusOK, f.followers(w, r, append(names, s.FavouritedBy...))
 		}
 		if last == "context" {
 			return http.StatusOK, f.thread(*s, all)

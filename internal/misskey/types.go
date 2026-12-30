@@ -343,6 +343,16 @@ type FollowRequest struct {
 
 func (r FollowRequest) valid() bool { return r.ID != "" && r.Follower.valid() }
 
+// NoteReaction is the reaction of a user to a note.
+type NoteReaction struct {
+	ID   string `json:"id"`
+	User User   `json:"user"`
+	// Type names the reaction like Note.Reactions.
+	Type string `json:"type"`
+}
+
+func (r NoteReaction) valid() bool { return r.ID != "" && r.User.valid() }
+
 // NotificationType says what a notification is about. Misskey adds types
 // over time, so there can be others than those below.
 type NotificationType string

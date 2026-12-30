@@ -122,7 +122,7 @@ func noteCommand() *cobra.Command {
 	flags := addAccountFlags(cmd)
 	addJSONFlag(cmd)
 	cmd.AddCommand(
-		noteShowCommand(flags), notePostCommand(flags), noteReplyCommand(flags), noteQuoteCommand(flags),
+		noteShowCommand(flags), noteReactionsCommand(flags), notePostCommand(flags), noteReplyCommand(flags), noteQuoteCommand(flags),
 		noteRenoteCommand(flags), noteDeleteCommand(flags), noteReactCommand(flags), noteUnreactCommand(flags),
 		noteVoteCommand(flags),
 	)
@@ -163,6 +163,38 @@ func noteShowCommand(flags *accountFlags) *cobra.Command {
 		}),
 	}
 	cmd.Flags().StringVar(&after, "after", "", "continue the replies where the page before ended")
+	return cmd
+}
+
+func noteReactionsCommand(flags *accountFlags) *cobra.Command {
+	var reaction string
+	var request service.PageRequest
+	cmd := &cobra.Command{
+		Use:   "reactions <id> --account <account>",
+		Short: "Show who reacted to a note, the latest first",
+		Long: "Show who reacted to a note, the latest first.\n\n" +
+			"There can be fewer users than the note counts: a server names only those whom it\n" +
+			"knows, and some leave out whom the account mutes or blocks.",
+		Args: cobra.ExactArgs(1),
+		RunE: withService(func(cmd *cobra.Command, s session, args []string) error {
+			c, err := flags.find(cmd.Context(), s)
+			if err != nil {
+				return err
+			}
+			page, err := s.ReadReactions(cmd.Context(), s.actor, c.ID, args[0], reaction, request)
+			if err != nil {
+				return err
+			}
+			shown := api.NewPage(page, api.NewUserReaction)
+			rows := [][]string{{"USER", "NAME", "REACTION"}}
+			for _, r := range shown.Items {
+				rows = append(rows, []string{acct(r.User), r.User.Name, r.Reaction})
+			}
+			return presentPage(cmd, shown, rows, page.Next)
+		}),
+	}
+	cmd.Flags().StringVar(&reaction, "reaction", "", "only those with this one, as the note names it, such as 👍 or :cat@.:")
+	addUsersPageFlags(cmd, &request)
 	return cmd
 }
 

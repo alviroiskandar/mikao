@@ -438,6 +438,10 @@ func TestMastodonWritingActions(t *testing.T) {
 		if err != nil || n.MyReaction == "" {
 			t.Errorf("got %+v, %v", n, err)
 		}
+		who, err := f.ReadNoteReactions(ctx, as, id, theirs.ID, "", service.PageRequest{Limit: 30})
+		if err != nil || len(who.Users.Items) != 1 || who.Users.Items[0].User.ID != w.c.RemoteID || who.Users.Items[0].Type != "\u2764" || who.Users.Next != "" {
+			t.Errorf("got %+v, %v", who.Users, err)
+		}
 		n, err = f.Unreact(ctx, as, id, theirs.ID)
 		if err != nil || n.MyReaction != "" {
 			t.Errorf("got %+v, %v", n, err)

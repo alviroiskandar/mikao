@@ -132,6 +132,8 @@ interface FakeNote {
   replyId?: string;
   renoteId?: string;
   reactions?: Record<string, number>;
+  /** Users who gave some of them, the latest first. */
+  reactedBy?: { by: string; host?: string; reaction: string }[];
   /** Further fields, as Misskey calls them. */
   more?: object;
 }

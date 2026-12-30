@@ -18,11 +18,9 @@ export function FollowRequests({ data: { requests, first } }: { data: Data }) {
   const base = useContext(AccountPath);
   // Those who were answered stay, so that nothing moves under the pointer.
   const [answers, setAnswers] = useKept<Record<string, Answer>>("answers", {});
-  const { list, load } = usePaged(
-    requests,
-    "/follow-requests",
-    Object.keys(answers).length > 0,
-  );
+  const { list, load } = usePaged(requests, "/follow-requests", {
+    staysPut: Object.keys(answers).length > 0,
+  });
   const { current } = useAccounts();
   const { report } = useUnread();
   function answered(id: string, answer: Answer) {
