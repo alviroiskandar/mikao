@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 import { test } from "./test";
 import { type Account, postsBy, serious, start, text } from "./writing";
@@ -122,6 +122,32 @@ test("a reply does not close while a file is on its way", async ({
   await reply.getByRole("button", { name: "Close" }).first().click();
   await expect(reply).toHaveCount(0);
   expect(questions[2]).toContain("A file is still on its way.");
+});
+
+test("the fields of a reply begin at the left, as on a page", async ({
+  page,
+  misskeys: [server],
+}) => {
+  const [account] = (await start(page, server)) as [Account];
+  await server.addNotes({
+    by: "uma",
+    onlyFor: account.username,
+    text: "To be answered",
+  });
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.goto(`${account.base}/home`);
+  const answered = note(page, "To be answered");
+  await answered.getByRole("button", { name: "Reply" }).click();
+  const reply = page.getByRole("dialog", { name: "Reply" });
+  const left = async (locator: Locator) =>
+    (await locator.boundingBox())?.x ?? Number.NaN;
+  const visibility = reply.getByLabel("Who can see it");
+  await visibility.selectOption("specified");
+  expect(
+    Math.abs(
+      (await left(reply.getByLabel("Add a user"))) - (await left(text(page))),
+    ),
+  ).toBeLessThan(2);
 });
 
 for (const [width, height] of [

@@ -519,7 +519,8 @@ dialog h2 {
   margin-top: 0;
 }
 
-dialog .actions {
+/* The last row of a dialog, not those of a form in it. */
+dialog > .actions {
   justify-content: flex-end;
   margin-top: var(--space);
 }
