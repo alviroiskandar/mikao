@@ -482,6 +482,29 @@ click on one's own removes it. Neither asks, as both can be undone.
 - Reactions keep their places on the page while the numbers change, so that
   no other one moves below the finger.
 
+### Who reacted
+
+`WhoReacted` shows who gave a reaction, over the page beside it, and the page
+`.../notes/<id>/reactions` lists all with their users
+([decision](decisions/2026-12-30-who-reacted.md)).
+
+- The popup opens once the pointer has rested on a reaction for 0.3 seconds, or
+  the keyboard has reached it, and not by a touch: a click still adds or
+  removes the reaction. The pointer can go into it. It is a popover, so it is
+  above dialogs and not cut off in columns, and takes no focus.
+- mikao asks the server then, and keeps the answer for half a minute, as long as
+  the number stays the same. It asks again once a change of one's own reaction
+  has ended, for the number shows that before the server knows.
+- It has room for as many users as there will be before they come. It names 10.
+  How many more there are goes by the number only if the server has another part
+  of the list: it can count users whom it does not name, such as muted ones on
+  some servers.
+- The page can be reached without the pointer, from the menu of a note and from
+  the page of the note. It loads its list again when the account changes its own
+  reaction. For a renote without a text it is about the original.
+- Of a note that the account may not see, the page names nobody. Older servers
+  would tell.
+
 ### Overlays
 
 The picker for emoji, replies and quotes lie over the page and move nothing in

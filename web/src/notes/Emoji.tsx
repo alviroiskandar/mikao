@@ -6,13 +6,15 @@ interface Props {
   /** Without colons. */
   name: string;
   url: string | undefined;
+  /** Whether resting on it says its name, which something else may do. */
+  titled?: boolean | undefined;
 }
 
 /** Of its URL, which a page can repeat thousands of times. */
 const maxLength = 400;
 
 /** A custom emoji, or its name if there is no image or it fails. */
-export function CustomEmoji({ name, url }: Props) {
+export function CustomEmoji({ name, url, titled = true }: Props) {
   const [failed, setFailed] = useState("");
   const src = url && url.length <= maxLength ? webUrl(url)?.href : undefined;
   const text = `:${name}:`;
@@ -31,7 +33,7 @@ export function CustomEmoji({ name, url }: Props) {
       className="emoji"
       src={src}
       alt={text}
-      title={text}
+      title={titled ? text : undefined}
       loading="lazy"
       decoding="async"
       referrerPolicy="no-referrer"

@@ -1,0 +1,118 @@
+/* Who gave a reaction, over the page beside it; WhoReacted.tsx. */
+.who-reacted[popover] {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: min(21rem, calc(100vw - 16px));
+  margin: 0;
+  padding: 0.7rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 22%);
+  font-size: 0.925rem;
+  font-weight: 400;
+}
+
+.who-reacted[popover]:popover-open {
+  display: grid;
+  grid-template: minmax(0, 1fr) / 5.5rem minmax(0, 1fr);
+  gap: 0.7rem;
+}
+
+.who-reacted .who-with {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  padding-right: 0.7rem;
+  border-right: 1px solid var(--border);
+  text-align: center;
+}
+
+.who-reacted .who-with .reaction .emoji-sign {
+  font-size: 3rem;
+}
+
+.who-reacted .who-with .reaction .emoji {
+  max-width: 100%;
+  height: 3.2rem;
+}
+
+.who-reacted .who-name {
+  max-width: 100%;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.who-reacted .who-name small {
+  display: block;
+  color: var(--muted);
+}
+
+.who-reacted .who-users {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.who-reacted .who-users ul {
+  flex: 0 1 auto;
+  min-height: 1.8rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.who-reacted .who-users li {
+  min-width: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 1.8rem;
+}
+
+.who-reacted .who-users .account-avatar {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.who-reacted .who-users .name {
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.who-reacted .who-users .name * {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.who-reacted .who-users .name:hover {
+  text-decoration: underline;
+}
+
+.who-reacted .who-awaited::after {
+  width: 7rem;
+  height: 0.7em;
+  border-radius: 1em;
+  background: var(--border);
+  content: "";
+}
+
+.who-reacted .who-users p {
+  margin: 0.3rem 0 0;
+}
+
+.who-reacted .who-all small {
+  display: block;
+  color: var(--muted);
+}
