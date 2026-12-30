@@ -61,6 +61,7 @@ const result = (
   noteId: outcome === "posted" ? "n1" : "",
   warning: "",
   hints: [],
+  signs: [],
   scheduled: null,
   problem: null,
   ...changes,

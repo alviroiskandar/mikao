@@ -356,7 +356,7 @@ test("what moves or cannot be read is not cropped", async () => {
 const cross = "POST /api/v1/me/crossposts";
 const outcome = (account: Account, outcome: string) => ({
   ...{ connection: account.id, account: account.address, outcome },
-  ...{ noteId: "n1", warning: "", hints: [], scheduled: null },
+  ...{ noteId: "n1", warning: "", hints: [], signs: [], scheduled: null },
   problem: outcome === "posted" ? null : { code: "x", message: "No." },
 });
 const withBob = async () => {

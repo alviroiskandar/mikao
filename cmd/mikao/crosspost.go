@@ -203,7 +203,7 @@ scheduled or none is.` + crosspostHelp + timeHelp,
 		}
 		for _, r := range results {
 			for _, warning := range r.Warnings {
-				_, _ = fmt.Fprintln(cmd.ErrOrStderr(), r.Connection.Address()+":", escape(warning, ""))
+				_, _ = fmt.Fprintln(cmd.ErrOrStderr(), r.Connection.Address()+":", escape(warning.Text, ""))
 			}
 		}
 		if err := markFiles(cmd, s, flags, connections, p.Targets); err != nil {

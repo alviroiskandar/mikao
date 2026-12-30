@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -409,7 +410,13 @@ func TestCrossPostWarnings(t *testing.T) {
 		results := must1(c.CheckCrossPost(t.Context(), c.actor, cross(public(text), c.c, c.far), nil))
 		wantOutcomes(t, text, results, notSent, notSent)
 		for i, names := range want {
-			got := strings.Join(results[i].Warnings, " ")
+			got, sign := "", ""
+			for _, warning := range results[i].Warnings {
+				got, sign = got+warning.Text, sign+warning.Sign
+			}
+			if n := strings.Count(names, ",") + 1; names != "" && sign != fmt.Sprintf("%d emoji missing", n) {
+				t.Errorf("%q on server %d: the sign is %q", text, i, sign)
+			}
 			if names == "" && got != "" || !strings.Contains(got, names+",") && names != "" {
 				t.Errorf("%q on server %d: got %q, want %q", text, i, got, names)
 			}
