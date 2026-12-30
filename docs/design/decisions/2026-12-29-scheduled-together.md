@@ -19,5 +19,5 @@ Rejected:
   account cannot post is rarely what its author wants.
 - Changing those that can still be changed if one is out already. The accounts
   would then have posted different things without their author having seen it.
-  They are asked first. Cancelling is the other way round: whoever wants to stop
+  They are asked first. Canceling is the other way around: whoever wants to stop
   something is best served by stopping what one can.

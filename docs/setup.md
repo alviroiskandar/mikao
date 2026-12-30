@@ -283,7 +283,7 @@ A restore brings back what was true at the time of the backup:
   they do not want in the settings of the server.
 - Connections made since are gone, while their access tokens stay valid
   until their owners revoke them on the server.
-- Scheduled posts may have been sent, changed or cancelled since. mikao
+- Scheduled posts may have been sent, changed or canceled since. mikao
   holds these back until their authors decide; every page shows them how
   many there are. On a fresh host it holds back all scheduled posts, as
   nothing tells what has become of them. Tell your users to look, or their

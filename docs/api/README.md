@@ -309,7 +309,7 @@ it longer.
 | Code              | Status | Meaning                                       |
 |-------------------|--------|-----------------------------------------------|
 | `name_taken`      | 409    | another user has this name, perhaps with other capitals |
-| `last_superadmin` | 409    | nobody could administer mikao afterwards      |
+| `last_superadmin` | 409    | nobody could administer mikao afterward       |
 | `setting_changed` | 409    | the setting does not have the value any more that was `seen` |
 | `columns_changed` | 409    | the columns have another `version` by now     |
 
@@ -417,7 +417,7 @@ asked for.
 | `scheduled_posted`    | 409    | it was posted                             |
 | `scheduled_failed`    | 409    | it has failed                             |
 | `scheduled_unknown`   | 409    | nobody knows whether it was posted        |
-| `scheduled_cancelled` | 409    | it was cancelled                          |
+| `scheduled_cancelled` | 409    | it was canceled                           |
 
 ### Following
 

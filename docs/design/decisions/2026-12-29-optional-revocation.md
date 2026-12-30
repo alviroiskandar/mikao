@@ -20,7 +20,7 @@ file, can go on using it.
 - Whoever connects an account learns of it before they approve mikao or
   hand over a token. Commands say it as well before a key is replaced or a
   connection removed. Pages then say that some servers do not allow it,
-  without asking which. Afterwards both tell whether the key was revoked.
+  without asking which. Afterward both tell whether the key was revoked.
 - If the server gives no clear answer, mikao says that the key may stay
   valid.
 - The answer is not stored. It would be wrong after the server was

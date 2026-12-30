@@ -72,7 +72,7 @@ An operation that can end a session or the use of a connection calls
 whether they may go on (sections 5 and 8).
 
 No transaction is open while Misskey is asked. The operation checks
-beforehand whether it is allowed, and decides again afterwards, with what
+beforehand whether it is allowed, and decides again afterward, with what
 is true then. An answer about a key says nothing if the key has been
 replaced since: each connection counts its keys.
 

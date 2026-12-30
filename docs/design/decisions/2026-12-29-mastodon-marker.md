@@ -6,7 +6,7 @@ same conditions as with Misskey, and only if there are no newer ones.
 
 - It looks where the marker is and never moves it back, which Mastodon would
   allow. That takes one more call. If another program moves it between the
-  two, some that were read there can become unread again. The other way round,
+  two, some that were read there can become unread again. The other way around,
   that something counts as read which nobody has seen, does not happen.
 - It never moves the marker beyond the newest notification that exists, or some
   would count as read before they arrive. That takes another call.

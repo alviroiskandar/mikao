@@ -41,7 +41,7 @@ its server runs and which application got its token.
 
 Misskey content is not stored. The exceptions are the user name, display
 name and avatar URL of connected accounts, and scheduled posts until they
-are posted or cancelled, with the names and descriptions of their files and
+are posted or canceled, with the names and descriptions of their files and
 the names of their recipients. Deletions on Misskey therefore need no follow-up
 here. Drafts are only in the browser
 ([section 6](06-web.md)), and files pass through without being stored.
@@ -64,7 +64,7 @@ database uses UTF-8.
 
 `mikao serve` removes ended sessions, expired browsers, old keys of notes,
 and what is left of scheduled posts a week after they were posted or
-cancelled, when it starts and every hour. Nothing depends on that: queries leave
+canceled, when it starts and every hour. Nothing depends on that: queries leave
 out the first two, and what is remembered for longer does no harm.
 
 ### System settings

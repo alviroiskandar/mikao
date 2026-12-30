@@ -1,4 +1,4 @@
-# 2026-12-28: deleting a user revokes their keys afterwards
+# 2026-12-28: deleting a user revokes their keys afterward
 
 `DeleteUser` deletes the user and their connections in one transaction
 and then asks the servers to revoke the keys, for 20 seconds each. It

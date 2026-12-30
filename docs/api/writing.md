@@ -45,7 +45,7 @@ request:
 - A request that has not come to an end after two minutes counts as
   unknown.
 - mikao remembers a key for a week from the first request, and that of a
-  scheduled post until a week after it was posted or cancelled. **After
+  scheduled post until a week after it was posted or canceled. **After
   that, do not rely on it: the same key can post again.** Do not send old
   drafts again by themselves.
 - The content is all of `post`, or for a renote the note and the
@@ -517,7 +517,7 @@ there.
 Answers `200` with a [ChangedNote](#changednote). If the note does not
 accept the reaction, the server takes a heart in its place, which shows
 in the answer. Without `reactions` in [`can`](pages.md#abilities), it has
-to be a heart, which makes the note a favourite, or it is `invalid`.
+to be a heart, which makes the note a favorite, or it is `invalid`.
 
 ```http
 PUT /api/v1/accounts/alice@misskey.example/notes/n00001/reaction
@@ -603,7 +603,7 @@ Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 
 Votes in the poll of a note. **A vote cannot be taken back.** If the
 poll allows several choices, each takes a request of its own. With
-`votesTogether` in [`can`](pages.md#abilities) it is the other way round:
+`votesTogether` in [`can`](pages.md#abilities) it is the other way around:
 one votes once, for all that one wants to choose.
 
 | Field     | Type           | Meaning                                     |
@@ -665,7 +665,7 @@ Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
   the text names somebody else, nothing is posted, and the error is
   `invalid` with the field `text`. One that quotes a post has to go to its
   author too.
-- **Afterwards**, `warning` also says if the server has told fewer or
+- **Afterward**, `warning` also says if the server has told fewer or
   other users than were chosen.
 - **What counts as a character**: what looks like one, such as an emoji.
   An address with `https://` or `http://` counts `urlLength`, and a name

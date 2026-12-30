@@ -70,7 +70,7 @@ for everybody who is logged in.
 | `/`                              | `front` for everybody, `start` for those who are logged in. With the cookie `mode=advanced` it leads them to `/columns` | |
 | `/accounts`                      | `start`               |            |
 | `/columns`                       | `columns`             |            |
-| `/login`                         | `login`, for everybody | `next`, where to go afterwards |
+| `/login`                         | `login`, for everybody | `next`, where to go afterward |
 | `/settings/account`              | `account-settings`    |            |
 | `/settings/connections`          | `connection-settings` | `after`    |
 | `/settings/connections/miauth`   | `miauth-return`, for everybody | those that a server adds. They are ignored |

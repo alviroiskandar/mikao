@@ -103,7 +103,7 @@ Changes of a note come some seconds late and not each by itself. mikao
 reads the note again, at most every 10 seconds.
 
 Mastodon servers tell of edited and deleted posts only, not of
-favourites, boosts, votes and replies. So mikao asks once a minute for up
+favorites, boosts, votes and replies. So mikao asks once a minute for up
 to 100 of the watched notes, those first that it has not asked for the
 longest, and sends `changed` for those that are not as before. It asks
 for the number of unread notifications as often. If such a server has no

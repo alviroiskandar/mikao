@@ -377,7 +377,7 @@ Do this if somebody may have seen the key file. mikao keeps running.
    key from the file and from the copy, **by its id**. If you delete the
    wrong line, nobody may notice at first, as the running mikao can
    still remember the key. Later its connections fail, and mikao does
-   not start again. So look at `mikao key list` afterwards: nothing may
+   not start again. So look at `mikao key list` afterward: nothing may
    be `missing`.
 
 If somebody may have seen the database as well, a new key does not help:

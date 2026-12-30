@@ -11,7 +11,7 @@ and other servers would have both.
 Rejected:
 
 - Holding only posts whose time was before the restore. One for next week
-  may have been cancelled since the backup, changed, or moved to an earlier
+  may have been canceled since the backup, changed, or moved to an earlier
   time and sent. The backup knows none of that.
 - Holding all of them. That is what happens on a new host, where the
   database that was replaced is empty. But the most common restore is the

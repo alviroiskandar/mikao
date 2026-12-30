@@ -1,7 +1,7 @@
 # 2026-12-29: emoji are pictures of mikao's own
 
 Every system draws emoji in its own way, and some signs not at all as such:
-Misskey stores a like as U+2764 without the selector that makes it colourful,
+Misskey stores a like as U+2764 without the selector that makes it colorful,
 so browsers showed a small black heart. Misskey's own client shows the pictures
 of Twemoji everywhere, and so does mikao.
 
@@ -29,7 +29,7 @@ Rejected:
   show them. All 3700 files take 8 MB in the binary.
 - Pictures from another server. It would learn who reads what and when.
 - The emoji of the system with the selector added. This is free, but they look
-  different on each system, some lack flags, and some have no colours.
+  different on each system, some lack flags, and some have no colors.
 - Fonts in version 1 of the format, for not every browser draws it.
 - A font in several parts, of which a page loads those it needs. The one there
   is, is not released yet.

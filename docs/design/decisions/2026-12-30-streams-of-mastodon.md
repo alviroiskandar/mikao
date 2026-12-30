@@ -2,7 +2,7 @@
 
 Streams of Mastodon servers go through the hub that those of Misskey go
 through, and pages cannot tell the two apart. But Mastodon does not tell of
-favourites, boosts, votes and replies, nor that notifications were read in
+favorites, boosts, votes and replies, nor that notifications were read in
 another program. So as long as somebody has a page of the account open, mikao
 asks once a minute
 

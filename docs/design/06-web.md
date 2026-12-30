@@ -66,7 +66,7 @@ composer always shows which account it posts from.
   upgrade that changes the data of a page it knows, an open tab shows
   the new data with the old component until it is reloaded.
 - The theme is kept in a cookie, so that Go can write it into the
-  document and the page never appears in the wrong colours.
+  document and the page never appears in the wrong colors.
 - The files for the browser are part of the binary. Their names contain
   a hash of the content, so browsers may keep them for good.
 
@@ -81,7 +81,7 @@ composer always shows which account it posts from.
    each on the server and in the browser and compare the two.
 4. Register its URL with `handle` in `internal/web`, with a function
    that loads the data. It gets the user who is logged in; others are
-   sent to `/login?next=<path>` and come back afterwards. It returns
+   sent to `/login?next=<path>` and come back afterward. It returns
    `errNotFound` for what doesn't exist or isn't the reader's to see.
    The service's errors can be returned as they are: not found, not
    allowed and bad input all show the page for "not found".
@@ -172,7 +172,7 @@ loaded again.
 They use classes instead of `style`. The content security policy blocks
 style attributes in documents, and React does not repeat them when it
 takes over the page. It does not block what scripts set, so values that
-no class can name, such as a colour from a note, go through
+no class can name, such as a color from a note, go through
 `useBrowserStyle` and apply once React runs.
 
 ### Pages of an account
@@ -232,11 +232,11 @@ a limit allows it, and can be loaded again.
 ### The frame
 
 `Frame` in `web/src/frame/` surrounds every page. Nobody shall act with the
-wrong account, so it has the colour of the account whose page it is, and
-always shows the address, for colours repeat
-([decision](decisions/2026-12-29-colours-of-accounts.md)). So do the composer
+wrong account, so it has the color of the account whose page it is, and
+always shows the address, for colors repeat
+([decision](decisions/2026-12-29-colors-of-accounts.md)). So do the composer
 and the questions before an action, with `Acting`. Pages of no account have no
-colour.
+color.
 
 There is one of everything in it, since the server does not know the size of
 the screen, and `frame.css` arranges it:
@@ -271,7 +271,7 @@ leads to and what the menu offers: the pages of accounts are the same in both
 modes, with the same addresses.
 
 **Accounts.** A column belongs to one account for good. Its head has the
-colour, and always the full address. `ColumnBody` gives the page in it an
+color, and always the full address. `ColumnBody` gives the page in it an
 `AccountsContext`, `AccountPath`, stream and so on of its own, so every
 component finds the account of its column, and `sendAs` names that connection.
 There is no button to write without a column, which would need an account that
@@ -335,9 +335,9 @@ differs, and container queries for `column`.
 
 ### Looks
 
-- `web/src/style.css` has the colours as variables, those of accounts as the
+- `web/src/style.css` has the colors as variables, those of accounts as the
   classes `hue-0` to `hue-7`, and what all pages share, such as buttons, tabs,
-  notices and tables. Style sheets use the variables and no colours.
+  notices and tables. Style sheets use the variables and no colors.
 - Icons are those of Lucide, as components. They are for the eye only: every
   button has its words, which may be hidden where there is no room for them.
   An icon takes up to 500 bytes of a page, so nothing that a page can have
@@ -429,7 +429,7 @@ Quotes and what a reply is about are notes with files of their own.
 - Photos are links to the original. Without the script, or if the viewer
   cannot be loaded, they lead there, and clicks with Ctrl or the middle button
   open a tab at any time. The viewer has a link to the original, too.
-- It is a modal dialog in the place of the note, so it has the colour of the
+- It is a modal dialog in the place of the note, so it has the color of the
   account, and works in a part of the page. The page behind it does not
   scroll. In the end, the focus returns to what was clicked.
 - Escape, its button, a click beside the picture and going back close it. For
@@ -561,7 +561,7 @@ else can be repeated without harm.
 The composer is still that of the account of its page, which always posts, and
 has a slot for each part. `useCrossPost` has the state:
 
-- The accounts that will post stand above the button, each with its colour and
+- The accounts that will post stand above the button, each with its color and
   address, and nobody has to open anything to see them. The button says how many
   they are. The accounts come from `useAccounts`, so it works wherever a composer
   does.
@@ -863,7 +863,7 @@ The operations decide again when they are called.
 - Deleting a user answers with the accounts whose access token could not be
   revoked. The page then shows them, as their user has to do it.
 - What administrators do to themselves may end their session: changing
-  their role, disabling and deleting. The dialog says so, and afterwards
+  their role, disabling and deleting. The dialog says so, and afterward
   the browser loads the front page. The page doesn't say in advance that
   somebody is the last superadmin; the dialog shows the refusal.
 - A password made up by mikao is only in the answer to the request and

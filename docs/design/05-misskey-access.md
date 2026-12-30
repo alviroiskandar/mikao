@@ -95,11 +95,11 @@ them:
 | Misskey's                       | From Mastodon                          |
 |---------------------------------|----------------------------------------|
 | `public`, `home`, `followers`, `specified` | `public`, `unlisted`, `private`, `direct`. Who gets a direct note is in its text there |
-| a reaction, and `likeOnly`      | a favourite is a heart, and all notes accept only that |
+| a reaction, and `likeOnly`      | a favorite is a heart, and all notes accept only that |
 | the notification of a renote, with the renote | is about the original. The client puts that into a renote of its own |
 | types of notifications          | the same where they mean the same. Others are in `ExtraNotificationTypes`, and `NotificationExtra` says what they are about |
 | a reply without the note it replies to | is not deleted; Mastodon never sends that note. `NoteExtra.LeftOut` says so |
-| `Paging.SinceID`                | `min_id`, but the order must be turned round, as Misskey begins with the oldest |
+| `Paging.SinceID`                | `min_id`, but the order must be turned around, as Misskey begins with the oldest |
 | `misskey.Error` with its kind   | the same kinds, with the client's own error in the chain. `ErrTokenRefused` is `ErrKeyRefused`, or connections would not become invalid. `ErrNotMastodon` is `ErrNotMisskey` |
 | codes such as `ALREADY_FOLLOWING`, which mean that nothing had to change | no error, as Mastodon repeats such calls without one |
 | codes with a meaning of their own, such as `LTL_DISABLED` or `NO_FOLLOW_REQUEST` | the client sets the code where it can tell, by the details of the server or the status |
@@ -120,7 +120,7 @@ after it. Any list that Misskey pages by the ids of notes can use it.
 - A page can have fewer notes than asked for without being the last one.
   A list has ended when Misskey answers nothing. On misskey.io, people can
   choose the languages of the notes that they see. The server leaves the
-  others out afterwards, so a list seems to end where a whole page has none.
+  others out afterward, so a list seems to end where a whole page has none.
 - What follows a note in a timeline is searched in its 100 newest notes.
   Misskey's own answer comes from its database, where it leaves out
   replies that the newest part shows: one's own to others in the home
@@ -302,14 +302,14 @@ could send anything under their names.
   how many there are, and link to the page of the server that shows them.
   Mastodon tells that only of mentions and quotes. If the settings hold back
   users whom the account does not follow, who do not follow it, new ones or bots,
-  follows and favourites by them are missing too, and mikao says that there may be
+  follows and favorites by them are missing too, and mikao says that there may be
   some. It does not say so of users whom moderators have limited: that is the
   default, and everybody would read it all the time. Once its user lets them through, they stand in the list where
   they belong by their time, below what was read before.
 - **Marking as read** moves the marker that all programs of the account share
   ([decision](decisions/2026-12-29-mastodon-marker.md)). Newer notifications stay
-  unread, so mikao need not look again afterwards.
-- **Following** is what the server says when it is asked afterwards. The answer to
+  unread, so mikao need not look again afterward.
+- **Following** is what the server says when it is asked afterward. The answer to
   a follow itself claims that users of other servers are followed, though
   theirs have not confirmed it. Mastodon refuses in words only, so mikao then
   asks how the two stand, and whether the user has moved. If neither says why,
@@ -383,15 +383,15 @@ this is what is different:
   content warning counts too. `internal/mastodon/length.go` and
   `web/src/notes/length.ts` do the same and share their samples. For rare
   addresses the releases differ, and the server has the last word.
-- **Favourites** are the only reaction, and an account has one boost of a post. A
+- **Favorites** are the only reaction, and an account has one boost of a post. A
   boost can be taken back by the id of the post, for `renoted` does not say
   which boost it is.
 - **Votes** are cast once, for all choices together, and not in one's own polls.
-- **The answer** to a favourite, or to taking it or a boost back, is shown as
+- **The answer** to a favorite, or to taking it or a boost back, is shown as
   it is. The server may show the old state for a moment if it is asked again.
 - **Refusals** come in the language of the account. If a post is refused, mikao
   goes by `unexpected_accounts` and by whether the files still exist.
-- **`Idempotency-Key`** is sent as a second line of defence. The server remembers
+- **`Idempotency-Key`** is sent as a second line of defense. The server remembers
   it for an hour, but only once the post is made, so the table `submissions`
   decides. The client writes the header in small letters: with the usual
   spelling, Go repeats a request by itself if the connection breaks.
@@ -412,7 +412,7 @@ this is what is different:
 | followers, or followed users          | the same as for a profile     |
 | more of them                          | 1                             |
 | the requests to follow the account    | 1                             |
-| following, unfollowing, cancelling    | 2, or 3 if the user has moved |
+| following, unfollowing, canceling     | 2, or 3 if the user has moved |
 | accepting a request                   | 1                             |
 | rejecting a request                   | 2                             |
 | the first page of notifications       | 1 for the list, and 1 to `i`; 2 more for the list and 1 to mark, if any are unread |
@@ -452,7 +452,7 @@ For an account on a Mastodon server:
 | a file                                | 1, 1 more a second while the server works on it, and 1 if it is described later |
 | boosting                              | 2                             |
 | taking a boost back                   | 1 by the post, 2 by the boost |
-| making a favourite, taking it back    | 1                             |
+| making a favorite, taking it back     | 1                             |
 | voting                                | 3                             |
 | deleting a post                       | 2                             |
 
@@ -631,7 +631,7 @@ A renote is taken back by deleting it by its own id. Misskey's
 
 After a reaction or a vote the note is read again, since Misskey takes a
 heart for a reaction that it does not accept. A Mastodon server gives the post
-in its answer to a favourite.
+in its answer to a favorite.
 
 What a list of notes says of one's own votes may not have been put together
 for this reader; what `notes/show` says is. Where that can be so, mikao
@@ -802,7 +802,7 @@ asks for:
   that quotes, and shows nothing of the other one if that fails. The server does
   apply the filters, blocks and mutes of the account.
 - `FinishStreamed` also gets the post that a new one replies to, as lists do.
-- **It does not tell of favourites, boosts, votes and replies**, nor that
+- **It does not tell of favorites, boosts, votes and replies**, nor that
   something was read in another program (`Abilities.TellsAll`). `hub_looks.go`
   asks for that once a minute, and at once when mikao itself has marked
   notifications as read.
@@ -810,7 +810,7 @@ asks for:
   when a post changes.
 - Posts that the server holds back or merges later come without a word.
 - A post from another server gets its id from when it was written, as with
-  Misskey. If it arrives late during a break, it is not found afterwards.
+  Misskey. If it arrives late during a break, it is not found afterward.
 - Mastodon ends a stream whose token was revoked, and answers 401 to the next.
 - **Without a stream that works**, mikao tries again as below, and nothing is said
   to be live. Pages ask once a minute, and so does `--follow`.

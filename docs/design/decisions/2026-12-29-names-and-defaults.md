@@ -19,7 +19,7 @@ and all whom the other post names.
   sends `allowed_mentions`, with which the server refuses them. Mastodon does
   not document that parameter, so it is not relied on alone, and a test with
   real servers tells if it stops working.
-- Afterwards mikao compares whom the server has told with the list, and says so
+- Afterward mikao compares whom the server has told with the list, and says so
   if they differ.
 
 **Defaults.** The composer begins with the visibility that the account has set on

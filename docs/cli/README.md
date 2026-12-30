@@ -69,7 +69,7 @@ mikao completion bash >~/.local/share/bash-completion/completions/mikao
 Two things need another container than that of the server: attaching
 files, which it cannot see, and following a timeline in a script. The
 production stack has the service `cli` for that. This runs a command in a
-new container, which is removed afterwards:
+new container, which is removed afterward:
 
 ```sh
 cd /srv/mikao

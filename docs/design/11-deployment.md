@@ -93,7 +93,7 @@ and if it fails, the old one goes on running.
   use, which may have been made since. An application that was registered
   after the backup is lost. mikao registers another one, and its tokens can
   only be revoked in the settings of the server.
-- Scheduled posts of the backup may have been sent, changed or cancelled
+- Scheduled posts of the backup may have been sent, changed or canceled
   since. `restore.sh` makes them unknown, so that their owners decide,
   unless the database that it replaces has them just like that
   ([decision](decisions/2026-12-28-restored-scheduled-posts.md)). It does so
@@ -112,7 +112,7 @@ authority of Caddy's own. It changes nothing else about the stack. It
 logs in over HTTPS from the host and from another container, lets the
 renderer hang and a migration fail, loses the installation and restores
 it, and looks for secrets in the logs. Scheduled posts are sent, changed
-and cancelled between a backup and its restore. One user has a second login
+and canceled between a backup and its restore. One user has a second login
 step, which has to survive all of that, also without the key file. The variant for another
 proxy runs behind the nginx example. Both proxies have to pass on a file
 of some megabytes, and the stream of an open page. The test needs Python

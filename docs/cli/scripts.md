@@ -42,7 +42,7 @@ mikao timeline home --json --account alice@misskey.example |
   `account remove` in `keyRevoked`, and `user delete` lists the accounts
   in `unrevokedAccounts`.
 - `follow` and `unfollow` have `"profile": null` if it could not be read
-  afterwards. The change was made.
+  afterward. The change was made.
 
 ## Long lists
 

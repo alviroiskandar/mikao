@@ -351,7 +351,7 @@ whatever the others are. It works in every state of the connections.
 | `posts` | list | for each `connection`, `id` and `version` as the client has seen it |
 
 Answers `200` with [CrossPostResults](#crosspostresults). Those that were
-cancelled are `scheduled`, with the state `cancelled`. The others are
+canceled are `scheduled`, with the state `cancelled`. The others are
 `refused`.
 
 ```http
@@ -614,7 +614,7 @@ DELETE /api/v1/me/account-sets/01a2bfa9-d014-7081-9ad8-6ae28270d366
 | `noteId`     | string          | of a posted note, or empty          |
 | `warning`    | string          | as in [Posted](writing.md#posted)   |
 | `hints`      | list of string  | sentences about what the server would show in another way than its author may think |
-| `scheduled`  | [ScheduledPost](scheduled.md#scheduledpost) or null | the post that was scheduled, changed or cancelled |
+| `scheduled`  | [ScheduledPost](scheduled.md#scheduledpost) or null | the post that was scheduled, changed or canceled |
 | `problem`    | [CrossPostProblem](#crosspostproblem) or null | why it was not done, or why that is not known |
 
 ### CrossPostProblem

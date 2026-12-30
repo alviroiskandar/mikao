@@ -50,9 +50,9 @@ your account there say. If you have chosen nothing, only you find them.
 
 ### Mastodon
 
-What Mastodon does not have is missing: reactions other than favourites,
+What Mastodon does not have is missing: reactions other than favorites,
 posts that stay on the server, and the social timeline. The numbers of
-favourites, boosts and votes on open pages are up to a few minutes old.
+favorites, boosts and votes on open pages are up to a few minutes old.
 The server deletes a file after a day if no post has it, so a post with
 files can be scheduled at most 23 hours ahead.
 

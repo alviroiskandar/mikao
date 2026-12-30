@@ -327,7 +327,7 @@ kind, not only Misskey. The URL has a password, so use the file. How to
 set it up is in
 [Servers that block yours](README.md#servers-that-block-yours).
 
-It needs `MIKAO_MISSKEY_PROXY_HOSTS`, and the other way round. The
+It needs `MIKAO_MISSKEY_PROXY_HOSTS`, and the other way around. The
 variables `HTTP_PROXY` and `HTTPS_PROXY` are ignored.
 
 ### `MIKAO_MISSKEY_PROXY_HOSTS`

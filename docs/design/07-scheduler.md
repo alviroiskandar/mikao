@@ -22,7 +22,7 @@ A post is in one of these states:
   what sends the posts.
 - What is posted is a `service.Post` ([section 5](05-misskey-access.md)).
   The end of a poll counts from the time of posting.
-- The text is deleted once the post is posted or cancelled. What is left
+- The text is deleted once the post is posted or canceled. What is left
   is forgotten after a week.
 - What the server would refuse is refused when the post is scheduled or
   changed, such as a text that is too long. It is checked again before the
@@ -50,7 +50,7 @@ them may run, and each may end at any moment.
 4. Once that is committed, the server is asked, once.
 5. The outcome is written down.
 
-Whatever forbids a post, such as changing or cancelling it, or disabling
+Whatever forbids a post, such as changing or canceling it, or disabling
 the user or the connection, is committed either before step 3, and nothing
 is sent, or after it. Then a change or cancellation is refused, and says
 that it is too late.
@@ -94,7 +94,7 @@ holds up no other.
   it, nothing is scheduled, and the author sees which account is the reason.
 - **Changing several** at once changes all that were named or none. If one was
   posted meanwhile, or is being sent, its author decides about the rest.
-- **Cancelling several** cancels all that still wait or have failed, whatever the
+- **Canceling several** cancels all that still wait or have failed, whatever the
   others are, and says which were too late. One that is unknown stays: only a
   person can say what became of it.
 - Whoever changes a single one gives it a text of its own, which a later change of
@@ -134,7 +134,7 @@ been sent or changed since ([section 11](11-deployment.md)).
 
 ## Limits
 
-- A user can have 200 posts that were neither posted nor cancelled, over
+- A user can have 200 posts that were neither posted nor canceled, over
   all accounts, and up to a year ahead.
 - One process sends 32 posts at once, but at most 4 of one user, 4 to one
   server and one of an account. The query for the next post leaves out

@@ -32,7 +32,7 @@ that is no error.
 Answers `201` with a [ScheduledPost](#scheduledpost). If no answer came,
 send the same request again: with the same key, content and time, it
 answers the post that was scheduled, as it is now. That holds until a
-week after it was posted or cancelled; see [Posting
+week after it was posted or canceled; see [Posting
 once](writing.md#posting-once).
 
 Errors: `too_many_scheduled`, `already_scheduled` if the draft was
@@ -90,7 +90,7 @@ Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 ### `PUT /api/v1/accounts/{account}/scheduled/{id}`
 
 Changes a post that is `pending` or `failed`. It is `pending`
-afterwards. All of its content is replaced.
+afterward. All of its content is replaced.
 
 | Field        | Type   | Meaning                                          |
 |--------------|--------|--------------------------------------------------|
@@ -263,7 +263,7 @@ Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 | `state`      | string         | One of `pending`, `sending`, `posted`, `failed`, `unknown` and `cancelled`, as in the [design](../design/07-scheduler.md) |
 | `at`         | time           | when to post it                          |
 | `version`    | number         | changes with the content, the time and the state |
-| `post`       | [Post](writing.md#post) or null | null once it was posted or cancelled |
+| `post`       | [Post](writing.md#post) or null | null once it was posted or canceled |
 | `files`      | list of [ScheduledFile](#scheduledfile) | empty then |
 | `recipients` | list of [ScheduledRecipient](#scheduledrecipient) | empty then |
 | `problem`    | [ScheduleProblem](#scheduleproblem) or null | why it was not posted, or not yet, or what is wrong with the note |
@@ -285,7 +285,7 @@ Mikao-Connection: 01a2bfa9-ad18-7c19-a46f-a513978cf6ed
 | `at`         | time    | when to post it                               |
 | `version`    | number  | as above                                      |
 | `ownText`    | boolean | as above                                      |
-| `text`       | string  | empty once it was posted or cancelled         |
+| `text`       | string  | empty once it was posted or canceled          |
 | `problem`    | string  | the sentence about it, or empty               |
 | `noteId`     | string  | the note that it became, or empty             |
 
@@ -320,5 +320,5 @@ What to show for a file, as mikao cannot always ask the server about it.
 
 | Field     | Type                                    | Meaning          |
 |-----------|-----------------------------------------|------------------|
-| `waiting` | list of [ScheduledPost](#scheduledpost) | neither posted nor cancelled, by their time. Those that have failed or are unknown are here |
+| `waiting` | list of [ScheduledPost](#scheduledpost) | neither posted nor canceled, by their time. Those that have failed or are unknown are here |
 | `posted`  | list of [ScheduledPost](#scheduledpost) | posted in the last week, 50 at most: those with a problem first, then the latest |

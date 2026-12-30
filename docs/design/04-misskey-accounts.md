@@ -43,7 +43,7 @@ is as good as the key.
   for its files would name the URL.
 - It is the one page about one's own data that does not redirect to the
   login: the redirect would write the session into another URL. It links
-  to the login instead, and goes on afterwards.
+  to the login instead, and goes on afterward.
 - mikao never logs the query of a URL. A reverse proxy might, so it
   should not for this page.
 
@@ -146,7 +146,7 @@ These are the scopes, and the permissions that they stand for:
 | `write:following`     | `write:follows`                             | following, unfollowing, answering follow requests |
 | `write:notes`         | `write:statuses`                            | posting, boosting, deleting |
 | `write:drive`         | `write:media`                               | uploading files and describing them |
-| `write:reactions`     | `write:favourites`                          | making posts favourites, and taking that back |
+| `write:reactions`     | `write:favourites`                          | making posts favorites, and taking that back |
 | `write:votes`         | `write:statuses`                            | voting |
 
 The marker of notifications belongs to `write:statuses` too, and there is
@@ -268,7 +268,7 @@ Whatever can make a connection unusable, or give it another key, calls
   succeeded. This goes on if the browser is closed meanwhile. If an
   administrator disables the connection during that time, it stays, with
   a key that no longer works if the server has revoked it.
-- **Replacing a key** revokes the old one afterwards, unless it is the
+- **Replacing a key** revokes the old one afterward, unless it is the
   same.
 - **Deleting a user** deletes their connections and scheduled posts with
   them and then asks the servers to revoke the keys
@@ -278,7 +278,7 @@ Some servers do not let a key revoke itself. Then it stays valid until its
 user deletes it in the settings of the server. Pages and commands say so
 before a key is replaced or a connection or user is removed.
 
-Afterwards, whoever asked for it is told which keys may still be valid;
+Afterward, whoever asked for it is told which keys may still be valid;
 their user can revoke them in Misskey's settings. Where a key can revoke
 itself with `i/revoke-token`, it needs no permission for that, but it
 cannot revoke another key. If two mikao users have pasted the same key, the
@@ -364,7 +364,7 @@ Misskey goes through `internal/netguard`:
   address is kept for the log and never shown, as it describes the
   internal network.
 
-Some servers refuse the addresses of data centres. `MIKAO_MISSKEY_PROXY`,
+Some servers refuse the addresses of data centers. `MIKAO_MISSKEY_PROXY`,
 or a file that `MIKAO_MISSKEY_PROXY_FILE` names, can have the URL of a
 SOCKS5 proxy, which is used for the servers in `MIKAO_MISSKEY_PROXY_HOSTS`
 and no others: whoever runs the proxy sees which servers are used, though

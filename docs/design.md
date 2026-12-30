@@ -20,7 +20,7 @@ Decisions between alternatives are recorded one per file under
 [design/decisions/](design/decisions/), named by date and subject, with
 what was rejected and why.
 
-Statements about Misskey's behaviour were read from the source of
+Statements about Misskey's behavior were read from the source of
 release 2026.12.1. They are confirmed by integration tests against that
 release and the oldest supported one as the features that rely on them
 are built. Most tests also run against the supported forks. Where it

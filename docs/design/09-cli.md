@@ -142,7 +142,7 @@ Anybody can set either, so they help to remember and prove nothing.
   `schedule cancel` and `unfollow` ask for confirmation. Without a
   terminal they need `--yes`.
 - `follow` and `unfollow` print how the account and the user stand
-  afterwards. In JSON, `profile` is null if that could not be read,
+  afterward. In JSON, `profile` is null if that could not be read,
   though the change was made.
 - If a key could not be revoked on its server, the command still
   succeeds, as the change in mikao was made. It says so on standard
