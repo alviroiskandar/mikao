@@ -145,6 +145,42 @@ test("new notes do not move what one reads", async ({
   expect(serious(problems)).toEqual([]);
 });
 
+test("a click that leads up counts, also while the list changes", async ({
+  page,
+  misskeys: [server],
+}) => {
+  const [account] = (await start(page, server)) as [Account];
+  await addNotes(account, ...numbered("old", 30));
+  await page.goto(`${account.base}/home`);
+  await isLive(page);
+  await page.evaluate(() => scrollBy(0, 700));
+  await addNotes(account, ...numbered("new", 7));
+  const button = page.getByRole("button", { name: "7 new notes above" });
+  await expect(button).toBeVisible();
+  // The click comes after the place was remembered for the next change, and
+  // before that change shows.
+  await button.evaluate((element: HTMLElement) => {
+    const measure = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function () {
+      if (this instanceof HTMLElement && this.dataset.anchor !== undefined) {
+        Element.prototype.getBoundingClientRect = measure;
+        queueMicrotask(() => {
+          element.click();
+          document.body.dataset.clicked = String(scrollY);
+        });
+      }
+      return measure.call(this);
+    };
+  });
+  await addNotes(account, "the last");
+  await expect(note(page, "the last")).toBeAttached();
+  await expect(page.locator("body")).toHaveAttribute("data-clicked", "0");
+  await expect(note(page, "the last")).toBeInViewport();
+  await expect(
+    page.getByRole("button", { name: /new notes? above/ }),
+  ).toHaveCount(0);
+});
+
 test("a gap is caught up", async ({ page, misskeys: [server] }) => {
   const [account] = (await start(page, server)) as [Account];
   await addNotes(account, "old");
