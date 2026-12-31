@@ -65,6 +65,18 @@ const scrolledBy = (scroller: Scroller) => scroller?.scrollTop ?? scrollY;
 /** Whether nothing is above what the reader looks at. */
 export const isAtTop = (scroller: Scroller) => scrolledBy(scroller) <= 0;
 
+/**
+ * Whether the reader is at the top to see what comes, so that new things there
+ * may move the rest down. Not with a dialog open, which is about something in
+ * the page, nor while a video plays.
+ */
+export const isFollowing = (scroller: Scroller) =>
+  isAtTop(scroller) &&
+  document.querySelector("dialog[open]") === null &&
+  !Array.from((scroller ?? document).querySelectorAll("video")).some(
+    ({ paused }) => !paused,
+  );
+
 /** Scrolls so that the reader looks at the same as before. */
 export function restorePosition(
   { anchor, top, others = [], scrolled }: Position,

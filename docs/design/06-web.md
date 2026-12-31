@@ -827,9 +827,13 @@ there is no gap, and nothing shows twice.
 
 - After three parts it gives up. The page then says that there are more new
   ones, and adds none until the reader asks for them.
-- What one reads stays where it is (`useStill`). A button at the top of the
-  screen tells how many new ones are above, and leads there. Whoever goes to
-  the top right before a change shows stays there.
+- Whoever is at the top sees what is new at once, and stays at the top. If there
+  is more than the list adds by itself, it is loaded anew (`useFollowTop`).
+- Further down, what one reads stays where it is (`useStill`). A button at the top
+  of the screen tells how many new ones are above, and leads there. Whoever goes
+  to the top right before a change shows stays there.
+- At the top, too, everything stays in its place while a dialog is open, as for
+  a reply, or a video plays.
 - A list of notes holds 200. If one would have to go that is on the screen
   or above, no more are added, as after too large a gap. So it is with more
   than 200 notifications.

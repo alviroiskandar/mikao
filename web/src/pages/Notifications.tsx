@@ -23,6 +23,7 @@ import { useKept } from "../kept";
 import { Link, useNavigate } from "../Link";
 import { NewAbove, useAbove } from "../live/NewAbove";
 import { PageHead, Refresh } from "../live/PageHead";
+import { useFollowTop } from "../live/useFollowTop";
 import { useNewest } from "../live/useNewest";
 import { useLoaded } from "../loaded";
 import { AccountPath } from "../notes/account";
@@ -45,7 +46,12 @@ import type {
   NotificationPage,
   ReadMark,
 } from "../pagedata.gen";
-import { currentPosition, isAtTop, useScroller } from "../position";
+import {
+  currentPosition,
+  isAtTop,
+  isFollowing,
+  useScroller,
+} from "../position";
 import { useUnread } from "../unread";
 import { useStill } from "../useStill";
 
@@ -98,7 +104,9 @@ export function Notifications({ data }: { data: Data }) {
     holdStill();
     latest.current = next;
     setKept(next);
-    addAbove(Math.max(next.items.length - last.items.length, 0));
+    if (!isFollowing(scroller.current)) {
+      addAbove(Math.max(next.items.length - last.items.length, 0));
+    }
     return true;
   }
   const lacksSome = useRef(false);
@@ -127,8 +135,9 @@ export function Notifications({ data }: { data: Data }) {
       return asked === null ? "all" : found.items.map(({ id }) => id);
     },
     add: (arrived) => addNew((last) => withArrived(last, arrived)),
-    beforeChange: holdStill,
+    beforeChange: () => holdStill(),
   });
+  useFollowTop(live.state);
 
   const { first } = data;
   const { items, older, unread } = list;
@@ -195,7 +204,7 @@ export function Notifications({ data }: { data: Data }) {
       data,
       failure: "",
       news:
-        arrived > 0
+        arrived > 0 && !isFollowing(scroller.current)
           ? "There are newer notifications above."
           : unchecked
             ? "They are marked as read. New ones may have arrived meanwhile."
