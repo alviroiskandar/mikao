@@ -207,6 +207,24 @@ test("sensitive media loads only after a click", async () => {
   expect(container.innerHTML).not.toContain("media.example");
 });
 
+test("large photos and videos keep their shape in a wide note", async () => {
+  const container = await showNote({
+    files: [
+      file({ id: "1", width: 2400, height: 1600 }),
+      file({ id: "2", type: "video/mp4", width: 1080, height: 1920 }),
+      file({ id: "3", width: 1, height: 9000 }),
+    ],
+  });
+  const sizes = [...container.querySelectorAll(".media :is(img, video)")].map(
+    (one) => [one.getAttribute("width"), one.getAttribute("height")],
+  );
+  expect(sizes).toEqual([
+    ["720", "480"],
+    ["1", "480"],
+    ["270", "480"],
+  ]);
+});
+
 test("files show by their type", async () => {
   const container = await showNote({
     files: [

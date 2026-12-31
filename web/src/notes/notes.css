@@ -199,8 +199,17 @@
   gap: 4px;
 }
 
+/* Two in a row at least, and more where each still has 20rem. */
 .media-grid {
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(20rem, calc(50% - 2px)), 1fr)
+    );
+}
+
+/* Wider ones would lose more of their height. */
+.media-grid:not(:has(> :nth-child(3))) {
+  max-width: calc(80rem + 4px);
 }
 
 .media li {

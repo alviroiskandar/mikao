@@ -363,9 +363,20 @@ function Film({ file, url, view, videos }: FilmProps) {
   );
 }
 
-/** The dimensions keep the place free until the file has loaded. */
+/** As notes.css has it, in pixels. */
+const maxHeight = 480;
+
+/**
+ * The dimensions keep the place free until the file has loaded. They are no
+ * higher than the styles allow, or there would be bars at the sides.
+ */
 function size({ width, height }: NoteFile) {
-  return width > 0 && height > 0 ? { width, height } : { className: "unsized" };
+  if (width <= 0 || height <= 0) return { className: "unsized" };
+  const scale = Math.min(1, maxHeight / height);
+  return {
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.round(height * scale),
+  };
 }
 
 interface DownloadProps {
