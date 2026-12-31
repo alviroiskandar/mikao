@@ -62,6 +62,17 @@ missed. If that is too much, it says that some are left out. While it
 waits, others can see an account on a Misskey server as online. In
 scripts, follow like [this](scripts.md#following).
 
+### Popular hashtags
+
+Show the hashtags that many use at the time on the server of an account, the
+most popular first:
+
+```console
+$ mikao hashtags --account alice@misskey.example
+HASHTAG    USERS
+#caturday  12
+```
+
 ### A note and its replies
 
 ```console

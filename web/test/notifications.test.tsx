@@ -252,6 +252,7 @@ test("scrolled away from the newest, nothing is marked", async () => {
 test("newer ones show, and have to be seen too", async () => {
   answers[read] = json(marked(["m3", "m2"], { marked: false }));
   await open(view(pageOf(["m1"], { unread: 1 })));
+  vi.spyOn(window, "scrollY", "get").mockReturnValue(20);
   await wait(seenAfter - 1);
   onScreen = false; // They go above what one reads.
   await wait(1);

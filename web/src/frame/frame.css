@@ -235,6 +235,11 @@
   max-width: 1080px;
 }
 
+/* Beside the page, where there is room for both. */
+.popular-tags {
+  display: none;
+}
+
 /* Stays on the screen while one reads further down. */
 .new-above {
   position: fixed;
@@ -709,5 +714,71 @@
     padding: 0;
     border-radius: 50%;
     background: var(--tint-strong);
+  }
+}
+
+/* PopularTags.tsx has this width, too. */
+@media (min-width: 1400px) {
+  .inside:has(> .popular-tags) {
+    grid-template-columns: 332px minmax(0, 1fr) 300px;
+  }
+
+  .popular-tags {
+    position: sticky;
+    top: 0;
+    display: block;
+    grid-column: 3;
+    height: 100dvh;
+    padding: 1.4rem 20px;
+    overflow-y: auto;
+    border-left: 1px solid var(--border);
+  }
+
+  .popular-tags h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    font-size: 1.05rem;
+  }
+
+  .popular-tags h2 > .lucide {
+    color: var(--accent);
+  }
+
+  .popular-tags p {
+    margin: 0.2rem 0 0.8rem;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+  }
+
+  .popular-tags ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .popular-tags li {
+    margin: 0;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--border);
+    overflow-wrap: anywhere;
+  }
+
+  .popular-tags li > a {
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .popular-tags li > a:hover {
+    text-decoration: underline;
+  }
+
+  .popular-tags li > small {
+    display: block;
+  }
+
+  .inside:has(> .popular-tags) .new-above {
+    left: calc((100vw + 332px - 300px) / 2);
   }
 }

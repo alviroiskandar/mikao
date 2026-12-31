@@ -114,6 +114,14 @@ func run(log *slog.Logger) error {
 		}
 		_ = json.NewEncoder(w).Encode(fake.AddNotes(notes...))
 	})
+	mux.HandleFunc("POST /test/hashtags", func(w http.ResponseWriter, r *http.Request) {
+		var tags []misskeytest.FakeHashtag
+		if err := json.Unmarshal([]byte(r.FormValue("tags")), &tags); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		fake.SetHashtags(tags...)
+	})
 	mux.HandleFunc("POST /test/forget-notes", func(_ http.ResponseWriter, _ *http.Request) {
 		fake.ForgetNotes()
 	})

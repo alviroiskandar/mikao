@@ -82,7 +82,11 @@ beforeEach(() => {
   setUp();
   bob.state = "active"; // In other tests, it needs a new token.
   answers.set(sets, json({ items: [] }));
-  vi.useFakeTimers({ toFake: ["setTimeout", "setInterval"] });
+  vi.useFakeTimers({
+    // Before the scheduled posts of pages.ts are due.
+    now: new Date("2026-12-28T10:00Z"),
+    toFake: ["setTimeout", "setInterval", "Date"],
+  });
   answers.set(
     check,
     results(result(alice, "not_sent"), result(bob, "not_sent")),

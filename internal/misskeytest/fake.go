@@ -41,6 +41,7 @@ type Fake struct {
 	untold   bool
 	taking   []string
 	making   map[string]any
+	hashtags []FakeHashtag
 	fakeNotes
 	fakeUsers
 	fakeNotifications
@@ -179,6 +180,19 @@ func (f *Fake) SetKeysStay(stay bool) {
 	f.keysStay = stay
 }
 
+// FakeHashtag is a popular hashtag, with how many have used it.
+type FakeHashtag struct {
+	Tag        string `json:"tag"`
+	UsersCount int    `json:"usersCount"`
+}
+
+// SetHashtags sets the popular hashtags, in their order.
+func (f *Fake) SetHashtags(tags ...FakeHashtag) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.hashtags = tags
+}
+
 // SetLacking takes endpoints off the server's list.
 func (f *Fake) SetLacking(endpoints ...string) {
 	f.mu.Lock()
@@ -238,7 +252,7 @@ func (f *Fake) parameters(body []byte) any {
 func (f *Fake) endpoints() []string {
 	list := []string{
 		"endpoint", "endpoints", "meta", "emojis", "i", "i/revoke-token", "users/notes", "notes/timeline", "notes/local-timeline", "notes/hybrid-timeline",
-		"notes/global-timeline", "notes/show", "notes/reactions", "notes/children", "notes/conversation",
+		"notes/global-timeline", "notes/show", "notes/reactions", "hashtags/trend", "notes/children", "notes/conversation",
 	}
 	for _, more := range []map[string]string{probed, userEndpoints, notificationEndpoints, writePermissions} {
 		list = slices.AppendSeq(list, maps.Keys(more))
@@ -366,6 +380,8 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"unreadNotificationsCount":        f.unread(key.Username),
 			"hasPendingReceivedFollowRequest": key.FollowRequests || f.isAsked(key.ID),
 		})
+	case endpoint == "hashtags/trend":
+		answer(append([]FakeHashtag{}, f.hashtags...))
 	case endpoint == "notes/reactions":
 		reactions, code := f.reactionsTo(body)
 		if code != "" {

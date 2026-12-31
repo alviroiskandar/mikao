@@ -835,6 +835,15 @@ export interface Suggestions {
   items: Array<MisskeyUser>;
 }
 
+export interface Hashtag {
+  name: string;
+  users: number;
+}
+
+export interface Hashtags {
+  items: Array<Hashtag>;
+}
+
 export type StreamMessageType = "live" | "down" | "note" | "changed" | "notification" | "unread" | "alive";
 
 export interface StreamMessage {

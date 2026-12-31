@@ -20,10 +20,17 @@ import { useKept } from "../kept";
 import { Link, useNavigate } from "../Link";
 import { NewAbove, useAbove } from "../live/NewAbove";
 import { PageHead, Refresh } from "../live/PageHead";
+import { useFollowTop } from "../live/useFollowTop";
 import { pace, useNewest } from "../live/useNewest";
 import { useLoaded } from "../loaded";
 import type { Note, NotePage, TimelineName } from "../pagedata.gen";
-import { isAtTop, isInUse, isNeeded, useScroller } from "../position";
+import {
+  isAtTop,
+  isFollowing,
+  isInUse,
+  isNeeded,
+  useScroller,
+} from "../position";
 import { useStill } from "../useStill";
 import { useWords } from "../words";
 import { AccountPath } from "./account";
@@ -58,6 +65,9 @@ interface Props {
   /** The timeline that this is, if new notes shall appear by themselves. */
   timeline?: TimelineName;
 }
+
+/** Returns null to leave the list as it is. */
+type Edit = (list: NoteList) => NoteList | null;
 
 /**
  * Any list of notes that goes on in both directions. The script adds the
@@ -95,16 +105,16 @@ export function PagedNotes({
     latest.current = { page, list };
   });
   /** Changes the list that belongs to the page, unless edit returns null. */
-  function change(edit: (list: NoteList) => NoteList | null): boolean {
+  function change(edit: Edit): boolean {
     if (latest.current.page !== page) return true; // That one is gone.
     return changeLatest(edit);
   }
   /** Does it even if the page has been loaded again since. */
-  function changeLatest(edit: (list: NoteList) => NoteList | null): boolean {
+  function changeLatest(edit: Edit, still?: "always"): boolean {
     const next = edit(latest.current.list);
     if (next === null) return false;
     if (next !== latest.current.list) {
-      holdStill();
+      holdStill(still);
       latest.current = { ...latest.current, list: next };
       setKept(latest.current);
     }
@@ -147,12 +157,15 @@ export function PagedNotes({
     },
     add: (arrived, caughtUp) =>
       addNew((last) => withArrived(last, arrived, isUsed, caughtUp)),
-    beforeChange: holdStill,
+    beforeChange: () => holdStill(),
   });
+  useFollowTop(newest.state);
   /** Is change for what comes by itself. */
-  function addNew(edit: (list: NoteList) => NoteList | null): boolean {
+  function addNew(edit: Edit): boolean {
     const known = new Set(latest.current.list.notes.map(({ id }) => id));
+    const isSeen = isFollowing(scroller.current);
     const done = change(edit);
+    if (isSeen) return done;
     addAbove(
       latest.current.list.notes.filter(({ id }) => !known.has(id)).length,
     );
@@ -226,7 +239,7 @@ export function PagedNotes({
     const found = await ask(`?${end}=${encodeURIComponent(asked)}`);
     const add = end === "since" ? withNewer : withOlder;
     // Both take only what belongs to the end that the list has by then.
-    changeLatest((last) => add(last, found, asked));
+    changeLatest((last) => add(last, found, asked), "always");
     if (end === "until") return;
     const added = found.items.length;
     setNews(

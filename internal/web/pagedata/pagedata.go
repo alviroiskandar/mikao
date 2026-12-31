@@ -67,6 +67,7 @@ var Parts = []any{
 	api.EmojiList{},
 	api.RecentEmojis{},
 	api.Suggestions{},
+	api.Hashtags{},
 	api.StreamMessage{},
 	api.StreamRequest{},
 }

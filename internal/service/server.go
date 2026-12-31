@@ -59,6 +59,9 @@ type remoteServer interface {
 	// NoteReactions returns who reacted to a note, with a certain reaction or, if
 	// that is empty, with any. The cursors need not be ids of anything.
 	NoteReactions(ctx context.Context, id, reaction string, p misskey.Paging) (misskey.Page[misskey.NoteReaction], error)
+	// PopularHashtags returns those that many use at the time, the most popular
+	// first.
+	PopularHashtags(context.Context) ([]misskey.Hashtag, error)
 	UserByID(ctx context.Context, id string) (misskey.UserDetail, error)
 	UserByName(ctx context.Context, username, host string) (misskey.UserDetail, error)
 	// SearchUsers finds users whose names begin with username, and whose host

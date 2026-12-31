@@ -49,6 +49,14 @@ func (c *Client) PublicTimeline(ctx context.Context, local bool, p Paging) (Page
 	return readPage[Status](ctx, c, request{path: "/api/v1/timelines/public", query: q})
 }
 
+// PopularTags returns the hashtags that the server recommends, the most popular
+// first. There are none if it has turned that off, or if its administrators have
+// not approved any.
+func (c *Client) PopularTags(ctx context.Context, limit int) ([]PopularTag, error) {
+	p, err := readPage[PopularTag](ctx, c, request{path: "/api/v1/trends/tags", query: url.Values{"limit": {strconv.Itoa(limit)}}})
+	return p.Items, err
+}
+
 // Status returns a post. One that the account may not read is ErrNotFound.
 func (c *Client) Status(ctx context.Context, id string) (Status, error) {
 	r, err := about("/api/v1/statuses/:id", id)

@@ -131,6 +131,10 @@ func checkReading(t *testing.T, f *connected, in *mastodontest.Instance, owner s
 		t.Fatalf("no post has %q", text)
 		return api.Note{}
 	}
+	// Its administrators would have to approve hashtags first.
+	if tags, err := f.PopularHashtags(ctx, as, c.ID); err != nil || len(tags) != 0 {
+		t.Errorf("popular hashtags: got %v, %v", tags, err)
+	}
 	hello := find("Hello from alice!")
 	if hello.Author.Host != "" || hello.Author.Username != "alice" || hello.RenotesCount != 1 || len(hello.Reactions) != 1 || len(hello.Content) == 0 {
 		t.Errorf("got %+v", hello)

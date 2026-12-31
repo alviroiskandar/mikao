@@ -1,6 +1,9 @@
 package mastodon
 
-import "time"
+import (
+	"strconv"
+	"time"
+)
 
 // Status is a post, or a boost of one.
 type Status struct {
@@ -96,6 +99,30 @@ type Mention struct {
 type Tag struct {
 	Name string `json:"name"` // without "#"
 	URL  string `json:"url"`
+}
+
+// PopularTag is a hashtag that many use at the time.
+type PopularTag struct {
+	Tag
+	// History has the days, today first.
+	History []struct {
+		Accounts string `json:"accounts"` // a number
+	} `json:"history"`
+}
+
+func (t PopularTag) valid() bool { return t.Name != "" }
+
+// Users is how many have used it today and yesterday. Whoever did on both days
+// counts twice.
+func (t PopularTag) Users() int {
+	sum := 0
+	for _, day := range t.History[:min(len(t.History), 2)] {
+		n, err := strconv.ParseInt(day.Accounts, 10, 32)
+		if err == nil && n > 0 {
+			sum += int(n)
+		}
+	}
+	return sum
 }
 
 // Poll is the poll of a post.

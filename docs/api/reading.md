@@ -212,6 +212,30 @@ GET /api/v1/accounts/alice@misskey.example/notes/n00001/reactions?reaction=:tuli
 }
 ```
 
+## Popular hashtags
+
+### `GET /api/v1/accounts/{account}/hashtags`
+
+Up to 10 hashtags that many use at the time on the account's server, the most
+popular first. It chooses them, and there can be none. The answer can be 5
+minutes old.
+
+Answers `200` with [Hashtags](#hashtags).
+
+```http
+GET /api/v1/accounts/alice@misskey.example/hashtags
+```
+
+```http
+200 OK
+
+{
+  "items": [
+    { "name": "caturday", "users": 12 }
+  ]
+}
+```
+
 ## Notes of a user
 
 The id is that of the user on the account's server. A
@@ -453,6 +477,19 @@ A user of a server, not of mikao.
 | `id`       | string                      | of the reaction. Some servers let a user have several |
 | `user`     | [MisskeyUser](#misskeyuser) |                               |
 | `reaction` | string                      | as in [Reaction](#reaction)   |
+
+### Hashtags
+
+| Field   | Type                          | Meaning                     |
+|---------|-------------------------------|-----------------------------|
+| `items` | list of [Hashtag](#hashtag)   |                             |
+
+### Hashtag
+
+| Field   | Type    | Meaning                                           |
+|---------|---------|---------------------------------------------------|
+| `name`  | string  | without `#`                                       |
+| `users` | number  | how many have used it lately. Misskey counts the most within any ten minutes of the last hours, Mastodon those of today and yesterday, so numbers of the two do not compare |
 
 ### ContentNode
 

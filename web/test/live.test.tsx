@@ -92,6 +92,7 @@ const notifications = (ids: string[]) => ({
 
 let root: Root;
 let hidden: boolean;
+let scrolled: number;
 let answers: Record<string, unknown[]>;
 let asked: string[];
 
@@ -172,6 +173,8 @@ beforeEach(() => {
   asked = [];
   answers = {};
   hidden = false;
+  scrolled = 0;
+  vi.spyOn(window, "scrollY", "get").mockImplementation(() => scrolled);
 });
 
 afterEach(async () => {
@@ -202,9 +205,8 @@ test("new notes appear above, once and in order", async () => {
   await arrive("n9", "n9", "n8", "n5a");
   expect(shown()).toEqual(["n9", "n8", "n7", "n6", "n5a", "n5", "n4"]);
   expect(asked).toHaveLength(2);
-  expect(document.querySelector(".new-above")?.textContent).toBe(
-    "5 new notes above",
-  );
+  // Whoever is at the top sees them, so there is nothing to lead to.
+  expect(document.querySelector(".new-above")).toBeNull();
   // It asks for changes of the new ones too.
   await wait(times.request);
   expect(
@@ -212,6 +214,40 @@ test("new notes appear above, once and in order", async () => {
       .sent.flatMap(({ watch }) => watch)
       .sort(),
   ).toEqual(shown().sort());
+});
+
+test("further down, a button tells how many are above", async () => {
+  answers[`${home}?since=n5`] = [pageOf(["n7", "n6"])];
+  answers[`${home}?since=n7`] = [pageOf([])];
+  await show(timeline(["n5", "n4"]));
+  await begin();
+  expect(document.querySelector(".new-above")).toBeNull();
+  scrolled = 500;
+  await arrive("n8", "n9");
+  expect(document.querySelector(".new-above")?.textContent).toBe(
+    "2 new notes above",
+  );
+});
+
+test("a dialog or a video at the top holds the page still", async () => {
+  answers[`${home}?since=n5`] = [pageOf([])];
+  await show(timeline(["n5"]));
+  await begin();
+  const button = () => document.querySelector(".new-above")?.textContent;
+  const dialog = document.createElement("dialog");
+  dialog.open = true;
+  document.body.append(dialog);
+  await arrive("n6");
+  expect(button()).toBe("1 new note above");
+  dialog.remove();
+  const video = document.createElement("video");
+  Object.defineProperty(video, "paused", { value: false });
+  document.body.append(video);
+  await arrive("n7");
+  expect(button()).toBe("2 new notes above");
+  video.remove();
+  await arrive("n8");
+  expect(button()).toBe("2 new notes above");
 });
 
 test("what is loaded may overlap with what has arrived", async () => {
@@ -339,6 +375,7 @@ test("a gap that is too large is not hidden", async () => {
   answers[`${home}?since=n11`] = [pageOf(["n12"])];
   answers[`${home}?since=n12`] = [pageOf(["n13"])];
   await show(timeline(["n10"]));
+  scrolled = 500;
   await begin();
   expect(shown()).toEqual(["n13", "n12", "n11", "n10"]);
   expect(text()).toContain("There are more new notes");
@@ -351,6 +388,21 @@ test("a gap that is too large is not hidden", async () => {
   await wait(2 * pace.settle);
   await arrive("n15");
   expect(shown().slice(0, 3)).toEqual(["n15", "n14", "n13"]);
+  expect(text()).not.toContain("There are more new notes");
+});
+
+test("a gap that is too large does not stop whoever is at the top", async () => {
+  answers[`${home}?since=n10`] = [pageOf(["n11"])];
+  answers[`${home}?since=n11`] = [pageOf(["n12"])];
+  answers[`${home}?since=n12`] = [pageOf(["n13"])];
+  answers[`/api/v1/pages${base}/home`] = [timeline(["n98", "n97"])];
+  answers[`${home}?since=n98`] = [pageOf([])];
+  await show(timeline(["n10"]));
+  await begin();
+  await wait(2 * pace.settle);
+  expect(shown()).toEqual(["n98", "n97"]);
+  await arrive("n99");
+  expect(shown()).toEqual(["n99", "n98", "n97"]);
   expect(text()).not.toContain("There are more new notes");
 });
 
@@ -374,6 +426,7 @@ test("a full list drops only what is not on the screen", async () => {
   const ids = Array.from({ length: 200 }, (_, i) => `n${900 - i}`);
   answers[`${home}?since=n900`] = [pageOf([])];
   await show(timeline(ids));
+  scrolled = 500;
   await begin();
   const place = vi.spyOn(Element.prototype, "getBoundingClientRect");
   place.mockReturnValue({ top: 5_000, bottom: 5_100 } as DOMRect);

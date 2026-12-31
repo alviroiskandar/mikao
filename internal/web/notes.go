@@ -39,6 +39,7 @@ func (n *notes) register(r chi.Router, accounts *accounts) {
 	}
 	accounts.page(r, "/notes/{id}", n.thread)
 	accounts.operation(r, http.MethodGet, "/notes/{id}/replies", n.replies)
+	accounts.operation(r, http.MethodGet, "/hashtags", n.hashtags)
 	accounts.page(r, "/notes/{id}/reactions", n.reactionsPage)
 	accounts.operation(r, http.MethodGet, "/notes/{id}/reactions", n.reactions)
 }
@@ -60,6 +61,14 @@ func (n *notes) reactions(w http.ResponseWriter, r *http.Request, login service.
 		return err
 	}
 	return writeJSON(w, http.StatusOK, apitypes.NewPage(found, apitypes.NewUserReaction))
+}
+
+func (n *notes) hashtags(w http.ResponseWriter, r *http.Request, login service.Login, c service.Connection) error {
+	found, err := n.service.PopularHashtags(r.Context(), login.Actor(), c.ID)
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, apitypes.NewHashtags(found))
 }
 
 // pageNotes is how many notes a page of a list has.

@@ -266,3 +266,62 @@ test("a stream ends with the connection and with the session", async ({
   await page.waitForTimeout(500);
   await expect(texts(page)).toHaveText(["old"]);
 });
+
+test("at the top, new notes show at once", async ({
+  page,
+  misskeys: [server],
+  problems,
+}) => {
+  const [account] = (await start(page, server)) as [Account];
+  await addNotes(account, ...numbered("old", 30));
+  await page.goto(`${account.base}/home`);
+  await isLive(page);
+  const above = page.getByRole("button", { name: /new notes? above/ });
+  const scrolled = () => page.evaluate(() => scrollY);
+  for (const text of ["one", "two", "three"]) {
+    await addNotes(account, text);
+    await expect(texts(page).first()).toHaveText(text);
+    await expect(note(page, text)).toBeInViewport();
+    expect(await scrolled()).toBe(0);
+    await expect(above).toHaveCount(0);
+  }
+
+  // What opens for a note stays beside it.
+  const before = await top(page, "three");
+  await note(page, "three").getByRole("button", { name: "React" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await addNotes(account, ...numbered("four", 7));
+  await expect(note(page, "four 7.")).toBeAttached();
+  expect(Math.abs((await top(page, "three")) - before)).toBeLessThan(3);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(above).toHaveText("7 new notes above");
+  await above.click();
+  await addNotes(account, "five");
+  await expect(note(page, "five")).toBeInViewport();
+  expect(await scrolled()).toBe(0);
+  await expect(above).toHaveCount(0);
+  expect(serious(problems)).toEqual([]);
+});
+
+test("at the top, the newest show after a large gap", async ({
+  page,
+  misskeys: [server],
+}) => {
+  const [account] = (await start(page, server)) as [Account];
+  await addNotes(account, "old");
+  await page.goto(`${account.base}/home`);
+  await isLive(page);
+  await server.setStreaming(false);
+  await server.endStreams();
+  await expect(page.getByRole("main")).not.toContainText(
+    "appear by themselves",
+  );
+  await addNotes(account, ...numbered("missed", 150));
+  await server.setStreaming(true);
+  await expect(note(page, "missed 150.")).toBeInViewport();
+  await isLive(page);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await addNotes(account, "next");
+  await expect(note(page, "next")).toBeInViewport();
+});

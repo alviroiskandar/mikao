@@ -212,6 +212,17 @@
   max-width: calc(80rem + 4px);
 }
 
+/* Four in a row if each has 17rem, or else two and two. */
+.media-grid:has(> :nth-child(4):last-child) {
+  grid-template-columns: repeat(
+      auto-fit,
+      minmax(
+        clamp(25% - 3px, (68rem + 12px - 100%) * 999, calc(50% - 2px)),
+        1fr
+      )
+    );
+}
+
 .media li {
   min-width: 0;
 }

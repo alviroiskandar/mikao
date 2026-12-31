@@ -37,6 +37,7 @@ use them.
     - [`mikao follow-requests accept`](#mikao-follow-requests-accept): Let a user follow the account
     - [`mikao follow-requests list`](#mikao-follow-requests-list): List who asks to follow the account, the latest first
     - [`mikao follow-requests reject`](#mikao-follow-requests-reject): Turn down a user's request to follow the account
+  - [`mikao hashtags`](#mikao-hashtags): Show the hashtags that are popular on an account's server
   - [`mikao healthcheck`](#mikao-healthcheck): Ask the web server at MIKAO_LISTEN whether it answers
   - [`mikao key`](#mikao-key): Manage the keys that encrypt what is stored
     - [`mikao key abandon`](#mikao-key-abandon): Give up a key that is lost
@@ -121,6 +122,7 @@ Available Commands:
   crosspost       Post the same note with several accounts, now or later
   follow          Follow a user, or ask to if they approve their followers
   follow-requests Answer those who ask to follow an account
+  hashtags        Show the hashtags that are popular on an account's server
   healthcheck     Ask the web server at MIKAO_LISTEN whether it answers
   help            Help about any command
   key             Manage the keys that encrypt what is stored
@@ -842,6 +844,23 @@ Flags:
 
 Global Flags:
       --account string   the account to use, as <user>@<host> or by the id of the connection
+      --json             print JSON for programs
+      --owner string     the user whose connection it is, by name or id, if several have connected the account
+```
+
+### mikao hashtags
+
+```text
+Show up to 10 hashtags that many use at the time on an account's server, the
+most popular first. The server chooses them, and there can be none. The answer
+can be 5 minutes old.
+
+Usage:
+  mikao hashtags --account <account> [flags]
+
+Flags:
+      --account string   the account to use, as <user>@<host> or by the id of the connection
+  -h, --help             help for hashtags
       --json             print JSON for programs
       --owner string     the user whose connection it is, by name or id, if several have connected the account
 ```
