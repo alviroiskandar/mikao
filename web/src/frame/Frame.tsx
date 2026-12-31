@@ -74,9 +74,7 @@ export function Frame({ view, theme, children }: Props) {
   const hasColumns = page.name === "columns";
   const hue = account === null ? "" : hueOf(account, accounts);
   return (
-    <div
-      className={`frame inside ${hue} ${administers ? "wide" : ""} ${hasColumns ? "advanced" : ""}`}
-    >
+    <div className={`frame inside ${hue} ${hasColumns ? "advanced" : ""}`}>
       <header className="bar">
         {accounts.length === 0 && <Brand />}
         <AccountSwitcher isAdministration={administers} />

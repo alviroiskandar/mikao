@@ -248,6 +248,9 @@ the screen, and `frame.css` arranges it:
 | 700 to 1079   | bar at the top  | at the side    | in a sheet       |
 | from 1080 on  | at the side     | at the side    | always beside it |
 
+The page takes all the width that is left, however wide the window is. Forms
+of short fields and photos have limits of their own.
+
 The view of every page also has the reader's `accounts`, up to 200, for the
 switcher. It consists of plain links to the home page of each account, which
 can be opened in tabs. The switcher and the menu are `Popover`s, which open
