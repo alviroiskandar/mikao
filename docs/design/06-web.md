@@ -251,6 +251,12 @@ the screen, and `frame.css` arranges it:
 The page takes all the width that is left, however wide the window is. Forms
 of short fields and photos have limits of their own.
 
+From 1400 pixels on, `PopularTags` stands at the right side of the pages of an
+account, with the hashtags that are popular on its server. Like those in notes, they
+lead to the server's own pages. The script asks for them, only while they show and
+every 5 minutes at most, so no page waits for them. The columns of advanced mode
+have no room for it.
+
 The view of every page also has the reader's `accounts`, up to 200, for the
 switcher. It consists of plain links to the home page of each account, which
 can be opened in tabs. The switcher and the menu are `Popover`s, which open

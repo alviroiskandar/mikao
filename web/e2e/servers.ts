@@ -188,6 +188,9 @@ export async function startMisskey() {
     /** Makes notes, as internal/misskeytest/fakenotes.go has them. */
     addNotes: async (...notes: FakeNote[]): Promise<string[]> =>
       JSON.parse(await post("notes", { notes: JSON.stringify(notes) })),
+    /** Sets the popular hashtags, in their order. */
+    setHashtags: (...tags: { tag: string; usersCount: number }[]) =>
+      post("hashtags", { tags: JSON.stringify(tags) }),
     /** Removes the notes of other tests, which everybody could see. */
     forgetNotes: () => post("forget-notes", {}),
     /** Makes users, as internal/misskeytest/fakeusers.go has them. */

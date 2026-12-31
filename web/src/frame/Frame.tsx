@@ -21,6 +21,7 @@ import { AccountNavigation } from "./AccountNavigation";
 import { AccountSwitcher } from "./AccountSwitcher";
 import { ModePicker } from "./ModePicker";
 import { Popover } from "./Popover";
+import { PopularTags } from "./PopularTags";
 import { ThemePicker } from "./ThemePicker";
 import {
   AdministrationNavigation,
@@ -107,6 +108,9 @@ export function Frame({ view, theme, children }: Props) {
         <Menu user={user} theme={theme} advanced={advanced} />
       </header>
       {children}
+      {account?.state === "active" && !hasColumns && (
+        <PopularTags key={account.id} account={account} />
+      )}
     </div>
   );
 }

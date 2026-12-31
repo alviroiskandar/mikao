@@ -8,7 +8,7 @@ test("pages take the whole width of the window", async ({
   misskeys: [server],
 }) => {
   const [account] = await start(page, server);
-  for (const path of [`${account?.base}/`, "/", "/settings/account"]) {
+  for (const path of [`${account?.base}/home`, "/", "/settings/account"]) {
     await page.goto(path);
     for (const [width, left] of [
       [360, 0],
@@ -18,7 +18,13 @@ test("pages take the whole width of the window", async ({
     ] as const) {
       await page.setViewportSize({ width, height: 800 });
       const box = await page.getByRole("main").boundingBox();
-      expect([path, box?.x, box?.width]).toEqual([path, left, width - left]);
+      // Hashtags stand beside the pages of accounts.
+      const right = width >= 1400 && path.startsWith("/a/") ? 300 : 0;
+      expect([path, box?.x, box?.width]).toEqual([
+        path,
+        left,
+        width - left - right,
+      ]);
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBe(width);
@@ -79,4 +85,41 @@ test("photos fit in wide notes", async ({ page, misskeys: [server] }) => {
     const first = four.filter(({ top }) => top === four[0]?.top);
     expect(first).toHaveLength(columns);
   }
+});
+
+test("popular hashtags show beside the page in a wide window", async ({
+  page,
+  misskeys: [server],
+}) => {
+  const [account] = await start(page, server);
+  await server.setHashtags(
+    { tag: "caturday", usersCount: 12 },
+    { tag: "\u732b", usersCount: 1 },
+  );
+  await server.calls();
+  await page.setViewportSize({ width: 1399, height: 800 });
+  await page.goto(`${account?.base}/home`);
+  const tags = page.getByRole("complementary", { name: "Popular hashtags" });
+  await expect(page.getByRole("main")).toBeVisible();
+  await expect(tags).toBeHidden();
+  expect(await server.calls()).not.toContain("hashtags/trend");
+
+  await page.setViewportSize({ width: 1400, height: 800 });
+  await expect(tags.getByRole("listitem")).toHaveText([
+    "#caturday12 people",
+    "#\u732b1 person",
+  ]);
+  await expect(tags.getByRole("link", { name: "#\u732b" })).toHaveAttribute(
+    "href",
+    `https://${server.host}/tags/%E7%8C%AB`,
+  );
+  // They stay with the next page of the account, and are not asked for again.
+  await page.getByRole("link", { name: "Notifications" }).first().click();
+  await page.waitForURL("**/notifications");
+  await expect(tags.getByRole("listitem")).toHaveCount(2);
+  expect(
+    (await server.calls()).filter((call) => call === "hashtags/trend"),
+  ).toHaveLength(1);
+  await page.goto("/settings/account");
+  await expect(tags).toHaveCount(0);
 });
