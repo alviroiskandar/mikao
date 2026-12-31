@@ -228,7 +228,7 @@ var documentedTypes = map[string]any{
 	"NewServer": newServer{}, "MiAuthPage": miAuthPage{},
 	"Connection": apitypes.Connection{}, "ReplacedKey": apitypes.ReplacedKey{}, "RemovedConnection": apitypes.RemovedConnection{},
 	"NotePage": apitypes.NotePage{}, "Replies": apitypes.Replies{}, "Thread": apitypes.Thread{},
-	"Composer": apitypes.Composer{}, "MisskeyUser": apitypes.MisskeyUser{}, "EmojiList": apitypes.EmojiList{}, "RecentEmojis": apitypes.RecentEmojis{}, "Suggestions": apitypes.Suggestions{},
+	"Composer": apitypes.Composer{}, "MisskeyUser": apitypes.MisskeyUser{}, "EmojiList": apitypes.EmojiList{}, "RecentEmojis": apitypes.RecentEmojis{}, "Suggestions": apitypes.Suggestions{}, "Hashtags": apitypes.Hashtags{},
 	"Post": service.Post{}, "Posted": apitypes.Posted{}, "ChangedNote": apitypes.ChangedNote{}, "NoteFile": apitypes.NoteFile{},
 	"ScheduledPost": apitypes.ScheduledPost{}, "ScheduledPosts": apitypes.ScheduledPosts{},
 	"CrossPostResults": apitypes.CrossPostResults{}, "AccountSet": apitypes.AccountSet{}, "NoteCopies": apitypes.NoteCopies{}, "Deletions": apitypes.Deletions{}, "AccountSets": apitypes.AccountSets{},

@@ -123,6 +123,13 @@ func (c *Client) NoteReactions(ctx context.Context, id, reaction string, p Pagin
 	}{noteID{id}, reaction, p})
 }
 
+// PopularHashtags returns those that most users have used within the last hours,
+// the most popular first. Misskey names 10.
+func (c *Client) PopularHashtags(ctx context.Context) ([]Hashtag, error) {
+	p, err := readPage[Hashtag](ctx, c, "hashtags/trend", struct{}{})
+	return p.Items, err
+}
+
 // UserByID returns a user's profile.
 func (c *Client) UserByID(ctx context.Context, id string) (UserDetail, error) {
 	return readOne[UserDetail](ctx, c, "users/show", userID{id})

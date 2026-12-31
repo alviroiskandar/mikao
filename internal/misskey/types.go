@@ -353,6 +353,15 @@ type NoteReaction struct {
 
 func (r NoteReaction) valid() bool { return r.ID != "" && r.User.valid() }
 
+// Hashtag is one that many use at the time.
+type Hashtag struct {
+	Name string `json:"tag"` // without "#"
+	// Users is the most who used it within ten minutes, lately.
+	Users int `json:"usersCount"`
+}
+
+func (h Hashtag) valid() bool { return h.Name != "" }
+
 // NotificationType says what a notification is about. Misskey adds types
 // over time, so there can be others than those below.
 type NotificationType string

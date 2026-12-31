@@ -345,6 +345,19 @@ func (m mastodonServer) UserByID(ctx context.Context, id string) (misskey.UserDe
 	return m.profile(ctx, a)
 }
 
+// PopularHashtags counts the users of two days, as Mastodon's own page does.
+func (m mastodonServer) PopularHashtags(ctx context.Context) ([]misskey.Hashtag, error) {
+	tags, err := m.client.PopularTags(ctx, maxHashtags)
+	if err != nil {
+		return nil, fromMastodon(err)
+	}
+	list := make([]misskey.Hashtag, 0, len(tags))
+	for _, tag := range tags {
+		list = append(list, misskey.Hashtag{Name: tag.Name, Users: tag.Users()})
+	}
+	return list, nil
+}
+
 // SearchUsers leaves out those whose host does not fit. The server takes the
 // words also for a part of what users call themselves.
 func (m mastodonServer) SearchUsers(ctx context.Context, username, host string, limit int) ([]misskey.User, error) {

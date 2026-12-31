@@ -456,6 +456,26 @@ func pixels(n float64) int {
 	return 0
 }
 
+// Hashtag is one that many use at the time.
+type Hashtag struct {
+	Name  string `json:"name"` // without "#"
+	Users int    `json:"users"`
+}
+
+// Hashtags are the popular ones of a server.
+type Hashtags struct {
+	Items []Hashtag `json:"items"`
+}
+
+// NewHashtags presents the popular hashtags of a server.
+func NewHashtags(tags []misskey.Hashtag) Hashtags {
+	list := Hashtags{Items: make([]Hashtag, 0, len(tags))}
+	for _, tag := range tags {
+		list.Items = append(list.Items, Hashtag(tag))
+	}
+	return list
+}
+
 // UserReaction is a user who reacted to a note.
 type UserReaction struct {
 	// ID is that of the reaction. Some servers let a user have several.

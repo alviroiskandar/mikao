@@ -113,6 +113,16 @@ func TestThreadPage(t *testing.T) {
 	}
 }
 
+func TestHashtags(t *testing.T) {
+	s := newConnectedSite(t)
+	c, _ := s.connect(s.alice, s.server, "ali")
+	s.server.SetHashtags(misskeytest.FakeHashtag{Tag: "caturday", UsersCount: 12})
+	got := readAs[apitypes.Hashtags](t, s.browser().login().send("GET", accountsAPI+c.Address()+"/hashtags", "").Body.Bytes())
+	if len(got.Items) != 1 || got.Items[0] != (apitypes.Hashtag{Name: "caturday", Users: 12}) {
+		t.Errorf("got %+v", got)
+	}
+}
+
 func TestTimelineWhileTheServerFails(t *testing.T) {
 	s := newConnectedSite(t)
 	c, _ := s.connect(s.alice, s.server, "ali")

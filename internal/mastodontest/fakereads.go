@@ -56,6 +56,32 @@ type FakeUser struct {
 	EmptyLists bool `json:"emptyLists"`
 }
 
+// FakeTag is a popular hashtag, with how many have used it on each day, today
+// first.
+type FakeTag struct {
+	Name     string
+	Accounts []string
+}
+
+// SetTags sets the popular hashtags, in their order.
+func (f *Fake) SetTags(tags ...FakeTag) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.reads.tags = tags
+}
+
+func (f *Fake) popularTags() []object {
+	list := []object{}
+	for _, tag := range f.reads.tags {
+		days := []object{}
+		for i, n := range tag.Accounts {
+			days = append(days, object{"day": strconv.Itoa(1_800_000_000 - i*86400), "accounts": n, "uses": n})
+		}
+		list = append(list, object{"name": tag.Name, "url": f.URL + "/tags/" + tag.Name, "history": days})
+	}
+	return list
+}
+
 type fakeReads struct {
 	statuses  []FakeStatus // the oldest first
 	users     map[string]*FakeUser
@@ -64,6 +90,7 @@ type fakeReads struct {
 	feeds     object
 	preparing bool
 	tooLong   bool
+	tags      []FakeTag
 }
 
 // AddStatuses adds posts and returns their ids.
@@ -188,7 +215,7 @@ func (f *Fake) statusObject(s FakeStatus) object {
 
 func isRead(path string) bool {
 	return path == "/api/v2/search" || path == "/api/v2/notifications/policy" || path == "/api/v2/media" ||
-		slices.ContainsFunc([]string{"timelines", "statuses", "accounts", "notifications", "markers", "follow_requests", "polls", "media", "preferences"}, func(part string) bool {
+		slices.ContainsFunc([]string{"timelines", "statuses", "accounts", "notifications", "markers", "follow_requests", "polls", "media", "preferences", "trends"}, func(part string) bool {
 			return strings.HasPrefix(path, "/api/v1/"+part)
 		})
 }
@@ -233,6 +260,8 @@ func (f *Fake) read(w http.ResponseWriter, r *http.Request) (int, any) {
 			return s.ReplyTo != "" || s.Boosts != "" || s.OnlyFor != "" || local && !fromHere ||
 				fromHere && disabled("local") || !fromHere && disabled("remote")
 		}))
+	case r.URL.Path == "/api/v1/trends/tags":
+		return http.StatusOK, f.popularTags()
 	case r.URL.Path == "/api/v1/statuses":
 		found := []object{}
 		for _, s := range all {
