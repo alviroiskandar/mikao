@@ -53,6 +53,8 @@ test("photos fit in wide notes", async ({ page, misskeys: [server] }) => {
   for (const [width, columns] of [
     [360, 2],
     [1200, 2],
+    [1700, 2],
+    [1920, 4],
     [2560, 4],
   ] as const) {
     await page.setViewportSize({ width, height: 800 });
