@@ -14,6 +14,7 @@ type PageName = Page["name"];
  */
 const kept: ReadonlySet<PageName> = new Set<PageName>([
   "timeline",
+  "hashtag",
   "note",
   "user-profile",
   "user-list",
@@ -65,7 +66,7 @@ const wrongAfter: [path: RegExp, pages: PageName[]][] = [
   [/^\/scheduled(\/|\?|$)/, ["scheduled"]],
   [
     /^\/users\/[^/]+\/follow(-request)?$|^\/follow-requests\//,
-    ["timeline", "user-profile", "user-list", "follow-requests"],
+    ["timeline", "hashtag", "user-profile", "user-list", "follow-requests"],
   ],
 ];
 /**

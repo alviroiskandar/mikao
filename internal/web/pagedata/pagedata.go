@@ -36,6 +36,7 @@ var Pages = []Data{
 	MiAuthReturn{},
 	AdminConnections{},
 	Timeline{},
+	HashtagNotes{},
 	NoteThread{},
 	UserProfile{},
 	UserList{},
@@ -239,6 +240,15 @@ type Timeline struct {
 	First bool `json:"first"`
 }
 
+// HashtagNotes is a part of the notes with a hashtag.
+type HashtagNotes struct {
+	// Hashtag is its name, without "#".
+	Hashtag string       `json:"hashtag"`
+	Notes   api.NotePage `json:"notes"`
+	// First is whether the list begins with this part.
+	First bool `json:"first"`
+}
+
 // NoteThread is the page of a note, with what surrounds it.
 type NoteThread struct {
 	Thread api.Thread `json:"thread"`
@@ -383,6 +393,9 @@ func (AdminConnections) PageName() string { return "admin-connections" }
 
 // PageName implements Data.
 func (Timeline) PageName() string { return "timeline" }
+
+// PageName implements Data.
+func (HashtagNotes) PageName() string { return "hashtag" }
 
 // PageName implements Data.
 func (NoteThread) PageName() string { return "note" }

@@ -686,6 +686,18 @@ const examples: { [N in Page["name"]]: Extract<Page, { name: N }>["data"][] } =
         first: true,
       },
     ],
+    hashtag: [
+      {
+        hashtag: "\u732b/a",
+        notes: {
+          items: [noteWith({ text: "#\u732b/a" })],
+          next: "n1",
+          newer: "n1",
+        },
+        first: true,
+      },
+      { hashtag: "unused", notes: noNotes, first: true },
+    ],
     "note-reactions": [
       {
         note: noteWith({

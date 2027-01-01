@@ -2,8 +2,8 @@ import { Hash } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { ApiError, sendAs } from "../api";
+import { Link } from "../Link";
 import { useAccountPages } from "../notes/account";
-import { External } from "../notes/External";
 import type { Account, Hashtags } from "../pagedata.gen";
 
 /** From where on frame.css has room for it. */
@@ -85,25 +85,18 @@ export function PopularTags({ account }: { account: Account }) {
         <p className="muted">None at the moment.</p>
       ) : (
         <ol>
-          {tags.map(({ name, users }) => {
-            const url = pages.tag(name);
-            return (
-              <li key={name}>
-                {url === null ? (
-                  `#${name}`
-                ) : (
-                  <External url={url} title={`#${name}`}>
-                    #{name}
-                  </External>
-                )}
-                {users > 0 && (
-                  <small className="muted">
-                    {users} {users === 1 ? "person" : "people"}
-                  </small>
-                )}
-              </li>
-            );
-          })}
+          {tags.map(({ name, users }) => (
+            <li key={name}>
+              <Link href={pages.tag(name)} title={`#${name}`}>
+                #{name}
+              </Link>
+              {users > 0 && (
+                <small className="muted">
+                  {users} {users === 1 ? "person" : "people"}
+                </small>
+              )}
+            </li>
+          ))}
         </ol>
       )}
     </aside>

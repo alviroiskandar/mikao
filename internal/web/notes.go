@@ -42,6 +42,7 @@ func (n *notes) register(r chi.Router, accounts *accounts) {
 	accounts.page(r, "/notes/{id}", n.thread)
 	accounts.operation(r, http.MethodGet, "/notes/{id}/replies", n.replies)
 	accounts.operation(r, http.MethodGet, "/hashtags", n.hashtags)
+	accounts.page(r, "/tags/{hashtag}", n.hashtagPage)
 	accounts.operation(r, http.MethodGet, "/hashtags/{hashtag}/notes", n.hashtagNotes)
 	accounts.page(r, "/notes/{id}/reactions", n.reactionsPage)
 	accounts.operation(r, http.MethodGet, "/notes/{id}/reactions", n.reactions)
@@ -72,6 +73,21 @@ func (n *notes) hashtags(w http.ResponseWriter, r *http.Request, login service.L
 		return err
 	}
 	return writeJSON(w, http.StatusOK, apitypes.NewHashtags(found))
+}
+
+func (n *notes) hashtagPage(r *http.Request, login service.Login, c service.Connection) (page, error) {
+	name, err := hashtagInURL(r)
+	if err != nil {
+		return page{}, err
+	}
+	request := notesRequest(r)
+	found, err := n.service.ReadHashtag(r.Context(), login.Actor(), c.ID, name, request)
+	if err != nil {
+		return page{}, err
+	}
+	return page{data: pagedata.HashtagNotes{
+		Hashtag: name, Notes: apitypes.NewNotePage(found), First: request.Until == "" && request.Since == "",
+	}}, nil
 }
 
 func (n *notes) hashtagNotes(w http.ResponseWriter, r *http.Request, login service.Login, c service.Connection) error {

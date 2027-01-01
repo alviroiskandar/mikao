@@ -36,8 +36,9 @@ export function useAccountPages() {
      * spelling Go uses; any other costs a redirect.
      */
     user: (username: string, host: string) => userPath(base, username, host),
-    /** On the account's own server, as mikao has no search. */
-    tag: (tag: string) =>
+    tag: (tag: string) => `${base}/tags/${encode(tag)}`,
+    /** The page of a hashtag on the account's server. */
+    tagThere: (tag: string) =>
       webUrl(
         `https://${base.slice(base.lastIndexOf("@") + 1)}/tags/${encode(tag)}`,
       ),
@@ -61,7 +62,7 @@ function hostIn(base: string, host: string): string {
 }
 
 // encodeURIComponent throws on half a surrogate pair.
-const encode = (part: string) =>
+export const encode = (part: string) =>
   encodeURIComponent(part.toWellFormed()).replace(
     /%40|%3A/g,
     decodeURIComponent,

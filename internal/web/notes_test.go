@@ -123,7 +123,7 @@ func TestHashtags(t *testing.T) {
 	}
 }
 
-func TestHashtagNotes(t *testing.T) {
+func TestHashtagPage(t *testing.T) {
 	s := newConnectedSite(t)
 	c, _ := s.connect(s.alice, s.server, "ali")
 	id := s.server.AddNotes(
@@ -131,12 +131,27 @@ func TestHashtagNotes(t *testing.T) {
 		misskeytest.FakeNote{By: "uma", Text: "#%2f"},
 	)
 	b := s.browser().login()
-	for written, want := range map[string][]string{
-		"%E7%8C%AB": {id[1], id[0]}, "%23%E7%8C%AB": {id[1], id[0]}, "a%2Fb": id[2:3], "%252f": id[3:], "none": nil,
+	for written, want := range map[string]struct {
+		name  string
+		notes []string
+	}{
+		"%E7%8C%AB": {"猫", []string{id[1], id[0]}}, "%23%E7%8C%AB": {"猫", []string{id[1], id[0]}},
+		"a%2Fb": {"a/b", id[2:3]}, "%252f": {"%2f", id[3:]}, "none": {"none", nil},
 	} {
+		view := b.view("/a/"+c.Address()+"/tags/"+written, http.StatusOK)
+		data := readAs[pagedata.HashtagNotes](t, view.Page.Data)
+		if view.Page.Name != "hashtag" || data.Hashtag != want.name || !data.First {
+			t.Errorf("%s: got %+v", written, view.Page)
+		}
+		wantNotes(t, written, data.Notes, want.notes...)
 		w := b.send("GET", accountsAPI+c.Address()+"/hashtags/"+written+"/notes", "")
-		wantNotes(t, written, readAs[apitypes.NotePage](t, w.Body.Bytes()), want...)
+		wantNotes(t, written+" by the API", readAs[apitypes.NotePage](t, w.Body.Bytes()), want.notes...)
 	}
+	older := readAs[pagedata.HashtagNotes](t, b.view("/a/"+c.Address()+"/tags/%E7%8C%AB?until="+id[1], http.StatusOK).Page.Data)
+	if wantNotes(t, "older", older.Notes, id[0]); older.First {
+		t.Error("an older part calls itself the first")
+	}
+	b.view("/a/"+c.Address()+"/tags/a%20b", http.StatusNotFound)
 	checkError(t, "no name", b.send("GET", accountsAPI+c.Address()+"/hashtags/a%20b/notes", ""), http.StatusUnprocessableEntity, "invalid")
 }
 

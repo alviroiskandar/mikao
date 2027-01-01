@@ -212,13 +212,8 @@ class Renderer {
         return this.mention(node.props.username, node.props.host, around);
       case "hashtag": {
         const { hashtag } = node.props;
-        const url = around.inLink ? null : this.pages.tag(hashtag);
-        if (url === null) return `#${hashtag}`;
-        return (
-          <External url={url} title={url.href}>
-            #{hashtag}
-          </External>
-        );
+        if (around.inLink) return `#${hashtag}`;
+        return <Link href={this.pages.tag(hashtag)}>#{hashtag}</Link>;
       }
       case "url":
       case "link":

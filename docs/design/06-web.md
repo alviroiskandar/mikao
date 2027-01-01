@@ -10,6 +10,7 @@
 | `/login`                         | login                                 |
 | `/a/<user>@<host>/home`          | home timeline; `local`, `social` and `global` likewise. `?until=<id>` and `?since=<id>` show the notes before and after one |
 | `/a/<user>@<host>/notifications` | notifications                         |
+| `/a/<user>@<host>/tags/<hashtag>` | the notes with a hashtag that the server knows; `?until=` and `?since=` likewise |
 | `/a/<user>@<host>/notes/<id>`    | a note and its thread; `?after=<id>` goes on with the replies |
 | `/a/<user>@<host>/notes/<id>/reactions` | who reacted to a note; `?reaction=` for one kind |
 | `/a/<user>@<host>/compose`       | writing a note; `?reply=<id>` and `?quote=<id>` for one about another |
@@ -253,7 +254,7 @@ of short fields and photos have limits of their own.
 
 From 1400 pixels on, `PopularTags` stands at the right side of the pages of an
 account, with the hashtags that are popular on its server. Like those in notes, they
-lead to the server's own pages. The script asks for them, only while they show and
+lead to the page of the hashtag in mikao. The script asks for them, only while they show and
 every 5 minutes at most, so no page waits for them. The columns of advanced mode
 have no room for it.
 
@@ -412,8 +413,8 @@ needs no more than its text. Otherwise the page asks mikao for the photos of
 all mentions together once it shows, and keeps them as long as the document. A
 photo takes the same room before it is there, or if there is none. In moving
 markup and beyond 50 in a text, a mention is a plain link, and in the label
-of a link only text. Hashtags lead to their page on the
-account's server, since mikao has no search.
+of a link only text. Hashtags lead to their
+page in mikao, which looks for new notes every minute, as a profile does.
 
 Formulas in LaTeX, between `\(` and `\)` or `\[` and `\]`, become MathML
 ([decision](decisions/2026-12-29-formulas.md)). `web/src/notes/latex.ts` makes

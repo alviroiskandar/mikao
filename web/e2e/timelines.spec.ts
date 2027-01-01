@@ -345,3 +345,43 @@ test("reading without the script", async ({
   await expect(tab.locator(".thread-note")).toContainText("note 11.");
   await plain.close();
 });
+
+test("a hashtag leads to the notes with it, which go on", async ({
+  page,
+  misskeys: [server],
+}) => {
+  const [account] = (await start(page, server)) as [Account];
+  const tagged = (name: string, length: number) =>
+    server.addNotes(
+      ...Array.from({ length }, (_, i) => ({
+        by: "uma",
+        onlyFor: account.username,
+        text: `${name} ${i + 1}. #\u732b`,
+      })),
+    );
+  await tagged("Old", 31);
+  await addNotes(account, "Untagged", 1);
+  await page.goto(`${account.base}/home`);
+  await note(page, "Old 31.").getByRole("link", { name: "#\u732b" }).click();
+  await page.waitForURL(`**${account.base}/tags/%E7%8C%AB`);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "#\u732b" }),
+  ).toBeVisible();
+  await expect(notes(page)).toHaveCount(30);
+  await expect(note(page, "Untagged")).toHaveCount(0);
+  await expect(link(page, `Open on ${server.host}`)).toHaveAttribute(
+    "href",
+    `https://${server.host}/tags/%E7%8C%AB`,
+  );
+  await press(page, "Show older notes");
+  await expect(notes(page)).toHaveCount(31);
+
+  await tagged("New", 1);
+  await page.getByRole("link", { name: "Look for notes" }).click();
+  await expect(note(page, "New 1.")).toBeVisible();
+
+  await page.goto(`${account.base}/tags/unused`);
+  await expect(
+    page.getByText("The server knows no notes with this hashtag."),
+  ).toBeVisible();
+});

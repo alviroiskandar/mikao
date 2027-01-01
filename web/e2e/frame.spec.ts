@@ -111,7 +111,7 @@ test("popular hashtags show beside the page in a wide window", async ({
   ]);
   await expect(tags.getByRole("link", { name: "#\u732b" })).toHaveAttribute(
     "href",
-    `https://${server.host}/tags/%E7%8C%AB`,
+    `${account?.base}/tags/%E7%8C%AB`,
   );
   // They stay with the next page of the account, and are not asked for again.
   await page.getByRole("link", { name: "Notifications" }).first().click();
