@@ -225,8 +225,8 @@ func (s *Service) loadInstance(ctx context.Context, server netguard.Origin) (mas
 	// Only what is used, as the rest could have any size.
 	var kept mastodon.Instance
 	kept.AccountDomain = storable(found.AccountDomain)
-	feeds, from := &kept.Configuration.TimelinesAccess.LiveFeeds, found.Configuration.TimelinesAccess.LiveFeeds
-	feeds.Local, feeds.Remote = mastodon.FeedAccess(storable(string(from.Local))), mastodon.FeedAccess(storable(string(from.Remote)))
+	feeds, from := &kept.Configuration.TimelinesAccess, found.Configuration.TimelinesAccess
+	feeds.LiveFeeds, feeds.HashtagFeeds = storableFeeds(from.LiveFeeds), storableFeeds(from.HashtagFeeds)
 	kept.Configuration.Statuses, kept.Configuration.Polls = found.Configuration.Statuses, found.Configuration.Polls
 	kept.Configuration.MediaAttachments = found.Configuration.MediaAttachments
 	kept.Configuration.MediaAttachments.SupportedTypes = nil
@@ -236,9 +236,16 @@ func (s *Service) loadInstance(ctx context.Context, server netguard.Origin) (mas
 	return kept, nil
 }
 
+func storableFeeds(f mastodon.Feeds) mastodon.Feeds {
+	return mastodon.Feeds{Local: mastodon.FeedAccess(storable(string(f.Local))), Remote: mastodon.FeedAccess(storable(string(f.Remote)))}
+}
+
 func instanceSize(i mastodon.Instance) int {
-	feeds := i.Configuration.TimelinesAccess.LiveFeeds
-	return len(i.AccountDomain) + len(feeds.Local) + len(feeds.Remote) + len(i.Configuration.URLs.Streaming)
+	size := len(i.AccountDomain) + len(i.Configuration.URLs.Streaming)
+	for _, feeds := range []mastodon.Feeds{i.Configuration.TimelinesAccess.LiveFeeds, i.Configuration.TimelinesAccess.HashtagFeeds} {
+		size += len(feeds.Local) + len(feeds.Remote)
+	}
+	return size
 }
 
 // maxStreamAddress is how long the address of a server's streams may be.

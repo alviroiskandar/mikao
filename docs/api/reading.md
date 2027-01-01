@@ -236,6 +236,50 @@ GET /api/v1/accounts/alice@misskey.example/hashtags
 }
 ```
 
+## Notes with a hashtag
+
+### `GET /api/v1/accounts/{account}/hashtags/{hashtag}/notes`
+
+The notes with a hashtag that the account's server knows, the newest first. The
+name is that of a [Hashtag](#hashtag), escaped as in any URL.
+
+| Parameter | Meaning                                                    |
+|-----------|------------------------------------------------------------|
+| `until`   | the notes before the one with this id                      |
+| `since`   | the notes directly after the one with this id              |
+
+Answers `200` with a [NotePage](#notepage). It is empty if nobody has used the
+hashtag. The error is `timeline_off` if a Mastodon server shows nobody the posts
+of hashtags.
+
+```http
+GET /api/v1/accounts/alice@misskey.example/hashtags/caturday/notes
+```
+
+```http
+200 OK
+
+{
+  "items": [
+    {
+      "id": "n00001", "createdAt": "2026-12-29T02:36:18.271491414Z",
+      "author": {
+        "id": "idbob", "username": "bob", "host": "", "name": "The bob",
+        "avatarUrl": "https://misskey.example/media/avatar.svg",
+        "isBot": false, "emojis": {}
+      },
+      "hidden": false, "visibility": "public", "localOnly": false,
+      "channel": "", "url": "https://misskey.example/notes/n00001",
+      "cw": null, "text": "Look at her! #caturday", "emojis": {},
+      "files": [], "hasPoll": false, "poll": null, "reply": null,
+      "renote": null, "repliesCount": 0, "renotesCount": 0,
+      "reactions": [], "accepts": "all"
+    }
+  ],
+  "next": "n00001", "newer": "n00001"
+}
+```
+
 ## Notes of a user
 
 The id is that of the user on the account's server. A

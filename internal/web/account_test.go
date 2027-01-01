@@ -286,7 +286,7 @@ func TestEveryRoute(t *testing.T) {
 	routes := 0
 	err := chi.Walk(s.Handler.(chi.Routes), func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
 		routes++
-		path := strings.NewReplacer("*", "x", "{account}", "x@misskey.example", "{id}", uuid.New().String(), "{acct}", "uma").Replace(route)
+		path := strings.NewReplacer("*", "x", "{account}", "x@misskey.example", "{id}", uuid.New().String(), "{acct}", "uma", "{hashtag}", "cats").Replace(route)
 		if method != "GET" && method != "HEAD" && method != "OPTIONS" {
 			for name, header := range map[string]http.Header{
 				"another site":            {"Sec-Fetch-Site": {"cross-site"}, "Origin": {"https://evil.example"}},

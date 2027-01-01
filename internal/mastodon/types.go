@@ -46,15 +46,20 @@ type Instance struct {
 		// TimelinesAccess says who may read the public timelines. One that
 		// is disabled answers with an empty list and no error.
 		TimelinesAccess struct {
-			LiveFeeds struct {
-				Local  FeedAccess `json:"local"`
-				Remote FeedAccess `json:"remote"`
-			} `json:"live_feeds"`
+			LiveFeeds    Feeds `json:"live_feeds"`
+			HashtagFeeds Feeds `json:"hashtag_feeds"`
 		} `json:"timelines_access"`
 	} `json:"configuration"`
 }
 
 func (i Instance) valid() bool { return i.AccountDomain != "" && i.Version != "" }
+
+// Feeds says who may read the posts of a server's own users in a public
+// timeline, and those of others.
+type Feeds struct {
+	Local  FeedAccess `json:"local"`
+	Remote FeedAccess `json:"remote"`
+}
 
 // FeedAccess says who may read a public timeline.
 type FeedAccess string

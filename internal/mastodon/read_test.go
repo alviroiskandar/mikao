@@ -30,6 +30,7 @@ func TestReadRequests(t *testing.T) {
 		{"/api/v1/timelines/home?max_id=9&limit=3", list, func() error { return one(client.HomeTimeline(ctx, p)) }},
 		{"/api/v1/timelines/home?min_id=5", list, func() error { return one(client.HomeTimeline(ctx, Paging{After: "5"})) }},
 		{"/api/v1/timelines/public?max_id=9&limit=3", list, func() error { return one(client.PublicTimeline(ctx, false, p)) }},
+		{"/api/v1/timelines/tag/a%2F%3F%E7%8C%AB?max_id=9&limit=3", list, func() error { return one(client.TagTimeline(ctx, "a/?猫", p)) }},
 		{"/api/v1/timelines/public?local=true", list, func() error { return one(client.PublicTimeline(ctx, true, Paging{})) }},
 		{"/api/v1/statuses/7", statusJSON, func() error { return one(client.Status(ctx, "7")) }},
 		{"/api/v1/statuses?id[]=7&id[]=8", list, func() error { return one(client.Statuses(ctx, []string{"7", "8"})) }},
@@ -54,7 +55,7 @@ func TestReadRequests(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if last.method != "GET" || last.path != want.Path || !reflect.DeepEqual(last.query, want.Query()) || last.authorization != "Bearer "+secret {
+		if last.method != "GET" || last.path != want.EscapedPath() || !reflect.DeepEqual(last.query, want.Query()) || last.authorization != "Bearer "+secret {
 			t.Errorf("got %+v, want %s", last, c.target)
 		}
 	}

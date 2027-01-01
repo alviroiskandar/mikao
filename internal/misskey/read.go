@@ -130,6 +130,17 @@ func (c *Client) PopularHashtags(ctx context.Context) ([]Hashtag, error) {
 	return p.Items, err
 }
 
+// MaxHashtag is how long the name of a hashtag can be, in UTF-16 code units.
+const MaxHashtag = 128
+
+// HashtagNotes returns the notes with a hashtag that the account may see.
+func (c *Client) HashtagNotes(ctx context.Context, tag string, p Paging) (Page[Note], error) {
+	return readPage[Note](ctx, c, "notes/search-by-tag", struct {
+		Tag string `json:"tag"`
+		Paging
+	}{tag, p})
+}
+
 // UserByID returns a user's profile.
 func (c *Client) UserByID(ctx context.Context, id string) (UserDetail, error) {
 	return readOne[UserDetail](ctx, c, "users/show", userID{id})

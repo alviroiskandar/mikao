@@ -123,6 +123,23 @@ func TestHashtags(t *testing.T) {
 	}
 }
 
+func TestHashtagNotes(t *testing.T) {
+	s := newConnectedSite(t)
+	c, _ := s.connect(s.alice, s.server, "ali")
+	id := s.server.AddNotes(
+		misskeytest.FakeNote{By: "uma", Text: "#猫"}, misskeytest.FakeNote{By: "uma", Text: "#猫 again"}, misskeytest.FakeNote{By: "uma", Text: "#a/b"},
+		misskeytest.FakeNote{By: "uma", Text: "#%2f"},
+	)
+	b := s.browser().login()
+	for written, want := range map[string][]string{
+		"%E7%8C%AB": {id[1], id[0]}, "%23%E7%8C%AB": {id[1], id[0]}, "a%2Fb": id[2:3], "%252f": id[3:], "none": nil,
+	} {
+		w := b.send("GET", accountsAPI+c.Address()+"/hashtags/"+written+"/notes", "")
+		wantNotes(t, written, readAs[apitypes.NotePage](t, w.Body.Bytes()), want...)
+	}
+	checkError(t, "no name", b.send("GET", accountsAPI+c.Address()+"/hashtags/a%20b/notes", ""), http.StatusUnprocessableEntity, "invalid")
+}
+
 func TestTimelineWhileTheServerFails(t *testing.T) {
 	s := newConnectedSite(t)
 	c, _ := s.connect(s.alice, s.server, "ali")

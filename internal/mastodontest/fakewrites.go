@@ -65,7 +65,7 @@ func defaultLimits() object {
 
 func (f *Fake) configuration() object {
 	all := maps.Clone(f.writes.limits)
-	all["timelines_access"] = object{"live_feeds": f.reads.feeds}
+	all["timelines_access"] = object{"live_feeds": f.reads.feeds, "hashtag_feeds": f.reads.tagFeeds}
 	all["urls"] = object{"streaming": cmp.Or(f.streams.address, "ws://"+f.Host)}
 	return all
 }

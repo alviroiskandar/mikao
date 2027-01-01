@@ -73,6 +73,15 @@ HASHTAG    USERS
 #caturday  12
 ```
 
+`mikao hashtag` shows the notes with one of them, or with any other. The name
+needs no `#`, which shells take for the beginning of a comment:
+
+```sh
+mikao hashtag caturday --account alice@misskey.example
+```
+
+It takes `--after`, `--since` and `--limit` like a timeline.
+
 ### A note and its replies
 
 ```console

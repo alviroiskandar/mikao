@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"slices"
+	"unicode/utf16"
 
 	"mikao/internal/misskey"
 )
@@ -33,6 +34,15 @@ func (m misskeyServer) UserNotes(ctx context.Context, id string, withReplies boo
 		}
 		return answer, err
 	})(ctx, p)
+}
+
+// HashtagNotes needs no following, as Misskey always reads them from its
+// database. It refuses a name that is longer than those it knows.
+func (m misskeyServer) HashtagNotes(ctx context.Context, tag string, p misskey.Paging) (misskey.Page[misskey.Note], error) {
+	if len(utf16.Encode([]rune(tag))) > misskey.MaxHashtag {
+		return misskey.Page[misskey.Note]{}, nil
+	}
+	return m.Client.HashtagNotes(ctx, tag, p)
 }
 
 // withoutReplies leaves out replies to others than the author. Misskey

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 	"uuid"
 
 	"mikao/internal/cache"
@@ -36,14 +37,46 @@ func (s *Service) PopularHashtags(ctx context.Context, actor Actor, id uuid.UUID
 	return found, err
 }
 
+var errHashtag = &InputError{"hashtag", "is not the name of a hashtag"}
+
+// ReadHashtag returns a part of the notes with a hashtag, as an account sees
+// them. The name can begin with "#". The error is ErrTimelineOff if the server
+// shows nobody the notes of hashtags.
+func (s *Service) ReadHashtag(ctx context.Context, actor Actor, id uuid.UUID, name string, r NotesRequest) (NotePage, error) {
+	// Before the use is recorded.
+	name = strings.TrimPrefix(name, "#")
+	if !isHashtag(name) {
+		return NotePage{}, errHashtag
+	}
+	if _, err := r.paging(); err != nil {
+		return NotePage{}, err
+	}
+	var page NotePage
+	err := s.useConnection(ctx, actor, id, ActionConnectionReadTimeline, func(ctx context.Context, a *activeAccount) (err error) {
+		page, err = a.notes(ctx, r, func(ctx context.Context, p misskey.Paging) (misskey.Page[misskey.Note], error) {
+			return a.HashtagNotes(ctx, name, p)
+		})
+		return err
+	})
+	if err != nil {
+		return NotePage{}, timelineError(err)
+	}
+	return page, nil
+}
+
+// isHashtag reports whether a text can be the name of a hashtag.
+func isHashtag(name string) bool {
+	isOdd := func(r rune) bool {
+		return unicode.IsSpace(r) || !unicode.IsGraphic(r) && r != '\u200c' && r != '\u200d' || r == '#'
+	}
+	return name != "" && len(name) <= maxHashtagName && utf8.ValidString(name) && !strings.ContainsFunc(name, isOdd)
+}
+
 // usableHashtags leaves out what is no name of a hashtag.
 func usableHashtags(all []misskey.Hashtag) []misskey.Hashtag {
 	list := make([]misskey.Hashtag, 0, maxHashtags)
 	for _, tag := range all {
-		isOdd := func(r rune) bool {
-			return unicode.IsSpace(r) || !unicode.IsGraphic(r) && r != '\u200c' && r != '\u200d' || r == '#'
-		}
-		if tag.Name == "" || len(tag.Name) > maxHashtagName || strings.ContainsFunc(tag.Name, isOdd) || len(list) == maxHashtags {
+		if !isHashtag(tag.Name) || len(list) == maxHashtags {
 			continue
 		}
 		tag.Users = max(tag.Users, 0)

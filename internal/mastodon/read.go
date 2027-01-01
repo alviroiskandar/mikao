@@ -49,6 +49,14 @@ func (c *Client) PublicTimeline(ctx context.Context, local bool, p Paging) (Page
 	return readPage[Status](ctx, c, request{path: "/api/v1/timelines/public", query: q})
 }
 
+// TagTimeline has the posts with a hashtag that the server knows and the account
+// may read, without boosts. It is empty for one that nobody has used, and if the
+// server has turned these timelines off; Instance tells.
+func (c *Client) TagTimeline(ctx context.Context, tag string, p Paging) (Page[Status], error) {
+	const path = "/api/v1/timelines/tag/"
+	return readPage[Status](ctx, c, request{path: path + url.PathEscape(tag), name: path + ":tag", query: p.query()})
+}
+
 // PopularTags returns the hashtags that the server recommends, the most popular
 // first. There are none if it has turned that off, or if its administrators have
 // not approved any.
