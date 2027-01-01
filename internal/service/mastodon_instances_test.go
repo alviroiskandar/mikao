@@ -191,6 +191,10 @@ func checkReading(t *testing.T, f *connected, in *mastodontest.Instance, owner s
 			t.Errorf("%s is empty", name)
 		}
 	}
+	tagged, err := f.ReadHashtag(ctx, as, c.ID, "MIKAO", service.NotesRequest{})
+	if must(t, err); len(tagged.Notes) == 0 || !slices.ContainsFunc(tagged.Notes, func(n misskey.Note) bool { return strings.Contains(asText(n), "A tag and a link:") }) {
+		t.Errorf("the posts with a hashtag: got %s", asText(tagged))
+	}
 
 	user, err := f.ReadProfile(ctx, as, c.ID, service.UserName{Username: "bob"})
 	must(t, err)

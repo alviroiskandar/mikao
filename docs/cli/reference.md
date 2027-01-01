@@ -37,6 +37,7 @@ use them.
     - [`mikao follow-requests accept`](#mikao-follow-requests-accept): Let a user follow the account
     - [`mikao follow-requests list`](#mikao-follow-requests-list): List who asks to follow the account, the latest first
     - [`mikao follow-requests reject`](#mikao-follow-requests-reject): Turn down a user's request to follow the account
+  - [`mikao hashtag`](#mikao-hashtag): Show the notes with a hashtag, the newest first
   - [`mikao hashtags`](#mikao-hashtags): Show the hashtags that are popular on an account's server
   - [`mikao healthcheck`](#mikao-healthcheck): Ask the web server at MIKAO_LISTEN whether it answers
   - [`mikao key`](#mikao-key): Manage the keys that encrypt what is stored
@@ -122,6 +123,7 @@ Available Commands:
   crosspost       Post the same note with several accounts, now or later
   follow          Follow a user, or ask to if they approve their followers
   follow-requests Answer those who ask to follow an account
+  hashtag         Show the notes with a hashtag, the newest first
   hashtags        Show the hashtags that are popular on an account's server
   healthcheck     Ask the web server at MIKAO_LISTEN whether it answers
   help            Help about any command
@@ -846,6 +848,25 @@ Global Flags:
       --account string   the account to use, as <user>@<host> or by the id of the connection
       --json             print JSON for programs
       --owner string     the user whose connection it is, by name or id, if several have connected the account
+```
+
+### mikao hashtag
+
+```text
+Show the notes with a hashtag that the account's server knows, the newest first.
+Shells take "#" for the beginning of a comment, so the name needs none.
+
+Usage:
+  mikao hashtag <name> --account <account> [flags]
+
+Flags:
+      --account string   the account to use, as <user>@<host> or by the id of the connection
+      --after string     continue a list where the page before ended, with older notes
+  -h, --help             help for hashtag
+      --json             print JSON for programs
+      --limit int        how many to print, up to 100 (default 20)
+      --owner string     the user whose connection it is, by name or id, if several have connected the account
+      --since string     show only notes that are newer than the one with this id
 ```
 
 ### mikao hashtags

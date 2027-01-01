@@ -133,7 +133,7 @@ test("HTML is text", () => {
   expect(text(source)).toBe(source);
 });
 
-test("mentions lead to mikao's pages, hashtags to the account's server", () => {
+test("mentions and hashtags lead to mikao's pages", () => {
   const link = (source: string, host?: string) =>
     /href="([^"]*)"[^>]*>(.*)<\/a>/
       .exec(html(source, host))
@@ -145,10 +145,8 @@ test("mentions lead to mikao's pages, hashtags to the account's server", () => {
   const remote = [`${base}/users/bob@a.example`, "@bob@a.example"];
   expect(link("@bob", "a.example")).toEqual(remote);
   expect(link("@bob@a.example")).toEqual(remote);
-  expect(link("#a?b/../c")).toEqual(["https://misskey.example/tags/a", "#a"]);
-  expect(link("#猫%2f")?.[0]).toBe(
-    "https://misskey.example/tags/%E7%8C%AB%252f",
-  );
+  expect(link("#a?b/../c")).toEqual([`${base}/tags/a`, "#a"]);
+  expect(link("#猫%2f")?.[0]).toBe(`${base}/tags/%E7%8C%AB%252f`);
   expect(html("#\ud800")).toContain("/tags/%EF%BF%BD");
 });
 

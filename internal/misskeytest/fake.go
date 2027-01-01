@@ -252,7 +252,7 @@ func (f *Fake) parameters(body []byte) any {
 func (f *Fake) endpoints() []string {
 	list := []string{
 		"endpoint", "endpoints", "meta", "emojis", "i", "i/revoke-token", "users/notes", "notes/timeline", "notes/local-timeline", "notes/hybrid-timeline",
-		"notes/global-timeline", "notes/show", "notes/reactions", "hashtags/trend", "notes/children", "notes/conversation",
+		"notes/global-timeline", "notes/show", "notes/reactions", "hashtags/trend", "notes/search-by-tag", "notes/children", "notes/conversation",
 	}
 	for _, more := range []map[string]string{probed, userEndpoints, notificationEndpoints, writePermissions} {
 		list = slices.AppendSeq(list, maps.Keys(more))

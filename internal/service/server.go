@@ -62,6 +62,9 @@ type remoteServer interface {
 	// PopularHashtags returns those that many use at the time, the most popular
 	// first.
 	PopularHashtags(context.Context) ([]misskey.Hashtag, error)
+	// HashtagNotes returns the notes with a hashtag, named without "#". There are
+	// none with one that nobody has used.
+	HashtagNotes(ctx context.Context, tag string, p misskey.Paging) (misskey.Page[misskey.Note], error)
 	UserByID(ctx context.Context, id string) (misskey.UserDetail, error)
 	UserByName(ctx context.Context, username, host string) (misskey.UserDetail, error)
 	// SearchUsers finds users whose names begin with username, and whose host

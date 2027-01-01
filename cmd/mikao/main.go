@@ -69,7 +69,7 @@ func rootCommand() *cobra.Command {
 	root.AddCommand(
 		bootstrapCommand(), migrateCommand(), serveCommand(), healthcheckCommand(), versionCommand(),
 		userCommand(), accountCommand(), keyCommand(), auditCommand(), settingsCommand(),
-		timelineCommand(), hashtagsCommand(), noteCommand(), scheduleCommand(), crosspostCommand(),
+		timelineCommand(), hashtagsCommand(), hashtagCommand(), noteCommand(), scheduleCommand(), crosspostCommand(),
 		profileCommand(), followCommand(), unfollowCommand(), followRequestsCommand(), notificationsCommand(),
 	)
 	return root

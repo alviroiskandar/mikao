@@ -192,8 +192,10 @@ func (f *Fake) answerNotes(endpoint string, body []byte, key *FakeKey) (answer a
 		// Of users/notes.
 		UserID      string
 		WithReplies bool
+		// Of notes/search-by-tag.
+		Tag string
 	}
-	if json.Unmarshal(body, &params) != nil || params.Limit < 0 || params.Limit > 100 {
+	if json.Unmarshal(body, &params) != nil || params.Limit < 0 || params.Limit > 100 || len(params.Tag) > 128 {
 		return nil, "INVALID_PARAM", true
 	}
 	if params.Limit == 0 {
@@ -227,6 +229,10 @@ func (f *Fake) answerNotes(endpoint string, body []byte, key *FakeKey) (answer a
 			return "id"+n.By == params.UserID && (n.OnlyFor == "" || n.OnlyFor == key.Username) &&
 				(n.ReplyID == "" || params.WithReplies || params.SinceID != "" || params.UntilID != "")
 		}), "", true
+	case endpoint == "notes/search-by-tag":
+		return list(func(n FakeNote) bool {
+			return (n.OnlyFor == "" || n.OnlyFor == key.Username) && hasHashtag(n.Text, params.Tag)
+		}), "", true
 	case endpoint == "notes/children":
 		return list(func(n FakeNote) bool {
 			return n.ReplyID == params.NoteID || n.RenoteID == params.NoteID && n.Text != ""
@@ -248,6 +254,11 @@ func (f *Fake) answerNotes(endpoint string, body []byte, key *FakeKey) (answer a
 		return conversation, "", true
 	}
 	return nil, "", false
+}
+
+// hasHashtag reports whether a text has a hashtag, which spaces surround.
+func hasHashtag(text, name string) bool {
+	return slices.ContainsFunc(strings.Fields(text), func(word string) bool { return strings.EqualFold(word, "#"+name) })
 }
 
 func (f *Fake) find(id string) (FakeNote, bool) {

@@ -64,19 +64,50 @@ func (m mastodonServer) publicTimeline(ctx context.Context, local bool, p misske
 	page, err := m.notes(ctx, "public", p, func(ctx context.Context, p mastodon.Paging) (mastodon.Page[mastodon.Status], error) {
 		return m.client.PublicTimeline(ctx, local, p)
 	})
-	if err != nil || page.Last != "" || page.Dropped > 0 || p.UntilID != "" || p.SinceID != "" {
+	if err != nil || !isEmptyList(page, p) {
 		return page, err
 	}
-	// Nothing tells a timeline that is turned off from an empty one but the
-	// details of the server. Some roles can read it all the same.
-	limited, cancel := context.WithTimeout(ctx, detailsWait)
-	defer cancel()
-	about, err := m.instance(limited)
-	feeds := about.Configuration.TimelinesAccess.LiveFeeds
-	if err == nil && feeds.Local == mastodon.FeedDisabled && (local || feeds.Remote == mastodon.FeedDisabled) {
-		return page, &misskey.Error{Endpoint: "GET /api/v1/timelines/public", Kind: misskey.ErrRefused, Code: timelineOff[0]}
+	feeds := m.feeds(ctx).LiveFeeds
+	if feeds.Local == mastodon.FeedDisabled && (local || feeds.Remote == mastodon.FeedDisabled) {
+		return page, feedOff("GET /api/v1/timelines/public")
 	}
 	return page, nil
+}
+
+// HashtagNotes has the filters of the public timelines, as in Mastodon.
+func (m mastodonServer) HashtagNotes(ctx context.Context, tag string, p misskey.Paging) (misskey.Page[misskey.Note], error) {
+	page, err := m.notes(ctx, "public", p, func(ctx context.Context, p mastodon.Paging) (mastodon.Page[mastodon.Status], error) {
+		return m.client.TagTimeline(ctx, tag, p)
+	})
+	if err != nil || !isEmptyList(page, p) {
+		return page, err
+	}
+	feeds := m.feeds(ctx).HashtagFeeds
+	if feeds.Local == mastodon.FeedDisabled && feeds.Remote == mastodon.FeedDisabled {
+		return page, feedOff("GET /api/v1/timelines/tag/:tag")
+	}
+	return page, nil
+}
+
+// isEmptyList reports whether an answer says that a whole list is empty.
+func isEmptyList(page misskey.Page[misskey.Note], p misskey.Paging) bool {
+	return page.Last == "" && page.Dropped == 0 && p.UntilID == "" && p.SinceID == ""
+}
+
+// feeds says which timelines are turned off, if the server tells. Nothing else
+// tells one of them from an empty one. Some roles can read it all the same.
+func (m mastodonServer) feeds(ctx context.Context) (access struct{ LiveFeeds, HashtagFeeds mastodon.Feeds }) {
+	limited, cancel := context.WithTimeout(ctx, detailsWait)
+	defer cancel()
+	if about, err := m.instance(limited); err == nil {
+		access.LiveFeeds = about.Configuration.TimelinesAccess.LiveFeeds
+		access.HashtagFeeds = about.Configuration.TimelinesAccess.HashtagFeeds
+	}
+	return access
+}
+
+func feedOff(endpoint string) error {
+	return &misskey.Error{Endpoint: endpoint, Kind: misskey.ErrRefused, Code: timelineOff[0]}
 }
 
 func (m mastodonServer) UserNotes(ctx context.Context, id string, withReplies bool, p misskey.Paging) (misskey.Page[misskey.Note], error) {

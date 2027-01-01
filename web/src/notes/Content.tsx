@@ -180,13 +180,7 @@ class Renderer {
   }
 
   private tag(tag: string): ReactNode {
-    const url = this.pages.tag(tag);
-    if (url === null) return `#${tag}`;
-    return (
-      <External url={url} title={url.href}>
-        #{tag}
-      </External>
-    );
+    return <Link href={this.pages.tag(tag)}>#{tag}</Link>;
   }
 
   /** Always shows where it leads, whatever the label says. */

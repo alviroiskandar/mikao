@@ -61,8 +61,8 @@ test("popular hashtags are asked for again after five minutes", async () => {
   answers.set(at, json({ items: [{ name: "one", users: 1 }] }));
   await show();
   expect(panel()?.querySelector("li")?.textContent).toBe("#one1 person");
-  expect(panel()?.querySelector("a")?.href).toBe(
-    `https://${account.address.split("@")[1]}/tags/one`,
+  expect(panel()?.querySelector("a")?.pathname).toBe(
+    `/a/${account.address}/tags/one`,
   );
   answers.set(at, json({ items: [{ name: "two", users: 0 }] }));
   await wait(4 * 60_000);

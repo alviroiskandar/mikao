@@ -88,6 +88,7 @@ type fakeReads struct {
 	ids       map[string]string // by acct
 	lastID    int
 	feeds     object
+	tagFeeds  object
 	preparing bool
 	tooLong   bool
 	tags      []FakeTag
@@ -127,6 +128,13 @@ func (f *Fake) SetFeeds(local, remote string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.reads.feeds = object{"local": local, "remote": remote}
+}
+
+// SetTagFeeds is SetFeeds for the timelines of hashtags.
+func (f *Fake) SetTagFeeds(local, remote string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.reads.tagFeeds = object{"local": local, "remote": remote}
 }
 
 // SetPreparing makes the home timeline one that is still being made.
@@ -259,6 +267,12 @@ func (f *Fake) read(w http.ResponseWriter, r *http.Request) (int, any) {
 			fromHere := !strings.Contains(s.By, "@")
 			return s.ReplyTo != "" || s.Boosts != "" || s.OnlyFor != "" || local && !fromHere ||
 				fromHere && disabled("local") || !fromHere && disabled("remote")
+		}))
+	case strings.HasPrefix(r.URL.Path, "/api/v1/timelines/tag/"):
+		return http.StatusOK, f.statusPage(w, r, slices.DeleteFunc(all, func(s FakeStatus) bool {
+			fromHere := !strings.Contains(s.By, "@")
+			return s.Boosts != "" || !strings.Contains(s.HTML, "#"+last+"<") ||
+				fromHere && f.reads.tagFeeds["local"] == "disabled" || !fromHere && f.reads.tagFeeds["remote"] == "disabled"
 		}))
 	case r.URL.Path == "/api/v1/trends/tags":
 		return http.StatusOK, f.popularTags()

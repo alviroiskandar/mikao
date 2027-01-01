@@ -15,6 +15,7 @@ import { ConnectionSettings } from "./pages/ConnectionSettings";
 import { EditScheduled } from "./pages/EditScheduled";
 import { FollowRequests } from "./pages/FollowRequests";
 import { Front } from "./pages/Front";
+import { Hashtag } from "./pages/Hashtag";
 import { Login } from "./pages/Login";
 import { MiAuthReturn } from "./pages/MiAuthReturn";
 import { NoteReactions } from "./pages/NoteReactions";
@@ -107,6 +108,10 @@ const definitions: { [N in Page["name"]]: Definition<DataOf<N>> } = {
     head: ({ name }, { timelines }) => ({
       title: `${timelines[name]} - mikao`,
     }),
+  },
+  hashtag: {
+    Component: Hashtag,
+    head: ({ hashtag }) => ({ title: `#${hashtag} - mikao` }),
   },
   note: {
     Component: NoteThread,

@@ -24,6 +24,7 @@ export type Page =
   | { name: "miauth-return"; data: MiAuthReturn }
   | { name: "admin-connections"; data: AdminConnections }
   | { name: "timeline"; data: Timeline }
+  | { name: "hashtag"; data: HashtagNotes }
   | { name: "note"; data: NoteThread }
   | { name: "user-profile"; data: UserProfile }
   | { name: "user-list"; data: UserList }
@@ -357,6 +358,12 @@ export interface NotePage {
 
 export interface Timeline {
   name: TimelineName;
+  notes: NotePage;
+  first: boolean;
+}
+
+export interface HashtagNotes {
+  hashtag: string;
   notes: NotePage;
   first: boolean;
 }

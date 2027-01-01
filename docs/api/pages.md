@@ -85,6 +85,7 @@ for everybody who is logged in.
 | `/a/{account}/local`             | `timeline`            | `until`, `since` |
 | `/a/{account}/social`            | `timeline`            | `until`, `since` |
 | `/a/{account}/global`            | `timeline`            | `until`, `since` |
+| `/a/{account}/tags/{hashtag}`    | `hashtag`             | `until`, `since` |
 | `/a/{account}/notes/{id}`        | `note`                | `after`, for more replies |
 | `/a/{account}/users/{acct}`      | `user-profile`        | `until`, `since` |
 | `/a/{account}/users/{acct}/with-replies` | `user-profile` | `until`, `since` |
@@ -120,6 +121,7 @@ The fields of `data`, by the name of the page:
 | `miauth-return`       | `user` (string): who is logged in, or empty    |
 | `admin-connections`   | `owner` ([Owner](connections.md#owner) or null) if only one was asked for, `connections` (list of [ManagedConnection](#managedconnection)), `next` |
 | `timeline`            | `name` (string), `notes` ([NotePage](reading.md#notepage)), `first` |
+| `hashtag`             | `hashtag` (string): its name without the sign before it, `notes` ([NotePage](reading.md#notepage)), `first` |
 | `note`                | `thread` ([Thread](reading.md#thread)), `first` |
 | `user-profile`        | `profile` ([Profile](following.md#profile)), `notes` ([NotePage](reading.md#notepage)), `withReplies` (boolean), `first` |
 | `note-reactions`      | `note` ([Note](reading.md#note)), `reaction` (string): that of the users, or empty for all, `users` (page of [UserReaction](reading.md#userreaction)), `first` |

@@ -610,6 +610,21 @@ func TestRequests(t *testing.T) {
 	}
 }
 
+// Accounts of servers without this endpoint can be used all the same.
+func TestHashtagNotes(t *testing.T) {
+	client, _ := fakeServer(t, func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		if want := `{"tag":"猫","untilId":"u","limit":3}`; r.URL.Path != "/api/notes/search-by-tag" || string(body) != want {
+			t.Errorf("got %s %s", r.URL, body)
+		}
+		_, _ = io.WriteString(w, "["+noteJSON+"]")
+	})
+	page, err := client.HashtagNotes(t.Context(), "猫", Paging{UntilID: "u", Limit: 3})
+	if err != nil || len(page.Items) != 1 {
+		t.Errorf("got %+v, %v", page, err)
+	}
+}
+
 func TestMissingEndpoints(t *testing.T) {
 	list := func(names ...string) string {
 		data, err := json.Marshal(names)
